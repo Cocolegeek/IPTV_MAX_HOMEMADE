@@ -25,7 +25,15 @@ Le proxy refuse tout hôte hors `ALLOWED_HOSTS` (pas de proxy ouvert). Offre gra
 Ouvrir l'adresse Pages dans Safari (iOS) ou Chrome (Android) > « Ajouter à l'écran d'accueil » : plein écran, sans store ni compte développeur.
 
 ## Application Android et Google TV
-Le workflow `Android APK` construit l'application (onglet Actions du dépôt > dernière exécution > Artifacts > `flux-apk`).
+Chaque push sur `main` qui touche l'application déclenche le workflow `Applications (Android et Windows)`,
+qui publie une version dans les [Releases](https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases) : `flux.apk` et `FluxSetup.exe`.
+Il suffit d'installer une fois :
+- Android / Google TV : installer `flux.apk`. Ensuite l'app propose elle-même la mise à jour (à confirmer sur l'écran d'Android).
+- Windows : lancer `FluxSetup.exe` (SmartScreen : « Informations complémentaires » > « Exécuter quand même », logiciel non signé).
+  Ensuite les mises à jour se téléchargent seules et s'installent à la fermeture.
+
+Le logiciel Windows lit les vidéos avec [mpv](https://mpv.io) (GPL). Dans le lecteur : Échap revient, Haut/Bas changent de chaîne en direct, F plein écran.
+Si le téléchargement de mpv échoue pendant la construction (ancienne version retirée), mettre à jour `MPV_URL` et `MPV_SHA256` dans `release.yml`.
 Elle contacte le serveur directement, sans proxy, et lit les vidéos avec un lecteur natif (ExoPlayer).
 Signature : secrets du dépôt `ANDROID_KEYSTORE_B64` (fichier PKCS12 en base64, alias `flux`) et `ANDROID_KEYSTORE_PASSWORD`.
 Garder une copie du fichier et du mot de passe : sans eux, il faudra désinstaller avant la mise à jour suivante.

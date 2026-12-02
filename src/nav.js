@@ -48,6 +48,8 @@ function move(dir) {
 
 const map = { 37: 'left', 39: 'right', 38: 'up', 40: 'down', 13: 'ok', 8: 'back', 27: 'back', 10009: 'back', 461: 'back', 415: 'play', 19: 'pause', 413: 'stop', 417: 'ff', 412: 'rw', 77: 'menu', 457: 'menu', 10: 'ok' };
 addEventListener('keydown', (e) => {
+  // Dans un champ, un caractère imprimable (dont « m ») reste de la saisie.
+  if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && e.key && e.key.length === 1) return;
   const k = map[e.keyCode];
   if (!k) return;
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && (k === 'left' || k === 'right' || k === 'back' || k === 'ok')) {

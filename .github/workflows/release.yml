@@ -1,0 +1,128 @@
+name: Applications (Android et Windows)
+# Sur main : construit l'APK et le logiciel Windows puis publie une version, que les applications installées récupèrent.
+# Sur app-android : construit seulement (vérification), sans rien publier.
+on:
+  push:
+    branches: [main, app-android]
+    paths: ['src/**', 'android/**', 'desktop/**', 'public/**', 'index.html', 'package*.json', 'capacitor.config.json', 'vite.config.js', '.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.v.outputs.build }}
+    steps:
+      - id: v
+        run: echo "build=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      APP_BUILD: ${{ needs.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      # Clé de signature fixe (secrets du dépôt) : sans elle, la mise à jour par-dessus est impossible.
+      - name: Préparer la clé de signature
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Secret ANDROID_KEYSTORE_B64 absent."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/flux.p12"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/flux.p12" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
+          VITE_BUILD: ${{ needs.version.outputs.build }}
+      - run: npx cap sync android
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk flux.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flux-apk
+          path: flux.apk
+  windows:
+    needs: version
+    runs-on: windows-latest
+    env:
+      # Moteur vidéo mpv (GPL), version et empreinte figées.
+      MPV_URL: https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261111/mpv-x86_64-20261111-git-bcde6b93cc.7z
+      MPV_SHA256: f259b5fd4b5c395617c948a4fadcdf55bba1c5282fb7c13e88626b3f71072baf
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
+      - uses: actions/cache@v4
+        id: mpv
+        with:
+          path: mpv.7z
+          key: mpv-${{ env.MPV_SHA256 }}
+      - name: Télécharger mpv
+        if: steps.mpv.outputs.cache-hit != 'true'
+        shell: bash
+        run: curl -fsSL --retry 3 -o mpv.7z "$MPV_URL"
+      - name: Vérifier et extraire mpv
+        shell: bash
+        run: |
+          echo "$MPV_SHA256 *mpv.7z" | sha256sum -c -
+          7z x mpv.7z -ompv-full > /dev/null
+          mkdir -p desktop/vendor/mpv
+          cp mpv-full/mpv.exe desktop/vendor/mpv/
+          find mpv-full -maxdepth 1 -name '*.dll' -exec cp {} desktop/vendor/mpv/ \;
+          cp -r dist desktop/app
+      - run: npm ci
+        working-directory: desktop
+      - run: npx electron-builder --win --publish never -c.extraMetadata.version=0.1.${{ needs.version.outputs.build }}
+        shell: bash
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flux-windows
+          path: |
+            desktop/dist/FluxSetup.exe
+            desktop/dist/FluxSetup.exe.blockmap
+            desktop/dist/latest.yml
+          if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: [version, android, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publier la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: v0.1.${{ needs.version.outputs.build }}
+        run: gh release create "$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Flux $VERSION" --notes "Application Android (flux.apk) et logiciel Windows (FluxSetup.exe)." --latest

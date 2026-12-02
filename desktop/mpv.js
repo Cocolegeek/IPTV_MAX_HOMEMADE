@@ -1,0 +1,122 @@
+// Lecture par mpv, pilotée par son canal IPC : les adresses (qui contiennent les identifiants)
+// ne passent jamais par la ligne de commande et ne sont pas journalisées.
+const { spawn } = require('child_process');
+const net = require('net');
+const crypto = require('crypto');
+
+let child = null;
+
+function args(o, pipe) {
+  const buffer = Math.max(10, Number(o.buffer) || 30);
+  const list = [
+    '--no-config', '--no-terminal', '--ytdl=no', '--idle=yes', '--force-window=immediate', '--fs',
+    '--input-ipc-server=' + pipe, '--user-agent=' + o.userAgent, '--alang=fr,fra,fre,French',
+    '--cache=yes', '--cache-secs=' + buffer, '--demuxer-readahead-secs=' + buffer, '--hwdec=auto-safe',
+    '--keep-open=no',
+  ];
+  if (o.aspect === 'cover') list.push('--panscan=1.0');
+  if (o.aspect === 'fill') list.push('--keepaspect=no');
+  return list;
+}
+
+function connect(pipe, proc, tries = 100) {
+  return new Promise((resolve, reject) => {
+    const attempt = (left) => {
+      if (proc.exitCode !== null) return reject(new Error('Le lecteur vidéo s’est fermé'));
+      const socket = net.connect(pipe);
+      socket.once('connect', () => { socket.removeAllListeners('error'); resolve(socket); });
+      socket.once('error', () => (left ? setTimeout(() => attempt(left - 1), 100) : reject(new Error('Lecteur vidéo injoignable'))));
+    };
+    attempt(tries);
+  });
+}
+
+function play(bin, o, launch = spawn) {
+  const urls = Array.isArray(o.urls) ? o.urls : [];
+  // Uniquement des flux réseau : jamais de fichiers locaux ni de protocoles spéciaux de mpv.
+  if (!urls.length || !urls.every((u) => typeof u === 'string' && /^https?:\/\//i.test(u))) return Promise.reject(new Error('Rien à lire'));
+  const titles = Array.isArray(o.titles) ? o.titles : [];
+  const start = Math.min(Math.max(0, o.index | 0), urls.length - 1);
+  const pipe = '\\\\.\\pipe\\flux-' + crypto.randomBytes(12).toString('hex');
+
+  return new Promise((resolve, reject) => {
+    const proc = launch(bin, args(o, pipe), { stdio: 'ignore' });
+    child = proc;
+    const state = { index: start, position: 0, duration: 0 };
+    let socket = null;
+    let done = false;
+    let retry = null;
+    const finish = (error) => {
+      if (done) return;
+      done = true;
+      clearTimeout(retry);
+      if (socket) socket.destroy();
+      if (child === proc) child = null;
+      if (error) { proc.kill(); reject(error); } else resolve(state);
+    };
+    proc.once('error', () => finish(new Error('Lecteur vidéo introuvable')));
+    // Un court délai laisse arriver les dernières positions avant de répondre.
+    proc.once('exit', (code) => setTimeout(() => finish(code && !state.position ? new Error('Le lecteur vidéo a échoué') : null), 50));
+
+    connect(pipe, proc).then((s) => {
+      if (done) return s.destroy();
+      socket = s;
+      const send = (...command) => { if (!socket.destroyed) socket.write(JSON.stringify({ command }) + '\n'); };
+      // Un seul titre chargé à la fois : mpv n'enchaîne jamais de lui-même (erreur, coupure du direct).
+      let resume = o.live ? 0 : Number(o.position) || 0;
+      let buffer = '';
+      let retries = 0;
+      const open = (i) => {
+        clearTimeout(retry);
+        if (i !== state.index) { state.index = i; state.position = 0; state.duration = 0; resume = 0; retries = 0; }
+        send('set_property', 'force-media-title', String(titles[i] || 'Flux'));
+        send('set_property', 'pause', false);
+        send('loadfile', urls[i], 'replace');
+      };
+      const handle = (msg) => {
+        if (msg.event === 'property-change') {
+          if (msg.name === 'time-pos' && msg.data > 0) state.position = msg.data;
+          else if (msg.name === 'duration' && msg.data > 0) state.duration = msg.data;
+        } else if (msg.event === 'client-message') {
+          const step = { 'flux-prev': -1, 'flux-next': 1 }[msg.args && msg.args[0]];
+          if (step) open((state.index + step + urls.length) % urls.length);
+        } else if (msg.event === 'file-loaded') {
+          // La reprise ne vaut que pour le premier titre ouvert.
+          if (resume) { send('seek', resume, 'absolute'); resume = 0; }
+        } else if (msg.event === 'end-file') {
+          if (msg.reason === 'error') { resume = 0; send('show-text', 'Flux indisponible. Échap pour revenir.', 600000); }
+          else if (msg.reason !== 'eof') return;
+          else if (o.live) {
+            // Coupure du direct : on se reconnecte à la même chaîne, quelques fois.
+            if (retries++ < 5) retry = setTimeout(() => open(state.index), 2000);
+            else send('show-text', 'Flux interrompu. Échap pour revenir.', 600000);
+          } else if (o.autoNext && state.index < urls.length - 1) open(state.index + 1);
+          else send('quit');
+        }
+      };
+      socket.on('data', (chunk) => {
+        buffer += chunk;
+        let cut;
+        while ((cut = buffer.indexOf('\n')) >= 0) {
+          const line = buffer.slice(0, cut);
+          buffer = buffer.slice(cut + 1);
+          try { handle(JSON.parse(line)); } catch { /* ligne incomplète ou inconnue */ }
+        }
+      });
+      socket.on('error', () => {});
+
+      send('keybind', 'ESC', 'quit');
+      send('keybind', 'BS', 'quit');
+      if (o.live) {
+        ['UP', 'PGUP'].forEach((key) => send('keybind', key, 'script-message flux-prev'));
+        ['DOWN', 'PGDWN'].forEach((key) => send('keybind', key, 'script-message flux-next'));
+      }
+      ['time-pos', 'duration'].forEach((name, i) => send('observe_property', i + 1, name));
+      open(start);
+    }).catch(finish);
+  });
+}
+
+const stop = () => { if (child) child.kill(); };
+
+module.exports = { play, stop, args };

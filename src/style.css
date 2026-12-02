@@ -101,6 +101,8 @@ input.focus,input:focus{border-color:#fff;background:rgba(255,255,255,.14)}
 .ep.focus{background:#fff;color:#000}.ep.focus .n,.ep.focus small,.ep.focus .pl{color:#333}
 .panel{left:auto;width:26rem;max-width:100%;padding:3rem 1.5rem;background:rgba(11,12,17,.96);overflow-y:auto}
 .panel h2{margin-bottom:1rem}
+.update{padding:20vh 6vw;text-align:center}
+.update p{margin:1rem 0 1.5rem}
 
 /* Lecteur */
 .player{background:#000;z-index:30}

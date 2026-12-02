@@ -1,9 +1,10 @@
-import { account, settings, tmdbKey, kv } from './store.js';
+import { account, settings, tmdbKey, kv, m3u } from './store.js';
 import * as api from './api.js';
 import { enrich, cleanTitle, altTitles } from './tmdb.js';
 import { createIndex, norm } from './search.js';
 import { isNative, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
+import { findUpdate, installUpdate } from './update.js';
 import { focus, current, onBack, onMenu, onKey } from './nav.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -19,9 +20,11 @@ let tab = 'home';
 document.documentElement.classList.toggle('low', st.lowPower);
 
 // ---------- écran de connexion ----------
+const isLink = (s) => /\/(get|player_api)\.php\?/i.test(s);
+let pasted = ''; // lien saisi, enregistré seulement si la connexion réussit
 function loginView(err, typed) {
   app.innerHTML = '';
-  const val = typed || acct || {};
+  const val = typed || acct || (m3u.get() ? api.parseAccount(m3u.get()) : {});
   // Un proxy personnalisé reste visible ; l'URL par défaut n'est pas mémorisée, pour suivre ses changements.
   const custom = val.proxy && val.proxy !== api.defaultProxy() ? val.proxy : '';
   const v = h(`<div class="view login"><div class="login-card">
@@ -40,9 +43,10 @@ function loginView(err, typed) {
   // Un lien M3U collé (get.php?username=…&password=…) remplit les trois champs.
   const srv = $('#srv', v);
   const spread = () => {
-    if (!/\/(get|player_api)\.php\?/i.test(srv.value)) return;
+    if (!isLink(srv.value)) return;
     const l = api.parseAccount(srv.value);
     if (!l.server || !l.user || !l.pass) return;
+    pasted = srv.value.trim();
     srv.value = l.server; $('#usr', v).value = l.user; $('#pwd', v).value = l.pass;
   };
   srv.addEventListener('paste', () => setTimeout(spread, 0));
@@ -50,6 +54,7 @@ function loginView(err, typed) {
   const adv = $('#adv', v);
   if (adv) adv.onclick = () => { $('#prx', v).classList.remove('hidden'); adv.remove(); focus($('#prx', v)); };
   $('#go', v).onclick = async () => {
+    if (isLink(srv.value)) pasted = srv.value.trim();
     const a = api.parseAccount($('#srv', v).value, $('#usr', v).value, $('#pwd', v).value);
     const prx = $('#prx', v);
     a.proxy = prx ? prx.value.trim() : '';
@@ -59,7 +64,14 @@ function loginView(err, typed) {
     if (!isNative && location.protocol === 'https:' && a.server.startsWith('http:') && !(a.proxy || api.defaultProxy())) return loginView('Ce serveur est en http : renseigne un proxy dans les options avancées.', a);
     $('#go', v).textContent = 'Connexion…';
     $('#go', v).disabled = true;
-    try { await api.login(a); acct = a; account.set(a); boot(); } catch (e) { loginView('Échec : ' + e.message, a); }
+    try {
+      await api.login(a);
+      // Le lien n'est gardé que s'il correspond au compte qui vient de se connecter.
+      const matches = (link) => { const l = api.parseAccount(link); return l.server === a.server && l.user === a.user && l.pass === a.pass; };
+      if (pasted && matches(pasted)) m3u.set(pasted);
+      else if (m3u.get() && !matches(m3u.get())) m3u.set('');
+      acct = a; account.set(a); boot();
+    } catch (e) { loginView('Échec : ' + e.message, a); }
   };
   $('#demo', v).onclick = () => { acct = { demo: true }; boot(); };
   focus($('#srv', v));
@@ -328,6 +340,7 @@ onMenu(() => { if (playerOpen() && !$('.modal.panel')) panel(); });
 const goBack = () => {
   const pan = $('.modal.panel'); if (pan) return pan.remove();
   if (playerOpen()) return closePlayer();
+  const u = $('.modal.update'); if (u) return u._close();
   const m = $('.modal.detail'); if (m) return m._close();
   const t = document.querySelector('.tab.focus'); if (!t && $('.topbar')) focus($('.tab.active') || $('.tab'));
 };
@@ -428,6 +441,33 @@ function panel() {
   pv.appendChild(p); focus($('.opt', p), false);
 }
 
+// ---------- mise à jour (Android) ----------
+function offerUpdate({ version, url }) {
+  if (playing || $('.modal, .splash')) return setTimeout(() => offerUpdate({ version, url }), 3000);
+  const previous = current();
+  const m = h(`<div class="modal update"><h2>Mise à jour disponible</h2><p>Flux ${esc(version)}</p>
+    <button data-f class="btn primary" id="up">Mettre à jour</button><button data-f class="btn" id="later">Plus tard</button></div>`);
+  m._close = () => { m.remove(); if (previous && previous.isConnected) focus(previous, false); };
+  $('#later', m).onclick = m._close;
+  const go = $('#up', m), info = $('p', m);
+  go.onclick = async () => {
+    if (go.disabled) return;
+    go.disabled = true;
+    info.textContent = 'Téléchargement…';
+    try {
+      const r = await installUpdate(url);
+      if (!m.isConnected) return;
+      info.textContent = r && r.needPermission ? 'Autorise Flux à installer des applications, reviens ici puis relance.' : 'Confirme l’installation sur l’écran d’Android.';
+    } catch (e) { info.textContent = e.message; }
+    if (!m.isConnected) return;
+    go.disabled = false;
+    focus(go, false);
+  };
+  app.appendChild(m);
+  focus(go, false);
+}
+
 // ---------- démarrage ----------
 if (acct) boot(); else loginView();
 if (new URLSearchParams(location.search).has('demo')) { acct = { demo: true }; boot(); }
+findUpdate().then((u) => u && setTimeout(() => offerUpdate(u), 3000));

@@ -3,3 +3,6 @@ dist
 .env
 *.local
 .wrangler/
+desktop/app/
+desktop/vendor/
+desktop/dist/

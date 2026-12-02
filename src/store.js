@@ -11,6 +11,8 @@ export const defaults = {
   autoNext: true,
 };
 export const account = { get: () => get('acct', null), set: (v) => set('acct', v), clear: () => localStorage.removeItem('acct') };
+// Dernier lien M3U utilisé : conservé après déconnexion pour préremplir la connexion.
+export const m3u = { get: () => get('m3u', ''), set: (v) => set('m3u', v) };
 export const settings = {
   get: () => ({ ...defaults, ...get('settings', {}) }),
   set: (v) => set('settings', v),

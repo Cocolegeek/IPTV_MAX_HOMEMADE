@@ -7,8 +7,9 @@ android {
         applicationId "com.cocolegeek.flux"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Numéro fourni par la construction GitHub : il doit augmenter à chaque version.
+        versionCode((System.getenv("APP_BUILD") ?: "1") as Integer)
+        versionName "0.1." + (System.getenv("APP_BUILD") ?: "1")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
