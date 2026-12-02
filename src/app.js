@@ -27,7 +27,7 @@ function loginView(err, typed) {
     <h1>Flux</h1>
     <p class="sub">Connecte ton abonnement IPTV</p>
     ${err ? `<p class="err">${esc(err)}</p>` : ''}
-    <input data-f id="srv" placeholder="URL du serveur" value="${esc(val.server)}" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    <input data-f id="srv" placeholder="URL du serveur ou lien M3U" value="${esc(val.server)}" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
     <input data-f id="usr" placeholder="Nom d'utilisateur" value="${esc(val.user)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
     <input data-f id="pwd" placeholder="Mot de passe" type="password" value="${esc(val.pass)}" autocomplete="off">
     <button data-f class="btn primary" id="go">Se connecter</button>
@@ -36,6 +36,16 @@ function loginView(err, typed) {
     ${api.defaultProxy() && !custom ? '' : `<input data-f id="prx" class="${custom ? '' : 'hidden'}" placeholder="URL du proxy" value="${esc(custom)}" autocapitalize="off" autocomplete="off">`}
   </div></div>`);
   app.appendChild(v);
+  // Un lien M3U collé (get.php?username=…&password=…) remplit les trois champs.
+  const srv = $('#srv', v);
+  const spread = () => {
+    if (!/\/(get|player_api)\.php\?/i.test(srv.value)) return;
+    const l = api.parseAccount(srv.value);
+    if (!l.server || !l.user || !l.pass) return;
+    srv.value = l.server; $('#usr', v).value = l.user; $('#pwd', v).value = l.pass;
+  };
+  srv.addEventListener('paste', () => setTimeout(spread, 0));
+  srv.addEventListener('change', spread);
   const adv = $('#adv', v);
   if (adv) adv.onclick = () => { $('#prx', v).classList.remove('hidden'); adv.remove(); focus($('#prx', v)); };
   $('#go', v).onclick = async () => {
