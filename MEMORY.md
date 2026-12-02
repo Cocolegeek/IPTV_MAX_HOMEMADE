@@ -12,8 +12,10 @@
   `KeytoolException: Failed to read key flux from store ".../flux.p12": null`.
 - Cause non établie. La clé d'origine de l'utilisateur contient bien l'alias `flux` (PKCS12, AES-256).
   Piste : secrets `ANDROID_KEYSTORE_B64` / `ANDROID_KEYSTORE_PASSWORD` mal collés ou tronqués.
-- FAIT (non poussé) : étape « Contrôler la clé de signature » ajoutée à `release.yml` (taille du fichier, longueur du mot de passe,
-  `keytool -list`, sans secret affiché) + `cache: gradle`. Run 46985288186 (main, 0ca74f1) en cours, journaux pas encore lisibles.
+- DIAGNOSTIC (run #3, d6644b0) : le keystore décodé fait 6 octets (EOFException) => le secret `ANDROID_KEYSTORE_B64` est faux
+  (vide, tronqué ou mauvaise valeur). Mot de passe : 8 caractères, probablement correct. Action : l'utilisateur recolle
+  `ANDROID_KEYSTORE_B64` (base64 du flux.p12 entier, une seule ligne), puis on relance (`workflow_dispatch` ou push).
+- Étape « Contrôler la clé de signature » et `cache: gradle` sont en place dans `release.yml`.
 - (Ancien plan) ajouter dans `release.yml`, après le décodage, la taille du fichier et
   `keytool -list -keystore "$KEYSTORE_FILE" -storetype pkcs12 -storepass:env KEYSTORE_PASSWORD` ;
   selon le résultat, demander à l'utilisateur de recoller les secrets (lui seul le fait).
