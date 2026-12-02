@@ -1,0 +1,19 @@
+# Flux : consignes pour Claude
+
+Lecteur IPTV (Xtream) personnel. Répondre en français, en tutoyant. État du projet : voir `MEMORY.md` (à tenir à jour).
+
+## Règles
+- Dépôt public : ne jamais y écrire d'identifiants IPTV, de lien M3U, de clé API, de mot de passe ni d'information personnelle.
+- Ne pas pousser, fusionner dans `main` ni publier sans accord explicite. Un push sur `main` publie le site et les applications.
+- Ne jamais saisir à la place de l'utilisateur un mot de passe, une clé ou un secret (secrets GitHub compris).
+- Ne pas contourner les blocages du serveur IPTV (rotation d'IP, etc.). Pas de solution nécessitant un PC allumé : tout dans le cloud ou sur l'appareil.
+
+## Structure
+- `src/` : application web (Vite, JS sans framework), commune à toutes les cibles. Cible Chromium 53 : pas de `gap` flex, `inset`, `aspect-ratio`, `clamp`.
+- `android/` : Capacitor 7, lecteur natif ExoPlayer + décodeur FFmpeg (GPL-3.0), mise à jour par `UpdatePlugin`.
+- `desktop/` : Electron, lecture par mpv (IPC), `electron-updater`.
+- `worker/` : proxy Cloudflare (version web seulement).
+- `.github/workflows/` : `release.yml` (APK + Windows ; publie seulement sur `main`), `pages.yml`, `worker.yml`.
+
+## Vérifier
+`npm ci && npm run build`. Java/Gradle et electron-builder ne sont vérifiés que par GitHub Actions.
