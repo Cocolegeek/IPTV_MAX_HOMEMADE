@@ -1,8 +1,10 @@
 # État du projet (au 2 décembre 2026)
 
 ## Branches
-- `main` : version web seule (en ligne sur GitHub Pages). Elle a encore le bug des miniatures qui ne se chargent pas.
-- `app-android` : application Android, logiciel Windows, mises à jour automatiques. Pas encore fusionnée.
+- `main` contient tout (web, Android, Windows) depuis la fusion du 2 décembre 2026. Travailler sur `main`.
+- `app-android` : ancienne branche de travail, plus nécessaire.
+- Un push sur `main` redéploie le site ; si les deux constructions réussissent, il publie aussi une version
+  que les applications installées récupèrent. La signature Android réparée publiera donc la première version.
 
 ## Dernière construction (commit b08a57d, run 46982819930)
 - Windows : réussie (artefact `flux-windows`). Jamais installée ni testée.
@@ -18,8 +20,9 @@
 1. Réparer la signature Android.
 2. Accélérer la construction : `cache: gradle` dans `actions/setup-java` (durée actuelle environ 2 min 40).
 3. L'utilisateur teste : désinstaller une fois l'ancienne app, installer l'APK (son, miniatures, lien M3U conservé).
-4. Avec son accord : fusion dans `main` (première version publiée), puis installation de `flux.apk` et `FluxSetup.exe`,
-   et test d'une mise à jour automatique sur les deux.
+4. Tester une mise à jour automatique sur Android et Windows (`flux.apk`, `FluxSetup.exe` des Releases).
+5. Avant l'installation définitive : décider si le dépôt reste public. En privé, les mises à jour et le site gratuit
+   cessent de fonctionner (alternative : second dépôt public réservé aux Releases).
 
 ## Jamais vérifié
 Son et miniatures sur appareil, logiciel Windows et vrai mpv, mise à jour automatique, Google TV,
