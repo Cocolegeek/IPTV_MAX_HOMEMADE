@@ -1,0 +1,95 @@
+// Client API Xtream Codes + données de démo.
+import { account } from './store.js';
+
+const px = (u) => (import.meta.env.DEV ? '/__proxy?u=' + encodeURIComponent(u) : u);
+const base = (a) => a.server.replace(/\/+$/, '');
+
+async function call(a, action, extra = '') {
+  const url = `${base(a)}/player_api.php?username=${encodeURIComponent(a.user)}&password=${encodeURIComponent(a.pass)}${action ? '&action=' + action : ''}${extra}`;
+  const r = await fetch(px(url));
+  if (!r.ok) throw new Error('Serveur: HTTP ' + r.status);
+  return r.json();
+}
+
+export async function login(a) {
+  const j = await call(a, '');
+  if (!j.user_info || j.user_info.auth === 0) throw new Error('Identifiants refusés');
+  return j;
+}
+
+const group = (cats, items) => {
+  const names = {};
+  (cats || []).forEach((c) => (names[c.category_id] = c.category_name));
+  items.forEach((i) => (i.catName = names[i.cat] || 'Autres'));
+};
+
+export async function loadCatalog(a, onProgress = () => {}) {
+  if (a.demo) return demoCatalog();
+  onProgress('Chaînes…');
+  const [lc, ls] = await Promise.all([call(a, 'get_live_categories'), call(a, 'get_live_streams')]);
+  onProgress('Films…');
+  const [vc, vs] = await Promise.all([call(a, 'get_vod_categories'), call(a, 'get_vod_streams')]);
+  onProgress('Séries…');
+  const [sc, ss] = await Promise.all([call(a, 'get_series_categories'), call(a, 'get_series')]);
+  const live = (ls || []).map((x) => ({ type: 'live', id: x.stream_id, name: x.name, icon: x.stream_icon, cat: x.category_id, epg: x.epg_channel_id }));
+  const movies = (vs || []).map((x) => ({ type: 'movie', id: x.stream_id, name: x.name, poster: x.stream_icon, cat: x.category_id, rating: +x.rating || 0, added: +x.added || 0, ext: x.container_extension || 'mp4' }));
+  const series = (ss || []).map((x) => ({ type: 'series', id: x.series_id, name: x.name, poster: x.cover, backdrop: (x.backdrop_path || [])[0], plot: x.plot, cat: x.category_id, rating: +x.rating || 0, added: +x.last_modified || 0 }));
+  group(lc, live); group(vc, movies); group(sc, series);
+  return { live, movies, series };
+}
+
+export async function seriesInfo(a, id) {
+  if (a.demo) return demoSeries();
+  const j = await call(a, 'get_series_info', '&series_id=' + id);
+  const seasons = {};
+  Object.entries(j.episodes || {}).forEach(([s, eps]) => {
+    seasons[s] = eps.map((e) => ({ id: e.id, title: e.title, num: e.episode_num, ext: e.container_extension || 'mp4', plot: e.info && e.info.plot, img: e.info && e.info.movie_image, dur: e.info && e.info.duration }));
+  });
+  return { seasons, info: j.info || {} };
+}
+
+export async function vodInfo(a, id) {
+  if (a.demo) return {};
+  try { const j = await call(a, 'get_vod_info', '&vod_id=' + id); return j.info || {}; } catch { return {}; }
+}
+
+export async function shortEpg(a, id) {
+  if (a.demo) return null;
+  try {
+    const j = await call(a, 'get_short_epg', `&stream_id=${id}&limit=2`);
+    const e = (j.epg_listings || [])[0];
+    if (!e) return null;
+    const dec = (s) => { try { return decodeURIComponent(escape(atob(s))); } catch { return s; } };
+    return { title: dec(e.title), start: +e.start_timestamp, end: +e.stop_timestamp };
+  } catch { return null; }
+}
+
+export function streamUrl(a, item, settings) {
+  if (a.demo) return 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
+  const b = `${base(a)}`;
+  const c = `${encodeURIComponent(a.user)}/${encodeURIComponent(a.pass)}`;
+  if (item.type === 'live') return `${b}/live/${c}/${item.id}.${settings.liveFormat}`;
+  if (item.type === 'movie') return `${b}/movie/${c}/${item.id}.${item.ext}`;
+  return `${b}/series/${c}/${item.id}.${item.ext}`;
+}
+export const proxied = px;
+
+// ---------- démo (aucun serveur requis) ----------
+const T = ['Nova', 'Écho', 'Zénith', 'Horizon', 'Aurore', 'Vertige', 'Mirage', 'Orbite', 'Cobalt', 'Éclipse', 'Phénix', 'Solstice', 'Rafale', 'Lumen', 'Atlas', 'Nomade', 'Cyclone', 'Opale', 'Tempête', 'Vortex'];
+const mk = (type, n, cats) => Array.from({ length: n }, (_, i) => ({
+  type, id: i + 1, name: `${T[i % T.length]} ${type === 'live' ? 'TV ' + (i + 1) : (2000 + (i * 7) % 25)}`, cat: i % cats.length, catName: cats[i % cats.length],
+  rating: 5 + ((i * 13) % 50) / 10, added: 1700000000 - i * 5000, ext: 'mp4', plot: 'Un synopsis de démonstration pour tester la mise en page et la navigation.',
+  hue: (i * 47) % 360,
+}));
+function demoCatalog() {
+  return {
+    live: mk('live', 40, ['Cinéma', 'Sport', 'Actualités']),
+    movies: mk('movie', 80, ['Action', 'Science-fiction', 'Comédie', 'Drame', 'Thriller']),
+    series: mk('series', 50, ['Séries SF', 'Policier', 'Fantastique']),
+  };
+}
+function demoSeries() {
+  const seasons = {};
+  [1, 2].forEach((s) => (seasons[s] = Array.from({ length: 6 }, (_, i) => ({ id: s * 100 + i, title: `Épisode ${i + 1}`, num: i + 1, ext: 'mp4', plot: 'Résumé de démonstration.', dur: '45 min' }))));
+  return { seasons, info: {} };
+}

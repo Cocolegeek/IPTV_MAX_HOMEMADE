@@ -1,0 +1,11 @@
+{
+  "id": "com.example.flux",
+  "version": "0.1.0",
+  "vendor": "perso",
+  "type": "web",
+  "main": "index.html",
+  "title": "Flux",
+  "icon": "icon.png",
+  "largeIcon": "icon.png",
+  "resolution": "1920x1080"
+}
