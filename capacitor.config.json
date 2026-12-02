@@ -2,6 +2,7 @@
   "appId": "com.cocolegeek.flux",
   "appName": "Flux",
   "webDir": "dist",
+  "server": { "androidScheme": "http" },
   "android": {
     "allowMixedContent": true,
     "adjustMarginsForEdgeToEdge": "auto",

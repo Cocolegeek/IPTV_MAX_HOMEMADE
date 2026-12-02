@@ -20,6 +20,7 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
@@ -60,7 +61,11 @@ public class PlayerActivity extends AppCompatActivity {
         String agent = getIntent().getStringExtra("userAgent");
         if (agent != null) http.setUserAgent(agent);
         int buffer = Math.max(10, getIntent().getIntExtra("buffer", 30)) * 1000;
-        player = new ExoPlayer.Builder(this)
+        // Décodeur FFmpeg en secours pour les sons que l'appareil ne sait pas lire (AC3, E-AC3, DTS…).
+        DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+                .setEnableDecoderFallback(true);
+        player = new ExoPlayer.Builder(this, renderers)
                 .setAudioAttributes(AudioAttributes.DEFAULT, true)
                 .setHandleAudioBecomingNoisy(true)
                 .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(buffer, buffer * 2, 2500, 5000).build())
@@ -84,6 +89,8 @@ public class PlayerActivity extends AppCompatActivity {
             items.add(new MediaItem.Builder().setUri(urls[i])
                     .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build()).build());
         }
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setPreferredAudioLanguages("fr", "fra", "fre").build());
         player.setPauseAtEndOfMediaItems(!getIntent().getBooleanExtra("autoNext", true));
         player.addListener(new Player.Listener() {
             @Override

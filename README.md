@@ -27,7 +27,8 @@ Ouvrir l'adresse Pages dans Safari (iOS) ou Chrome (Android) > « Ajouter à l'�
 ## Application Android et Google TV
 Le workflow `Android APK` construit l'application (onglet Actions du dépôt > dernière exécution > Artifacts > `flux-apk`).
 Elle contacte le serveur directement, sans proxy, et lit les vidéos avec un lecteur natif (ExoPlayer).
-APK de test : chaque construction a une nouvelle signature, il faut désinstaller l'ancienne version avant d'installer.
+Signature : secrets du dépôt `ANDROID_KEYSTORE_B64` (fichier PKCS12 en base64, alias `flux`) et `ANDROID_KEYSTORE_PASSWORD`.
+Garder une copie du fichier et du mot de passe : sans eux, il faudra désinstaller avant la mise à jour suivante.
 
 ## Construire
     npm run build        # sortie dans dist/ (transpilé pour Chromium 53+ : vieilles TV OK)

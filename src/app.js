@@ -133,12 +133,30 @@ function cardEl(it, wide) {
   c._item = it;
   const art = $('.art', c);
   const hue = it.hue != null ? it.hue : hash(it.name) % 360;
-  art.style.background = `linear-gradient(145deg, hsl(${hue} 45% 28%), hsl(${(hue + 40) % 360} 55% 14%))`;
-  const src = it.tmdbPoster || it.poster || it.icon;
-  if (src) { const i = new Image(); i.decoding = 'async'; i.loading = 'lazy'; i.onload = () => { art.style.backgroundImage = `url("${i.src}")`; art.classList.add('img'); }; i.src = api.proxied ? src : src; }
+  art.style.backgroundImage = `linear-gradient(145deg, hsl(${hue}, 45%, 28%), hsl(${(hue + 40) % 360}, 55%, 14%))`;
+  whenVisible(c, () => loadArt(art, it));
   c.onclick = () => open(it);
   c.addEventListener('focusitem', () => hover(c, it));
   return c;
+}
+// Miniatures chargées seulement quand la carte approche de l'écran.
+// Sans image du serveur (ou image cassée), on prend l'affiche TMDB si une clé est disponible.
+const seen = window.IntersectionObserver && new IntersectionObserver((entries) => entries.forEach((e) => {
+  if (!e.isIntersecting) return;
+  seen.unobserve(e.target);
+  e.target._load();
+}), { rootMargin: '300px' });
+function whenVisible(el, load) { if (!seen) return load(); el._load = load; seen.observe(el); }
+function loadArt(art, it) {
+  const show = (src, fail) => {
+    const i = new Image();
+    i.onload = () => { art.style.backgroundImage = `url("${src}")`; art.classList.add('img'); };
+    i.onerror = fail || null;
+    i.src = src;
+  };
+  const fallback = async () => { const e = await enrich(it); if (e && e.poster) { it.tmdbPoster = e.poster; show(e.poster); } };
+  const src = it.tmdbPoster || it.poster || it.icon;
+  if (src) show(src, fallback); else fallback();
 }
 const hash = (s) => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return Math.abs(x); };
 
