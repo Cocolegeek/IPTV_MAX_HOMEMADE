@@ -48,4 +48,8 @@ Sur appareil, activer `CapacitorHttp` pour éviter les soucis CORS.
 
 ## Réglages du lecteur
 Tampon 10-90 s, qualité max, HLS/MPEG-TS pour le direct, ratio, piste audio, épisode suivant auto, mode économie.
-Identifiants et clé TMDB restent sur l'appareil (localStorage).
+Identifiants et clé TMDB saisie dans les Réglages restent sur l'appareil (localStorage).
+
+## Clé TMDB par défaut
+Ajouter la variable de dépôt `TMDB_KEY` (Settings > Secrets and variables > Actions > Variables), clé « API v3 », puis relancer le déploiement.
+Elle est incluse dans le JavaScript publié : n'importe quel visiteur peut la lire.

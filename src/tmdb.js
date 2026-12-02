@@ -36,3 +36,24 @@ export async function enrich(item) {
     return out;
   } catch { return null; }
 }
+
+// Autres titres d'une recherche (français, anglais, original) pour retrouver un film quelle que soit la langue.
+export async function altTitles(query, signal) {
+  const key = tmdbKey.get();
+  if (!key) return [];
+  const ask = async (lang) => {
+    try {
+      const r = await fetch(`https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(key)}&language=${lang}&query=${encodeURIComponent(query)}`, { signal });
+      return ((await r.json()).results || []).slice(0, 5);
+    } catch { return []; }
+  };
+  const found = await Promise.all([ask('fr-FR'), ask('en-US')]);
+  const titles = [];
+  found.forEach((list) => list.forEach((m) => {
+    if (m.media_type !== 'movie' && m.media_type !== 'tv') return;
+    [m.title || m.name, m.original_title || m.original_name].forEach((t) => {
+      if (t && titles.indexOf(`${m.media_type}:${t}`) < 0) titles.push(`${m.media_type}:${t}`);
+    });
+  }));
+  return titles.map((t) => ({ type: t.startsWith('movie:') ? 'movie' : 'series', title: t.slice(t.indexOf(':') + 1) }));
+}

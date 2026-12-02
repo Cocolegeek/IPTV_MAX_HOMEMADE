@@ -15,5 +15,10 @@ export const settings = {
   get: () => ({ ...defaults, ...get('settings', {}) }),
   set: (v) => set('settings', v),
 };
-export const tmdbKey = { get: () => get('tmdbKey', ''), set: (v) => set('tmdbKey', v) };
+// Clé TMDB : celle saisie dans les Réglages, sinon celle fournie au build (VITE_TMDB_KEY).
+export const tmdbKey = {
+  get: () => get('tmdbKey', '') || import.meta.env.VITE_TMDB_KEY || '',
+  custom: () => get('tmdbKey', ''),
+  set: (v) => set('tmdbKey', v),
+};
 export const kv = { get, set };

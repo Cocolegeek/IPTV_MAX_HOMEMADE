@@ -8,11 +8,38 @@ export const defaultProxy = () => import.meta.env.VITE_PROXY_URL || '';
 const px = (u) => (proxyUrl ? proxyUrl + '/?u=' + encodeURIComponent(u) : import.meta.env.DEV ? '/__proxy?u=' + encodeURIComponent(u) : u);
 const base = (a) => a.server.replace(/\/+$/, '');
 
+// Accepte "exemple.com:8080", une URL avec "/" final, ou un lien complet get.php / player_api.php
+// (les identifiants du lien remplacent alors ceux des champs).
+export function parseAccount(server, user, pass) {
+  let s = (server || '').trim();
+  let u = (user || '').trim();
+  let p = pass || '';
+  if (!s) return { server: '', user: u, pass: p };
+  if (!/^https?:\/\//i.test(s)) s = 'http://' + s;
+  const link = s.match(/^(.*?)\/(?:get|player_api|xmltv)\.php(?:\?(.*))?$/i);
+  if (link) {
+    s = link[1];
+    const q = new URLSearchParams(link[2] || '');
+    u = q.get('username') || u;
+    p = q.get('password') || p;
+  }
+  s = s.replace(/^https?:/i, (m) => m.toLowerCase()).replace(/\/+$/, '');
+  if (!/^https?:\/\/[^\/?#]/.test(s)) s = '';
+  return { server: s, user: u, pass: p };
+}
+
 async function call(a, action, extra = '') {
   const url = `${base(a)}/player_api.php?username=${encodeURIComponent(a.user)}&password=${encodeURIComponent(a.pass)}${action ? '&action=' + action : ''}${extra}`;
-  const r = await fetch(px(url));
-  if (!r.ok) throw new Error('Serveur: HTTP ' + r.status);
-  return r.json();
+  let r;
+  try { r = await fetch(px(url)); } catch { throw new Error('Serveur injoignable, vérifie l’adresse et ta connexion'); }
+  if (!r.ok) {
+    const body = await r.text().catch(() => '');
+    // Les messages du proxy sont courts et en texte brut : on les affiche tels quels.
+    // Seuls les messages connus du Worker sont repris : un autre texte pourrait contenir les identifiants.
+    if (/^(URL invalide|Protocole refusé|ALLOWED_HOSTS non configuré|Serveur injoignable|Hôte non autorisé : [\w.\-\[\]:]+)$/.test(body)) throw new Error(body);
+    throw new Error('Le serveur refuse la connexion (HTTP ' + r.status + ')');
+  }
+  try { return await r.json(); } catch { throw new Error('Réponse inattendue : est-ce bien un serveur Xtream ?'); }
 }
 
 export async function login(a) {

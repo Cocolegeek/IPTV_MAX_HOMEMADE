@@ -13,7 +13,7 @@ export function focus(el, smooth = true) {
   cur = el; el.classList.add('focus');
   el.focus({ preventScroll: true });
   const row = el.closest('.row-scroll');
-  if (row) { const x = el.offsetLeft - 80; row.scrollTo ? row.scrollTo({ left: x, behavior: smooth ? 'smooth' : 'auto' }) : (row.scrollLeft = x); }
+  if (row) { const x = el.offsetLeft - Math.max(16, innerWidth * 0.04); row.scrollTo ? row.scrollTo({ left: x, behavior: smooth ? 'smooth' : 'auto' }) : (row.scrollLeft = x); }
   const box = el.closest('.scroll-y');
   if (box) {
     const r = el.getBoundingClientRect(), H = innerHeight;

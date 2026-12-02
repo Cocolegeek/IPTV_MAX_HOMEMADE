@@ -1,6 +1,7 @@
 import { account, settings, tmdbKey, kv } from './store.js';
 import * as api from './api.js';
-import { enrich, cleanTitle } from './tmdb.js';
+import { enrich, cleanTitle, altTitles } from './tmdb.js';
+import { createIndex, norm } from './search.js';
 import { createPlayer } from './player.js';
 import { focus, current, onBack, onMenu, onKey } from './nav.js';
 
@@ -12,36 +13,44 @@ let acct = account.get();
 api.setProxy((acct && acct.proxy) || api.defaultProxy());
 let cat = null;      // catalogue
 let st = settings.get();
-const tabs = [['home', 'Accueil'], ['live', 'Direct'], ['movies', 'Films'], ['series', 'Séries'], ['settings', 'Réglages']];
+const tabs = [['home', 'Accueil'], ['live', 'Direct'], ['movies', 'Films'], ['series', 'Séries'], ['search', 'Recherche'], ['settings', 'Réglages']];
 let tab = 'home';
 document.documentElement.classList.toggle('low', st.lowPower);
 
 // ---------- écran de connexion ----------
-function loginView(err) {
+function loginView(err, typed) {
   app.innerHTML = '';
-  const v = h(`<div class="view login">
+  const val = typed || acct || {};
+  // Un proxy personnalisé reste visible ; l'URL par défaut n'est pas mémorisée, pour suivre ses changements.
+  const custom = val.proxy && val.proxy !== api.defaultProxy() ? val.proxy : '';
+  const v = h(`<div class="view login"><div class="login-card">
     <h1>Flux</h1>
-    <p class="sub">Connecte ton abonnement IPTV (Xtream Codes)</p>
+    <p class="sub">Connecte ton abonnement IPTV</p>
     ${err ? `<p class="err">${esc(err)}</p>` : ''}
-    <input data-f id="srv" placeholder="Serveur  (http://exemple.com:8080)" value="${esc(acct && acct.server)}" autocapitalize="off" autocomplete="off">
-    <input data-f id="usr" placeholder="Utilisateur" value="${esc(acct && acct.user)}" autocapitalize="off" autocomplete="off">
-    <input data-f id="pwd" placeholder="Mot de passe" type="password" autocomplete="off">
-    <input data-f id="prx" placeholder="Proxy (URL du Worker, requis en version https)" value="${esc((acct && acct.proxy) || api.defaultProxy())}" autocapitalize="off" autocomplete="off">
-    <input data-f id="tmdb" placeholder="Clé API TMDB (facultatif, pour les affiches)" value="${esc(tmdbKey.get())}" autocomplete="off">
+    <input data-f id="srv" placeholder="URL du serveur" value="${esc(val.server)}" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    <input data-f id="usr" placeholder="Nom d'utilisateur" value="${esc(val.user)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    <input data-f id="pwd" placeholder="Mot de passe" type="password" value="${esc(val.pass)}" autocomplete="off">
     <button data-f class="btn primary" id="go">Se connecter</button>
     <button data-f class="btn" id="demo">Mode démo</button>
-  </div>`);
+    ${api.defaultProxy() || custom ? '' : '<button data-f class="btn" id="adv">Options avancées</button>'}
+    ${api.defaultProxy() && !custom ? '' : `<input data-f id="prx" class="${custom ? '' : 'hidden'}" placeholder="URL du proxy" value="${esc(custom)}" autocapitalize="off" autocomplete="off">`}
+  </div></div>`);
   app.appendChild(v);
+  const adv = $('#adv', v);
+  if (adv) adv.onclick = () => { $('#prx', v).classList.remove('hidden'); adv.remove(); focus($('#prx', v)); };
   $('#go', v).onclick = async () => {
-    const a = { server: $('#srv', v).value.trim(), user: $('#usr', v).value.trim(), pass: $('#pwd', v).value, proxy: $('#prx', v).value.trim() };
-    if (!/^https?:\/\//.test(a.server)) a.server = 'http://' + a.server;
-    api.setProxy(a.proxy);
-    if (location.protocol === 'https:' && a.server.startsWith('http:') && !a.proxy) return loginView('En https, un serveur http exige un proxy (voir README, Cloudflare Worker).');
-    tmdbKey.set($('#tmdb', v).value.trim());
+    const a = api.parseAccount($('#srv', v).value, $('#usr', v).value, $('#pwd', v).value);
+    const prx = $('#prx', v);
+    a.proxy = prx ? prx.value.trim() : '';
+    if (a.proxy === api.defaultProxy()) a.proxy = '';
+    if (!a.server || !a.user || !a.pass) return loginView('Renseigne l’URL, le nom d’utilisateur et le mot de passe.', a);
+    api.setProxy(a.proxy || api.defaultProxy());
+    if (location.protocol === 'https:' && a.server.startsWith('http:') && !(a.proxy || api.defaultProxy())) return loginView('Ce serveur est en http : renseigne un proxy dans les options avancées.', a);
     $('#go', v).textContent = 'Connexion…';
-    try { await api.login(a); acct = a; account.set(a); boot(); } catch (e) { loginView('Échec : ' + e.message); }
+    $('#go', v).disabled = true;
+    try { await api.login(a); acct = a; account.set(a); boot(); } catch (e) { loginView('Échec : ' + e.message, a); }
   };
-  $('#demo', v).onclick = () => { acct = { demo: true }; tmdbKey.set($('#tmdb', v).value.trim()); boot(); };
+  $('#demo', v).onclick = () => { acct = { demo: true }; boot(); };
   focus($('#srv', v));
 }
 
@@ -71,6 +80,7 @@ function showTab(t) {
   const main = $('#main');
   main.scrollTop = 0; main.innerHTML = '';
   if (t === 'settings') return settingsView(main);
+  if (t === 'search') return searchView(main);
   const rows = buildRows(t);
   if (t !== 'live') main.appendChild(heroEl());
   const host = h('<div class="rows"></div>');
@@ -125,7 +135,8 @@ const hash = (s) => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 
 let heroT = 0, heroItem = null;
 function heroEl() {
   return h(`<section class="hero" id="hero"><div class="hero-bg"></div><div class="hero-fade"></div>
-    <div class="hero-txt"><div class="badge" id="hbadge"></div><h1 id="htitle"></h1><div class="meta" id="hmeta"></div><p id="hplot"></p></div></section>`);
+    <div class="hero-txt"><div class="badge" id="hbadge"></div><h1 id="htitle"></h1><div class="meta" id="hmeta"></div><p id="hplot"></p>
+    <div class="hero-actions"><button data-f class="btn primary" id="hplay">▶ Regarder</button></div></div></section>`);
 }
 function hover(c, it) {
   clearTimeout(heroT);
@@ -137,11 +148,12 @@ function hover(c, it) {
 }
 function updateHero(it) {
   const hero = $('#hero'); if (!hero || !it) return;
+  $('#hplay', hero).onclick = () => open(it);
   const e = it.tmdb || {};
   const bg = e.backdrop || it.backdrop;
   const bgEl = $('.hero-bg', hero);
   if (bg) { const i = new Image(); i.onload = () => { if (heroItem === it || !heroItem) bgEl.style.backgroundImage = `url("${i.src}")`; bgEl.classList.add('img'); }; i.src = bg; }
-  else { bgEl.classList.remove('img'); bgEl.style.backgroundImage = 'none'; const hue = it.hue != null ? it.hue : hash(it.name) % 360; bgEl.style.background = `radial-gradient(120% 120% at 70% 20%, hsl(${hue} 50% 30%), hsl(${hue} 40% 8%))`; }
+  else { const hue = it.hue != null ? it.hue : hash(it.name) % 360; bgEl.classList.add('img'); bgEl.style.backgroundImage = `radial-gradient(120% 120% at 70% 20%, hsl(${hue}, 50%, 30%), hsl(${hue}, 40%, 8%))`; }
   $('#hbadge', hero).textContent = it.type === 'movie' ? 'FILM' : it.type === 'series' ? 'SÉRIE' : 'DIRECT';
   $('#htitle', hero).textContent = e.title || cleanTitle(it.name).title || it.name;
   const r = e.rating || it.rating;
@@ -156,13 +168,15 @@ async function open(it) {
     <h1>${esc((it.tmdb && it.tmdb.title) || cleanTitle(it.name).title)}</h1>
     <div class="meta">${esc([(it.tmdb && it.tmdb.year) || '', (it.tmdb && it.tmdb.rating) || it.rating ? '★ ' + (+((it.tmdb && it.tmdb.rating) || it.rating)).toFixed(1) : '', it.catName].filter(Boolean).join('  ·  '))}</div>
     <p>${esc((it.tmdb && it.tmdb.plot) || it.plot || '')}</p>
-    <div class="actions"></div><div id="eps"></div></div></div>`);
+    <div class="actions"></div><div id="eps"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
   app.appendChild(m);
   const bg = (it.tmdb && it.tmdb.backdrop) || it.backdrop;
-  if (bg) $('.d-bg', m).style.backgroundImage = `url("${bg}")`;
+  const dhue = it.hue != null ? it.hue : hash(it.name) % 360;
+  $('.d-bg', m).style.backgroundImage = bg ? `url("${bg}")` : `radial-gradient(120% 120% at 70% 20%, hsl(${dhue}, 50%, 30%), hsl(${dhue}, 40%, 8%))`;
   const close = () => { m.remove(); focus(lastFocus); };
   const lastFocus = current();
   m._close = close;
+  $('.d-close', m).onclick = close;
   const act = $('.actions', m);
   if (it.type === 'movie') {
     const pr = prog()['movie' + it.id];
@@ -171,6 +185,7 @@ async function open(it) {
     act.appendChild(b); focus(b);
   } else {
     const info = await api.seriesInfo(acct, it.id);
+    if (!m.parentNode) return; // fiche fermée pendant le chargement
     const seasons = Object.keys(info.seasons);
     const eps = $('#eps', m);
     if (info.info && info.info.plot && !it.plot) $('p', m).textContent = info.info.plot;
@@ -194,8 +209,12 @@ function play(it, q, i, resume) {
   queue = q; qi = i;
   if (!pv) {
     pv = h(`<div class="player"><video playsinline></video><div class="osd"><div class="osd-title"></div><div class="osd-sub"></div>
-      <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div><div class="osd-hint">◀ ▶ avancer · ▲ ▼ chaîne · OK pause · M réglages</div></div><div class="p-err hidden"></div></div>`);
+      <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div><div class="osd-hint">◀ ▶ avancer · ▲ ▼ chaîne · OK pause · M réglages</div></div><div class="p-err hidden"></div><button class="btn p-close" aria-label="Fermer">✕</button></div>`);
     P = createPlayer($('video', pv));
+    $('.p-close', pv).onclick = closePlayer;
+    $('video', pv).addEventListener('click', () => { const v = $('video', pv), shown = $('.osd', pv).classList.contains('on'); showOsd(); if (shown) v.paused ? v.play() : v.pause(); });
+    pv.addEventListener('mousemove', showOsd);
+    $('.p-err', pv).onclick = () => startItem();
     P.onError = (m) => { const e = $('.p-err', pv); e.textContent = m + ' — OK pour réessayer'; e.classList.remove('hidden'); };
     $('video', pv).addEventListener('timeupdate', onTime);
     $('video', pv).addEventListener('playing', () => $('.p-err', pv).classList.add('hidden'));
@@ -217,7 +236,7 @@ async function startItem(resume) {
   if (resume) video.currentTime = resume;
 }
 function go(d) { qi = (qi + d + queue.length) % queue.length; startItem(); }
-function showOsd() { const o = $('.osd', pv); o.classList.add('on'); clearTimeout(osdT); osdT = setTimeout(() => o.classList.remove('on'), 4000); }
+function showOsd() { const o = $('.osd', pv), x = $('.p-close', pv); o.classList.add('on'); x.classList.add('on'); clearTimeout(osdT); osdT = setTimeout(() => { o.classList.remove('on'); x.classList.remove('on'); }, 4000); }
 const fmt = (s) => { s = Math.max(0, s | 0); const m = (s / 60) | 0; return `${(m / 60) | 0 ? ((m / 60) | 0) + ':' : ''}${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 function onTime() {
   const v = $('video', pv), it = queue[qi];
@@ -233,7 +252,7 @@ function onTime() {
   }
 }
 const strip = (i) => { const { tmdb, ...r } = i; return r; };
-function closePlayer() { P.stop(); pv.remove(); const v = $('#main'); if (tab === 'home' && v) showTab('home'); }
+function closePlayer() { const pan = $('.modal.panel', pv); if (pan) pan.remove(); P.stop(); pv.remove(); const v = $('#main'); if (tab === 'home' && v) showTab('home'); }
 function playerOpen() { return pv && pv.isConnected; }
 
 onKey((k) => {
@@ -256,6 +275,55 @@ onBack(() => {
   const t = document.querySelector('.tab.focus'); if (!t && $('.topbar')) focus($('.tab.active') || $('.tab'));
 });
 
+// ---------- recherche ----------
+let searchCat = null, searchIdx = null, lastQuery = '';
+function index() {
+  if (searchCat !== cat) {
+    searchCat = cat;
+    searchIdx = createIndex([...cat.movies, ...cat.series, ...cat.live], (i) => cleanTitle(i.name).title || i.name);
+  }
+  return searchIdx;
+}
+function searchView(main) {
+  const v = h(`<section class="search"><input data-f type="search" placeholder="Film, série ou chaîne" value="${esc(lastQuery)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    <p class="meta"></p><div class="grid"></div></section>`);
+  main.appendChild(v);
+  const input = $('input', v), info = $('.meta', v), grid = $('.grid', v);
+  let wait = 0, remote = 0, ctrl = null, shown = [];
+  const draw = (items, done) => {
+    // Rien à redessiner si la liste n'a pas changé (évite de perdre la sélection).
+    if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
+      shown = items; grid.innerHTML = '';
+      items.forEach((it) => { const c = cardEl(it); if (it.type === 'live') c.classList.add('live'); grid.appendChild(c); });
+    }
+    info.textContent = lastQuery.length < 2 ? 'Tape au moins 2 lettres, en français ou en anglais.' : items.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';
+  };
+  const run = () => {
+    clearTimeout(remote); if (ctrl) ctrl.abort();
+    const q = (lastQuery = input.value.trim());
+    if (q.length < 2) return draw([]);
+    const search = index();
+    const local = search(q);
+    const online = !!tmdbKey.get() && q.length >= 3;
+    draw(local.map((r) => r.item), !online);
+    if (!online) return;
+    remote = setTimeout(async () => {
+      ctrl = window.AbortController ? new AbortController() : null;
+      const alts = await altTitles(q, ctrl && ctrl.signal);
+      if (q !== lastQuery || !v.isConnected) return;
+      const found = local.map((r) => r.item);
+      // Titres traduits : correspondance exacte du titre uniquement, pour éviter le bruit.
+      alts.forEach((alt) => search(alt.title, 10).forEach(({ item }) => {
+        if (item.type === alt.type && norm(cleanTitle(item.name).title) === norm(alt.title) && found.indexOf(item) < 0) found.push(item);
+      }));
+      draw(found.slice(0, 60), true);
+    }, 450);
+  };
+  input.oninput = () => { clearTimeout(wait); wait = setTimeout(run, 150); };
+  run();
+  focus(input, false);
+}
+
 // ---------- réglages ----------
 const opts = [
   ['buffer', 'Tampon (fluidité)', [10, 20, 30, 60, 90], (v) => v + ' s'],
@@ -277,7 +345,7 @@ function controls(host, onChange) {
 function settingsView(main) {
   const v = h('<section class="settings"><h1>Réglages</h1><div class="opts"></div></section>');
   controls($('.opts', v));
-  const k = h(`<input data-f placeholder="Clé API TMDB" value="${esc(tmdbKey.get())}">`);
+  const k = h(`<input data-f placeholder="Clé API TMDB (laisser vide : clé par défaut)" value="${esc(tmdbKey.custom())}">`);
   k.onchange = () => tmdbKey.set(k.value.trim());
   const out = h('<button data-f class="btn">Se déconnecter</button>');
   out.onclick = () => { account.clear(); acct = null; loginView(); };

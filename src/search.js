@@ -1,0 +1,65 @@
+// Recherche locale légère : index construit une seule fois, fautes de frappe tolérées.
+// La comparaison approximative porte sur le vocabulaire (mots uniques), pas sur chaque titre.
+export const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/œ/g, 'oe').replace(/&/g, ' et ').replace(/[^a-z0-9\u0370-\u1fff\u3040-\u9fff]+/g, ' ').trim();
+
+// Distance d'édition (inversions comprises) bornée à max ; renvoie max + 1 au-delà.
+function distance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev2 = null, prev = [];
+  for (let j = 0; j <= b.length; j++) prev[j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let low = i;
+    for (let j = 1; j <= b.length; j++) {
+      let d = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d = Math.min(d, prev2[j - 2] + 1);
+      row[j] = d;
+      if (d < low) low = d;
+    }
+    if (low > max) return max + 1;
+    prev2 = prev; prev = row;
+  }
+  return prev[b.length];
+}
+
+export function createIndex(items, title = (i) => i.name) {
+  const names = items.map((i) => norm(title(i)));
+  const words = new Map(); // mot -> positions des titres
+  names.forEach((n, i) => n.split(' ').forEach((w) => {
+    if (!w) return;
+    const l = words.get(w);
+    if (!l) words.set(w, [i]); else if (l[l.length - 1] !== i) l.push(i);
+  }));
+
+  // Titres correspondant à un mot de la requête, avec un score (3 exact, 2 début, 1,5 contenu, 1 approchant).
+  function matchWord(q) {
+    const hits = new Map();
+    const max = q.length >= 8 ? 2 : q.length >= 4 ? 1 : 0;
+    words.forEach((list, w) => {
+      let s = 0;
+      if (w === q) s = 3;
+      else if (w.lastIndexOf(q, 0) === 0) s = 2;
+      else if (q.length >= 3 && w.indexOf(q) > 0) s = 1.5;
+      else if (max && (distance(q, w, max) <= max || (w.length > q.length && distance(q, w.slice(0, q.length), 1) <= 1 && q.length >= 5))) s = 1;
+      if (s) for (let k = 0; k < list.length; k++) if (!(hits.get(list[k]) >= s)) hits.set(list[k], s);
+    });
+    return hits;
+  }
+
+  return function search(query, limit = 60) {
+    const q = norm(query);
+    if (q.length < 2) return [];
+    let total = null;
+    for (const w of q.split(' ')) {
+      const hits = matchWord(w);
+      if (!total) total = hits;
+      else total.forEach((s, i) => (hits.has(i) ? total.set(i, s + hits.get(i)) : total.delete(i)));
+      if (!total.size) return [];
+    }
+    const out = [];
+    total.forEach((s, i) => out.push([s + (names[i] === q ? 10 : names[i].lastIndexOf(q, 0) === 0 ? 4 : 0), i]));
+    out.sort((a, b) => b[0] - a[0] || names[a[1]].length - names[b[1]].length);
+    return out.slice(0, limit).map(([score, i]) => ({ item: items[i], score }));
+  };
+}
