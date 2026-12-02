@@ -5,3 +5,5 @@ compatibility_date = "2024-11-01"
 [vars]
 # Mets ici les hôtes de ton serveur IPTV (et ceux qui apparaissent dans les liens de segments, s'il y en a d'autres)
 ALLOWED_HOSTS = "r656.dad,r665.bid"
+# Le fournisseur n'accepte que VLC : le proxy s'identifie ainsi, avec son accord.
+USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"

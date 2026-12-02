@@ -22,6 +22,8 @@ export default {
     if (!allowed.includes(t.hostname)) return text('Hôte non autorisé : ' + t.hostname, 403);
 
     const headers = {};
+    // Identifiant de lecteur demandé par le fournisseur (variable USER_AGENT de wrangler.toml).
+    if (env.USER_AGENT) headers['user-agent'] = env.USER_AGENT;
     const range = req.headers.get('range'); if (range) headers.range = range;
     let res;
     try { res = await fetch(t.href, { headers, redirect: 'follow' }); } catch (e) { return text('Serveur injoignable', 502); }
