@@ -12,13 +12,15 @@
   `KeytoolException: Failed to read key flux from store ".../flux.p12": null`.
 - Cause non établie. La clé d'origine de l'utilisateur contient bien l'alias `flux` (PKCS12, AES-256).
   Piste : secrets `ANDROID_KEYSTORE_B64` / `ANDROID_KEYSTORE_PASSWORD` mal collés ou tronqués.
-- Prochaine étape : ajouter dans `release.yml`, après le décodage, la taille du fichier et
+- FAIT (non poussé) : étape « Contrôler la clé de signature » ajoutée à `release.yml` (taille du fichier, longueur du mot de passe,
+  `keytool -list`, sans secret affiché) + `cache: gradle`. Run 46985288186 (main, 0ca74f1) en cours, journaux pas encore lisibles.
+- (Ancien plan) ajouter dans `release.yml`, après le décodage, la taille du fichier et
   `keytool -list -keystore "$KEYSTORE_FILE" -storetype pkcs12 -storepass:env KEYSTORE_PASSWORD` ;
   selon le résultat, demander à l'utilisateur de recoller les secrets (lui seul le fait).
 
 ## À faire ensuite
 1. Réparer la signature Android.
-2. Accélérer la construction : `cache: gradle` dans `actions/setup-java` (durée actuelle environ 2 min 40).
+2. Cache Gradle ajouté dans `release.yml` (à vérifier sur la durée après push ; avant : environ 2 min 40).
 3. L'utilisateur teste : désinstaller une fois l'ancienne app, installer l'APK (son, miniatures, lien M3U conservé).
 4. Tester une mise à jour automatique sur Android et Windows (`flux.apk`, `FluxSetup.exe` des Releases).
 5. Avant l'installation définitive : décider si le dépôt reste public. En privé, les mises à jour et le site gratuit

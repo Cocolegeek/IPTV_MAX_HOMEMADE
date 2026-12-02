@@ -33,6 +33,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
       # Clé de signature fixe (secrets du dépôt) : sans elle, la mise à jour par-dessus est impossible.
       - name: Préparer la clé de signature
         env:
@@ -44,6 +48,23 @@ jobs:
           fi
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/flux.p12"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/flux.p12" >> "$GITHUB_ENV"
+      # Contrôle (aucun secret affiché) : taille du fichier décodé, puis lecture par keytool.
+      - name: Contrôler la clé de signature
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "Taille du keystore décodé : $(wc -c < "$KEYSTORE_FILE") octets"
+          echo "Longueur du mot de passe : ${#KEYSTORE_PASSWORD} caractères"
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Secret ANDROID_KEYSTORE_PASSWORD absent."
+            exit 1
+          fi
+          if ! OUT=$(keytool -list -keystore "$KEYSTORE_FILE" -storetype pkcs12 -storepass:env KEYSTORE_PASSWORD 2>&1); then
+            echo "$OUT" | grep -vi "fingerprint"
+            echo "::error::keytool ne peut pas lire le keystore (secret tronqué, mal collé, ou mot de passe faux)."
+            exit 1
+          fi
+          echo "$OUT" | grep -vi "fingerprint"
       - run: npm ci
       - run: npm run build
         env:
