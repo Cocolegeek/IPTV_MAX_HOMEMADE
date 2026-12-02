@@ -9,6 +9,7 @@ const h = (html) => { const t = document.createElement('template'); t.innerHTML 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const app = $('#app');
 let acct = account.get();
+api.setProxy((acct && acct.proxy) || api.defaultProxy());
 let cat = null;      // catalogue
 let st = settings.get();
 const tabs = [['home', 'Accueil'], ['live', 'Direct'], ['movies', 'Films'], ['series', 'Séries'], ['settings', 'Réglages']];
@@ -25,14 +26,17 @@ function loginView(err) {
     <input data-f id="srv" placeholder="Serveur  (http://exemple.com:8080)" value="${esc(acct && acct.server)}" autocapitalize="off" autocomplete="off">
     <input data-f id="usr" placeholder="Utilisateur" value="${esc(acct && acct.user)}" autocapitalize="off" autocomplete="off">
     <input data-f id="pwd" placeholder="Mot de passe" type="password" autocomplete="off">
+    <input data-f id="prx" placeholder="Proxy (URL du Worker, requis en version https)" value="${esc((acct && acct.proxy) || api.defaultProxy())}" autocapitalize="off" autocomplete="off">
     <input data-f id="tmdb" placeholder="Clé API TMDB (facultatif, pour les affiches)" value="${esc(tmdbKey.get())}" autocomplete="off">
     <button data-f class="btn primary" id="go">Se connecter</button>
     <button data-f class="btn" id="demo">Mode démo</button>
   </div>`);
   app.appendChild(v);
   $('#go', v).onclick = async () => {
-    const a = { server: $('#srv', v).value.trim(), user: $('#usr', v).value.trim(), pass: $('#pwd', v).value };
+    const a = { server: $('#srv', v).value.trim(), user: $('#usr', v).value.trim(), pass: $('#pwd', v).value, proxy: $('#prx', v).value.trim() };
     if (!/^https?:\/\//.test(a.server)) a.server = 'http://' + a.server;
+    api.setProxy(a.proxy);
+    if (location.protocol === 'https:' && a.server.startsWith('http:') && !a.proxy) return loginView('En https, un serveur http exige un proxy (voir README, Cloudflare Worker).');
     tmdbKey.set($('#tmdb', v).value.trim());
     $('#go', v).textContent = 'Connexion…';
     try { await api.login(a); acct = a; account.set(a); boot(); } catch (e) { loginView('Échec : ' + e.message); }

@@ -1,7 +1,11 @@
 // Client API Xtream Codes + données de démo.
 import { account } from './store.js';
 
-const px = (u) => (import.meta.env.DEV ? '/__proxy?u=' + encodeURIComponent(u) : u);
+// Proxy : URL du Worker Cloudflare (version hébergée en https) ou proxy de dev (npm run dev).
+let proxyUrl = '';
+export const setProxy = (u) => (proxyUrl = (u || '').trim().replace(/\/+$/, ''));
+export const defaultProxy = () => import.meta.env.VITE_PROXY_URL || '';
+const px = (u) => (proxyUrl ? proxyUrl + '/?u=' + encodeURIComponent(u) : import.meta.env.DEV ? '/__proxy?u=' + encodeURIComponent(u) : u);
 const base = (a) => a.server.replace(/\/+$/, '');
 
 async function call(a, action, extra = '') {

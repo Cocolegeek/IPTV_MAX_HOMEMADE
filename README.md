@@ -8,6 +8,22 @@ Une seule base web (Vite, JS) pour Samsung (Tizen), LG (webOS), Google TV / Andr
 Flèches = télécommande, Entrée = OK, Échap/Retour = retour, M = réglages du lecteur.
 Le serveur de dev embarque un proxy anti-CORS ; il n'est pas utilisé sur les appareils.
 
+
+## Hébergement gratuit (GitHub Pages + proxy Cloudflare)
+L'app est déployée automatiquement sur GitHub Pages à chaque push sur `main` (workflow `.github/workflows/pages.yml`).
+Adresse : `https://<utilisateur>.github.io/IPTV_MAX_HOMEMADE/` (en minuscules sur GitHub).
+
+Une page https ne peut pas lire un serveur IPTV en http (contenu mixte) et le CORS bloque aussi : il faut le proxy `worker/proxy.js`.
+1. Compte gratuit sur cloudflare.com.
+2. `cd worker && npx wrangler login && npx wrangler deploy` (adapter `ALLOWED_HOSTS` dans `wrangler.toml` : hôtes de ton serveur).
+3. Copier l'URL obtenue (`https://flux-proxy.<compte>.workers.dev`) :
+   - soit dans le champ « Proxy » de l'écran de connexion,
+   - soit dans la variable de dépôt `PROXY_URL` (Settings > Secrets and variables > Actions > Variables) pour qu'elle soit préremplie.
+Le proxy refuse tout hôte hors `ALLOWED_HOSTS` (pas de proxy ouvert). Offre gratuite Cloudflare : 100 000 requêtes/jour.
+
+### Installer sur téléphone
+Ouvrir l'adresse Pages dans Safari (iOS) ou Chrome (Android) > « Ajouter à l'écran d'accueil » : plein écran, sans store ni compte développeur.
+
 ## Construire
     npm run build        # sortie dans dist/ (transpilé pour Chromium 53+ : vieilles TV OK)
 
