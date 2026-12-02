@@ -4,7 +4,7 @@ Lecteur IPTV (Xtream) personnel. Répondre en français, en tutoyant. État du p
 
 ## Règles
 - Dépôt public : ne jamais y écrire d'identifiants IPTV, de lien M3U, de clé API, de mot de passe ni d'information personnelle.
-- Ne pas pousser, fusionner dans `main` ni publier sans accord explicite. Un push sur `main` publie le site et les applications.
+- Accord permanent de l'utilisateur (2 déc. 2026) : pousser directement sur `main`, sans demander à chaque fois. Un push sur `main` publie le site et les applications.
 - Ne jamais saisir à la place de l'utilisateur un mot de passe, une clé ou un secret (secrets GitHub compris).
 - Ne pas contourner les blocages du serveur IPTV (rotation d'IP, etc.). Pas de solution nécessitant un PC allumé : tout dans le cloud ou sur l'appareil.
 
