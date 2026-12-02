@@ -1,0 +1,13 @@
+{
+  "appId": "com.cocolegeek.flux",
+  "appName": "Flux",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": true,
+    "adjustMarginsForEdgeToEdge": "auto",
+    "overrideUserAgent": "VLC/3.0.20 LibVLC/3.0.20"
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}

@@ -2,6 +2,7 @@ import { account, settings, tmdbKey, kv } from './store.js';
 import * as api from './api.js';
 import { enrich, cleanTitle, altTitles } from './tmdb.js';
 import { createIndex, norm } from './search.js';
+import { isNative, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
 import { focus, current, onBack, onMenu, onKey } from './nav.js';
 
@@ -32,8 +33,8 @@ function loginView(err, typed) {
     <input data-f id="pwd" placeholder="Mot de passe" type="password" value="${esc(val.pass)}" autocomplete="off">
     <button data-f class="btn primary" id="go">Se connecter</button>
     <button data-f class="btn" id="demo">Mode démo</button>
-    ${api.defaultProxy() || custom ? '' : '<button data-f class="btn" id="adv">Options avancées</button>'}
-    ${api.defaultProxy() && !custom ? '' : `<input data-f id="prx" class="${custom ? '' : 'hidden'}" placeholder="URL du proxy" value="${esc(custom)}" autocapitalize="off" autocomplete="off">`}
+    ${isNative || api.defaultProxy() || custom ? '' : '<button data-f class="btn" id="adv">Options avancées</button>'}
+    ${isNative || (api.defaultProxy() && !custom) ? '' : `<input data-f id="prx" class="${custom ? '' : 'hidden'}" placeholder="URL du proxy" value="${esc(custom)}" autocapitalize="off" autocomplete="off">`}
   </div></div>`);
   app.appendChild(v);
   // Un lien M3U collé (get.php?username=…&password=…) remplit les trois champs.
@@ -55,7 +56,7 @@ function loginView(err, typed) {
     if (a.proxy === api.defaultProxy()) a.proxy = '';
     if (!a.server || !a.user || !a.pass) return loginView('Renseigne l’URL, le nom d’utilisateur et le mot de passe.', a);
     api.setProxy(a.proxy || api.defaultProxy());
-    if (location.protocol === 'https:' && a.server.startsWith('http:') && !(a.proxy || api.defaultProxy())) return loginView('Ce serveur est en http : renseigne un proxy dans les options avancées.', a);
+    if (!isNative && location.protocol === 'https:' && a.server.startsWith('http:') && !(a.proxy || api.defaultProxy())) return loginView('Ce serveur est en http : renseigne un proxy dans les options avancées.', a);
     $('#go', v).textContent = 'Connexion…';
     $('#go', v).disabled = true;
     try { await api.login(a); acct = a; account.set(a); boot(); } catch (e) { loginView('Échec : ' + e.message, a); }
@@ -216,6 +217,7 @@ async function open(it) {
 // ---------- lecteur ----------
 let P = null, pv = null, queue = [], qi = 0, osdT = 0, saveT = 0;
 function play(it, q, i, resume) {
+  if (isNative) return playOnDevice(q, i, resume);
   queue = q; qi = i;
   if (!pv) {
     pv = h(`<div class="player"><video playsinline></video><div class="osd"><div class="osd-title"></div><div class="osd-sub"></div>
@@ -233,6 +235,35 @@ function play(it, q, i, resume) {
   app.appendChild(pv);
   startItem(resume);
 }
+// Application installée : lecteur natif, puis mémorisation de la reprise à la fermeture.
+let playing = false;
+const titleOf = (it) => (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name;
+async function playOnDevice(q, i, resume) {
+  if (playing) return;
+  playing = true;
+  // Fenêtre autour du titre choisi : une liste de chaînes complète serait trop lourde à transmettre.
+  const from = Math.max(0, i - 100), list = q.slice(from, i + 100);
+  try {
+    const r = await playNative({
+      urls: list.map((x) => api.streamUrl(acct, x.type === 'ep' ? { ...x, type: 'series' } : x, st)),
+      titles: list.map(titleOf),
+      index: i - from, position: resume || 0, live: q[i].type === 'live', autoNext: !!st.autoNext,
+      buffer: st.buffer, maxQuality: st.maxQuality, aspect: st.aspect,
+    });
+    const it = list[r.index];
+    if (it && it.type !== 'live' && r.duration && r.position > 5) saveProgress(it, r.position, r.duration);
+  } catch (e) {
+    alert('Lecture impossible : ' + e.message);
+  }
+  playing = false;
+  if (tab === 'home' && $('#main') && !$('.modal')) showTab('home');
+}
+function saveProgress(it, t, duration) {
+  const p = prog(); const base = it.type === 'ep' ? it.parent : it; const k = it.type === 'ep' ? 'series' + base.id : 'movie' + it.id;
+  if (duration - t < 90) delete p[k]; else p[k] = { t, at: Date.now(), item: strip(base) };
+  kv.set('prog', p);
+}
+
 async function startItem(resume) {
   const it = queue[qi];
   const video = $('video', pv);
@@ -256,9 +287,7 @@ function onTime() {
   const now = Date.now();
   if (now - saveT > 10000) {
     saveT = now;
-    const p = prog(); const base = it.type === 'ep' ? it.parent : it; const k = it.type === 'ep' ? 'series' + base.id : 'movie' + it.id;
-    if (v.duration - v.currentTime < 90) delete p[k]; else p[k] = { t: v.currentTime, at: now, item: strip(base) };
-    kv.set('prog', p);
+    saveProgress(it, v.currentTime, v.duration);
   }
 }
 const strip = (i) => { const { tmdb, ...r } = i; return r; };
@@ -278,12 +307,14 @@ onKey((k) => {
   return false;
 });
 onMenu(() => { if (playerOpen() && !$('.modal.panel')) panel(); });
-onBack(() => {
+const goBack = () => {
   const pan = $('.modal.panel'); if (pan) return pan.remove();
   if (playerOpen()) return closePlayer();
   const m = $('.modal.detail'); if (m) return m._close();
   const t = document.querySelector('.tab.focus'); if (!t && $('.topbar')) focus($('.tab.active') || $('.tab'));
-});
+};
+onBack(goBack);
+onNativeBack(goBack);
 
 // ---------- recherche ----------
 let searchCat = null, searchIdx = null, lastQuery = '';

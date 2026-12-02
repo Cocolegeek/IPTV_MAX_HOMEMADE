@@ -1,0 +1,55 @@
+package com.cocolegeek.flux;
+
+import android.content.Intent;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import org.json.JSONException;
+
+/** Ouvre le lecteur vidéo natif et renvoie la position à sa fermeture. */
+@CapacitorPlugin(name = "NativePlayer")
+public class NativePlayerPlugin extends Plugin {
+    @PluginMethod
+    public void play(PluginCall call) {
+        JSArray urls = call.getArray("urls");
+        JSArray titles = call.getArray("titles");
+        if (urls == null || urls.length() == 0 || titles == null) {
+            call.reject("Rien à lire");
+            return;
+        }
+        try {
+            Intent intent = new Intent(getContext(), PlayerActivity.class);
+            intent.putExtra("urls", urls.<String>toList().toArray(new String[0]));
+            intent.putExtra("titles", titles.<String>toList().toArray(new String[0]));
+            intent.putExtra("index", call.getInt("index", 0));
+            intent.putExtra("position", call.getDouble("position", 0.0));
+            intent.putExtra("live", Boolean.TRUE.equals(call.getBoolean("live", false)));
+            intent.putExtra("autoNext", Boolean.TRUE.equals(call.getBoolean("autoNext", true)));
+            intent.putExtra("buffer", call.getInt("buffer", 30));
+            intent.putExtra("maxQuality", call.getInt("maxQuality", 0));
+            intent.putExtra("aspect", call.getString("aspect", "contain"));
+            intent.putExtra("userAgent", call.getString("userAgent"));
+            startActivityForResult(call, intent, "closed");
+        } catch (JSONException e) {
+            call.reject("Liste de lecture invalide");
+        }
+    }
+
+    @ActivityCallback
+    private void closed(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Intent data = result.getData();
+        JSObject out = new JSObject();
+        if (data != null) {
+            out.put("index", data.getIntExtra("index", 0));
+            out.put("position", data.getDoubleExtra("position", 0));
+            out.put("duration", data.getDoubleExtra("duration", 0));
+        }
+        call.resolve(out);
+    }
+}

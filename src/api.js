@@ -1,10 +1,11 @@
 // Client API Xtream Codes + données de démo.
 import { account } from './store.js';
+import { isNative } from './native.js';
 
 // Proxy : URL du Worker Cloudflare (version hébergée en https) ou proxy de dev (npm run dev).
 let proxyUrl = '';
-export const setProxy = (u) => (proxyUrl = (u || '').trim().replace(/\/+$/, ''));
-export const defaultProxy = () => import.meta.env.VITE_PROXY_URL || '';
+export const setProxy = (u) => (proxyUrl = isNative ? '' : (u || '').trim().replace(/\/+$/, ''));
+export const defaultProxy = () => (isNative ? '' : import.meta.env.VITE_PROXY_URL || '');
 const px = (u) => (proxyUrl ? proxyUrl + '/?u=' + encodeURIComponent(u) : import.meta.env.DEV ? '/__proxy?u=' + encodeURIComponent(u) : u);
 const base = (a) => a.server.replace(/\/+$/, '');
 
@@ -31,7 +32,11 @@ export function parseAccount(server, user, pass) {
 async function call(a, action, extra = '') {
   const url = `${base(a)}/player_api.php?username=${encodeURIComponent(a.user)}&password=${encodeURIComponent(a.pass)}${action ? '&action=' + action : ''}${extra}`;
   let r;
-  try { r = await fetch(px(url)); } catch { throw new Error('Serveur injoignable, vérifie l’adresse et ta connexion'); }
+  // Délai maximal : un serveur muet ne doit pas laisser le chargement tourner sans fin.
+  let timer;
+  const late = new Promise((_, no) => (timer = setTimeout(() => no(new Error('délai')), 60000)));
+  try { r = await Promise.race([fetch(px(url)), late]); clearTimeout(timer); } catch {
+    clearTimeout(timer); throw new Error('Serveur injoignable, vérifie l’adresse et ta connexion'); }
   if (!r.ok) {
     const body = await r.text().catch(() => '');
     // Les messages du proxy sont courts et en texte brut : on les affiche tels quels.

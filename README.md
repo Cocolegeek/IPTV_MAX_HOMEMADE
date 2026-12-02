@@ -24,6 +24,11 @@ Le proxy refuse tout hôte hors `ALLOWED_HOSTS` (pas de proxy ouvert). Offre gra
 ### Installer sur téléphone
 Ouvrir l'adresse Pages dans Safari (iOS) ou Chrome (Android) > « Ajouter à l'écran d'accueil » : plein écran, sans store ni compte développeur.
 
+## Application Android et Google TV
+Le workflow `Android APK` construit l'application (onglet Actions du dépôt > dernière exécution > Artifacts > `flux-apk`).
+Elle contacte le serveur directement, sans proxy, et lit les vidéos avec un lecteur natif (ExoPlayer).
+APK de test : chaque construction a une nouvelle signature, il faut désinstaller l'ancienne version avant d'installer.
+
 ## Construire
     npm run build        # sortie dans dist/ (transpilé pour Chromium 53+ : vieilles TV OK)
 
