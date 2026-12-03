@@ -2,7 +2,8 @@
 // Dans une rangée, le voisin est trouvé sans aucune mesure (frère suivant/précédent) ; ailleurs, seuls les éléments utiles sont mesurés.
 const sel = '[data-f]';
 let cur = null;
-const handlers = { back: null, menu: null, key: null };
+const handlers = { back: null, menu: null, key: null, long: null };
+export const onLongOk = (f) => (handlers.long = f);
 export const onBack = (f) => (handlers.back = f);
 export const onMenu = (f) => (handlers.menu = f);
 export const onKey = (f) => (handlers.key = f);
@@ -33,10 +34,13 @@ export function focus(el, smooth = true) {
   if (box) {
     const r = el.getBoundingClientRect(), H = innerHeight;
     const firstRow = box.querySelector('.rows .row');
-    const inFirst = !!firstRow && firstRow.contains(el);
+    const inFirst = !!firstRow && firstRow.contains(el) && !(firstRow.classList.contains('grid'));
     if (inFirst && keyNav && box.scrollTop > 0 && !(prev && prev.isConnected && firstRow.contains(prev))) {
       // On remonte sur la première rangée : retour tout en haut, bannière visible.
       scrollAxis(box, 'y', 0, smooth);
+    } else if (inFirst && keyNav && r.bottom > H - 24 && r.top < H - 20) {
+      // Télécommande : la vignette sélectionnée de la première rangée est toujours visible en entier (descend juste ce qu'il faut).
+      scrollAxis(box, 'y', box.scrollTop + r.bottom - (H - 24), smooth);
     } else if (inFirst && r.bottom > 130 && r.top < H - 20) {
       // Première rangée visible (même en partie) : la page reste en haut, ni flèches ni clic ne la font descendre.
     } else if (r.top < 130 || r.bottom > H - 50) scrollAxis(box, 'y', box.scrollTop + r.top - H * 0.5, smooth);
@@ -157,7 +161,7 @@ function move(dir) {
 }
 
 const map = { 37: 'left', 39: 'right', 38: 'up', 40: 'down', 13: 'ok', 8: 'back', 27: 'back', 10009: 'back', 461: 'back', 415: 'play', 19: 'pause', 413: 'stop', 417: 'ff', 412: 'rw', 77: 'menu', 82: 'menu', 457: 'menu', 10: 'ok', 70: 'fav' };
-let lastKey = 0;
+let lastKey = 0, lpT = 0, lpCur = null;
 addEventListener('keydown', (e) => {
   // Dans un champ, un caractère imprimable (dont « m ») reste de la saisie.
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && e.key && e.key.length === 1) return;
@@ -174,10 +178,23 @@ addEventListener('keydown', (e) => {
   }
   if (handlers.key && handlers.key(k, e) === true) { e.preventDefault(); return; }
   e.preventDefault();
+  if (k === 'ok' && e.repeat) return; // OK maintenu : un seul déclenchement (sinon l'option qui vient de s'ouvrir serait validée)
   if (k === 'back') handlers.back && handlers.back();
   else if (k === 'menu') handlers.menu && handlers.menu();
-  else if (k === 'ok') cur && cur.click();
+  else if (k === 'ok') {
+    // Affiche de « Poursuivre la lecture » / « Regardées récemment » : OK bref ouvre, OK long (0,6 s) ouvre le menu (retirer, favoris).
+    if (cur && cur._resume && handlers.long) {
+      if (e.repeat) return;
+      lpCur = cur; clearTimeout(lpT);
+      lpT = setTimeout(() => { lpT = 0; if (lpCur && lpCur.isConnected) handlers.long(lpCur); lpCur = null; }, 600);
+      return;
+    }
+    cur && cur.click();
+  }
   else if (['left', 'right', 'up', 'down'].includes(k)) { keyNav = true; try { move(k); } finally { keyNav = false; } }
+});
+addEventListener('keyup', (e) => {
+  if ((e.keyCode === 13 || e.keyCode === 10) && lpT) { clearTimeout(lpT); lpT = 0; const c = lpCur; lpCur = null; if (c && c.isConnected) c.click(); }
 });
 // Samsung/LG : enregistrer les touches multimédia
 try { window.tizen && tizen.tvinputdevice.registerKeyBatch(['MediaPlay', 'MediaPause', 'MediaStop', 'MediaFastForward', 'MediaRewind']); } catch {}

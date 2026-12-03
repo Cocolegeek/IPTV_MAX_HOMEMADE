@@ -7,7 +7,7 @@ import { isNative, isTv, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
 import { findUpdate, installUpdate, watchDesktopUpdate, installDesktop } from './update.js';
 import { logoMark, wordmark, startIntro, startInstall, startUpdate, updateBanner, hideUpdateBanner, prepareAudio } from './screens.js';
-import { focus, current, onBack, onMenu, onKey } from './nav.js';
+import { focus, current, onBack, onMenu, onKey, onLongOk } from './nav.js';
 import { idbGet, idbSet } from './cache.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -1674,6 +1674,7 @@ const strip = (i) => { const { tmdb, _t, ...r } = i; return r; };
 function closePlayer() { const pan = $('.modal.panel', pv); if (pan) pan.remove(); P.stop(); pv.remove(); delete panes.home; const v = $('#main'); if (tab === 'home' && v) showTab('home'); }
 function playerOpen() { return pv && pv.isConnected; }
 
+onLongOk((c) => { if (c && c._resume && !playerOpen() && !$('.modal')) resumeMenu(c); });
 onKey((k) => {
   const anim = document.querySelector('.intro:not(.upd):not(.out)');
   if (anim) { if (k === 'ok' || k === 'back') anim.click(); return true; }
