@@ -1,12 +1,13 @@
 -- Interface du lecteur Potimarron TV (mpv) : barre façon YouTube, panneau « Audio et sous-titres », vitesse, format de l'image.
 -- Script maison, sans aucune dépendance : il remplace l'interface de base de mpv (--osc=no).
 -- Options : --script-opts=potimarron-live=yes|no (direct : pas de barre de progression ni de saut dans le temps),
---           potimarron-autonext=yes|no (série : enchaîne seul l'épisode suivant ; sinon la carte « Épisode suivant » attend un clic).
+--           potimarron-autonext=yes|no (série : enchaîne seul l'épisode suivant ; sinon la carte « Épisode suivant » attend un clic),
+--           potimarron-skipil / potimarron-skipcr = durée de l'intro et avance du générique de fin apprises pour la série (0 = valeurs par défaut).
 local mp = require 'mp'
 local options = require 'mp.options'
 local utils = require 'mp.utils'
 
-local o = { live = false, autonext = true }
+local o = { live = false, autonext = true, skipil = 0, skipcr = 0 }
 options.read_options(o, 'potimarron')
 
 local ov = mp.create_osd_overlay('ass-events')
@@ -23,7 +24,7 @@ local S = {
   cache_pause = false, core_idle = false, loading = false, loaded = false,
   aid = 'auto', sid = 'auto', title = '', aspect = 1,
   regions = {}, seek_sent = 0, click = nil, dbl = 0,
-  titles = {}, next_hidden = -1,
+  titles = {}, next_hidden = -1, np_at = -1, intro_done = -1, skip_last = nil, seeking = false, skip_own = false,
   vlabels = nil, vcur = 0, -- qualités de la chaîne en cours (HD, Full HD, 4K…)
 }
 
@@ -444,7 +445,7 @@ local function draw_bottom()
   x = x + size
   if S.count > 1 then
     button(x, cy, size, 'prev', function() channel(-1) end, 'prev'); x = x + size
-    button(x, cy, size, 'next', function() channel(1) end, 'next'); x = x + size
+    button(x, cy, size, 'next', function() learn_early(); channel(1) end, 'next'); x = x + size
   end
   -- volume : le curseur se déploie au survol ou après un réglage
   local vl = S.mute and 0 or S.vol
@@ -562,15 +563,69 @@ local function draw_center()
   end
 end
 
--- Carte « Épisode suivant » : les 20 dernières secondes d'un épisode (série).
+-- Générique : les durées sont apprises par série (renvoyées à l'application avec « flux-learn »), avec des valeurs de départ.
+local function learn(kind, v)
+  v = math.floor(v + 0.5)
+  if kind == 'il' then v = clamp(v, 10, 240); o.skipil = v else v = clamp(v, 15, 360); o.skipcr = v end
+  mp.commandv('script-message', 'flux-learn', kind, tostring(v))
+end
+local function intro_due()
+  local dur, pos = S.dur or 0, S.pos or 0
+  return not o.live and S.count > 1 and S.loaded and not S.menu and S.intro_done ~= S.idx and dur > 600 and pos >= 3 and pos <= 240
+end
+local function skip_intro()
+  local dur, from = S.dur or 0, S.pos or 0
+  local il = o.skipil > 0 and o.skipil or 85
+  local to = math.min(from + il, dur - 30)
+  S.skip_last = { from = from, to = to, at = now() }
+  S.intro_done = S.idx
+  S.skip_own = true
+  mp.commandv('seek', tostring(to), 'absolute')
+  redraw()
+end
+-- Juste après « Passer le générique », un déplacement à la main corrige la durée apprise pour la série.
+mp.register_event('seek', function() S.seeking = true end)
+mp.register_event('playback-restart', function()
+  if not S.seeking then return end
+  S.seeking = false
+  if S.skip_own then S.skip_own = false; return end
+  local l = S.skip_last
+  local pos = mp.get_property_number('time-pos')
+  if l and pos and now() - l.at < 12 and math.abs(pos - l.to) > 3 then learn('il', pos - l.from); S.skip_last = nil end
+end)
+
+-- Carte « Épisode suivant » dès le générique de fin (appris par série ; sinon 3 % de la durée, entre 25 et 75 s avant la fin) ; avec l'enchaînement automatique, lecture 8 s plus tard.
 local function next_due()
   if o.live or S.count <= 1 or S.idx >= S.count - 1 or not S.loaded or S.menu then return false end
   if S.next_hidden == S.idx then return false end
   local dur = S.dur or 0
-  return dur > 120 and (dur - (S.pos or 0)) <= 20
+  local lead = o.skipcr > 0 and o.skipcr or clamp(math.floor(dur * 0.03 + 0.5), 25, 75)
+  return dur > 120 and (dur - (S.pos or 0)) <= lead
 end
-local function next_dismiss() S.next_hidden = S.idx; redraw() end
-local function next_play() S.next_hidden = -1; goto_index(S.idx + 1) end
+local function next_wait() return math.max(0, math.ceil(8 - ((S.pos or 0) - (S.np_at >= 0 and S.np_at or (S.pos or 0))))) end
+local function next_dismiss()
+  if (S.dur or 0) > 0 then learn('cr', S.dur - (S.pos or 0)) end
+  S.next_hidden = S.idx; redraw()
+end
+local function next_play() S.next_hidden = -1; S.np_at = -1; goto_index(S.idx + 1) end
+-- Épisode suivant demandé avant la fin sans la carte : le reste est considéré comme le générique de fin.
+local function learn_early()
+  if not o.live and not next_due() and (S.dur or 0) - (S.pos or 0) > 20 then learn('cr', S.dur - S.pos) end
+end
+local function draw_intro()
+  if not intro_due() or next_due() then return end
+  local s, W, H = S.s, S.W, S.H
+  local w, h = 250 * s, 46 * s
+  local x2 = W - 36 * s
+  local x1 = x2 - w
+  local y2 = (S.visible and (H - 124 * s) or (H - 48 * s))
+  local y1 = y2 - h
+  local hv = over(x1, y1, x2, y2)
+  fill(rrect(x1, y1, x2, y2, 23 * s), hv and WHITE or '080A0F', hv and 0.95 or 0.6)
+  stroke(rrect(x1, y1, x2, y2, 23 * s), WHITE, 0.85, 2 * s)
+  text('Passer le générique  ▸▸', (x1 + x2) / 2, (y1 + y2) / 2, 17 * s, hv and '000000' or WHITE, 1, 5, true)
+  region(x1, y1, x2, y2, skip_intro, 'skipintro')
+end
 local function draw_next()
   if not next_due() then return end
   local s, W, H = S.s, S.W, S.H
@@ -584,7 +639,7 @@ local function draw_next()
   region(x1, y1, x2, y2, function() end, 'nextcard')
   text('ÉPISODE SUIVANT', x1 + 20 * s, y1 + 24 * s, 12 * s, 'B8BCC8', 1, 4, true)
   text(ep_title(S.idx + 1), x1 + 20 * s, y1 + 50 * s, 18 * s, WHITE, 1, 4, true, { x1, y1, x2 - 16 * s, y2 })
-  local left = math.max(0, math.ceil((S.dur or 0) - (S.pos or 0)))
+  local left = next_wait()
   text(o.autonext and ('Lecture dans ' .. left .. ' s') or 'Entrée pour continuer · Échap pour ignorer', x1 + 20 * s, y1 + 74 * s, 14 * s, 'FF8A85', 1, 4, false)
   local bx1, by1, bx2, by2 = x1 + 18 * s, y1 + 92 * s, x2 - 18 * s, y1 + 134 * s
   local hv = over(bx1, by1, bx2, by2)
@@ -767,6 +822,7 @@ function redraw()
   if S.visible and not (S.menu and S.menu.kind == 'langs') then draw_top(); draw_bottom() end
   draw_center()
   draw_next()
+  draw_intro()
   if S.menu then if S.menu.kind == 'langs' then draw_langs() else draw_menu() end end
   if #out == 0 then
     if S.shown then ov:remove(); S.shown = false end
@@ -782,6 +838,10 @@ local anim
 local function tick()
   S.pos = mp.get_property_number('time-pos') or S.pos
   S.dur = mp.get_property_number('duration')
+  if next_due() then
+    if S.np_at < 0 then S.np_at = S.pos or 0 end
+    if o.autonext and not S.pause and next_wait() == 0 then next_play() end
+  else S.np_at = -1 end
   local cache = mp.get_property_number('demuxer-cache-time')
   S.buf = cache
   if S.pause then S.visible = true end

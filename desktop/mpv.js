@@ -40,7 +40,7 @@ function args(o, pipe) {
     '--save-position-on-quit=no', '--audio-display=no', '--sub-font-size=44', '--sub-border-size=2.4',
     '--title=${force-media-title} - Potimarron TV',
   ];
-  if (ui) list.push('--script=' + o.ui, '--script-opts=potimarron-live=' + (o.live ? 'yes' : 'no') + ',potimarron-autonext=' + (o.autoNext ? 'yes' : 'no'));
+  if (ui) list.push('--script=' + o.ui, '--script-opts=potimarron-live=' + (o.live ? 'yes' : 'no') + ',potimarron-autonext=' + (o.autoNext ? 'yes' : 'no') + ',potimarron-skipil=' + (Number(o.skipIl) > 0 ? Math.round(Number(o.skipIl)) : 0) + ',potimarron-skipcr=' + (Number(o.skipCr) > 0 ? Math.round(Number(o.skipCr)) : 0));
   else list.push('--osd-playing-msg=${force-media-title}');
   list.push(...languages(o));
   if (o.aspect === 'cover') list.push('--panscan=1.0');
@@ -87,7 +87,7 @@ function play(bin, o, launch = spawn) {
   return new Promise((resolve, reject) => {
     const proc = launch(bin, args(o, pipe), { stdio: 'ignore' });
     child = proc;
-    const state = { index: start, position: 0, duration: 0, picks: {} };
+    const state = { index: start, position: 0, duration: 0, picks: {}, skipIl: -1, skipCr: -1 };
     let socket = null;
     let done = false;
     let retry = null;
@@ -147,7 +147,10 @@ function play(bin, o, launch = spawn) {
         } else if (msg.event === 'client-message') {
           const name = msg.args && msg.args[0];
           const step = { 'flux-prev': -1, 'flux-next': 1 }[name];
-          if (step) open((state.index + step + urls.length) % urls.length);
+          if (name === 'flux-learn') {
+            const n = Math.round(Number(msg.args[2]));
+            if (Number.isFinite(n) && n > 0 && n < 1000) { if (msg.args[1] === 'il') state.skipIl = n; else if (msg.args[1] === 'cr') state.skipCr = n; }
+          } else if (step) open((state.index + step + urls.length) % urls.length);
           else if (name === 'flux-quality') {
             const v = variants[state.index], j = Number(msg.args[1]);
             if (v && Number.isInteger(j) && j >= 0 && j < v.list.length && j !== vcur[state.index]) { vcur[state.index] = j; state.picks[state.index] = j; tried.delete(state.index); open(state.index); }
