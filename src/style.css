@@ -923,8 +923,6 @@ html.touch .osd,html.touch .p-close,html.touch .p-eps,html.touch .p-qual,html.to
 @media (max-width:640px){.d-body h1{font-size:2.3rem}.detail .d-bg,.detail .d-fade{height:70vh}.d-body{padding-top:11rem}.d-main .actions .btn{padding:.7rem 1.3rem}}
 
 /* Passer le générique : en bas à droite, au-dessus de la barre, visible avec les commandes */
-.sk-intro{position:absolute;right:2rem;bottom:6.5rem;z-index:7;margin:0;padding:.7rem 1.4rem;border-radius:3rem;border:2px solid rgba(255,255,255,.85);background:rgba(8,9,13,.6);color:#fff}
-.sk-intro.hidden{display:none}
 
 /* Téléphone / tactile : aucune barre de défilement visible (le doigt suffit) */
 @media (max-width:640px){*{scrollbar-width:none}*::-webkit-scrollbar{display:none;width:0;height:0}}
@@ -944,3 +942,13 @@ html.touch *::-webkit-scrollbar{display:none;width:0;height:0}
 .progscan{padding:.5rem 4vw 2rem}
 .a-rest li{cursor:pointer}
 @media (max-width:640px){.row.grid .card.wide{width:43vw}}
+
+/* Chargement immédiat au clic (avant le lecteur) et pendant la mise en mémoire de la vidéo */
+@-webkit-keyframes ldgspin{to{-webkit-transform:rotate(360deg);transform:rotate(360deg)}}
+@keyframes ldgspin{to{-webkit-transform:rotate(360deg);transform:rotate(360deg)}}
+.ldg{position:fixed;top:0;right:0;bottom:0;left:0;z-index:95;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;background:radial-gradient(60% 60% at 50% 45%,#2a0a10,#050507);opacity:0;transition:opacity .12s}
+.ldg.on{opacity:1}
+.ldg i,.p-spin i{display:block;width:3.4rem;height:3.4rem;border-radius:50%;border:.3rem solid rgba(255,255,255,.16);border-top-color:#ee1c25;-webkit-animation:ldgspin .8s linear infinite;animation:ldgspin .8s linear infinite}
+.ldg b{margin-top:1.4rem;max-width:70vw;text-align:center;font-size:1.3rem;font-weight:600;color:#fff;opacity:.9}
+.p-spin{position:absolute;top:0;right:0;bottom:0;left:0;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .15s}
+.player.loading .p-spin{opacity:1}

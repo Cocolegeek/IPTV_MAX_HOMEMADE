@@ -114,7 +114,6 @@ public class PlayerActivity extends AppCompatActivity {
     private TextView nextCount;
     private int nextDismissed = -1;
     // Générique : durée de l'intro et début du générique de fin appris par série (valeurs reçues de l'application, renvoyées à la fermeture).
-    private TextView skipBtn;
     /** Télévision : bouton où atterrit « bas » (Audio et sous-titres) quand on passe des touches de lecture aux boutons. */
     private View tvTool;
     // Télécommande : déplacement sur la barre de progression (position visée, validée au bout d'un instant ou par OK) + aperçu image.
@@ -732,25 +731,6 @@ public class PlayerActivity extends AppCompatActivity {
         ncp.bottomMargin = dp(112);
         root.addView(nextCard, ncp);
 
-        // Bouton « Passer le générique » : visible pendant le début d'un épisode.
-        skipBtn = text(15, Color.WHITE, true);
-        skipBtn.setText(phone ? "Passer le générique  ▸▸" : "Passer le générique  ▸▸    OK");
-        skipBtn.setGravity(Gravity.CENTER);
-        skipBtn.setPadding(dp(22), dp(11), dp(22), dp(11));
-        GradientDrawable skb = new GradientDrawable();
-        skb.setColor(0x99080A0F);
-        skb.setCornerRadius(dp(30));
-        skb.setStroke(dp(2), 0xDDFFFFFF);
-        skipBtn.setBackground(skb);
-        skipBtn.setFocusable(true);
-        skipBtn.setClickable(true);
-        skipBtn.setOnClickListener(v -> skipIntro());
-        skipBtn.setVisibility(View.GONE);
-        FrameLayout.LayoutParams skp = new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.BOTTOM);
-        skp.rightMargin = dp(28);
-        skp.bottomMargin = dp(112);
-        root.addView(skipBtn, skp);
-
         if (live) {
             timeView.setVisibility(View.GONE);
             bar.setVisibility(View.INVISIBLE);
@@ -1245,31 +1225,6 @@ public class PlayerActivity extends AppCompatActivity {
             learnedCr = clampInt(left / 1000, 15, 360);
             creditsLead = learnedCr;
         }
-    }
-
-    private void skipIntro() {
-        if (player == null) return;
-        long dur = player.getDuration();
-        long pos = player.getCurrentPosition();
-        long to = pos + (introLen > 0 ? introLen : 85) * 1000L;
-        if (dur != C.TIME_UNSET) to = Math.min(to, dur - 30000);
-        skipFromPos = pos;
-        skipAt = System.currentTimeMillis();
-        skipDoneIdx = player.getCurrentMediaItemIndex();
-        skipOwn = true;
-        player.seekTo(to);
-        skipBtn.setVisibility(View.GONE);
-    }
-
-    private void updateSkip() {
-        if (live || player == null || skipBtn == null) return;
-        long dur = player.getDuration();
-        long pos = player.getCurrentPosition();
-        boolean show = dur != C.TIME_UNSET && dur > 600000 && pos >= 3000 && pos <= 240000
-                && skipDoneIdx != player.getCurrentMediaItemIndex() && panel.getVisibility() != View.VISIBLE
-                && nextCard.getVisibility() != View.VISIBLE;
-        int want = show ? View.VISIBLE : View.GONE;
-        if (skipBtn.getVisibility() != want) skipBtn.setVisibility(want);
     }
 
     private void playNextNow() {
@@ -1807,7 +1762,6 @@ public class PlayerActivity extends AppCompatActivity {
             bar.invalidate();
         }
         updateNext();
-        updateSkip();
     }
 
     @Override
@@ -1992,14 +1946,8 @@ public class PlayerActivity extends AppCompatActivity {
             boolean mk = code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_INFO || code == KeyEvent.KEYCODE_SETTINGS
                     || code == KeyEvent.KEYCODE_CAPTIONS || code == KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK;
             if (code == KeyEvent.KEYCODE_BACK) {
-                // Liste des épisodes : Retour revient aux réglages ; sinon il referme le panneau.
-                if (!down) {
-                    if (episodesView) {
-                        episodesView = false;
-                        buildPanel();
-                        panel.scrollTo(0, 0);
-                    } else closePanel();
-                }
+                // Retour referme toujours le panneau d'un coup (la ligne « Retour aux réglages » existe pour passer de la liste des épisodes aux réglages).
+                if (!down) closePanel();
                 return true;
             }
             // Le panneau est à droite : flèche droite (ou la touche menu) le referme.
@@ -2062,11 +2010,6 @@ public class PlayerActivity extends AppCompatActivity {
                 }
             }
             return super.dispatchKeyEvent(event);
-        }
-        // « Passer le générique » affiché : OK le déclenche (la pause reste sur la touche lecture / pause ou dans les commandes).
-        if (!live && !phone && skipBtn.getVisibility() == View.VISIBLE && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
-            if (down && rep0 == 0) skipIntro();
-            return true;
         }
         // Film ou série : gauche / droite (ou retour / avance rapide) déplacent la position, avec aperçu image.
         if (!live && !phone && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT

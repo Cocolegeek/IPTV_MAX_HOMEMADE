@@ -57,11 +57,30 @@ const closestX = (list, x) => {
 function rowMove(dir) {
   const row = cur.parentElement;
   if (!row || !row.classList.contains('row-scroll')) return false;
+  const grid = row.parentElement && row.parentElement.classList.contains('grid');
   if (dir === 'left' || dir === 'right') {
+    // Grille (liste de chaînes) : à gauche d'une ligne, on retrouve le menu au lieu de remonter à la fin de la ligne du dessus.
+    if (grid && dir === 'left' && railTab() && cur.offsetLeft <= row.firstElementChild.offsetLeft + 2) { focus(railTab()); return true; }
     const n = sibling(cur, dir);
     if (n && n.hasAttribute('data-f')) focus(n);
     else if (dir === 'left' && railTab()) focus(railTab());
     return true;
+  }
+  if (grid) {
+    // Grille : haut / bas passent à la ligne voisine de la même grille, puis seulement à la grille suivante.
+    const t = cur.offsetTop, cx = centerX(cur);
+    let ly = null;
+    for (let c = row.firstElementChild; c; c = c.nextElementSibling) {
+      if (!c.hasAttribute('data-f')) continue;
+      const y = c.offsetTop;
+      if (dir === 'down' ? y > t + 4 && (ly === null || y < ly) : y < t - 4 && (ly === null || y > ly)) ly = y;
+    }
+    if (ly !== null) {
+      const line = [];
+      for (let c = row.firstElementChild; c; c = c.nextElementSibling) if (c.hasAttribute('data-f') && Math.abs(c.offsetTop - ly) < 4) line.push(c);
+      const best = closestX(line, cx);
+      if (best) { focus(best); return true; }
+    }
   }
   let o = sibling(row.parentElement, dir);
   while (o && !(o.querySelector && o.querySelector(sel))) o = sibling(o, dir);
@@ -80,7 +99,16 @@ function railMove(dir) {
   if (dir === 'down' || dir === 'up') { const n = tabs[i + (dir === 'down' ? 1 : -1)] || (dir === 'up' && i === 0 ? logo : null); if (n) focus(n); return; }
   if (dir === 'right') {
     const hp = document.querySelector('#hplay');
-    const t = hp && hp.offsetParent !== null ? hp : document.querySelector('#main .rows .card') || document.querySelector('#main [data-f]');
+    let t = hp && hp.offsetParent !== null ? hp : document.querySelector('#main .rows .card');
+    if (!t) {
+      // Page sans affiches (réglages, recherche…) : l'élément le plus haut, puis le plus à gauche.
+      let bt = Infinity, bl = Infinity;
+      document.querySelectorAll('#main [data-f]').forEach((e) => {
+        if (e.offsetParent === null) return;
+        const r = e.getBoundingClientRect();
+        if (r.top < bt - 4 || (Math.abs(r.top - bt) <= 4 && r.left < bl)) { bt = r.top; bl = r.left; t = e; }
+      });
+    }
     if (t) focus(t);
   }
 }
@@ -97,7 +125,10 @@ function move(dir) {
   }
   // Cas général : seules les affiches de la première rangée comptent (les autres sont inaccessibles directement).
   const firstRow = scope.querySelector('.row');
+  const side = document.documentElement.classList.contains('side');
   const list = [...scope.querySelectorAll(sel)].filter((e) => {
+    // Menu latéral : on y entre seulement par « gauche » (jamais par « haut » ou « bas » depuis la page).
+    if (side && scope === document && e.closest('.topbar')) return false;
     const p = e.parentElement;
     if (p && p.classList.contains('row-scroll') && p.parentElement !== firstRow) return false;
     return e.offsetParent !== null;
@@ -114,6 +145,8 @@ function move(dir) {
     const dx = c.x - ac.x, dy = c.y - ac.y;
     const ok = dir === 'left' ? dx < -4 : dir === 'right' ? dx > 4 : dir === 'up' ? dy < -4 : dy > 4;
     if (!ok) continue;
+    // Gauche / droite restent sur la même ligne : jamais de saut vers un bouton très haut ou très bas (ex. de l'épisode à la croix de fermeture).
+    if ((dir === 'left' || dir === 'right') && Math.abs(dy) > Math.max(a.height, 90)) continue;
     const primary = dir === 'left' || dir === 'right' ? Math.abs(dx) : Math.abs(dy);
     const side = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
     const s = primary + side * 3;

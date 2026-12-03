@@ -107,6 +107,23 @@ function warmUp() {
   [...first].slice(0, 10).forEach((c) => enrich(c._item));
   ['movies', 'series', 'live'].forEach((t) => later(() => prebuild(t)));
   setTimeout(prepareIndex, 4000);
+  // Pendant l'animation de démarrage : tout ce qui rend la suite instantanée est préparé en arrière-plan, par petites touches.
+  // 1) Moteurs de lecture du navigateur (version web) : le premier clic sur Lecture n'attend plus leur téléchargement.
+  if (!isNative) setTimeout(() => { import('hls.js').catch(() => {}); import('mpegts.js').catch(() => {}); }, 1200);
+  // 2) Programmes en cours des chaînes les plus regardées (favorites, récentes, nationales) : les cartes du Direct s'affichent déjà complètes.
+  setTimeout(() => {
+    if (!cat || !cat.live) return;
+    const seen = new Set(), list = [];
+    const add = (x) => { if (x && !seen.has(x)) { seen.add(x); list.push(x); } };
+    Object.values(favs()).forEach((f) => { if (f.item && f.item.type === 'live') add(fresh(f.item)); });
+    liveRecent().forEach(add);
+    liveFlat().slice(0, 40).forEach(add);
+    list.slice(0, 48).forEach((x) => epgNow(x));
+  }, 2500);
+  // 3) Fiches TMDB (affiche, langue, résumé) des premiers titres de Films et de Séries.
+  setTimeout(() => {
+    ['movies', 'series'].forEach((t) => { const p = panes[t]; if (p) [...p.el.querySelectorAll('.card')].slice(0, 10).forEach((c) => c._item && enrich(c._item)); });
+  }, 3200);
 }
 function prebuild(t) {
   if (panes[t] || !cat) return;
@@ -1329,9 +1346,8 @@ function play(it, q, i, resume) {
   queue = q; qi = i;
   if (!pv) {
     pv = h(`<div class="player"><video playsinline></video><div class="osd"><div class="osd-title"></div><div class="osd-sub"></div>
-      <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div><div class="osd-hint">◀ ▶ avancer · ▲ ▼ chaîne · OK pause · M réglages</div></div><div class="p-err hidden"></div>
+      <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div><div class="osd-hint">◀ ▶ avancer · ▲ ▼ chaîne · OK pause · M réglages</div></div><div class="p-err hidden"></div><div class="p-spin"><i></i></div>
       <div class="nextup hidden"><small>ÉPISODE SUIVANT</small><b></b><span></span><button data-f class="btn primary np-go">▶ Lire maintenant</button><button data-f class="btn np-skip">Ignorer</button></div>
-      <button data-f class="btn sk-intro hidden">Passer le générique ▸▸</button>
       <button data-f class="btn p-eps" aria-label="Épisodes">☰ Épisodes</button>
       <button data-f class="btn p-qual hidden" aria-label="Qualité de la chaîne">Qualité</button>
       <button class="btn p-close" aria-label="Fermer">✕</button>
@@ -1343,8 +1359,6 @@ function play(it, q, i, resume) {
     tchInit();
     $('.np-go', pv).onclick = () => go(1);
     $('.np-skip', pv).onclick = () => { const v = $('video', pv); if (v.duration) learnSkip(queue[qi], { cr: v.duration - v.currentTime }); npHidden = qi; $('.nextup', pv).classList.add('hidden'); };
-    $('.sk-intro', pv).onclick = skipIntro;
-    $('video', pv).addEventListener('seeked', onSeeked);
     $('.p-eps', pv).onclick = episodesPanel;
     $('.p-qual', pv).onclick = qualityPanel;
     $('.p-close', pv).onclick = closePlayer;
@@ -1354,9 +1368,11 @@ function play(it, q, i, resume) {
     });
     pv.addEventListener('mousemove', () => { if (!touchUi()) showOsd(); }); // le « mousemove » compat d'un appui tactile rallumerait les commandes juste avant le clic
     $('.p-err', pv).onclick = () => startItem();
-    P.onError = (m) => { const e = $('.p-err', pv); e.textContent = m + ' — OK pour réessayer'; e.classList.remove('hidden'); };
+    P.onError = (m) => { pv.classList.remove('loading'); const e = $('.p-err', pv); e.textContent = m + ' — OK pour réessayer'; e.classList.remove('hidden'); };
     $('video', pv).addEventListener('timeupdate', onTime);
-    $('video', pv).addEventListener('playing', () => $('.p-err', pv).classList.add('hidden'));
+    $('video', pv).addEventListener('playing', () => { $('.p-err', pv).classList.add('hidden'); pv.classList.remove('loading'); });
+    $('video', pv).addEventListener('waiting', () => pv.classList.add('loading'));
+    $('video', pv).addEventListener('canplay', () => pv.classList.remove('loading'));
     $('video', pv).addEventListener('ended', () => { if (st.autoNext && queue[qi].type !== 'live' && qi < queue.length - 1) go(1); });
   }
   app.appendChild(pv);
@@ -1370,16 +1386,33 @@ const liveQ = () => kv.get('liveQ', {});
 const rememberQ = (it, variantId) => { const m = liveQ(); m[it.id] = variantId; kv.set('liveQ', m); };
 const chosen = (x) => (x.type === 'live' && x.vars ? pickVariant(x, st.maxQuality, liveQ()[x.id]) : null);
 const src = (x) => { const v = chosen(x); return v ? { ...x, id: v.id } : x; };
+// Écran de chargement immédiat au clic : visible dès l'appui, avant même que le lecteur démarre.
+let ldg = null;
+function showLoading(title) {
+  if (!ldg) ldg = h('<div class="ldg"><i></i><b></b></div>');
+  $('b', ldg).textContent = title || '';
+  if (!ldg.parentNode) app.appendChild(ldg);
+  void ldg.offsetWidth; ldg.classList.add('on');
+}
+function hideLoading() { if (ldg) { ldg.classList.remove('on'); const e = ldg; setTimeout(() => { if (!e.classList.contains('on') && e.parentNode) e.remove(); }, 220); } }
 async function playOnDevice(q, i, resume) {
   if (playing) return;
   playing = true;
+  showLoading(titleOf(q[i]));
   // Fenêtre autour du titre choisi : une liste de chaînes complète serait trop lourde à transmettre.
   const from = Math.max(0, i - 100), list = q.slice(from, i + 100);
   const auto = st.liveFormat === 'auto', isLive = q[i].type === 'live';
   // Langue d'origine (TMDB) : sert à choisir VO / VF et les sous-titres selon le réglage.
   const base = q[i].type === 'ep' ? q[i].parent : q[i];
   let origLang = '';
-  if (!isLive && base) { try { const e = (base.tmdb && base.tmdb.lang) ? base.tmdb : await enrich(base); origLang = (e && e.lang) || ''; if (!origLang) { const d = await details(base); origLang = (d && d.lang) || ''; } } catch { /* langue inconnue */ } }
+  // Sans attendre le réseau : la langue connue sert tout de suite ; sinon on lui laisse au plus 0,45 s (le lecteur doit démarrer sans délai).
+  if (!isLive && base) {
+    if (base.tmdb && base.tmdb.lang) origLang = base.tmdb.lang;
+    else {
+      const look = (async () => { try { const e = await enrich(base); return (e && e.lang) || ''; } catch { return ''; } })();
+      origLang = await Promise.race([look, new Promise((ok) => setTimeout(() => ok(''), 450))]);
+    }
+  }
   try {
     const r = await playNative({
       urls: list.map((x) => api.streamUrl(acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...st, liveFormat: 'm3u8' } : st)),
@@ -1387,7 +1420,7 @@ async function playOnDevice(q, i, resume) {
       // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
       variants: list.map((x) => (x.type === 'live' && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(acct, { type: 'live', id: v.id }, auto ? { ...st, liveFormat: 'm3u8' } : st), a: auto ? api.streamUrl(acct, { type: 'live', id: v.id }, { ...st, liveFormat: 'ts' }) : '' })) }) : '')),
       titles: list.map(titleOf),
-      index: i - from, position: resume || 0, live: q[i].type === 'live', autoNext: !!st.autoNext, skipIl: skGet(q[i]).il || 0, skipCr: skGet(q[i]).cr || 0,
+      index: i - from, position: resume || 0, live: q[i].type === 'live', autoNext: !!st.autoNext, skipCr: skGet(q[i]).cr || 0,
       engine: st.engine || 'exo', origLang, audioMode: st.audioMode || 'auto', buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality, aspect: st.aspect,
     });
     // Un choix fait dans le lecteur (audio ou sous-titres) devient le réglage par défaut.
@@ -1396,11 +1429,13 @@ async function playOnDevice(q, i, resume) {
     if (r.picks) { try { const pk = typeof r.picks === 'string' ? JSON.parse(r.picks) : r.picks; Object.keys(pk).forEach((n) => { const x = list[+n]; if (x && x.vars && x.vars[pk[n]]) rememberQ(x, x.vars[pk[n]].id); }); } catch { /* ignoré */ } }
     const it = list[r.index];
     // Durées apprises dans le lecteur (intro, générique de fin), retenues pour la série.
-    if (it && (r.skipIl > 0 || r.skipCr > 0)) learnSkip(it, { il: r.skipIl > 0 ? r.skipIl : null, cr: r.skipCr > 0 ? r.skipCr : null });
+    if (it && (r.skipCr > 0)) learnSkip(it, { cr: r.skipCr > 0 ? r.skipCr : null });
     if (it && it.type !== 'live' && r.duration && r.position > 5) saveProgress(it, r.position, r.duration, list[r.index + 1]);
   } catch (e) {
+    hideLoading();
     alert('Lecture impossible : ' + e.message);
   }
+  hideLoading();
   playing = false;
   delete panes.home;
   if (tab === 'home' && $('#main') && !$('.modal')) showTab('home');
@@ -1416,10 +1451,11 @@ function saveProgress(it, t, duration, next) {
 }
 
 async function startItem(resume) {
-  introDone = -1; npAt = -1; skipLast = null; npHidden = -1;
+  npAt = -1; npHidden = -1;
   const it = queue[qi];
   const video = $('video', pv);
   $('.p-err', pv).classList.add('hidden');
+  pv.classList.add('loading');
   $('.osd-title', pv).textContent = (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name;
   $('.osd-sub', pv).textContent = '';
   if (it.type === 'live') api.shortEpg(acct, it.id).then((e) => { if (e && queue[qi] === it) $('.osd-sub', pv).textContent = 'En cours : ' + e.title; });
@@ -1449,28 +1485,7 @@ function learnSkip(it, o) {
   if (o.cr != null) cur.cr = Math.max(15, Math.min(360, Math.round(o.cr)));
   m[k] = cur; kv.set('skips', m);
 }
-let skipLast = null, introDone = -1, npAt = -1, skOwn = false;
-function skipIntro() {
-  const v = $('video', pv), it = queue[qi]; if (!v.duration) return;
-  const il = skGet(it).il || 85;
-  skipLast = { from: v.currentTime, to: Math.min(v.currentTime + il, v.duration - 30), at: Date.now() };
-  introDone = qi; skOwn = true; v.currentTime = skipLast.to;
-  $('.sk-intro', pv).classList.add('hidden');
-}
-// Juste après « Passer le générique », un déplacement à la main corrige la durée apprise pour la série.
-function onSeeked() {
-  const v = $('video', pv);
-  if (skOwn) { skOwn = false; return; }
-  if (skipLast && Date.now() - skipLast.at < 12000 && Math.abs(v.currentTime - skipLast.to) > 3) {
-    learnSkip(queue[qi], { il: v.currentTime - skipLast.from }); skipLast = null;
-  }
-}
-function updateSkip(v, it) {
-  const b = $('.sk-intro', pv);
-  const on = it.type === 'ep' && introDone !== qi && v.currentTime >= 3 && v.currentTime <= 240 && v.duration > 600;
-  if (on === !b.classList.contains('hidden')) return;
-  b.classList.toggle('hidden', !on);
-}
+let npAt = -1;
 // ---------- lecteur web au toucher : commandes façon Netflix mobile ----------
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const TI = {
@@ -1649,7 +1664,6 @@ function onTime() {
   $('.osd-time', pv).textContent = `${fmt(v.currentTime)} / ${fmt(v.duration)}`;
   tchSync();
   updateNextUp(v, it);
-  updateSkip(v, it);
   const now = Date.now();
   if (now - saveT > 10000) {
     saveT = now;

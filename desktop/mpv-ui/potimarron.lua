@@ -822,7 +822,6 @@ function redraw()
   if S.visible and not (S.menu and S.menu.kind == 'langs') then draw_top(); draw_bottom() end
   draw_center()
   draw_next()
-  draw_intro()
   if S.menu then if S.menu.kind == 'langs' then draw_langs() else draw_menu() end end
   if #out == 0 then
     if S.shown then ov:remove(); S.shown = false end
