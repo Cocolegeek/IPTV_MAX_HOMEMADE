@@ -1,4 +1,4 @@
-# Kokoon : lecteur IPTV (Xtream) perso
+# Koala TV : lecteur IPTV (Xtream) perso
 
 (Le nom technique `flux` reste dans les identifiants, fichiers `flux.apk` / `FluxSetup.exe` et le dépôt : il ne doit pas changer, sinon les mises à jour automatiques cassent.)
 

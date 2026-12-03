@@ -3,7 +3,7 @@
   <tizen:application id="FluxPlay0.Flux" package="FluxPlay0" required_version="5.0"/>
   <content src="index.html"/>
   <feature name="http://tizen.org/feature/screen.size.all"/>
-  <name>Kokoon</name>
+  <name>Koala TV</name>
   <tizen:privilege name="http://developer.samsung.com/privilege/avplay"/>
   <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
   <tizen:privilege name="http://tizen.org/privilege/internet"/>

@@ -42,7 +42,7 @@ function openNetwork() {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1280, height: 800, minWidth: 480, minHeight: 480, backgroundColor: '#0b0c11', title: 'Kokoon',
+    width: 1280, height: 800, minWidth: 480, minHeight: 480, backgroundColor: '#0b0c11', title: 'Koala TV',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -74,7 +74,7 @@ function watchUpdates() {
   autoUpdater.once('update-downloaded', async () => {
     if (!win || playing) return;
     const { response } = await dialog.showMessageBox(win, {
-      type: 'info', message: 'Une mise à jour de Kokoon est prête.', buttons: ['Redémarrer maintenant', 'Plus tard'], defaultId: 0, cancelId: 1,
+      type: 'info', message: 'Une mise à jour de Koala TV est prête.', buttons: ['Redémarrer maintenant', 'Plus tard'], defaultId: 0, cancelId: 1,
     });
     if (response === 0) autoUpdater.quitAndInstall(true, true);
   });

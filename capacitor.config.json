@@ -1,6 +1,6 @@
 {
   "appId": "com.cocolegeek.flux",
-  "appName": "Kokoon",
+  "appName": "Koala TV",
   "webDir": "dist",
   "server": { "androidScheme": "http" },
   "android": {

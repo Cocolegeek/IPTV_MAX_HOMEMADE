@@ -22,8 +22,8 @@ document.documentElement.classList.toggle('low', st.lowPower);
 // ---------- écran de connexion ----------
 const isLink = (s) => /\/(get|player_api)\.php\?/i.test(s);
 let pasted = ''; // lien saisi, enregistré seulement si la connexion réussit
-// Logo Kokoon : anneau ouvert dégradé + bouton lecture (SVG, id de dégradé unique par instance).
-const logoMark = (id) => `<svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a59"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><path d="M60.5 11.7A40 40 0 1 0 90 40" fill="none" stroke="url(#${id})" stroke-width="8.5" stroke-linecap="round"/><circle cx="78" cy="21" r="4.3" fill="url(#${id})"/><path d="M42 36.5v27l23-13.5z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>`;
+// Logo Koala TV : tête de koala (SVG en ligne).
+const logoMark = () => `<svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><circle cx="22" cy="31" r="17" fill="#d4d7de"/><circle cx="22" cy="31" r="9.5" fill="#fff"/><circle cx="78" cy="31" r="17" fill="#d4d7de"/><circle cx="78" cy="31" r="9.5" fill="#fff"/><ellipse cx="50" cy="57" rx="33" ry="30" fill="#e6e8ed"/><circle cx="37" cy="52" r="3.8" fill="#1b1b22"/><circle cx="63" cy="52" r="3.8" fill="#1b1b22"/><ellipse cx="50" cy="66" rx="10.5" ry="12" fill="#22222a"/></svg>`;
 
 function loginView(err, typed) {
   app.innerHTML = '';
@@ -31,7 +31,7 @@ function loginView(err, typed) {
   // Un proxy personnalisé reste visible ; l'URL par défaut n'est pas mémorisée, pour suivre ses changements.
   const custom = val.proxy && val.proxy !== api.defaultProxy() ? val.proxy : '';
   const v = h(`<div class="view login"><div class="login-card">
-    <div class="brand">${logoMark('lg1')}<h1>Kokoon</h1></div>
+    <div class="brand">${logoMark()}<h1>Koala TV</h1></div>
     <p class="sub">Connecte ton abonnement IPTV</p>
     ${err ? `<p class="err">${esc(err)}</p>` : ''}
     <input data-f id="srv" placeholder="URL du serveur ou lien M3U" value="${esc(val.server)}" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
@@ -94,7 +94,7 @@ async function boot() {
 
 function shell() {
   app.innerHTML = `<header class="topbar">
-    <div class="logo">${logoMark('lg2')}<span>KOKOON</span></div>
+    <div class="logo">${logoMark()}<span>KOALA TV</span></div>
     <nav>${tabs.map(([k, l]) => `<button data-f data-tab="${k}" class="tab">${l}</button>`).join('')}</nav>
   </header><main class="view scroll-y" id="main"></main>`;
   app.querySelectorAll('.tab').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
@@ -448,7 +448,7 @@ function panel() {
 function offerUpdate({ version, url }) {
   if (playing || $('.modal, .splash')) return setTimeout(() => offerUpdate({ version, url }), 3000);
   const previous = current();
-  const m = h(`<div class="modal update"><h2>Mise à jour disponible</h2><p>Kokoon ${esc(version)}</p>
+  const m = h(`<div class="modal update"><h2>Mise à jour disponible</h2><p>Koala TV ${esc(version)}</p>
     <button data-f class="btn primary" id="up">Mettre à jour</button><button data-f class="btn" id="later">Plus tard</button></div>`);
   m._close = () => { m.remove(); if (previous && previous.isConnected) focus(previous, false); };
   $('#later', m).onclick = m._close;
@@ -460,7 +460,7 @@ function offerUpdate({ version, url }) {
     try {
       const r = await installUpdate(url);
       if (!m.isConnected) return;
-      info.textContent = r && r.needPermission ? 'Autorise Kokoon à installer des applications, reviens ici puis relance.' : 'Confirme l’installation sur l’écran d’Android.';
+      info.textContent = r && r.needPermission ? 'Autorise Koala TV à installer des applications, reviens ici puis relance.' : 'Confirme l’installation sur l’écran d’Android.';
     } catch (e) { info.textContent = e.message; }
     if (!m.isConnected) return;
     go.disabled = false;

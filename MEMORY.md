@@ -7,12 +7,11 @@
 - À faire côté utilisateur : désinstaller l'ancienne app Android UNE fois, installer `flux.apk`, autoriser « installer des applications ».
 
 ## Nom et design (3 déc.)
-- L'app s'appelle désormais **Kokoon** (« Coco » + cocoon). Ancien nom : Flux. Seul l'affichage a changé ; les identifiants techniques
-  restent `flux` (appId `com.cocolegeek.flux`, `flux.apk`, `FluxSetup.exe`, protocole `flux://`) pour ne pas casser les mises à jour.
-- Logo : anneau ouvert dégradé corail (#ff7a59) → violet (#8b5cf6) + bouton lecture + étincelle. Icônes PNG (web, Android, Windows)
-  générées par script ; logo SVG en ligne dans `src/app.js` (`logoMark`).
-- Design : accent corail/violet (plus de rouge Netflix), reflet qui balaie les affiches, halo au focus, bannière animée.
-- Sur Windows, le changement de `productName` déplace le dossier de données : il faudra se reconnecter (app jamais installée jusqu'ici).
+- L'app s'appelle **Koala TV** (anciens noms : Flux, puis Kokoon). Seul l'affichage change ; identifiants techniques `flux` inchangés
+  (appId `com.cocolegeek.flux`, `flux.apk`, `FluxSetup.exe`, protocole `flux://`) pour ne pas casser les mises à jour.
+- Logo : tête de koala sur fond rouge (style YouTube/Netflix). Icônes PNG générées par script ; logo SVG en ligne dans `src/app.js` (`logoMark`).
+- Design : dominante rouge (#ee1c25), reflet qui balaie les affiches, halo rouge au focus, bannière animée.
+- Sur Windows, un changement de `productName` déplace le dossier de données : se reconnecter après la mise à jour.
 
 ## Branches
 - `main` contient tout (web, Android, Windows) depuis la fusion du 2 décembre 2026. Travailler sur `main`.
