@@ -25,6 +25,8 @@ public class NativePlayerPlugin extends Plugin {
         try {
             Intent intent = new Intent(getContext(), PlayerActivity.class);
             intent.putExtra("urls", urls.<String>toList().toArray(new String[0]));
+            JSArray alts = call.getArray("alts");
+            if (alts != null) intent.putExtra("alts", alts.<String>toList().toArray(new String[0]));
             intent.putExtra("titles", titles.<String>toList().toArray(new String[0]));
             intent.putExtra("index", call.getInt("index", 0));
             intent.putExtra("position", call.getDouble("position", 0.0));

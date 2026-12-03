@@ -436,12 +436,14 @@ async function playOnDevice(q, i, resume) {
   playing = true;
   // Fenêtre autour du titre choisi : une liste de chaînes complète serait trop lourde à transmettre.
   const from = Math.max(0, i - 100), list = q.slice(from, i + 100);
+  const auto = st.liveFormat === 'auto', isLive = q[i].type === 'live';
   try {
     const r = await playNative({
-      urls: list.map((x) => api.streamUrl(acct, x.type === 'ep' ? { ...x, type: 'series' } : x, st)),
+      urls: list.map((x) => api.streamUrl(acct, x.type === 'ep' ? { ...x, type: 'series' } : x, auto ? { ...st, liveFormat: 'ts' } : st)),
+      alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(acct, x, { ...st, liveFormat: 'm3u8' }) : '')),
       titles: list.map(titleOf),
       index: i - from, position: resume || 0, live: q[i].type === 'live', autoNext: !!st.autoNext,
-      buffer: st.buffer, maxQuality: st.maxQuality, aspect: st.aspect,
+      buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality, aspect: st.aspect,
     });
     const it = list[r.index];
     if (it && it.type !== 'live' && r.duration && r.position > 5) saveProgress(it, r.position, r.duration);
@@ -466,8 +468,9 @@ async function startItem(resume) {
   $('.osd-sub', pv).textContent = '';
   if (it.type === 'live') api.shortEpg(acct, it.id).then((e) => { if (e && queue[qi] === it) $('.osd-sub', pv).textContent = 'En cours : ' + e.title; });
   showOsd();
-  const url = api.streamUrl(acct, it.type === 'ep' ? { ...it, type: 'series' } : it, st);
-  await P.load(url, st, it.type === 'live');
+  const web = { ...st, buffer: st.buffer || (it.type === 'live' ? 15 : 45), liveFormat: st.liveFormat === 'auto' ? 'm3u8' : st.liveFormat };
+  const url = api.streamUrl(acct, it.type === 'ep' ? { ...it, type: 'series' } : it, web);
+  await P.load(url, web, it.type === 'live');
   if (resume) video.currentTime = resume;
 }
 function go(d) { qi = (qi + d + queue.length) % queue.length; startItem(); }
@@ -567,9 +570,9 @@ function searchView(main) {
 
 // ---------- réglages ----------
 const opts = [
-  ['buffer', 'Tampon (fluidité)', [10, 20, 30, 60, 90], (v) => v + ' s'],
+  ['buffer', 'Tampon (avance de lecture)', [0, 10, 20, 30, 60, 90], (v) => (v ? v + ' s' : 'Auto')],
   ['maxQuality', 'Qualité maximale', [0, 480, 720, 1080, 2160], (v) => (v ? v + 'p' : 'Auto')],
-  ['liveFormat', 'Format du direct', ['m3u8', 'ts'], (v) => (v === 'ts' ? 'MPEG-TS (rapide)' : 'HLS (stable)')],
+  ['liveFormat', 'Format du direct', ['auto', 'm3u8', 'ts'], (v) => ({ auto: 'Auto (adapté à chaque chaîne)', ts: 'MPEG-TS (rapide)', m3u8: 'HLS (stable)' }[v])],
   ['aspect', 'Affichage vidéo', ['contain', 'cover', 'fill'], (v) => ({ contain: 'Ajusté', cover: 'Remplir', fill: 'Étiré' }[v])],
   ['intro', 'Animation de démarrage', [true, false], (v) => (v ? 'Oui' : 'Non')],
   ['introSound', 'Son de démarrage', [true, false], (v) => (v ? 'Oui' : 'Non')],

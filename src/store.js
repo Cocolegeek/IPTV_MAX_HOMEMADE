@@ -3,9 +3,9 @@ const get = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON
 const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 export const defaults = {
-  buffer: 30,          // secondes de buffer HLS
+  buffer: 0,           // secondes préchargées ; 0 = auto (15 s en direct, 45 s en film)
   maxQuality: 0,       // 0 = auto, sinon hauteur max (ex. 1080)
-  liveFormat: 'm3u8',  // m3u8 | ts
+  liveFormat: 'auto',   // auto | m3u8 | ts (auto : MPEG-TS sur l'appli, repli HLS si le flux échoue)
   aspect: 'contain',   // contain | cover | fill
   lowPower: false,     // coupe animations lourdes (vieilles TV)
   autoNext: true,

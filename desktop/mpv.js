@@ -39,6 +39,7 @@ function play(bin, o, launch = spawn) {
   // Uniquement des flux réseau : jamais de fichiers locaux ni de protocoles spéciaux de mpv.
   if (!urls.length || !urls.every((u) => typeof u === 'string' && /^https?:\/\//i.test(u))) return Promise.reject(new Error('Rien à lire'));
   const titles = Array.isArray(o.titles) ? o.titles : [];
+  const alts = Array.isArray(o.alts) ? o.alts : [];
   const start = Math.min(Math.max(0, o.index | 0), urls.length - 1);
   const pipe = '\\\\.\\pipe\\flux-' + crypto.randomBytes(12).toString('hex');
 
@@ -69,6 +70,7 @@ function play(bin, o, launch = spawn) {
       let resume = o.live ? 0 : Number(o.position) || 0;
       let buffer = '';
       let retries = 0;
+      const tried = new Set();
       const open = (i) => {
         clearTimeout(retry);
         if (i !== state.index) { state.index = i; state.position = 0; state.duration = 0; resume = 0; retries = 0; }
@@ -87,7 +89,11 @@ function play(bin, o, launch = spawn) {
           // La reprise ne vaut que pour le premier titre ouvert.
           if (resume) { send('seek', resume, 'absolute'); resume = 0; }
         } else if (msg.event === 'end-file') {
-          if (msg.reason === 'error') { resume = 0; send('show-text', 'Flux indisponible. Échap pour revenir.', 600000); }
+          if (msg.reason === 'error' && o.live && /^https?:\/\//i.test(alts[state.index] || '') && !tried.has(state.index)) {
+            // Format rapide (MPEG-TS) en échec : même chaîne en HLS, une seule fois.
+            tried.add(state.index);
+            send('loadfile', alts[state.index], 'replace');
+          } else if (msg.reason === 'error') { resume = 0; send('show-text', 'Flux indisponible. Échap pour revenir.', 600000); }
           else if (msg.reason !== 'eof') return;
           else if (o.live) {
             // Coupure du direct : on se reconnecte à la même chaîne, quelques fois.

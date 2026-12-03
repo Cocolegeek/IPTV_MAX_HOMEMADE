@@ -84,6 +84,8 @@ public class PlayerActivity extends AppCompatActivity {
     private long seekTo;
     private boolean scaling;
     private boolean fast;
+    private String[] alts;
+    private final java.util.Set<Integer> retried = new java.util.HashSet<>();
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -480,6 +482,7 @@ public class PlayerActivity extends AppCompatActivity {
                 : "fill".equals(aspect) ? AspectRatioFrameLayout.RESIZE_MODE_FILL : AspectRatioFrameLayout.RESIZE_MODE_FIT);
         String[] urls = getIntent().getStringArrayExtra("urls");
         String[] titles = getIntent().getStringArrayExtra("titles");
+        alts = getIntent().getStringArrayExtra("alts");
         List<MediaItem> items = new ArrayList<>();
         for (int i = 0; i < urls.length; i++) {
             String title = titles != null && i < titles.length ? titles[i] : "";
@@ -492,6 +495,16 @@ public class PlayerActivity extends AppCompatActivity {
         player.addListener(new Player.Listener() {
             @Override
             public void onPlayerError(PlaybackException error) {
+                // Direct : si le format rapide (MPEG-TS) échoue, on retente une fois la même chaîne en HLS.
+                int at = player.getCurrentMediaItemIndex();
+                if (live && alts != null && at < alts.length && !alts[at].isEmpty() && retried.add(at)) {
+                    MediaItem old = player.getCurrentMediaItem();
+                    player.replaceMediaItem(at, new MediaItem.Builder().setUri(alts[at]).setMediaMetadata(old.mediaMetadata).build());
+                    player.seekToDefaultPosition(at);
+                    player.prepare();
+                    player.play();
+                    return;
+                }
                 String message = "Flux indisponible (" + error.getErrorCodeName() + ")";
                 Throwable cause = error.getCause();
                 if (cause instanceof HttpDataSource.InvalidResponseCodeException) {
