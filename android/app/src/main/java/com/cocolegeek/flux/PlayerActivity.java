@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
@@ -76,7 +77,12 @@ public class PlayerActivity extends AppCompatActivity {
     private TextView timeView;
     private TextView durView;
     private TextView liveBadge;
-    private TextView centerBtn;
+    private Icon playIcon;
+    private Icon prevIcon;
+    private Icon nextIcon;
+    private LinearLayout centerRow;
+    private TextView seekBubble;
+    private final Runnable bubbleHide = () -> seekBubble.setVisibility(View.GONE);
     private TextView hud;
     private ProgressBar spinner;
     private Bar bar;
@@ -129,6 +135,129 @@ public class PlayerActivity extends AppCompatActivity {
                 new int[] {0xB3000000, 0x00000000});
     }
 
+    /** Icônes dessinées à la main (pas de police ni d'image : rendu identique sur Pixel, TV et tablette). */
+    private static class Icon extends View {
+        static final int PLAY = 0, PAUSE = 1, PREV = 2, NEXT = 3, BACK = 4, SEEK_BACK = 5, SEEK_FWD = 6, GEAR = 7, CC = 8, ASPECT = 9;
+        int kind;
+        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path path = new Path();
+        final RectF r = new RectF();
+
+        Icon(Context c, int kind) {
+            super(c);
+            this.kind = kind;
+            setFocusable(true);
+            setClickable(true);
+        }
+
+        void set(int k) {
+            if (k != kind) {
+                kind = k;
+                invalidate();
+            }
+        }
+
+        private void stroke(float w) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(w);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+        }
+
+        private void fill() {
+            p.setStyle(Paint.Style.FILL);
+        }
+
+        private void label(Canvas c, String t, float x, float y, float size) {
+            fill();
+            p.setTextSize(size);
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            c.drawText(t, x, y, p);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float s = Math.min(getWidth(), getHeight()) / 24f;
+            c.save();
+            c.translate((getWidth() - 24 * s) / 2f, (getHeight() - 24 * s) / 2f);
+            c.scale(s, s);
+            if (isFocused() || isPressed()) {
+                p.setColor(0x44FFFFFF);
+                fill();
+                c.drawCircle(12, 12, 12, p);
+            }
+            p.setColor(Color.WHITE);
+            fill();
+            path.reset();
+            switch (kind) {
+                case PLAY:
+                    path.moveTo(8, 5); path.lineTo(19, 12); path.lineTo(8, 19); path.close();
+                    c.drawPath(path, p);
+                    break;
+                case PAUSE:
+                    r.set(6.5f, 5, 10.5f, 19); c.drawRoundRect(r, 1, 1, p);
+                    r.set(13.5f, 5, 17.5f, 19); c.drawRoundRect(r, 1, 1, p);
+                    break;
+                case PREV:
+                    r.set(6, 5.5f, 8.4f, 18.5f); c.drawRect(r, p);
+                    path.moveTo(19, 5.5f); path.lineTo(9.5f, 12); path.lineTo(19, 18.5f); path.close();
+                    c.drawPath(path, p);
+                    break;
+                case NEXT:
+                    r.set(15.6f, 5.5f, 18, 18.5f); c.drawRect(r, p);
+                    path.moveTo(5, 5.5f); path.lineTo(14.5f, 12); path.lineTo(5, 18.5f); path.close();
+                    c.drawPath(path, p);
+                    break;
+                case BACK:
+                    stroke(2.6f);
+                    path.moveTo(15, 5); path.lineTo(8, 12); path.lineTo(15, 19);
+                    c.drawPath(path, p);
+                    break;
+                case SEEK_BACK:
+                    path.moveTo(12, 5); path.lineTo(4, 10); path.lineTo(12, 15); path.close();
+                    path.moveTo(20, 5); path.lineTo(12, 10); path.lineTo(20, 15); path.close();
+                    c.drawPath(path, p);
+                    label(c, "10", 12, 22, 6.6f);
+                    break;
+                case SEEK_FWD:
+                    path.moveTo(4, 5); path.lineTo(12, 10); path.lineTo(4, 15); path.close();
+                    path.moveTo(12, 5); path.lineTo(20, 10); path.lineTo(12, 15); path.close();
+                    c.drawPath(path, p);
+                    label(c, "10", 12, 22, 6.6f);
+                    break;
+                case GEAR:
+                    for (int i = 0; i < 8; i++) {
+                        c.save();
+                        c.rotate(i * 45, 12, 12);
+                        r.set(10.5f, 2.6f, 13.5f, 6.2f);
+                        c.drawRoundRect(r, 0.8f, 0.8f, p);
+                        c.restore();
+                    }
+                    stroke(2.4f);
+                    c.drawCircle(12, 12, 5.3f, p);
+                    break;
+                case CC:
+                    stroke(1.8f);
+                    r.set(3, 5.5f, 21, 18.5f);
+                    c.drawRoundRect(r, 2.8f, 2.8f, p);
+                    label(c, "CC", 12, 15, 7.4f);
+                    break;
+                case ASPECT:
+                    stroke(2.2f);
+                    path.moveTo(4, 9); path.lineTo(4, 4); path.lineTo(9, 4);
+                    path.moveTo(15, 4); path.lineTo(20, 4); path.lineTo(20, 9);
+                    path.moveTo(4, 15); path.lineTo(4, 20); path.lineTo(9, 20);
+                    path.moveTo(20, 15); path.lineTo(20, 20); path.lineTo(15, 20);
+                    c.drawPath(path, p);
+                    break;
+                default:
+                    break;
+            }
+            c.restore();
+        }
+    }
+
     /** Barre de progression : fine, rouge, avec zone déjà chargée et poignée. */
     private static class Bar extends View {
         float frac;
@@ -176,65 +305,121 @@ public class PlayerActivity extends AppCompatActivity {
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(dp(54), dp(54), Gravity.CENTER);
         root.addView(spinner, sp);
 
-        // Haut : retour + titre
+        // Haut : retour, titre, réglages
         FrameLayout t = new FrameLayout(this);
         t.setBackground(fade(true));
-        t.setPadding(dp(24), dp(16), dp(24), dp(40));
-        TextView back = text(28, Color.WHITE, false);
-        back.setText("‹");
-        back.setGravity(Gravity.CENTER);
+        t.setPadding(dp(16), dp(12), dp(16), dp(36));
+        Icon back = new Icon(this, Icon.BACK);
         back.setOnClickListener(v -> finish());
-        t.addView(back, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.START | Gravity.CENTER_VERTICAL));
+        t.addView(back, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.START | Gravity.CENTER_VERTICAL));
         titleView = text(18, Color.WHITE, true);
         titleView.setSingleLine(true);
         titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL);
-        tp.leftMargin = dp(56);
-        tp.rightMargin = dp(120);
+        tp.leftMargin = dp(60);
+        tp.rightMargin = dp(60);
         t.addView(titleView, tp);
-        TextView opts = text(14, Color.WHITE, true);
-        opts.setText("Réglages");
-        opts.setGravity(Gravity.CENTER);
-        opts.setPadding(dp(16), dp(8), dp(16), dp(8));
-        opts.setBackground(focusable(0x55000000, 0x33FFFFFF, dp(20)));
-        opts.setFocusable(true);
-        opts.setOnClickListener(v -> openPanel());
-        t.addView(opts, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL));
+        Icon gear = new Icon(this, Icon.GEAR);
+        gear.setOnClickListener(v -> openPanel());
+        t.addView(gear, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END | Gravity.CENTER_VERTICAL));
         top = t;
         root.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
-        // Centre : lecture / pause
-        centerBtn = text(40, Color.WHITE, false);
-        centerBtn.setGravity(Gravity.CENTER);
+        // Centre : précédent, -10 s, lecture/pause, +10 s, suivant
+        centerRow = new LinearLayout(this);
+        centerRow.setOrientation(LinearLayout.HORIZONTAL);
+        centerRow.setGravity(Gravity.CENTER);
+        prevIcon = new Icon(this, Icon.PREV);
+        prevIcon.setOnClickListener(v -> {
+            if (live) channel(true, true); else if (player != null && player.hasPreviousMediaItem()) player.seekToPreviousMediaItem();
+            showControls(true);
+        });
+        centerRow.addView(prevIcon, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        if (!live) {
+            Icon rew = new Icon(this, Icon.SEEK_BACK);
+            rew.setOnClickListener(v -> {
+                skip(-10000);
+                showControls(true);
+            });
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(dp(56), dp(56));
+            rl.leftMargin = dp(10);
+            centerRow.addView(rew, rl);
+        }
+        playIcon = new Icon(this, Icon.PAUSE);
         GradientDrawable disc = new GradientDrawable();
         disc.setShape(GradientDrawable.OVAL);
         disc.setColor(0x66000000);
-        centerBtn.setBackground(disc);
-        centerBtn.setOnClickListener(v -> {
+        playIcon.setBackground(disc);
+        playIcon.setOnClickListener(v -> {
             toggle();
             showControls(true);
         });
-        root.addView(centerBtn, new FrameLayout.LayoutParams(dp(84), dp(84), Gravity.CENTER));
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(80), dp(80));
+        pl.leftMargin = dp(18);
+        pl.rightMargin = dp(18);
+        centerRow.addView(playIcon, pl);
+        if (!live) {
+            Icon fwd = new Icon(this, Icon.SEEK_FWD);
+            fwd.setOnClickListener(v -> {
+                skip(10000);
+                showControls(true);
+            });
+            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(dp(56), dp(56));
+            fl.rightMargin = dp(10);
+            centerRow.addView(fwd, fl);
+        }
+        nextIcon = new Icon(this, Icon.NEXT);
+        nextIcon.setOnClickListener(v -> {
+            if (live) channel(false, true); else if (player != null && player.hasNextMediaItem()) player.seekToNextMediaItem();
+            showControls(true);
+        });
+        centerRow.addView(nextIcon, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        root.addView(centerRow, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
-        // Bas : barre + temps
-        FrameLayout b = new FrameLayout(this);
+        // Bas : temps et boutons au-dessus, barre rouge en dessous
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
         b.setBackground(fade(false));
-        b.setPadding(dp(28), dp(48), dp(28), dp(18));
-        bar = new Bar(this);
-        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-1, dp(28), Gravity.TOP);
-        bp.topMargin = dp(8);
-        b.addView(bar, bp);
-        timeView = text(13, Color.WHITE, false);
-        FrameLayout.LayoutParams l = new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.BOTTOM);
-        b.addView(timeView, l);
-        durView = text(13, 0xCCFFFFFF, false);
-        b.addView(durView, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.BOTTOM));
-        liveBadge = text(12, Color.WHITE, true);
+        b.setPadding(dp(28), dp(48), dp(28), dp(10));
+        FrameLayout info = new FrameLayout(this);
+        timeView = text(14, Color.WHITE, false);
+        timeView.setGravity(Gravity.CENTER_VERTICAL);
+        info.addView(timeView, new FrameLayout.LayoutParams(-2, -1, Gravity.START));
+        durView = text(1, Color.TRANSPARENT, false);
+        durView.setVisibility(View.GONE);
+        info.addView(durView, new FrameLayout.LayoutParams(0, 0));
+        liveBadge = text(13, Color.WHITE, true);
         liveBadge.setText("● EN DIRECT");
         liveBadge.setTextColor(RED);
-        b.addView(liveBadge, new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.BOTTOM));
+        liveBadge.setGravity(Gravity.CENTER_VERTICAL);
+        info.addView(liveBadge, new FrameLayout.LayoutParams(-2, -1, Gravity.START));
+        LinearLayout tools = new LinearLayout(this);
+        tools.setOrientation(LinearLayout.HORIZONTAL);
+        Icon cc = new Icon(this, Icon.CC);
+        cc.setOnClickListener(v -> openPanel());
+        tools.addView(cc, new LinearLayout.LayoutParams(dp(44), dp(40)));
+        Icon fit = new Icon(this, Icon.ASPECT);
+        fit.setOnClickListener(v -> {
+            zoom(!zoomed);
+            showControls(true);
+        });
+        tools.addView(fit, new LinearLayout.LayoutParams(dp(44), dp(40)));
+        info.addView(tools, new FrameLayout.LayoutParams(-2, -1, Gravity.END));
+        b.addView(info, new LinearLayout.LayoutParams(-1, dp(40)));
+        bar = new Bar(this);
+        b.addView(bar, new LinearLayout.LayoutParams(-1, dp(28)));
         bottom = b;
         root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+
+        // Bulle ±10 s sur le côté, comme sur YouTube
+        seekBubble = text(18, Color.WHITE, true);
+        seekBubble.setGravity(Gravity.CENTER);
+        GradientDrawable bub = new GradientDrawable();
+        bub.setShape(GradientDrawable.OVAL);
+        bub.setColor(0x66000000);
+        seekBubble.setBackground(bub);
+        seekBubble.setVisibility(View.GONE);
+        root.addView(seekBubble, new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.CENTER_VERTICAL | Gravity.START));
 
         // Retour visuel des gestes
         hud = text(22, Color.WHITE, true);
@@ -251,7 +436,6 @@ public class PlayerActivity extends AppCompatActivity {
 
         if (live) {
             timeView.setVisibility(View.GONE);
-            durView.setVisibility(View.GONE);
             bar.setVisibility(View.INVISIBLE);
         } else {
             liveBadge.setVisibility(View.GONE);
@@ -367,7 +551,7 @@ public class PlayerActivity extends AppCompatActivity {
                 scaling = false;
                 mode = 0;
                 float y = e.getY();
-                if (controls && !live && y > root.getHeight() - dp(96) && player != null && player.getDuration() != C.TIME_UNSET) {
+                if (controls && !live && y > root.getHeight() - dp(70) && player != null && player.getDuration() != C.TIME_UNSET) {
                     mode = 4;
                     bar.big = true;
                 }
@@ -377,7 +561,7 @@ public class PlayerActivity extends AppCompatActivity {
                 seekTo = (long) (f * player.getDuration());
                 bar.frac = f;
                 bar.invalidate();
-                timeView.setText(clock(seekTo));
+                timeView.setText(clock(seekTo) + " / " + clock(player.getDuration()));
                 if (action == MotionEvent.ACTION_UP) player.seekTo(seekTo);
                 if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                     mode = 0;
@@ -588,8 +772,20 @@ public class PlayerActivity extends AppCompatActivity {
         long target = Math.max(0, player.getCurrentPosition() + ms);
         if (dur != C.TIME_UNSET) target = Math.min(target, Math.max(0, dur - 1000));
         player.seekTo(target);
-        say((ms < 0 ? "⏪  −" : "+") + Math.abs(ms / 1000) + " s" + (ms < 0 ? "" : "  ⏩"));
+        bubble(ms);
         refresh();
+    }
+
+    private void bubble(long ms) {
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) seekBubble.getLayoutParams();
+        lp.gravity = Gravity.CENTER_VERTICAL | (ms < 0 ? Gravity.START : Gravity.END);
+        lp.leftMargin = root.getWidth() / 9;
+        lp.rightMargin = root.getWidth() / 9;
+        seekBubble.setLayoutParams(lp);
+        seekBubble.setText((ms < 0 ? "−" : "+") + Math.abs(ms / 1000) + " s");
+        seekBubble.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(bubbleHide);
+        handler.postDelayed(bubbleHide, 650);
     }
 
     private void showControls(boolean show) {
@@ -597,7 +793,7 @@ public class PlayerActivity extends AppCompatActivity {
         int v = show ? View.VISIBLE : View.GONE;
         top.setVisibility(v);
         bottom.setVisibility(v);
-        centerBtn.setVisibility(v);
+        centerRow.setVisibility(v);
         handler.removeCallbacks(autoHide);
         if (show) {
             refresh();
@@ -608,7 +804,9 @@ public class PlayerActivity extends AppCompatActivity {
     private void refresh() {
         if (player == null) return;
         boolean playing = player.getPlayWhenReady();
-        centerBtn.setText(playing ? "❚❚" : "▶");
+        playIcon.set(playing ? Icon.PAUSE : Icon.PLAY);
+        prevIcon.setAlpha(player.hasPreviousMediaItem() ? 1f : 0.35f);
+        nextIcon.setAlpha(player.hasNextMediaItem() ? 1f : 0.35f);
         boolean loading = player.getPlaybackState() == Player.STATE_BUFFERING;
         spinner.setVisibility(loading ? View.VISIBLE : View.GONE);
         CharSequence title = player.getMediaMetadata().title;
@@ -616,8 +814,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (!live && mode != 4) {
             long dur = player.getDuration();
             long pos = player.getCurrentPosition();
-            timeView.setText(clock(pos));
-            durView.setText(dur == C.TIME_UNSET ? "" : clock(dur));
+            timeView.setText(dur == C.TIME_UNSET ? clock(pos) : clock(pos) + " / " + clock(dur));
             bar.frac = dur == C.TIME_UNSET || dur <= 0 ? 0 : Math.min(1f, pos / (float) dur);
             bar.buffered = dur == C.TIME_UNSET || dur <= 0 ? 0 : Math.min(1f, player.getBufferedPosition() / (float) dur);
             bar.invalidate();
