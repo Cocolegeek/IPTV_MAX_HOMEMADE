@@ -383,12 +383,13 @@ function pickCat(t) {
 }
 
 // ---------- rangées ----------
-// Nom de catégorie sans les mentions entre parenthèses ou crochets ( NETFLIX | PRIME … ), qui n'apportent rien à l'écran.
+// Nom de catégorie sans les mentions entre parenthèses ou crochets ( NETFLIX | PRIME … ), qui n'apportent rien à l'écran ;
+// écrit tout en capitales par le serveur, il passe en minuscules avec une majuscule à la première lettre seulement.
 const ccMem = new Map();
 const cleanCat = (n) => {
   const raw = String(n || '');
   let v = ccMem.get(raw);
-  if (v === undefined) { v = raw.replace(/\s*[(\[][^)\]]*[)\]]?/g, '').replace(/[\s|\-–:]+$/, '').replace(/^[\s|\-–:]+/, '').replace(/\s{2,}/g, ' ').trim() || raw.trim() || 'Autres'; ccMem.set(raw, v); }
+  if (v === undefined) { v = raw.replace(/\s*[(\[][^)\]]*[)\]]?/g, '').replace(/[\s|\-–:]+$/, '').replace(/^[\s|\-–:]+/, '').replace(/\s{2,}/g, ' ').trim() || raw.trim() || 'Autres'; if (v === v.toUpperCase()) { v = v.toLowerCase(); v = v.charAt(0).toUpperCase() + v.slice(1); } ccMem.set(raw, v); }
   return v;
 };
 const byCat = (list) => { const m = new Map(); list.forEach((i) => { const k = cleanCat(i.catName); if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); return [...m]; };
