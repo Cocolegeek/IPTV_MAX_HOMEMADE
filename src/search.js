@@ -23,15 +23,51 @@ function distance(a, b, max) {
   return prev[b.length];
 }
 
-export function createIndex(items, title = (i) => i.name) {
-  const names = items.map((i) => norm(title(i)));
+// L'index se construit par tranches (`add`) : sur un petit appareil, 65 000 titres d'un seul bloc gèleraient l'écran plusieurs centaines de ms.
+function builder(items, title) {
+  const names = new Array(items.length);
   const words = new Map(); // mot -> positions des titres
-  names.forEach((n, i) => n.split(' ').forEach((w) => {
-    if (!w) return;
-    const l = words.get(w);
-    if (!l) words.set(w, [i]); else if (l[l.length - 1] !== i) l.push(i);
-  }));
+  const add = (from, to) => {
+    for (let i = from; i < to; i++) {
+      const n = (names[i] = norm(title(items[i])));
+      n.split(' ').forEach((w) => {
+        if (!w) return;
+        const l = words.get(w);
+        if (!l) words.set(w, [i]); else if (l[l.length - 1] !== i) l.push(i);
+      });
+    }
+  };
+  return { add, done: () => searcher(items, names, words) };
+}
+export function createIndex(items, title = (i) => i.name) {
+  const b = builder(items, title);
+  b.add(0, items.length);
+  return b.done();
+}
+// Même index, construit en arrière-plan : une tranche de `step` titres, puis la main est rendue (`pause` ms) à l'affichage et au défilement.
+// `promise` donne la fonction de recherche ; `now()` termine aussitôt ce qui reste (si on cherche avant la fin) et la renvoie.
+export function indexBuilder(items, title = (i) => i.name, step = 3000, pause = 12) {
+  const b = builder(items, title);
+  let at = 0, timer = 0, ok;
+  const promise = new Promise((r) => (ok = r));
+  const run = () => {
+    timer = 0;
+    const to = Math.min(items.length, at + step);
+    b.add(at, to); at = to;
+    if (at < items.length) timer = setTimeout(run, pause); else ok(b.done());
+  };
+  run();
+  return {
+    promise,
+    now() {
+      if (timer) { clearTimeout(timer); timer = 0; }
+      if (at < items.length) { b.add(at, items.length); at = items.length; }
+      const f = b.done(); ok(f); return f;
+    },
+  };
+}
 
+function searcher(items, names, words) {
   // Titres correspondant à un mot de la requête, avec un score (3 exact, 2 début, 1,5 contenu, 1 approchant).
   function matchWord(q) {
     const hits = new Map();

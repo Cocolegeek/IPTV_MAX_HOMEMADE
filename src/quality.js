@@ -42,6 +42,9 @@ export function baseName(name) {
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9+]+/g, ' ').trim();
 export const groupKey = (name) => norm(baseName(name));
 
+// Ordre stable de deux identifiants (numériques le plus souvent) : pas de localeCompare, 50 fois plus lent sur un gros catalogue.
+const idCmp = (a, b) => { const x = +a, y = +b; return x === x && y === y ? x - y : a < b ? -1 : a > b ? 1 : 0; };
+
 // Regroupe les chaînes qui ne diffèrent que par la qualité. La chaîne renvoyée est celle de meilleure qualité (stable : ne dépend d'aucun
 // réglage) ; `vars` liste toutes les qualités, de la meilleure à la moins bonne : { id, name, label, h } (h = hauteur en pixels).
 export function groupLive(list) {
@@ -58,7 +61,7 @@ export function groupLive(list) {
     if (!Array.isArray(g)) return g;
     if (g.length < 2) return g[0];
     const v = g.map((x) => { const q = qualityOf(x.name); return { x, w: q.w, label: q.label + (HEVC_RE.test(x.name) ? ' HEVC' : '') }; });
-    v.sort((a, b) => b.w - a.w || String(a.x.id).localeCompare(String(b.x.id), 'fr', { numeric: true }));
+    v.sort((a, b) => b.w - a.w || idCmp(a.x.id, b.x.id));
     // deux flux de même qualité : « HD », « HD 2 »…
     const seen = {};
     const vars = v.map((e) => {

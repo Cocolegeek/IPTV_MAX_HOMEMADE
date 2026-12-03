@@ -2,7 +2,7 @@ import { account, settings, tmdbKey, kv, m3u } from './store.js';
 import * as api from './api.js';
 import { enrich, details, programArt, cleanTitle, altTitles, episodeStills } from './tmdb.js';
 import { pickVariant, groupLive } from './quality.js';
-import { createIndex, norm } from './search.js';
+import { createIndex, indexBuilder, norm } from './search.js';
 import { isNative, isTv, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
 import { findUpdate, installUpdate, watchDesktopUpdate, installDesktop } from './update.js';
@@ -108,6 +108,7 @@ function warmUp() {
   const first = (panes.home && panes.home.el.querySelectorAll('.card')) || [];
   [...first].slice(0, 10).forEach((c) => enrich(c._item));
   ['movies', 'series', 'live'].forEach((t) => later(() => prebuild(t)));
+  setTimeout(prepareIndex, 4000);
 }
 function prebuild(t) {
   if (panes[t] || !cat) return;
@@ -122,7 +123,7 @@ const quickIntro = () => new URLSearchParams(location.search).has('nointro') || 
 
 async function boot() {
   pending = null; for (const k in panes) delete panes[k];
-  prepareAudio();
+  if (!quickIntro() && st.introSound !== false) prepareAudio(); // contexte audio créé seulement si l'animation joue le son
   const cached = acct.demo ? null : await idbGet(ckey());
   if (cached && cached.live && cached.movies && cached.series) {
     // Lancement habituel : l'animation joue pendant que l'accueil se construit et que les images arrivent.
@@ -146,7 +147,7 @@ async function boot() {
   try {
     cat = await api.loadCatalog(acct, (m, frac, step) => inst.progress(frac, step));
   } catch (e) { inst.close(); return loginView('Impossible de charger : ' + e.message); }
-  idbSet(ckey(), cat);
+  idbSet(ckey(), cat); markCat();
   inst.progress(0.93, 3);
   shell(); showTab('home'); warmUp();
   await idleImages(3500);
@@ -155,10 +156,17 @@ async function boot() {
   inst.close();
   if (!quickIntro()) { const intro = startIntro({ sound: st.introSound !== false }); await intro.finish(Promise.resolve()); }
 }
+// Mise à jour du catalogue en arrière-plan : au plus une fois toutes les 3 h (le téléchargement pèse des dizaines de Mo et le serveur IPTV
+// n'aime pas les rafales). « Vider le cache » ou une première installation repart de zéro.
+const CAT_TTL = 3 * 3600 * 1000;
+const catAt = () => (kv.get('catAt', {})[ckey()] || 0);
+const markCat = () => { const m = kv.get('catAt', {}); m[ckey()] = Date.now(); kv.set('catAt', m); };
 async function refreshCatalog() {
   const a = acct;
+  if (Date.now() - catAt() < CAT_TTL) return;
   try {
     const next = await api.loadCatalog(a);
+    markCat();
     if (acct !== a || catSig(next) === catSig(pending || cat)) return;
     pending = next; idbSet(ckey(), next);
   } catch { /* hors ligne ou serveur occupé : on garde le catalogue en cache */ }
@@ -203,7 +211,7 @@ function goHome() {
 }
 
 function showTab(t) {
-  if (pending) { cat = pending; pending = null; for (const k in panes) delete panes[k]; }
+  if (pending) { cat = pending; pending = null; for (const k in panes) delete panes[k]; setTimeout(prepareIndex, 3000); }
   const main = $('#main');
   // On range l'onglet quitté tel quel (défilement, rangées, sélection) pour y revenir instantanément.
   const prev = panes[tab];
@@ -393,10 +401,16 @@ const favKey = (it) => it.type + it.id;
 const favKeys = (it) => [favKey(it)].concat((it.vars || []).map((v) => 'live' + v.id));
 const isFav = (it) => favKeys(it).some((k) => !!favs()[k]);
 // Version à jour de l'élément dans le catalogue (les copies mémorisées peuvent dater).
+// Table de correspondance construite seulement pour le type demandé (jamais les 70 000 éléments d'un coup au premier affichage).
 let lk = null;
+const LIST = { live: 'live', movie: 'movies', series: 'series' };
 const fresh = (it) => {
-  if (!lk || lk.cat !== cat) { const m = new Map(); ['live', 'movies', 'series'].forEach((t) => cat[t].forEach((x) => { m.set(x.type + x.id, x); if (x.vars) x.vars.forEach((v) => m.set('live' + v.id, x)); })); lk = { cat, m }; }
-  return lk.m.get(it.type + it.id) || it;
+  const t = LIST[it.type];
+  if (!t || !cat) return it;
+  if (!lk || lk.cat !== cat) lk = { cat, m: {} };
+  let m = lk.m[t];
+  if (!m) { m = lk.m[t] = new Map(); cat[t].forEach((x) => { m.set(x.type + x.id, x); if (x.vars) x.vars.forEach((v) => m.set('live' + v.id, x)); }); }
+  return m.get(it.type + it.id) || it;
 };
 let toastT = 0;
 function toast(msg) {
@@ -1256,14 +1270,29 @@ onNativeBack(goBack);
 
 // ---------- recherche ----------
 let searchCat = null, searchIdx = null, lastQuery = '';
+const allItems = () => [...cat.movies, ...cat.series, ...cat.live];
+let building = null; // { cat, job } : index en cours de construction en arrière-plan
 function index() {
   if (searchCat !== cat) {
     searchCat = cat;
-    searchIdx = createIndex([...cat.movies, ...cat.series, ...cat.live], (i) => cleanTitle(i.name).title || i.name);
+    if (building && building.cat === cat) { searchIdx = building.job.now(); building = null; } // on cherche avant la fin : on termine ce qui reste
+    else searchIdx = createIndex(allItems(), titleOf2);
   }
   return searchIdx;
 }
+// Construit l'index de recherche en arrière-plan, par tranches : la première frappe ne fige plus l'écran.
+function prepareIndex() {
+  const c = cat;
+  if (!c || searchCat === c || (building && building.cat === c)) return;
+  const job = indexBuilder(allItems(), titleOf2);
+  building = { cat: c, job };
+  job.promise.then((idx) => {
+    if (building && building.job === job) building = null;
+    if (cat === c && searchCat !== c) { searchCat = c; searchIdx = idx; }
+  });
+}
 function searchView(main) {
+  prepareIndex();
   if (document.documentElement.classList.contains('side')) return searchViewTv(main);
   const v = h(`<section class="search"><input data-f type="search" placeholder="Film, série ou chaîne" value="${esc(lastQuery)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
     <p class="meta"></p><div class="grid"></div></section>`);
@@ -1505,6 +1534,12 @@ function settingsView(main) {
   const adv = section('');
   const advBody = h('<div class="adv hidden"></div>');
   ['menu', 'lowPower', 'buffer', 'liveFormat'].concat(isNative && !window.fluxDesktop ? ['engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
+  // Le catalogue se met à jour seul au plus toutes les 3 h ; ce bouton force la vérification (visible à l'onglet suivant ouvert).
+  if (!(acct && acct.demo)) advBody.appendChild(actionRow('Actualiser le catalogue', 'Nouveautés du serveur', (b) => {
+    const m = kv.get('catAt', {}); delete m[ckey()]; kv.set('catAt', m);
+    b.querySelector('b').textContent = 'En cours…';
+    refreshCatalog().then(() => { b.querySelector('b').textContent = pending ? 'Prêt : s’applique au prochain onglet' : 'Déjà à jour'; });
+  }));
   advBody.appendChild(actionRow('Vider le cache', 'Catalogue et affiches', (b) => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); b.querySelector('b').textContent = 'Cache vidé'; }));
   const toggle = actionRow('Avancé', '▾', (b) => { const open = advBody.classList.toggle('hidden') === false; b.querySelector('b').textContent = open ? '▴' : '▾'; if (open) focus($('.opt', advBody), true); }, 'adv-toggle');
   adv.appendChild(toggle);
