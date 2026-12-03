@@ -2,6 +2,7 @@ package com.cocolegeek.flux;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -18,6 +19,7 @@ import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import androidx.media3.common.PlaybackParameters;
@@ -60,6 +62,9 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.List;
 
 /** Lecteur plein écran : interface épurée, gestes (tactile) et télécommande (TV). Les adresses ne sont ni affichées ni journalisées. */
@@ -112,6 +117,21 @@ public class PlayerActivity extends AppCompatActivity {
     private TextView skipBtn;
     /** Télévision : bouton où atterrit « bas » (Audio et sous-titres) quand on passe des touches de lecture aux boutons. */
     private View tvTool;
+    // Télécommande : déplacement sur la barre de progression (position visée, validée au bout d'un instant ou par OK) + aperçu image.
+    private boolean tvScrub;
+    private long scrubPos;
+    private LinearLayout previewBox;
+    private ImageView previewImg;
+    private TextView previewTime;
+    private final ExecutorService frames = Executors.newSingleThreadExecutor();
+    private android.media.MediaMetadataRetriever mmr;
+    private int frameToken, frameFails;
+    private boolean framesOff;
+    private long frameAt;
+    private String frameUri, frameAgent;
+    private final Runnable scrubCommit = () -> endScrub(true);
+    private final Runnable frameGo = this::fetchFrame;
+    private final Runnable frameRelease = this::releaseFrames;
     private int introLen;
     private int creditsLead;
     private int learnedIl = -1;
@@ -605,6 +625,35 @@ public class PlayerActivity extends AppCompatActivity {
         }
         bottom = b;
         root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        if (!phone && !live) {
+            // Aperçu au-dessus de la barre pendant le déplacement : image du film à la position visée (si le serveur le permet) et heure.
+            previewBox = new LinearLayout(this);
+            previewBox.setOrientation(LinearLayout.VERTICAL);
+            previewBox.setGravity(Gravity.CENTER_HORIZONTAL);
+            previewImg = new ImageView(this);
+            previewImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            GradientDrawable pib = new GradientDrawable();
+            pib.setColor(0xFF15171E);
+            pib.setCornerRadius(dp(10));
+            pib.setStroke(dp(2), Color.WHITE);
+            previewImg.setBackground(pib);
+            previewImg.setClipToOutline(true);
+            previewBox.addView(previewImg, new LinearLayout.LayoutParams(dp(216), dp(122)));
+            previewTime = text(15, Color.WHITE, true);
+            previewTime.setGravity(Gravity.CENTER);
+            previewTime.setPadding(dp(12), dp(4), dp(12), dp(4));
+            GradientDrawable ptb = new GradientDrawable();
+            ptb.setColor(0xCC000000);
+            ptb.setCornerRadius(dp(14));
+            previewTime.setBackground(ptb);
+            LinearLayout.LayoutParams ptp = new LinearLayout.LayoutParams(-2, -2);
+            ptp.topMargin = dp(6);
+            previewBox.addView(previewTime, ptp);
+            previewBox.setVisibility(View.GONE);
+            FrameLayout.LayoutParams pbp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+            pbp.bottomMargin = dp(124);
+            root.addView(previewBox, pbp);
+        }
 
         if (phone) {
             // Curseur de luminosité à gauche, au-dessus de la rangée du bas
@@ -1027,6 +1076,8 @@ public class PlayerActivity extends AppCompatActivity {
             buildEpisodes();
             return;
         }
+        View fv = panel.findFocus();
+        int keep = fv == null ? -1 : panelList.indexOfChild(fv);
         panelList.removeAllViews();
         Tracks tracks = player.getCurrentTracks();
         TrackSelectionParameters params = player.getTrackSelectionParameters();
@@ -1130,7 +1181,10 @@ public class PlayerActivity extends AppCompatActivity {
                 });
             }
         }
-        if (first != null) first.requestFocus();
+        // Après un choix, la sélection reste sur la même ligne (au lieu de repartir tout en haut de la liste).
+        View keepView = keep >= 0 ? panelList.getChildAt(keep) : null;
+        if (keepView != null && keepView.isFocusable()) keepView.requestFocus();
+        else if (first != null) first.requestFocus();
     }
 
     /** Description JSON des qualités de la chaîne n° i de la liste, ou null (une seule qualité). */
@@ -1581,6 +1635,122 @@ public class PlayerActivity extends AppCompatActivity {
         refresh();
     }
 
+    /** Télécommande : gauche / droite déplacent la position visée (de plus en plus vite en maintenant) ; elle est validée après 1 s ou par OK. */
+    private void tvScrubBy(int dir, int repeat) {
+        if (player == null || live) return;
+        long dur = player.getDuration();
+        if (dur == C.TIME_UNSET || dur <= 0) return;
+        if (!tvScrub) {
+            tvScrub = true;
+            scrubPos = player.getCurrentPosition();
+            bar.big = true;
+            handler.removeCallbacks(frameRelease);
+        }
+        int[] mult = {1, 1, 2, 3, 6, 12, 30};
+        long step = 10000L * mult[Math.min(repeat / 3, mult.length - 1)];
+        scrubPos = Math.max(0, Math.min(Math.max(0, dur - 1000), scrubPos + dir * step));
+        controls = true;
+        top.setVisibility(View.VISIBLE);
+        bottom.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(autoHide);
+        handler.removeCallbacks(scrubCommit);
+        handler.postDelayed(scrubCommit, 1100);
+        bar.frac = scrubPos / (float) dur;
+        bar.invalidate();
+        long d = scrubPos - player.getCurrentPosition();
+        timeView.setText(timeText(scrubPos, dur) + "   (" + (d < 0 ? "−" : "+") + clock(Math.abs(d)) + ")");
+        if (previewBox != null) {
+            previewTime.setText(clock(scrubPos));
+            previewImg.setVisibility(framesOff ? View.GONE : View.VISIBLE);
+            int w = root.getWidth();
+            int bw = bar.getWidth() > 0 ? bar.getWidth() : w - dp(56);
+            int bl = bar.getWidth() > 0 ? dp(28) : dp(28);
+            int x = bl + (int) (bar.frac * bw) - dp(108);
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) previewBox.getLayoutParams();
+            lp.leftMargin = Math.max(dp(16), Math.min(w - dp(232), x));
+            previewBox.setLayoutParams(lp);
+            previewBox.setVisibility(View.VISIBLE);
+            requestFrame();
+        }
+    }
+
+    private void endScrub(boolean commit) {
+        if (!tvScrub) return;
+        handler.removeCallbacks(scrubCommit);
+        handler.removeCallbacks(frameGo);
+        frameToken++;
+        tvScrub = false;
+        bar.big = bar.isFocused();
+        if (previewBox != null) previewBox.setVisibility(View.GONE);
+        if (commit && player != null) player.seekTo(scrubPos);
+        handler.removeCallbacks(frameRelease);
+        handler.postDelayed(frameRelease, 4000);
+        showControls(true);
+    }
+
+    /** Image du film à la position visée, prise après une courte pause. Un seul accès à la fois ; abandonné si le serveur refuse. */
+    private void requestFrame() {
+        if (framesOff || live || player == null) return;
+        androidx.media3.common.MediaItem item = player.getCurrentMediaItem();
+        if (item == null || item.localConfiguration == null) return;
+        String u = item.localConfiguration.uri.toString();
+        String low = u.toLowerCase(Locale.ROOT);
+        if (!(low.startsWith("http://") || low.startsWith("https://")) || low.contains(".m3u8")) {
+            framesOff = true;
+            previewImg.setVisibility(View.GONE);
+            return;
+        }
+        frameUri = u;
+        frameAgent = getIntent().getStringExtra("userAgent");
+        frameAt = scrubPos;
+        frameToken++;
+        handler.removeCallbacks(frameGo);
+        handler.postDelayed(frameGo, 450);
+    }
+
+    private void fetchFrame() {
+        final int tok = frameToken;
+        final long at = frameAt;
+        final String uri = frameUri, agent = frameAgent;
+        if (uri == null) return;
+        frames.execute(() -> {
+            try {
+                if (tok != frameToken) return;
+                if (mmr == null) {
+                    mmr = new android.media.MediaMetadataRetriever();
+                    HashMap<String, String> h = new HashMap<>();
+                    if (agent != null) h.put("User-Agent", agent);
+                    mmr.setDataSource(uri, h);
+                }
+                Bitmap b = mmr.getFrameAtTime(at * 1000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                if (b == null) throw new IllegalStateException("pas d'image");
+                final Bitmap sm = Bitmap.createScaledBitmap(b, dp(216), Math.max(1, b.getHeight() * dp(216) / Math.max(1, b.getWidth())), true);
+                frameFails = 0;
+                handler.post(() -> {
+                    if (tok == frameToken && tvScrub && previewImg != null) previewImg.setImageBitmap(sm);
+                });
+            } catch (Throwable t) {
+                frameFails++;
+                if (frameFails >= 2) {
+                    framesOff = true;
+                    handler.post(() -> {
+                        if (previewImg != null) previewImg.setVisibility(View.GONE);
+                    });
+                }
+            }
+        });
+    }
+
+    private void releaseFrames() {
+        frames.execute(() -> {
+            try {
+                if (mmr != null) mmr.release();
+            } catch (Throwable ignored) {
+            }
+            mmr = null;
+        });
+    }
+
     private void skip(long ms) {
         if (player == null || live) return;
         long dur = player.getDuration();
@@ -1628,7 +1798,7 @@ public class PlayerActivity extends AppCompatActivity {
         spinner.setVisibility(loading ? View.VISIBLE : View.GONE);
         CharSequence title = player.getMediaMetadata().title;
         if (title != null) titleView.setText(title);
-        if (!live && mode != 4) {
+        if (!live && mode != 4 && !tvScrub) {
             long dur = player.getDuration();
             long pos = player.getCurrentPosition();
             timeView.setText(timeText(pos, dur));
@@ -1819,13 +1989,28 @@ public class PlayerActivity extends AppCompatActivity {
             return super.dispatchKeyEvent(event);
         }
         if (panel.getVisibility() == View.VISIBLE) {
+            boolean mk = code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_INFO || code == KeyEvent.KEYCODE_SETTINGS
+                    || code == KeyEvent.KEYCODE_CAPTIONS || code == KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK;
             if (code == KeyEvent.KEYCODE_BACK) {
-                if (!down) closePanel();
+                // Liste des épisodes : Retour revient aux réglages ; sinon il referme le panneau.
+                if (!down) {
+                    if (episodesView) {
+                        episodesView = false;
+                        buildPanel();
+                        panel.scrollTo(0, 0);
+                    } else closePanel();
+                }
+                return true;
+            }
+            // Le panneau est à droite : flèche droite (ou la touche menu) le referme.
+            if (mk || (!phone && code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                if (down && event.getRepeatCount() == 0) closePanel();
                 return true;
             }
             return super.dispatchKeyEvent(event);
         }
         if (!live && nextCard.getVisibility() == View.VISIBLE) {
+            if (tvScrub) endScrub(true);
             // Carte « Épisode suivant » affichée : OK enchaîne, Retour l'ignore.
             if (code == KeyEvent.KEYCODE_BACK) {
                 if (!down) dismissNext();
@@ -1835,6 +2020,11 @@ public class PlayerActivity extends AppCompatActivity {
                 if (down && event.getRepeatCount() == 0) playNextNow();
                 return true;
             }
+        }
+        if (code == KeyEvent.KEYCODE_BACK && tvScrub) {
+            // Retour pendant un déplacement : on annule et on reste à la position actuelle.
+            if (!down) endScrub(false);
+            return true;
         }
         if (code == KeyEvent.KEYCODE_BACK) {
             // Un premier Retour masque les contrôles, le suivant quitte la vidéo.
@@ -1850,12 +2040,20 @@ public class PlayerActivity extends AppCompatActivity {
         // Télécommande : quand un bouton des commandes est sélectionné, les flèches se déplacent d'un bouton à l'autre (comme sur Netflix),
         // OK l'active, Retour referme les commandes. Sur la barre de progression, gauche / droite avancent et reculent.
         View foc = root.findFocus();
+        boolean scrubKey = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_MEDIA_REWIND
+                || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+        // Un autre bouton que la barre est sélectionné, ou une autre touche : le déplacement en cours est validé d'abord.
+        if (tvScrub && (!scrubKey || (foc != null && foc != root && foc != bar && (foc instanceof Icon)))) endScrub(true);
+        if (tvScrub && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
+            if (down && rep0 == 0) endScrub(true);
+            return true;
+        }
         if (!phone && controls && dpad && foc != null && foc != root && (foc instanceof Icon || foc == bar)) {
             if (down) showControls(true);
             if (foc == bar) {
                 boolean lr = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
                 if (lr) {
-                    if (down) skip((code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1) * 10000L * (1 + Math.min(rep0 / 4, 5)));
+                    if (down) tvScrubBy(code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1, rep0);
                     return true;
                 }
                 if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
@@ -1868,6 +2066,12 @@ public class PlayerActivity extends AppCompatActivity {
         // « Passer le générique » affiché : OK le déclenche (la pause reste sur la touche lecture / pause ou dans les commandes).
         if (!live && !phone && skipBtn.getVisibility() == View.VISIBLE && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
             if (down && rep0 == 0) skipIntro();
+            return true;
+        }
+        // Film ou série : gauche / droite (ou retour / avance rapide) déplacent la position, avec aperçu image.
+        if (!live && !phone && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
+                || code == KeyEvent.KEYCODE_MEDIA_REWIND || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)) {
+            if (down) tvScrubBy(code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_MEDIA_REWIND ? -1 : 1, rep0);
             return true;
         }
         // Film ou série : haut / bas affichent les commandes et y placent la sélection (haut : lecture, bas : audio et sous-titres).
@@ -1971,7 +2175,18 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onDestroy() {
+        releaseFrames();
+        frames.shutdown();
+        super.onDestroy();
+    }
+
+    @Override
     protected void onStop() {
+        handler.removeCallbacks(scrubCommit);
+        handler.removeCallbacks(frameGo);
+        frameToken++;
+        tvScrub = false;
         // Libère la connexion au serveur (abonnements limités à un flux).
         remember();
         handler.removeCallbacksAndMessages(null);
