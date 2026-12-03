@@ -112,7 +112,7 @@ export function startIntro({ sound }) {
     return `<i style="left:${x.toFixed(1)}vw;--dx:${(50 - x).toFixed(1)}vw;--w:${w}vmin;--o:${o};animation-delay:${d}s"></i>`;
   }).join('');
   const el = mount(node('intro film', `<div class="ribbons">${ribbons}</div><div class="flash"></div><div class="glow"></div><div class="flare"></div><canvas class="sparks"></canvas><div class="vig"></div>
-    <div class="intro-in">${logoMark()}<div class="word">${letters(1.75, 0.045)}</div></div>`));
+    <div class="intro-in">${logoMark()}<div class="word">${letters(1.75, 0.045)}</div><div class="wait"><i></i><i></i><i></i></div></div>`));
   sparks(el.querySelector('.sparks'), 1000);
   const t0 = Date.now();
   let skip; const skipped = new Promise((ok) => (skip = ok));
@@ -123,6 +123,10 @@ export function startIntro({ sound }) {
     // `ready` : promesse du chargement en cours (catalogue, images). L'animation joue au moins 3,4 s et au plus 6 s.
     async finish(ready) {
       const used = Date.now() - t0;
+      // Si le chargement dure plus que l'animation, trois points pulsent sous le nom au lieu d'un écran figé.
+      let done = false;
+      Promise.resolve(ready).then(() => { done = true; }, () => { done = true; });
+      setTimeout(() => { if (!done && el.isConnected) el.classList.add('waiting'); }, Math.max(0, 3400 - used) + 200);
       await Promise.race([Promise.all([wait(Math.max(0, 3400 - used)), ready]), wait(Math.max(0, 6000 - used)), skipped]);
       el.classList.add('out');
       setTimeout(() => el.remove(), 800);
@@ -133,21 +137,43 @@ export function startIntro({ sound }) {
 // ---------- installation : première préparation, avec progression ----------
 export function startInstall() {
   const steps = ['Connexion au serveur', 'Catégories', 'Chaînes, films et séries', 'Préparation de l’accueil'];
-  const el = mount(node('intro inst', `<div class="inst-in">${logoMark()}<h1>Potimarron TV</h1><p class="inst-sub">Installation : première préparation, une seule fois.</p>
-    <div class="pbar"><i></i></div><div class="pct">0 %</div>
-    <ul class="steps">${steps.map((s) => `<li><span class="dot"></span>${s}</li>`).join('')}</ul></div>`));
-  const bar = el.querySelector('.pbar i'), pct = el.querySelector('.pct'), li = el.querySelectorAll('.steps li');
-  let shown = 0;
+  const phases = ['Connexion au serveur…', 'Lecture des catégories…', 'Chargement des chaînes, films et séries…', 'Préparation de ton accueil…', 'C’est prêt !'];
+  const tips = [
+    'Appui long (ou clic droit) sur une affiche : ajout aux favoris.',
+    'POURSUIVRE LA LECTURE te remet là où tu t’étais arrêté.',
+    'Le logo, en haut, te ramène toujours à l’accueil.',
+    'Le lecteur retient ta langue : VO sous-titrée quand le film n’est pas en français.',
+    'Les mises à jour arrivent toutes seules : un bandeau te prévient.',
+  ];
+  const el = mount(node('intro inst', `<div class="aurora"><i></i><i></i><i></i></div>
+    <div class="inst-in"><div class="ringbox"><svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-bg" cx="60" cy="60" r="54"/><circle class="ring-fg" cx="60" cy="60" r="54"/></svg><div class="orbit"><i></i></div>${logoMark()}</div>
+    <h1>Potimarron TV</h1><p class="inst-sub">Première préparation, une seule fois.</p>
+    <div class="pct">0 %</div><div class="phase">${phases[0]}</div>
+    <ul class="steps">${steps.map((s) => `<li><span class="dot"></span>${s}</li>`).join('')}</ul>
+    <p class="tip">${tips[0]}</p></div>`));
+  const ring = el.querySelector('.ring-fg'), pct = el.querySelector('.pct'), phase = el.querySelector('.phase'), tip = el.querySelector('.tip'), li = el.querySelectorAll('.steps li');
+  const C = 2 * Math.PI * 54;
+  ring.style.strokeDasharray = C.toFixed(1);
+  ring.style.strokeDashoffset = C.toFixed(1);
+  // Une astuce toutes les 4,5 s, en fondu.
+  let n = 0;
+  const timer = setInterval(() => {
+    if (!el.isConnected) return clearInterval(timer);
+    tip.classList.add('off');
+    setTimeout(() => { n = (n + 1) % tips.length; tip.textContent = tips[n]; tip.classList.remove('off'); }, 350);
+  }, 4500);
+  let shown = 0, lastStep = -1;
   return {
     el,
     // jamais en arrière : une barre qui recule inquiète
     progress(frac, step) {
       shown = Math.max(shown, Math.min(1, frac || 0));
-      bar.style.width = shown * 100 + '%';
+      ring.style.strokeDashoffset = (C * (1 - shown)).toFixed(1);
       pct.textContent = Math.round(shown * 100) + ' %';
+      if (step !== lastStep) { lastStep = step; phase.textContent = phases[Math.min(step, phases.length - 1)]; }
       li.forEach((x, i) => { x.className = i < step ? 'done' : i === step ? 'now' : ''; });
     },
-    close() { el.classList.add('out'); setTimeout(() => el.remove(), 800); },
+    close() { clearInterval(timer); el.classList.add('out'); setTimeout(() => el.remove(), 800); },
   };
 }
 

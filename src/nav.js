@@ -13,8 +13,11 @@ function scrollAxis(box, axis, v, smooth) {
   else if (axis === 'x') box.scrollLeft = v; else box.scrollTop = v;
 }
 
+// Vrai pendant un déplacement aux flèches : seul ce cas ramène la page en haut quand on remonte sur la première rangée.
+let keyNav = false;
 export function focus(el, smooth = true) {
   if (!el) return;
+  const prev = cur;
   if (cur) cur.classList.remove('focus');
   cur = el; el.classList.add('focus');
   el.focus({ preventScroll: true });
@@ -28,7 +31,14 @@ export function focus(el, smooth = true) {
   const box = el.closest('.scroll-y');
   if (box) {
     const r = el.getBoundingClientRect(), H = innerHeight;
-    if (r.top < 130 || r.bottom > H - 50) scrollAxis(box, 'y', box.scrollTop + r.top - H * 0.5, smooth);
+    const firstRow = box.querySelector('.rows .row');
+    const inFirst = !!firstRow && firstRow.contains(el);
+    if (inFirst && keyNav && box.scrollTop > 0 && !(prev && prev.isConnected && firstRow.contains(prev))) {
+      // On remonte sur la première rangée : retour tout en haut, bannière visible.
+      scrollAxis(box, 'y', 0, smooth);
+    } else if (inFirst && r.bottom > 130 && r.top < H - 20) {
+      // Première rangée visible (même en partie) : la page reste en haut, ni flèches ni clic ne la font descendre.
+    } else if (r.top < 130 || r.bottom > H - 50) scrollAxis(box, 'y', box.scrollTop + r.top - H * 0.5, smooth);
   }
   el.dispatchEvent(new CustomEvent('focusitem', { bubbles: true }));
 }
@@ -116,7 +126,7 @@ addEventListener('keydown', (e) => {
   if (k === 'back') handlers.back && handlers.back();
   else if (k === 'menu') handlers.menu && handlers.menu();
   else if (k === 'ok') cur && cur.click();
-  else if (['left', 'right', 'up', 'down'].includes(k)) move(k);
+  else if (['left', 'right', 'up', 'down'].includes(k)) { keyNav = true; try { move(k); } finally { keyNav = false; } }
 });
 // Samsung/LG : enregistrer les touches multimédia
 try { window.tizen && tizen.tvinputdevice.registerKeyBatch(['MediaPlay', 'MediaPause', 'MediaStop', 'MediaFastForward', 'MediaRewind']); } catch {}
