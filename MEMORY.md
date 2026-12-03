@@ -6,6 +6,14 @@
 - Les journaux de l'exécution « Créer la clé Android » (#1) contiennent la clé chiffrée : à supprimer dans Actions si voulu.
 - À faire côté utilisateur : désinstaller l'ancienne app Android UNE fois, installer `flux.apk`, autoriser « installer des applications ».
 
+## Performance et cache (3 déc.)
+- Catalogue en cache IndexedDB (`src/cache.js`) : affichage en ~0,1 s au lancement, mise à jour en arrière-plan, appliquée au prochain changement d'onglet.
+- Onglets conservés (`panes`) : retour instantané, défilement et sélection gardés. Affiches créées par lots, une seule écoute par conteneur.
+- Images : file de 6, décodées avant affichage, fondu, préchargement des 8 suivantes d'une rangée, abandon à 15 s. Plus de changement d'affiche au survol.
+- Navigation : voisin direct dans une rangée (aucune mesure), défilement horizontal seulement si nécessaire, vertical en douceur, touche maintenue limitée à 1 pas / 55 ms.
+- TMDB : 3 requêtes max, doublons fusionnés, sauvegarde différée. Android : cache WebView prioritaire pour les images. Windows : images gardées 30 jours.
+- Mesuré dans un navigateur de bureau (catalogue simulé de 10 500 éléments) : lancement avec cache 90 ms, pas de navigation ~15 ms. Pas mesuré sur Pixel / Google TV.
+
 ## Nom et design (3 déc.)
 - L'app s'appelle **Potimarron TV** (anciens noms : Flux, Kokoon, Koala TV). Seul l'affichage change ; identifiants techniques `flux` inchangés
   (appId `com.cocolegeek.flux`, `flux.apk`, `FluxSetup.exe`, protocole `flux://`) pour ne pas casser les mises à jour.

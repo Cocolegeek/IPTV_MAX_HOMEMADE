@@ -2,8 +2,17 @@
 import { tmdbKey, kv } from './store.js';
 
 const cache = kv.get('tmdbCache', {});
-let dirty = 0;
-const save = () => { if (++dirty % 10 === 0) { const keys = Object.keys(cache); if (keys.length > 1500) keys.slice(0, 300).forEach((k) => delete cache[k]); kv.set('tmdbCache', cache); } };
+// Sauvegarde différée (une écriture groupée au lieu d'une toutes les 10 réponses), aussi à la fermeture.
+let saveT = 0;
+const flush = () => { clearTimeout(saveT); saveT = 0; const keys = Object.keys(cache); if (keys.length > 1500) keys.slice(0, 300).forEach((k) => delete cache[k]); kv.set('tmdbCache', cache); };
+const save = () => { if (!saveT) saveT = setTimeout(flush, 3000); };
+addEventListener('pagehide', () => saveT && flush());
+document.addEventListener('visibilitychange', () => document.hidden && saveT && flush());
+// Au plus 3 requêtes TMDB à la fois, et une seule requête par titre même demandé plusieurs fois.
+let active = 0; const waiting = [];
+const slot = () => new Promise((ok) => { if (active < 3) { active++; ok(); } else waiting.push(ok); });
+const free = () => { const n = waiting.shift(); if (n) n(); else active--; };
+const inflight = new Map();
 
 export function cleanTitle(raw) {
   let t = raw || '';
@@ -25,6 +34,17 @@ export async function enrich(item) {
   if (!title) return null;
   const ck = `${item.type}:${title}:${year}`;
   if (cache[ck] !== undefined) return cache[ck];
+  if (inflight.has(ck)) return inflight.get(ck);
+  const p = lookup(item, title, year, ck);
+  const clear = () => inflight.delete(ck);
+  p.then(clear, clear);
+  inflight.set(ck, p);
+  return p;
+}
+
+async function lookup(item, title, year, ck) {
+  const key = tmdbKey.get();
+  await slot();
   try {
     const kind = item.type === 'movie' ? 'movie' : 'tv';
     const yp = year ? `&${kind === 'movie' ? 'year' : 'first_air_date_year'}=${year}` : '';
@@ -34,7 +54,7 @@ export async function enrich(item) {
     const out = m ? { poster: img(m.poster_path, 'w342'), backdrop: img(m.backdrop_path, 'w1280'), plot: m.overview, rating: m.vote_average, year: (m.release_date || m.first_air_date || '').slice(0, 4), title: m.title || m.name } : null;
     cache[ck] = out; save();
     return out;
-  } catch { return null; }
+  } catch { return null; } finally { free(); }
 }
 
 // Autres titres d'une recherche (français, anglais, original) pour retrouver un film quelle que soit la langue.

@@ -1,5 +1,5 @@
 // Navigation spatiale à la télécommande : flèches + OK + Retour.
-// Choisit l'élément focusable le plus proche dans la direction demandée.
+// Dans une rangée, le voisin est trouvé sans aucune mesure (frère suivant/précédent) ; ailleurs, seuls les éléments utiles sont mesurés.
 const sel = '[data-f]';
 let cur = null;
 const handlers = { back: null, menu: null, key: null };
@@ -7,25 +7,74 @@ export const onBack = (f) => (handlers.back = f);
 export const onMenu = (f) => (handlers.menu = f);
 export const onKey = (f) => (handlers.key = f);
 
+const smoothOK = 'scrollBehavior' in document.documentElement.style;
+function scrollAxis(box, axis, v, smooth) {
+  if (smooth && smoothOK && box.scrollTo) box.scrollTo(axis === 'x' ? { left: v, behavior: 'smooth' } : { top: v, behavior: 'smooth' });
+  else if (axis === 'x') box.scrollLeft = v; else box.scrollTop = v;
+}
+
 export function focus(el, smooth = true) {
   if (!el) return;
   if (cur) cur.classList.remove('focus');
   cur = el; el.classList.add('focus');
   el.focus({ preventScroll: true });
+  // Défilement horizontal seulement si la carte sort de la rangée visible (pas de saccade à chaque pas).
   const row = el.closest('.row-scroll');
-  if (row) { const x = el.offsetLeft - Math.max(16, innerWidth * 0.04); row.scrollTo ? row.scrollTo({ left: x, behavior: smooth ? 'smooth' : 'auto' }) : (row.scrollLeft = x); }
+  if (row) {
+    const m = Math.max(16, innerWidth * 0.04), l = el.offsetLeft, r = l + el.offsetWidth, vl = row.scrollLeft, vr = vl + row.clientWidth;
+    if (l - m < vl) scrollAxis(row, 'x', Math.max(0, l - m), smooth);
+    else if (r + m > vr) scrollAxis(row, 'x', r + m - row.clientWidth, smooth);
+  }
   const box = el.closest('.scroll-y');
   if (box) {
     const r = el.getBoundingClientRect(), H = innerHeight;
-    if (r.top < 130 || r.bottom > H - 50) box.scrollTop += r.top - H * 0.5;
+    if (r.top < 130 || r.bottom > H - 50) scrollAxis(box, 'y', box.scrollTop + r.top - H * 0.5, smooth);
   }
   el.dispatchEvent(new CustomEvent('focusitem', { bubbles: true }));
 }
 export const current = () => cur;
 
+const sibling = (e, dir) => (dir === 'up' || dir === 'left' ? e.previousElementSibling : e.nextElementSibling);
+const centerX = (e) => { const b = e.getBoundingClientRect(); return b.left + b.width / 2; };
+const closestX = (list, x) => {
+  let best = null, bd = Infinity;
+  for (let i = 0; i < list.length; i++) { const d = Math.abs(centerX(list[i]) - x); if (d < bd) { bd = d; best = list[i]; } }
+  return best;
+};
+
+// Déplacement dans une rangée d'affiches : sans mesurer toute la page.
+function rowMove(dir) {
+  const row = cur.parentElement;
+  if (!row || !row.classList.contains('row-scroll')) return false;
+  if (dir === 'left' || dir === 'right') {
+    const n = sibling(cur, dir);
+    if (n && n.hasAttribute('data-f')) focus(n);
+    return true;
+  }
+  let o = sibling(row.parentElement, dir);
+  while (o && !(o.querySelector && o.querySelector(sel))) o = sibling(o, dir);
+  if (!o) return false;
+  const best = closestX(o.querySelectorAll(sel), centerX(cur));
+  if (best) focus(best);
+  return true;
+}
+
 function move(dir) {
   const scope = document.querySelector('.modal:not(.hidden)') || document;
-  const list = [...scope.querySelectorAll(sel)].filter((e) => e.offsetParent !== null);
+  if (cur && cur.isConnected && !scope.querySelector('.modal') && rowMove(dir)) return;
+  // Depuis le bouton de la bannière, « bas » mène à la première rangée.
+  if (cur && cur.id === 'hplay' && dir === 'down') {
+    const first = scope.querySelector('.rows .row .row-scroll');
+    const best = first && closestX(first.querySelectorAll(sel), centerX(cur));
+    if (best) return focus(best);
+  }
+  // Cas général : seules les affiches de la première rangée comptent (les autres sont inaccessibles directement).
+  const firstRow = scope.querySelector('.row');
+  const list = [...scope.querySelectorAll(sel)].filter((e) => {
+    const p = e.parentElement;
+    if (p && p.classList.contains('row-scroll') && p.parentElement !== firstRow) return false;
+    return e.offsetParent !== null;
+  });
   if (!list.length) return;
   if (!cur || !list.includes(cur)) return focus(list[0]);
   const a = cur.getBoundingClientRect();
@@ -47,6 +96,7 @@ function move(dir) {
 }
 
 const map = { 37: 'left', 39: 'right', 38: 'up', 40: 'down', 13: 'ok', 8: 'back', 27: 'back', 10009: 'back', 461: 'back', 415: 'play', 19: 'pause', 413: 'stop', 417: 'ff', 412: 'rw', 77: 'menu', 457: 'menu', 10: 'ok' };
+let lastKey = 0;
 addEventListener('keydown', (e) => {
   // Dans un champ, un caractère imprimable (dont « m ») reste de la saisie.
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && e.key && e.key.length === 1) return;
@@ -54,6 +104,12 @@ addEventListener('keydown', (e) => {
   if (!k) return;
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && (k === 'left' || k === 'right' || k === 'back' || k === 'ok')) {
     if (k === 'back' && e.keyCode !== 8) { /* échap sort du champ */ } else if (k !== 'down' && k !== 'up') return;
+  }
+  // Touche maintenue : au plus un déplacement toutes les ~55 ms, pour ne jamais accumuler de retard.
+  if (e.repeat && (k === 'left' || k === 'right' || k === 'up' || k === 'down')) {
+    const now = performance.now();
+    if (now - lastKey < 55) { e.preventDefault(); return; }
+    lastKey = now;
   }
   if (handlers.key && handlers.key(k, e) === true) { e.preventDefault(); return; }
   e.preventDefault();

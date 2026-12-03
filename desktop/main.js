@@ -33,7 +33,14 @@ function openNetwork() {
   });
   session.defaultSession.webRequest.onHeadersReceived(filter, (d, done) => {
     const headers = {};
-    Object.keys(d.responseHeaders || {}).forEach((k) => { if (!/^access-control-/i.test(k)) headers[k] = d.responseHeaders[k]; });
+    const type = String((d.responseHeaders['content-type'] || d.responseHeaders['Content-Type'] || [''])[0]);
+    const image = /^image\//i.test(type);
+    Object.keys(d.responseHeaders || {}).forEach((k) => {
+      if (/^access-control-/i.test(k)) return;
+      if (image && /^(cache-control|expires|pragma)$/i.test(k)) return; // les affiches changent rarement : on les garde
+      headers[k] = d.responseHeaders[k];
+    });
+    if (image) headers['cache-control'] = ['public, max-age=2592000'];
     headers['access-control-allow-origin'] = ['*'];
     headers['access-control-allow-headers'] = ['*'];
     done({ responseHeaders: headers });

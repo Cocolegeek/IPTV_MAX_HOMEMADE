@@ -6,6 +6,7 @@ import { isNative, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
 import { findUpdate, installUpdate } from './update.js';
 import { focus, current, onBack, onMenu, onKey } from './nav.js';
+import { idbGet, idbSet } from './cache.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
@@ -81,15 +82,35 @@ function loginView(err, typed) {
 }
 
 // ---------- chargement ----------
+// Catalogue gardé dans IndexedDB : au lancement suivant l'accueil s'affiche tout de suite, puis le serveur est interrogé
+// en arrière-plan. Le nouveau catalogue n'est appliqué qu'au prochain changement d'onglet (jamais de bascule en plein écran).
+const ckey = () => 'catalog:' + hash(String(acct.server || '') + '|' + String(acct.user || ''));
+const maxOf = (l) => l.reduce((m, i) => (i.added > m ? i.added : m), 0);
+const catSig = (c) => [c.live.length, c.movies.length, c.series.length, maxOf(c.movies), maxOf(c.series)].join(':');
+let pending = null;
+const panes = {}; // onglets déjà construits, gardés pour y revenir sans rien reconstruire
+
 async function boot() {
   app.innerHTML = '<div class="view splash"><div class="spin"></div><p id="msg">Chargement…</p></div>';
+  pending = null; for (const k in panes) delete panes[k];
+  const cached = acct.demo ? null : await idbGet(ckey());
+  if (cached && cached.live && cached.movies && cached.series) {
+    cat = cached; shell(); showTab('home'); refreshCatalog();
+    return;
+  }
   try {
-    const cached = acct.demo ? null : kv.get('catalogMeta', null);
     cat = await api.loadCatalog(acct, (m) => { const e = $('#msg'); if (e) e.textContent = m; });
-    void cached;
   } catch (e) { return loginView('Impossible de charger : ' + e.message); }
-  shell();
-  showTab('home');
+  if (!acct.demo) idbSet(ckey(), cat);
+  shell(); showTab('home');
+}
+async function refreshCatalog() {
+  const a = acct;
+  try {
+    const next = await api.loadCatalog(a);
+    if (acct !== a || catSig(next) === catSig(pending || cat)) return;
+    pending = next; idbSet(ckey(), next);
+  } catch { /* hors ligne ou serveur occupé : on garde le catalogue en cache */ }
 }
 
 function shell() {
@@ -101,22 +122,53 @@ function shell() {
 }
 
 function showTab(t) {
+  if (pending) { cat = pending; pending = null; for (const k in panes) delete panes[k]; }
+  const main = $('#main');
+  // On range l'onglet quitté tel quel (défilement, rangées, sélection) pour y revenir instantanément.
+  const prev = panes[tab];
+  if (prev && prev.el.parentNode === main) {
+    prev.scroll = main.scrollTop;
+    prev.rows = [...prev.el.querySelectorAll('.row-scroll')].map((r) => r.scrollLeft);
+    const c = current(); if (c && prev.el.contains(c)) prev.focusEl = c;
+  }
   tab = t;
   app.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
-  const main = $('#main');
-  main.scrollTop = 0; main.innerHTML = '';
-  if (t === 'settings') return settingsView(main);
-  if (t === 'search') return searchView(main);
-  const rows = buildRows(t);
-  if (t !== 'live') main.appendChild(heroEl());
-  const host = h('<div class="rows"></div>');
-  main.appendChild(host);
-  let n = 0;
-  const more = () => { rows.slice(n, n + 5).forEach((r) => host.appendChild(rowEl(r))); n += 5; };
-  more();
-  host.addEventListener('focusitem', () => { const all = host.querySelectorAll('.row'); const idx = [...all].indexOf(current() && current().closest('.row')); if (idx >= all.length - 2 && n < rows.length) more(); });
-  const first = host.querySelector('.card');
+  while (main.firstChild) main.removeChild(main.firstChild);
+  const cacheable = t !== 'settings' && t !== 'search';
+  let p = cacheable ? panes[t] : null;
+  if (p) {
+    main.appendChild(p.el);
+    main.scrollTop = p.scroll || 0;
+    if (p.rows) [...p.el.querySelectorAll('.row-scroll')].forEach((r, n) => { r.scrollLeft = p.rows[n] || 0; });
+    const f = p.focusEl && p.focusEl.isConnected ? p.focusEl : p.el.querySelector('.card');
+    if (f) focus(f, false);
+    return;
+  }
+  p = { el: h('<div class="pane"></div>'), scroll: 0, rows: null, focusEl: null };
+  main.appendChild(p.el);
+  main.scrollTop = 0;
+  if (t === 'settings') return settingsView(p.el);
+  if (t === 'search') return searchView(p.el);
+  panes[t] = p;
+  const first = buildCatalogPane(t, p.el);
   if (first) { focus(first, false); updateHero(first._item); }
+}
+function buildCatalogPane(t, pane) {
+  const rows = buildRows(t);
+  if (t !== 'live') pane.appendChild(heroEl());
+  const host = h('<div class="rows"></div>');
+  pane.appendChild(host);
+  wireCards(host);
+  let n = 0;
+  const more = () => { rows.slice(n, n + 3).forEach((r) => host.appendChild(rowEl(r))); n += 3; };
+  more();
+  host.addEventListener('focusitem', () => {
+    const row = current() && current().closest('.row');
+    if (!row || n >= rows.length) return;
+    let idx = 0; for (let e = row; e.previousElementSibling; e = e.previousElementSibling) idx++;
+    if (idx >= host.children.length - 2) more();
+  });
+  return host.querySelector('.card');
 }
 
 // ---------- rangées ----------
@@ -137,48 +189,94 @@ function buildRows(t) {
   else byCat(cat[t]).forEach(([k, v]) => add(k, v));
   return rows;
 }
+// Les affiches d'une rangée sont créées par petits lots (jamais 40 d'un coup) : pas de blocage à l'ouverture d'un onglet.
+const jobs = []; let jobT = 0;
+const later = (fn) => { jobs.push(fn); if (!jobT) jobT = setTimeout(function run() { const j = jobs.shift(); if (j) j(); jobT = jobs.length ? setTimeout(run, 24) : 0; }, 24); };
 function rowEl(r) {
   const el = h(`<section class="row"><h2>${esc(r.title)}</h2><div class="row-scroll"></div></section>`);
   const sc = $('.row-scroll', el);
-  r.items.forEach((it) => sc.appendChild(cardEl(it, r.wide)));
+  const add = (from) => { const f = document.createDocumentFragment(); for (let i = from; i < from + 12 && i < r.items.length; i++) f.appendChild(cardEl(r.items[i], r.wide)); sc.appendChild(f); };
+  add(0);
+  for (let i = 12; i < r.items.length; i += 12) later(() => add(i));
   return el;
 }
+const titleOf2 = (it) => it._t || (it._t = cleanTitle(it.name).title || it.name);
 function cardEl(it, wide) {
-  const c = h(`<div data-f class="card ${wide ? 'wide' : ''}"><div class="art"></div><div class="cap">${esc(cleanTitle(it.name).title || it.name)}</div></div>`);
-  c._item = it;
-  const art = $('.art', c);
+  const c = document.createElement('div');
+  c.setAttribute('data-f', '');
+  c.className = wide ? 'card wide' : 'card';
+  const art = document.createElement('div');
+  art.className = 'art';
   const hue = it.hue != null ? it.hue : hash(it.name) % 360;
   art.style.backgroundImage = `linear-gradient(145deg, hsl(${hue}, 45%, 28%), hsl(${(hue + 40) % 360}, 55%, 14%))`;
+  const cap = document.createElement('div');
+  cap.className = 'cap';
+  cap.textContent = titleOf2(it);
+  c.appendChild(art); c.appendChild(cap);
+  c._item = it; c._art = art;
   whenVisible(c, () => loadArt(art, it));
-  c.onclick = () => open(it);
-  c.addEventListener('focusitem', () => hover(c, it));
   return c;
 }
-// Miniatures chargées seulement quand la carte approche de l'écran.
-// Sans image du serveur (ou image cassée), on prend l'affiche TMDB si une clé est disponible.
+// Un seul écouteur par conteneur (au lieu de deux par affiche).
+function wireCards(el) {
+  el.addEventListener('click', (e) => { const c = e.target.closest ? e.target.closest('.card') : null; if (c && c._item) open(c._item); });
+  el.addEventListener('focusitem', (e) => { const c = e.target; if (c && c._item) hover(c, c._item); });
+}
+// Miniatures chargées seulement quand la carte approche de l'écran (marge : un écran en hauteur, deux en largeur).
+// (La marge ne s'applique pas à l'intérieur d'une rangée qui défile : on précharge donc aussi les 8 affiches suivantes.)
+const fire = (c) => { const f = c._load; if (f) { c._load = null; seen.unobserve(c); f(); } };
 const seen = window.IntersectionObserver && new IntersectionObserver((entries) => entries.forEach((e) => {
   if (!e.isIntersecting) return;
-  seen.unobserve(e.target);
-  e.target._load();
-}), { rootMargin: '300px' });
+  fire(e.target);
+  let n = e.target.nextElementSibling;
+  for (let k = 0; k < 8 && n; k++, n = n.nextElementSibling) fire(n);
+}), { rootMargin: '300px 900px' });
 function whenVisible(el, load) { if (!seen) return load(); el._load = load; seen.observe(el); }
-function loadArt(art, it) {
-  const show = (src, fail) => {
+
+// File de chargement des images : 6 à la fois, décodées avant affichage (pas de saccade), abandon au bout de 15 s.
+const imgQ = []; let imgActive = 0; const imgBad = new Set();
+function getImage(src, ok, fail, first) {
+  if (imgBad.has(src)) { if (fail) fail(); return; }
+  const job = { src, ok, fail };
+  if (first) imgQ.unshift(job); else imgQ.push(job);
+  pumpImages();
+}
+function pumpImages() {
+  while (imgActive < 6 && imgQ.length) {
+    const j = imgQ.shift();
+    imgActive++;
     const i = new Image();
-    i.onload = () => { art.style.backgroundImage = `url("${src}")`; art.classList.add('img'); };
-    i.onerror = fail || null;
-    i.src = src;
-  };
-  const fallback = async () => { const e = await enrich(it); if (e && e.poster) { it.tmdbPoster = e.poster; show(e.poster); } };
+    let over = false;
+    const end = (good) => {
+      if (over) return; over = true; clearTimeout(t); imgActive--;
+      if (good) j.ok(j.src); else { imgBad.add(j.src); if (j.fail) j.fail(); }
+      pumpImages();
+    };
+    const t = setTimeout(() => { i.onload = i.onerror = null; i.src = ''; end(false); }, 15000);
+    i.onload = () => { if (i.decode) i.decode().then(() => end(true), () => end(true)); else end(true); };
+    i.onerror = () => end(false);
+    i.src = j.src;
+  }
+}
+// L'affiche apparaît en fondu par-dessus le dégradé de couleur.
+function setPic(art, src) {
+  let p = art.firstChild;
+  if (!p) { p = document.createElement('div'); p.className = 'pic'; art.appendChild(p); }
+  p.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
+  if (!p.classList.contains('on')) requestAnimationFrame(() => p.classList.add('on'));
+}
+// Sans image du serveur (ou image cassée), on prend l'affiche TMDB si une clé est disponible.
+function loadArt(art, it) {
+  const fallback = async () => { const e = await enrich(it); if (e && e.poster) { it.tmdbPoster = e.poster; getImage(e.poster, (src) => setPic(art, src)); } };
   const src = it.tmdbPoster || it.poster || it.icon;
-  if (src) show(src, fallback); else fallback();
+  if (src) getImage(src, (u) => setPic(art, u), fallback); else fallback();
 }
 const hash = (s) => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return Math.abs(x); };
 
 // ---------- hero ----------
 let heroT = 0, heroItem = null;
 function heroEl() {
-  return h(`<section class="hero" id="hero"><div class="hero-bg"></div><div class="hero-fade"></div>
+  return h(`<section class="hero" id="hero"><div class="hero-bgs"></div><div class="hero-fade"></div>
     <div class="hero-txt"><div class="badge" id="hbadge"></div><h1 id="htitle"></h1><div class="meta" id="hmeta"></div><p id="hplot"></p>
     <div class="hero-actions"><button data-f class="btn primary" id="hplay">▶ Regarder</button></div></div></section>`);
 }
@@ -187,17 +285,29 @@ function hover(c, it) {
   heroT = setTimeout(async () => {
     heroItem = it; updateHero(it);
     const e = await enrich(it);
-    if (e && heroItem === it) { it.tmdbPoster = it.tmdbPoster || e.poster; it.tmdb = e; if (e.poster) { const a = $('.art', c); a.style.backgroundImage = `url("${e.poster}")`; a.classList.add('img'); } updateHero(it); }
-  }, 220);
+    // L'affiche de la carte ne change pas au survol : seule la bannière se met à jour.
+    if (e && heroItem === it) { it.tmdbPoster = it.tmdbPoster || e.poster; it.tmdb = e; updateHero(it); }
+  }, 250);
+}
+// Nouveau fond de bannière en fondu par-dessus l'ancien, puis l'ancien est retiré.
+function setHeroBg(hero, css) {
+  const box = $('.hero-bgs', hero);
+  if (!box || box._css === css) return;
+  box._css = css;
+  const d = document.createElement('div');
+  d.className = 'hero-bg';
+  d.style.backgroundImage = css;
+  box.appendChild(d);
+  requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('img')));
+  setTimeout(() => { while (box.firstChild && box.firstChild !== d) box.removeChild(box.firstChild); }, 700);
 }
 function updateHero(it) {
   const hero = $('#hero'); if (!hero || !it) return;
   $('#hplay', hero).onclick = () => open(it);
   const e = it.tmdb || {};
   const bg = e.backdrop || it.backdrop;
-  const bgEl = $('.hero-bg', hero);
-  if (bg) { const i = new Image(); i.onload = () => { if (heroItem === it || !heroItem) bgEl.style.backgroundImage = `url("${i.src}")`; bgEl.classList.add('img'); }; i.src = bg; }
-  else { const hue = it.hue != null ? it.hue : hash(it.name) % 360; bgEl.classList.add('img'); bgEl.style.backgroundImage = `radial-gradient(120% 120% at 70% 20%, hsl(${hue}, 50%, 30%), hsl(${hue}, 40%, 8%))`; }
+  if (bg) getImage(bg, (src) => { if (heroItem === it || !heroItem) setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); }, null, true);
+  else { const hue = it.hue != null ? it.hue : hash(it.name) % 360; setHeroBg(hero, `radial-gradient(120% 120% at 70% 20%, hsl(${hue}, 50%, 30%), hsl(${hue}, 40%, 8%))`); }
   $('#hbadge', hero).textContent = it.type === 'movie' ? 'FILM' : it.type === 'series' ? 'SÉRIE' : 'DIRECT';
   $('#htitle', hero).textContent = e.title || cleanTitle(it.name).title || it.name;
   const r = e.rating || it.rating;
@@ -289,6 +399,7 @@ async function playOnDevice(q, i, resume) {
     alert('Lecture impossible : ' + e.message);
   }
   playing = false;
+  delete panes.home;
   if (tab === 'home' && $('#main') && !$('.modal')) showTab('home');
 }
 function saveProgress(it, t, duration) {
@@ -323,8 +434,8 @@ function onTime() {
     saveProgress(it, v.currentTime, v.duration);
   }
 }
-const strip = (i) => { const { tmdb, ...r } = i; return r; };
-function closePlayer() { const pan = $('.modal.panel', pv); if (pan) pan.remove(); P.stop(); pv.remove(); const v = $('#main'); if (tab === 'home' && v) showTab('home'); }
+const strip = (i) => { const { tmdb, _t, ...r } = i; return r; };
+function closePlayer() { const pan = $('.modal.panel', pv); if (pan) pan.remove(); P.stop(); pv.remove(); delete panes.home; const v = $('#main'); if (tab === 'home' && v) showTab('home'); }
 function playerOpen() { return pv && pv.isConnected; }
 
 onKey((k) => {
@@ -364,12 +475,15 @@ function searchView(main) {
     <p class="meta"></p><div class="grid"></div></section>`);
   main.appendChild(v);
   const input = $('input', v), info = $('.meta', v), grid = $('.grid', v);
+  wireCards(grid);
   let wait = 0, remote = 0, ctrl = null, shown = [];
   const draw = (items, done) => {
     // Rien à redessiner si la liste n'a pas changé (évite de perdre la sélection).
     if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
       shown = items; grid.innerHTML = '';
-      items.forEach((it) => { const c = cardEl(it); if (it.type === 'live') c.classList.add('live'); grid.appendChild(c); });
+      const f = document.createDocumentFragment();
+      items.forEach((it) => { const c = cardEl(it); if (it.type === 'live') c.classList.add('live'); f.appendChild(c); });
+      grid.appendChild(f);
     }
     info.textContent = lastQuery.length < 2 ? 'Tape au moins 2 lettres, en français ou en anglais.' : items.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';
   };
@@ -423,9 +537,9 @@ function settingsView(main) {
   const k = h(`<input data-f placeholder="Clé API TMDB (laisser vide : clé par défaut)" value="${esc(tmdbKey.custom())}">`);
   k.onchange = () => tmdbKey.set(k.value.trim());
   const out = h('<button data-f class="btn">Se déconnecter</button>');
-  out.onclick = () => { account.clear(); acct = null; loginView(); };
-  const clr = h('<button data-f class="btn">Vider le cache des affiches</button>');
-  clr.onclick = () => { localStorage.removeItem('tmdbCache'); clr.textContent = 'Cache vidé'; };
+  out.onclick = () => { idbSet(ckey(), null); account.clear(); acct = null; loginView(); };
+  const clr = h('<button data-f class="btn">Vider le cache (catalogue et affiches)</button>');
+  clr.onclick = () => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); clr.textContent = 'Cache vidé'; };
   $('.opts', v).append(k, clr, out);
   main.appendChild(v);
   focus($('.opt', v), false);

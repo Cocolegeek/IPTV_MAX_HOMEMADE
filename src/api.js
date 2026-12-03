@@ -61,12 +61,11 @@ const group = (cats, items) => {
 
 export async function loadCatalog(a, onProgress = () => {}) {
   if (a.demo) return demoCatalog();
-  onProgress('Chaînes…');
-  const [lc, ls] = await Promise.all([call(a, 'get_live_categories'), call(a, 'get_live_streams')]);
-  onProgress('Films…');
-  const [vc, vs] = await Promise.all([call(a, 'get_vod_categories'), call(a, 'get_vod_streams')]);
-  onProgress('Séries…');
-  const [sc, ss] = await Promise.all([call(a, 'get_series_categories'), call(a, 'get_series')]);
+  // Deux vagues : les trois petites listes de catégories, puis les trois grosses listes en parallèle (ni 6 d'un coup, ni 3 à la suite).
+  onProgress('Catégories…');
+  const [lc, vc, sc] = await Promise.all([call(a, 'get_live_categories'), call(a, 'get_vod_categories'), call(a, 'get_series_categories')]);
+  onProgress('Chaînes, films et séries…');
+  const [ls, vs, ss] = await Promise.all([call(a, 'get_live_streams'), call(a, 'get_vod_streams'), call(a, 'get_series')]);
   const live = (ls || []).map((x) => ({ type: 'live', id: x.stream_id, name: x.name, icon: x.stream_icon, cat: x.category_id, epg: x.epg_channel_id }));
   const movies = (vs || []).map((x) => ({ type: 'movie', id: x.stream_id, name: x.name, poster: x.stream_icon, cat: x.category_id, rating: +x.rating || 0, added: +x.added || 0, ext: x.container_extension || 'mp4' }));
   const series = (ss || []).map((x) => ({ type: 'series', id: x.series_id, name: x.name, poster: x.cover, backdrop: (x.backdrop_path || [])[0], plot: x.plot, cat: x.category_id, rating: +x.rating || 0, added: +x.last_modified || 0 }));
