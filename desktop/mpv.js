@@ -12,7 +12,10 @@ function args(o, pipe) {
     '--no-config', '--no-terminal', '--ytdl=no', '--idle=yes', '--force-window=immediate', '--fs',
     '--input-ipc-server=' + pipe, '--user-agent=' + o.userAgent, '--alang=fr,fra,fre,French',
     '--cache=yes', '--cache-secs=' + buffer, '--demuxer-readahead-secs=' + buffer, '--hwdec=auto-safe',
-    '--keep-open=no',
+    '--keep-open=no', '--osc=yes', '--osd-level=1', '--osd-duration=1800', '--osd-font-size=34', '--osd-bar-w=70',
+    '--osd-color=#FFFFFF', '--osd-border-size=2', '--cursor-autohide=1800', '--volume-max=130', '--volume=100',
+    '--save-position-on-quit=no', '--audio-display=no', '--sub-font-size=44', '--sub-border-size=2.4',
+    '--title=${force-media-title} - Potimarron TV', '--osd-playing-msg=${force-media-title}',
   ];
   if (o.aspect === 'cover') list.push('--panscan=1.0');
   if (o.aspect === 'fill') list.push('--keepaspect=no');
@@ -107,6 +110,21 @@ function play(bin, o, launch = spawn) {
 
       send('keybind', 'ESC', 'quit');
       send('keybind', 'BS', 'quit');
+      // Télécommande et clavier : espace/entrée = pause, flèches = ±10 s (maintenir accélère), haut/bas = volume (hors direct).
+      ['SPACE', 'ENTER', 'MBTN_MID', 'PLAY', 'PAUSE', 'PLAYPAUSE'].forEach((key) => send('keybind', key, 'cycle pause'));
+      send('keybind', 'LEFT', 'seek -10');
+      send('keybind', 'RIGHT', 'seek 10');
+      send('keybind', 'Shift+LEFT', 'seek -60');
+      send('keybind', 'Shift+RIGHT', 'seek 60');
+      send('keybind', 'WHEEL_UP', 'add volume 5');
+      send('keybind', 'WHEEL_DOWN', 'add volume -5');
+      send('keybind', 'm', 'cycle mute');
+      send('keybind', 'f', 'cycle fullscreen');
+      send('keybind', 'MBTN_LEFT_DBL', 'cycle fullscreen');
+      if (!o.live) {
+        send('keybind', 'UP', 'add volume 5');
+        send('keybind', 'DOWN', 'add volume -5');
+      }
       if (o.live) {
         ['UP', 'PGUP'].forEach((key) => send('keybind', key, 'script-message flux-prev'));
         ['DOWN', 'PGDWN'].forEach((key) => send('keybind', key, 'script-message flux-next'));

@@ -71,3 +71,9 @@ recherche français/anglais (variable de dépôt `TMDB_KEY` non définie).
 - La clé de signature Android et son mot de passe sont conservés par l'utilisateur, hors du dépôt.
 - mpv est figé dans `release.yml` (URL + SHA256) ; l'ancienne version peut disparaître de la source.
 - Une ancienne exécution `Android APK` (run 46930000575) est restée en file d'attente ; elle peut être annulée.
+
+## Lecteur (Android / TV / Windows)
+- Android : `PlayerActivity` a une interface maison (PlayerView sans contrôleur) : titre + retour, bouton lecture centré, barre rouge avec temps, « EN DIRECT ». Gestes : toucher = contrôles, double-toucher gauche/droite = ∓10 s, centre = pause, glisser horizontal = chercher (aperçu du temps), glisser vertical droite = volume, gauche = luminosité, pincer = remplir/ajuster, appui long = ×2, glisser sur la barre = chercher.
+- TV : OK = pause, ←/→ = ±10 s (accélère en maintenant), ↑/↓ = chaîne en direct, touches média gérées, Retour masque puis quitte.
+- Windows (mpv) : OSD épuré, titre dans la fenêtre, espace/entrée = pause, ←/→ ±10 s, molette = volume, double-clic = plein écran.
+- Non vérifié sur appareil : seule la construction GitHub Actions compile le Java.
