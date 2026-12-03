@@ -934,3 +934,12 @@ html.touch *::-webkit-scrollbar{display:none;width:0;height:0}
 .people{margin:1.6rem 0 1rem}
 .people h3{margin:0 0 .8rem;font-size:.9rem;letter-spacing:.12em;text-transform:uppercase;color:#dfe1e8}
 .people .cast .c{cursor:pointer}
+
+/* Direct : liste de chaînes sans catégories (grille qui passe à la ligne) */
+.row.grid .row-scroll{flex-wrap:wrap;overflow-x:visible}
+.row.grid .row-scroll::after{display:none}
+.row.grid .card{margin-bottom:.9rem}
+.row.grid{margin-bottom:0}
+.progscan{padding:.5rem 4vw 2rem}
+.a-rest li{cursor:pointer}
+@media (max-width:640px){.row.grid .card.wide{width:43vw}}

@@ -267,19 +267,26 @@ function buildCatalogPane(t, pane) {
   renderPin();
   more();
   // Recherche dans l'onglet : les rangées sont remplacées par les résultats, sans reconstruire la page (le clavier reste ouvert).
-  const rerender = () => {
+  const rerender = (keep) => {
     host.innerHTML = '';
     rows = buildRows(t);
     n = 0;
     renderPin();
-    searching();
-    if (!rows.length && tabQ[t].length >= 2) host.appendChild(h('<p class="meta empty">Aucun résultat dans cet onglet.</p>')); else more();
+    searching(keep === true);
+    const waiting = t === 'live' && scanning && tabQ[t].length >= 3;
+    if (!rows.length && tabQ[t].length >= 2 && !waiting) host.appendChild(h('<p class="meta empty">Aucun résultat dans cet onglet.</p>')); else more();
+    if (waiting) host.appendChild(h('<p class="meta progscan">Recherche dans les programmes en cours…</p>'));
+  };
+  // Direct : la recherche couvre aussi le programme en cours ; les correspondances arrivent au fil du chargement du guide.
+  const onQuery = () => {
+    rerender();
+    if (t === 'live') startScan(tabQ.live, () => { if (tabQ.live.length >= 3 || !scanning) rerender(true); });
   };
   // Pendant une recherche : plus de bannière, uniquement la liste des résultats.
-  const searching = () => {
+  const searching = (keep) => {
     const on = (tabQ[t] || '').length >= 2;
     pane.classList.toggle('searching', on);
-    if (on) { const mainEl = $('#main'); if (mainEl && mainEl.contains(pane)) mainEl.scrollTop = 0; }
+    if (on && !keep) { const mainEl = $('#main'); if (mainEl && mainEl.contains(pane)) mainEl.scrollTop = 0; }
   };
   searching();
   if (t === 'live') {
@@ -307,10 +314,13 @@ function buildCatalogPane(t, pane) {
     const hr = $('#hero', pane); if (hr) hr.appendChild(hb);
   }
   if (t !== 'home') {
-    const bar = catBar(t, rerender);
+    const bar = catBar(t, onQuery);
     const hero = $('#hero', pane);
     if (hero) { bar.className += ' on-hero'; hero.appendChild(bar); } else { bar.className += ' solo'; pane.insertBefore(bar, host); if (pane._gbar) pane.insertBefore(pane._gbar, host); }
   }
+  // Défilement (doigt, souris) : la suite de la liste se charge avant d'arriver en bas.
+  const mainEl = $('#main');
+  if (mainEl) mainEl.addEventListener('scroll', () => { if (n < rows.length && mainEl.contains(pane) && mainEl.scrollTop + mainEl.clientHeight > mainEl.scrollHeight - 1600) more(); }, { passive: true });
   host.addEventListener('focusitem', () => {
     const row = current() && current().closest('.row');
     if (!row || n >= rows.length) return;
@@ -537,6 +547,92 @@ function liveGroups() {
   lg = { cat, list };
   return list;
 }
+// Direct, onglet « Tout » : une seule liste de chaînes, sans catégories, dans l'ordre de la télécommande (TF1, France 2, France 3, Canal+…),
+// puis toutes les autres dans l'ordre du serveur.
+const PRIO = ['tf1', 'france 2', 'france 3', 'canal+', 'france 5', 'm6', 'arte', 'c8', 'w9', 'tmc', 'tfx', 'nrj 12', 'lcp', 'france 4', 'bfm tv', 'cnews', 'cstar', 'gulli', 'tf1 series films', 'l equipe', '6ter', 'rmc story', 'rmc decouverte', 'cherie 25', 'lci', 'franceinfo'];
+const CTRY = /^\s*[\[(]?(?:fr|fra|france|be|ch|ca)[\])]?\s*[|:\-–]+\s*/i;
+const chName = (x) => String(x.name || '').replace(CTRY, '');
+let lf = null;
+function liveFlat() {
+  if (lf && lf.cat === cat) return lf.list;
+  const rank = (x) => { const n = norm(chName(x)); const i = PRIO.indexOf(n); return i >= 0 ? i : /^france 3 /.test(n) ? 2.5 : 1e6; };
+  const list = cat.live.map((x, i) => ({ x, i, r: rank(x) })).sort((a, b) => a.r - b.r || a.i - b.i).map((e) => e.x);
+  lf = { cat, list };
+  return list;
+}
+// Un groupe (Sport, Cinéma…) : une rangée par chaîne (Canal+, beIN SPORTS, DAZN…) au lieu des catégories du serveur.
+const BRANDS = { 'canal+': 'Canal+', bein: 'beIN SPORTS', dazn: 'DAZN', ocs: 'OCS', eurosport: 'Eurosport' };
+const sentence = (v) => (v === v.toUpperCase() ? v.charAt(0) + v.slice(1).toLowerCase() : v);
+function brandRows(g) {
+  const seen = new Set(), by = new Map();
+  g.cats.forEach(([, v]) => v.forEach((x) => {
+    if (seen.has(x)) return; seen.add(x);
+    const w = norm(chName(x)).split(' ').filter(Boolean);
+    const k = w.length > 1 && w[0].length <= 2 ? w[0] + ' ' + w[1] : (w[0] || '?');
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(x);
+  }));
+  const multi = [], single = [];
+  by.forEach((arr, k) => {
+    if (arr.length < 2) { single.push(arr[0]); return; }
+    arr.sort((a, b) => chName(a).localeCompare(chName(b), 'fr', { numeric: true }));
+    const words = (x) => chName(x).trim().split(/\s+/);
+    let pre = words(arr[0]);
+    arr.forEach((x) => { const w = words(x); let i = 0; while (i < pre.length && i < w.length && norm(pre[i]) === norm(w[i])) i++; pre = pre.slice(0, i); });
+    const t = pre.join(' ') || words(arr[0])[0];
+    multi.push([BRANDS[k] && norm(t).indexOf(k) === 0 ? BRANDS[k] : sentence(t), arr]);
+  });
+  multi.sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'fr'));
+  if (single.length) multi.push([multi.length ? 'Autres chaînes' : 'Chaînes', single]);
+  return multi;
+}
+// Recherche par programme : on charge « en ce moment » des chaînes les plus probables (favorites, nationales, groupes), par petites vagues,
+// et les titres qui correspondent s'ajoutent sous les chaînes au fur et à mesure.
+let lbi = null;
+const liveById = () => (lbi && lbi.cat === cat ? lbi.m : (lbi = { cat, m: new Map(cat.live.map((x) => [x.id, x])) }).m);
+let lcd = null;
+function liveCand() {
+  const out = [], seen = new Set();
+  const push = (x) => { if (x && !seen.has(x)) { seen.add(x); out.push(x); } };
+  Object.values(favs()).forEach((f) => { if (f.item && f.item.type === 'live') push(fresh(f.item)); });
+  liveRecent().forEach(push);
+  if (!lcd || lcd.cat !== cat) {
+    const l = [];
+    liveFlat().slice(0, 60).forEach((x) => l.push(x));
+    liveGroups().forEach((g) => g.cats.forEach(([, v]) => v.forEach((x) => l.push(x))));
+    liveFlat().slice(0, 400).forEach((x) => l.push(x));
+    lcd = { cat, list: l };
+  }
+  lcd.list.forEach(push);
+  return out.slice(0, 220);
+}
+function progHits(q) {
+  const n = ' ' + norm(q), byId = liveById(), out = [];
+  epgMem.forEach((e, id) => {
+    const it = byId.get(id);
+    if (it && e.v && e.v.title && (' ' + norm(e.v.title)).indexOf(n) >= 0 && (!catSel.live || cleanCat(it.catName) === catSel.live)) out.push(it);
+  });
+  return out;
+}
+let scanId = 0, scanning = false;
+function startScan(q, refresh) {
+  const id = ++scanId;
+  scanning = false;
+  if (q.length < 3) return;
+  const list = liveCand().filter((x) => { const e = epgMem.get(x.id); return !(e && Date.now() - e.at < 600000); });
+  if (!list.length) return;
+  scanning = true;
+  let i = 0, done = 0, last = progHits(q).length;
+  const worker = async () => {
+    while (id === scanId && i < list.length) {
+      await epgNow(list[i++]);
+      done++;
+      if (id !== scanId) return;
+      if (done % 8 === 0) { const c = progHits(q).length; if (c !== last) { last = c; refresh(); } }
+    }
+  };
+  Promise.all([worker(), worker()]).then(() => { if (id === scanId) { scanning = false; refresh(); } });
+}
 // Dernières chaînes regardées.
 const liveRecent = () => kv.get('liveRecent', []).map((x) => fresh(x)).filter((x, i, a) => a.indexOf(x) === i);
 function pushRecent(it) {
@@ -563,7 +659,14 @@ function buildRows(t) {
   const rows = [];
   if (tabQ[t] && tabQ[t].length >= 2) {
     const items = tabSearch(t)(tabQ[t], 120).map((r) => r.item);
-    for (let i = 0; i < items.length; i += 12) rows.push({ title: i ? '' : 'Résultats pour « ' + tabQ[t] + ' »', items: items.slice(i, i + 12), wide: t === 'live' });
+    if (t === 'live') {
+      // Chaînes d'abord, puis (autre catégorie) les chaînes dont le programme en cours correspond.
+      for (let i = 0; i < items.length; i += 24) rows.push({ title: i ? '' : 'Chaînes', items: items.slice(i, i + 24), wide: true, grid: true });
+      const have = new Set(items), hits = progHits(tabQ[t]).filter((x) => !have.has(x)).slice(0, 120);
+      for (let i = 0; i < hits.length; i += 24) rows.push({ title: i ? '' : 'Programmes en cours', items: hits.slice(i, i + 24), wide: true, grid: true });
+      return rows;
+    }
+    for (let i = 0; i < items.length; i += 12) rows.push({ title: i ? '' : 'Résultats pour « ' + tabQ[t] + ' »', items: items.slice(i, i + 12), wide: false });
     return rows;
   }
   if (catSel[t]) {
@@ -575,9 +678,9 @@ function buildRows(t) {
   }
   const add = (title, items, wide, max) => items.length && rows.push({ title, items: items.slice(0, max || 40), wide });
   if (t === 'live' && liveGroup) {
-    // Un groupe (ex. Sport) : toutes ses catégories, avec toutes leurs chaînes.
+    // Un groupe (ex. Sport) : une rangée par chaîne (Canal+, beIN SPORTS…), sans les catégories du serveur.
     const g = liveGroups().find((x) => x.name === liveGroup);
-    (g ? g.cats : []).forEach(([k, v]) => add(k, v, true, 400));
+    (g ? brandRows(g) : []).forEach(([k, v]) => add(k, v, true, 400));
     return rows;
   }
   if (t === 'home') {
@@ -586,7 +689,11 @@ function buildRows(t) {
     add('Mieux notés', [...cat.movies, ...cat.series].sort((a, b) => b.rating - a.rating));
     byCat(cat.movies).slice(0, 4).forEach(([k, v]) => add(k, v));
     byCat(cat.series).slice(0, 3).forEach(([k, v]) => add('Séries · ' + k, v));
-  } else if (t === 'live') byCat(cat.live).forEach(([k, v]) => add(k, v, true, 150));
+  } else if (t === 'live') {
+    // Tout : une seule liste de chaînes (sans catégories), servie par tranches au fil du défilement.
+    const l = liveFlat(), head = pinRows(t).length ? 'Toutes les chaînes' : '';
+    for (let i = 0; i < l.length; i += 24) rows.push({ title: i ? '' : head, items: l.slice(i, i + 24), wide: true, grid: true });
+  }
   else byCat(cat[t]).forEach(([k, v]) => add(k, v));
   return rows;
 }
@@ -594,7 +701,7 @@ function buildRows(t) {
 const jobs = []; let jobT = 0;
 const later = (fn) => { jobs.push(fn); if (!jobT) jobT = setTimeout(function run() { const j = jobs.shift(); if (j) j(); jobT = jobs.length ? setTimeout(run, 24) : 0; }, 24); };
 function rowEl(r) {
-  const el = h(`<section class="row${r.id ? ' pinned ' + r.id : ''}"><h2>${esc(r.title)}</h2><div class="row-scroll"></div></section>`);
+  const el = h(`<section class="row${r.id ? ' pinned ' + r.id : ''}${r.grid ? ' grid' : ''}"><h2>${esc(r.title)}</h2><div class="row-scroll"></div></section>`);
   const sc = $('.row-scroll', el);
   const add = (from) => { const f = document.createDocumentFragment(); for (let i = from; i < from + 12 && i < r.items.length; i++) f.appendChild(cardEl(r.items[i], r.wide, r.resume)); sc.appendChild(f); };
   add(0);
@@ -1026,6 +1133,22 @@ function matchCredits(credits) {
   });
   return { mine, rest };
 }
+// Recherche plus souple d'un titre de sa filmographie dans le catalogue (titre français ou original, année à un an près).
+const kindIdx = {};
+function creditLookup(c) {
+  const kind = c.kind === 'movie' ? 'movies' : 'series';
+  if (!kindIdx[kind] || kindIdx[kind].cat !== cat) kindIdx[kind] = { cat, s: createIndex(cat[kind], titleOf2) };
+  const want = [c.title, c.original].filter(Boolean).map(norm);
+  const close = (t, w) => t === w || (t.indexOf(w + ' ') === 0 && (w.indexOf(' ') > 0 || w.length >= 8)) || (w.indexOf(t + ' ') === 0 && (t.indexOf(' ') > 0 || t.length >= 8));
+  for (const q of [c.title, c.original]) {
+    if (!q) continue;
+    for (const r of kindIdx[kind].s(q, 6)) {
+      const y = String(cleanTitle(r.item.name).year || '');
+      if (want.some((w) => close(norm(titleOf2(r.item)), w)) && (!c.year || !y || Math.abs(+y - +c.year) <= 1)) return r.item;
+    }
+  }
+  return null;
+}
 async function actorView(a) {
   if (!a || !a.id || $('.modal.actor[data-pid="' + a.id + '"]')) return;
   const m = h(`<div class="modal detail actor scroll-y" data-pid="${esc(a.id)}"><div class="d-body"><div class="a-head"><div class="a-ph"></div><div class="a-main"><h1>${esc(a.name)}</h1><div class="meta"></div><p class="a-bio"></p></div></div><div class="a-list"><p class="meta">Chargement de la filmographie…</p></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
@@ -1044,7 +1167,10 @@ async function actorView(a) {
   $('.meta', m).textContent = [p.job === 'Acting' ? 'Acteur' : p.job, born(p.born), p.place].filter(Boolean).join('  ·  ');
   const bio = $('.a-bio', m);
   bio.textContent = p.bio.length > 520 ? p.bio.slice(0, 520).replace(/\s+\S*$/, '') + '…' : p.bio;
-  const { mine, rest } = matchCredits(p.credits);
+  const { mine, rest: rest0 } = matchCredits(p.credits);
+  // Ce qui n'a pas été reconnu tel quel est recherché plus souplement dans le catalogue : ces titres deviennent des affiches cliquables.
+  const rest = [];
+  rest0.forEach((c) => { const x = creditLookup(c); if (x && mine.indexOf(x) < 0) mine.push(x); else if (!x) rest.push(c); });
   box.innerHTML = '';
   if (mine.length) {
     box.appendChild(h(`<h3>Dans ton catalogue <span>${mine.length}</span></h3>`));
@@ -1059,7 +1185,14 @@ async function actorView(a) {
   } else box.appendChild(h('<p class="meta">Aucun de ses films ou séries n’est dans ton catalogue pour l’instant.</p>'));
   if (rest.length) {
     box.appendChild(h(`<h3>Autres films et séries <span>${rest.length}</span></h3>`));
-    box.appendChild(h('<ul class="a-rest">' + rest.slice(0, 40).map((c) => `<li><i>${esc(c.year || '')}</i><b>${esc(c.title)}</b><small>${esc(c.role || '')}${c.kind === 'tv' ? (c.role ? ' · ' : '') + 'série' : ''}</small></li>`).join('') + '</ul>'));
+    const ul = h('<ul class="a-rest">' + rest.slice(0, 40).map((c, i) => `<li data-i="${i}"><i>${esc(c.year || '')}</i><b>${esc(c.title)}</b><small>${esc(c.role || '')}${c.kind === 'tv' ? (c.role ? ' · ' : '') + 'série' : ''}</small></li>`).join('') + '</ul>');
+    // Un titre absent du catalogue le dit au toucher, au lieu de rester muet.
+    ul.addEventListener('click', (e) => {
+      const li = e.target.closest ? e.target.closest('li') : null;
+      const c = li && rest[+li.dataset.i];
+      if (c) toast('« ' + c.title + ' » n’est pas dans ton catalogue');
+    });
+    box.appendChild(ul);
   }
 }
 
