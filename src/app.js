@@ -6,7 +6,7 @@ import { createIndex, norm } from './search.js';
 import { isNative, isTv, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
 import { findUpdate, installUpdate, watchDesktopUpdate, installDesktop } from './update.js';
-import { logoMark, startIntro, startInstall, startUpdate, updateBanner, hideUpdateBanner, prepareAudio } from './screens.js';
+import { logoMark, wordmark, startIntro, startInstall, startUpdate, updateBanner, hideUpdateBanner, prepareAudio } from './screens.js';
 import { focus, current, onBack, onMenu, onKey } from './nav.js';
 import { idbGet, idbSet } from './cache.js';
 
@@ -34,7 +34,7 @@ function loginView(err, typed) {
   // Un proxy personnalisé reste visible ; l'URL par défaut n'est pas mémorisée, pour suivre ses changements.
   const custom = val.proxy && val.proxy !== api.defaultProxy() ? val.proxy : '';
   const v = h(`<div class="view login"><div class="login-card">
-    <div class="brand">${logoMark()}<h1>Potimarron TV</h1></div>
+    <div class="brand">${logoMark()}<h1 class="wm">${wordmark()}</h1></div>
     <p class="sub">Connecte ton abonnement IPTV</p>
     ${err ? `<p class="err">${esc(err)}</p>` : ''}
     <input data-f id="srv" placeholder="URL du serveur ou lien M3U" value="${esc(val.server)}" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
@@ -173,7 +173,7 @@ const tabIcon = (k) => `<svg class="ti" viewBox="0 0 24 24" aria-hidden="true">$
 
 function shell() {
   app.innerHTML = `<header class="topbar">
-    <div class="logo" data-f>${logoMark()}<span>POTIMARRON TV</span></div>
+    <div class="logo" data-f>${logoMark()}<span class="wm">${wordmark()}</span></div>
     <nav>${tabs.map(([k, l]) => `<button data-f data-tab="${k}" class="tab" aria-label="${l}">${tabIcon(k)}<span>${k === 'search' ? '<b class="lg">Recherche</b><b class="sh">Explorer</b>' : l}</span></button>`).join('')}</nav>
   </header><main class="view scroll-y" id="main"></main>`;
   app.querySelectorAll('.tab').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
@@ -1263,7 +1263,7 @@ function aboutView() {
     <p>Ce produit utilise l’API de TMDB mais n’est ni approuvé ni certifié par TMDB. Affiches, visuels, synopsis, distributions et avis : The Movie Database (themoviedb.org).</p>
     <p>Vignettes d’épisodes et de programmes : TVmaze (tvmaze.com, licence CC BY-SA).</p>
     <h3>Composants</h3>
-    <p>ExoPlayer / Media3 (Apache-2.0), FFmpeg (GPL-3.0), VLC / libVLC (LGPL-2.1+), mpv (GPL-2.0+), Capacitor et Electron (MIT), hls.js et mpegts.js (Apache-2.0). Détail dans NOTICE.md du dépôt.</p>
+    <p>ExoPlayer / Media3 (Apache-2.0), FFmpeg (GPL-3.0), VLC / libVLC (LGPL-2.1+), mpv (GPL-2.0+), Capacitor et Electron (MIT), hls.js et mpegts.js (Apache-2.0), polices Plus Jakarta Sans et Unbounded (SIL OFL 1.1). Détail dans NOTICE.md du dépôt.</p>
     </div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
   app.appendChild(m);
   const last = current();
@@ -1272,35 +1272,30 @@ function aboutView() {
   focus($('.d-close', m));
 }
 function settingsView(main) {
+  // Écran épuré : seulement ce qui relève d'un choix personnel. Le reste a une bonne valeur par défaut (épisode suivant
+  // automatique, menu selon l'appareil, tampon, format du direct…) et se règle, si besoin, dans « Avancé ».
   const v = h('<section class="settings"><h1>Réglages</h1></section>');
   const section = (title) => { const d = h(`<div class="sec-box"><h2 class="sec">${title}</h2></div>`); v.appendChild(d); return d; };
   const lect = section('Lecture');
-  ['audioMode', 'maxQuality', 'autoNext'].forEach((k) => lect.appendChild(optButton(k)));
-  const aff = section('Affichage');
-  ['menu', 'intro', 'lowPower'].forEach((k) => aff.appendChild(optButton(k)));
-  const cpt = section('Compte');
-  const host = acct && acct.server ? String(acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
-  cpt.appendChild(h(`<div class="opt info"><span>Serveur IPTV</span><b>${esc(acct && acct.demo ? 'Mode démonstration' : host || '—')}</b></div>`));
-  cpt.appendChild(actionRow('Se déconnecter', '', () => { idbSet(ckey(), null); account.clear(); acct = null; loginView(); }, 'danger'));
+  ['audioMode', 'maxQuality'].forEach((k) => lect.appendChild(optButton(k)));
   const app_ = section('Application');
-  app_.appendChild(h(`<div class="opt info"><span>Version</span><b>${buildLabel()}</b></div>`));
-  app_.appendChild(actionRow('Rechercher une mise à jour', '', async (b) => {
+  app_.appendChild(optButton('intro'));
+  app_.appendChild(actionRow('Rechercher une mise à jour', buildLabel(), async (b) => {
     b.querySelector('b').textContent = 'Recherche…';
     await checkUpdate();
-    b.querySelector('b').textContent = '';
+    b.querySelector('b').textContent = buildLabel();
     toast(updInfo || (desk && desk.state && desk.state !== 'idle') ? 'Une mise à jour est disponible' : 'Tu as la dernière version');
   }));
-  app_.appendChild(actionRow('Vider le cache', 'Catalogue et affiches', (b) => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); b.querySelector('b').textContent = 'Cache vidé'; }));
   app_.appendChild(actionRow('À propos et licences', '›', aboutView));
+  const cpt = section('Compte');
+  const host = acct && acct.server ? String(acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
+  cpt.appendChild(actionRow('Se déconnecter', esc(acct && acct.demo ? 'Mode démonstration' : host), () => { idbSet(ckey(), null); account.clear(); acct = null; loginView(); }, 'danger'));
   // Réglages techniques : repliés par défaut pour garder l'écran net.
   const adv = section('');
   const advBody = h('<div class="adv hidden"></div>');
-  ['buffer', 'liveFormat'].concat(isNative && !window.fluxDesktop ? ['engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
-  const k = h(`<input data-f class="input" placeholder="Clé API TMDB (vide : clé par défaut)" value="${esc(tmdbKey.custom())}" autocapitalize="off" autocorrect="off" spellcheck="false">`);
-  k.onchange = () => tmdbKey.set(k.value.trim());
-  advBody.appendChild(h('<p class="field-hint">Clé TMDB personnelle, pour les affiches et fiches</p>'));
-  advBody.appendChild(k);
-  const toggle = actionRow('Réglages avancés', '▾', (b) => { const open = advBody.classList.toggle('hidden') === false; b.querySelector('b').textContent = open ? '▴' : '▾'; if (open) focus($('.opt', advBody), true); }, 'adv-toggle');
+  ['menu', 'lowPower', 'buffer', 'liveFormat'].concat(isNative && !window.fluxDesktop ? ['engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
+  advBody.appendChild(actionRow('Vider le cache', 'Catalogue et affiches', (b) => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); b.querySelector('b').textContent = 'Cache vidé'; }));
+  const toggle = actionRow('Avancé', '▾', (b) => { const open = advBody.classList.toggle('hidden') === false; b.querySelector('b').textContent = open ? '▴' : '▾'; if (open) focus($('.opt', advBody), true); }, 'adv-toggle');
   adv.appendChild(toggle);
   adv.appendChild(advBody);
   main.appendChild(v);

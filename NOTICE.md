@@ -14,6 +14,7 @@ Le projet est publié sous licence **GNU GPL v3** (voir `LICENSE`), car il embar
 | [Capacitor](https://capacitorjs.com) | application Android | MIT |
 | [Electron](https://www.electronjs.org), electron-updater | logiciel Windows | MIT |
 | [hls.js](https://github.com/video-dev/hls.js), [mpegts.js](https://github.com/xqq/mpegts.js) | lecture web | Apache-2.0 |
+| [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans), [Unbounded](https://github.com/googlefonts/unbounded) | polices (fichiers dans `src/fonts`, licences OFL jointes) | SIL OFL 1.1 |
 
 ## Données
 Ce produit utilise l'API de TMDB mais n'est ni approuvé ni certifié par TMDB.

@@ -2,10 +2,23 @@
 // Tout est dessiné en CSS (transform / opacity : fluide même sur une télé) ; le son est synthétisé (aucun fichier audio).
 
 // Logo : potimarron blanc minimaliste, bouton lecture en creux (SVG en ligne).
-export const logoMark = () => `<svg class="mark" viewBox="0 8 100 100" aria-hidden="true"><g fill="#fff"><ellipse cx="30" cy="64" rx="21" ry="24"/><ellipse cx="70" cy="64" rx="21" ry="24"/><ellipse cx="50" cy="64" rx="19" ry="28"/><path d="M45 40h10l-2-16h-6z"/></g><ellipse cx="50" cy="64" rx="19" ry="28" fill="none" stroke="#ee1c25" stroke-width="1.8"/><path d="M44 54v20l16.5-10z" fill="#ee1c25" stroke="#ee1c25" stroke-width="4.8" stroke-linejoin="round"/></svg>`;
+// Marque : potimarron à trois nervures (dégradé rouge, filet clair) avec bouton lecture. Chaque instance a ses propres
+// identifiants de dégradé (un <svg> masqué par display:none casserait ceux d'un voisin).
+let markId = 0;
+export const logoMark = () => {
+  const g = 'pm' + ++markId;
+  return `<svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><defs>
+<linearGradient id="${g}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a52"/><stop offset=".5" stop-color="#ee1c25"/><stop offset="1" stop-color="#9c0a12"/></linearGradient>
+<linearGradient id="${g}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a6e"/><stop offset=".45" stop-color="#ff3b33"/><stop offset="1" stop-color="#b60e19"/></linearGradient></defs>
+<g stroke="#fff" stroke-opacity=".42" stroke-width="1.3"><ellipse class="rib" cx="30" cy="63" rx="22" ry="25" fill="url(#${g}a)"/><ellipse class="rib" cx="70" cy="63" rx="22" ry="25" fill="url(#${g}a)"/><ellipse class="rib" cx="50" cy="62" rx="19" ry="29" fill="url(#${g}b)"/></g>
+<ellipse class="gl" cx="41" cy="46" rx="4.2" ry="10" fill="#fff" opacity=".2" transform="rotate(16 41 46)"/>
+<path class="stem" d="M47 34C45.5 25 49 18 57 14l3 4.6c-5.4 3-6.6 8-5.6 15.4z" fill="#fff"/>
+<path class="play" d="M45.5 51.5v21l18-10.5z" fill="#fff" stroke="#fff" stroke-width="4.4" stroke-linejoin="round"/></svg>`;
+};
+// Mot-symbole : POTIMARRON en capitales larges, TV dans une pastille rouge.
+export const wordmark = () => '<b>POTIMARRON</b><i>TV</i>';
 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const NAME = 'POTIMARRON TV';
 
 // ---------- son « tudum » : deux coups graves puis une nappe qui s'ouvre ----------
 let actx = null;
@@ -71,63 +84,28 @@ export function tudum() {
 
 const mount = (el) => { document.body.appendChild(el); return el; };
 const node = (cls, html) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; return e; };
-const letters = (from, step) => [...NAME].map((c, i) => `<span style="animation-delay:${(from + i * step).toFixed(2)}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+const WORD = 'POTIMARRON';
+const letters = (from, step) => [...WORD].map((c, i) => `<span class="lt"><em style="animation-delay:${(from + i * step).toFixed(2)}s">${c}</em></span>`).join('') + '<span class="tv">TV</span>';
 
-// ---------- animation de démarrage (≈ 3,4 s, rendu vectoriel + canvas : net en 4K) ----------
-// Rubans de lumière qui convergent, flash, apparition du logo avec reflet horizontal, étincelles, puis le nom.
-function sparks(canvas, from) {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const W = (canvas.width = Math.floor(innerWidth * dpr)), H = (canvas.height = Math.floor(innerHeight * dpr));
-  const cx = W / 2, cy = H * 0.46, u = Math.min(W, H) / 100;
-  const list = Array.from({ length: 70 }, () => {
-    const a = Math.random() * Math.PI * 2, v = (0.5 + Math.random() * 2.6) * u * 0.12;
-    return { x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - u * 0.05, r: (0.12 + Math.random() * 0.4) * u, life: 0, max: 50 + Math.random() * 50, hot: Math.random() < 0.4 };
-  });
-  let last = 0;
-  const frame = (now) => {
-    if (!canvas.isConnected) return;
-    if (!last) last = now;
-    const k = Math.min(2, (now - last) / 16.7); last = now;
-    ctx.clearRect(0, 0, W, H);
-    ctx.globalCompositeOperation = 'lighter';
-    let alive = 0;
-    list.forEach((p) => {
-      p.life += k; if (p.life > p.max) return; alive++;
-      p.x += p.vx * k; p.y += p.vy * k; p.vx *= 0.985; p.vy = p.vy * 0.985 + u * 0.004 * k;
-      const t = 1 - p.life / p.max;
-      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3);
-      g.addColorStop(0, p.hot ? `rgba(255,235,220,${t})` : `rgba(255,70,60,${t})`);
-      g.addColorStop(1, 'rgba(238,28,37,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 3, 0, 6.283); ctx.fill();
-    });
-    if (alive) requestAnimationFrame(frame);
-  };
-  setTimeout(() => requestAnimationFrame(frame), from);
-}
+// ---------- animation de démarrage (≈ 3,2 s, vectoriel : net en 4K) ----------
+// Sobre : le potimarron se dessine, s'allume au second temps du son (≈ 1,05 s), le nom se lève lettre par lettre, filet fin.
 export function startIntro({ sound }) {
-  const ribbons = Array.from({ length: 34 }, (_, i) => {
-    const x = 4 + (i / 33) * 92 + (Math.random() - 0.5) * 2, d = (Math.random() * 0.25).toFixed(2), w = (0.12 + Math.random() * 0.4).toFixed(2), o = (0.45 + Math.random() * 0.55).toFixed(2);
-    return `<i style="left:${x.toFixed(1)}vw;--dx:${(50 - x).toFixed(1)}vw;--w:${w}vmin;--o:${o};animation-delay:${d}s"></i>`;
-  }).join('');
-  const el = mount(node('intro film', `<div class="ribbons">${ribbons}</div><div class="flash"></div><div class="glow"></div><div class="flare"></div><canvas class="sparks"></canvas><div class="vig"></div>
-    <div class="intro-in">${logoMark()}<div class="word">${letters(1.75, 0.045)}</div><div class="wait"><i></i><i></i><i></i></div></div>`));
-  sparks(el.querySelector('.sparks'), 1000);
+  const el = mount(node('intro film', `<div class="vig"></div>
+    <div class="intro-in"><div class="glow"></div>${logoMark()}<div class="word">${letters(1.16, 0.045)}</div><div class="rule"></div><div class="wait"><i></i><i></i><i></i></div></div>`));
   const t0 = Date.now();
   let skip; const skipped = new Promise((ok) => (skip = ok));
   el.onclick = () => skip();
   if (sound) tudum();
   return {
     el, skip,
-    // `ready` : promesse du chargement en cours (catalogue, images). L'animation joue au moins 3,4 s et au plus 6 s.
+    // `ready` : promesse du chargement en cours (catalogue, images). L'animation joue au moins 3,2 s et au plus 6 s.
     async finish(ready) {
       const used = Date.now() - t0;
       // Si le chargement dure plus que l'animation, trois points pulsent sous le nom au lieu d'un écran figé.
       let done = false;
       Promise.resolve(ready).then(() => { done = true; }, () => { done = true; });
-      setTimeout(() => { if (!done && el.isConnected) el.classList.add('waiting'); }, Math.max(0, 3400 - used) + 200);
-      await Promise.race([Promise.all([wait(Math.max(0, 3400 - used)), ready]), wait(Math.max(0, 6000 - used)), skipped]);
+      setTimeout(() => { if (!done && el.isConnected) el.classList.add('waiting'); }, Math.max(0, 3200 - used) + 200);
+      await Promise.race([Promise.all([wait(Math.max(0, 3200 - used)), ready]), wait(Math.max(0, 6000 - used)), skipped]);
       el.classList.add('out');
       setTimeout(() => el.remove(), 800);
     },
