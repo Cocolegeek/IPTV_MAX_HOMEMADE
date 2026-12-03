@@ -974,3 +974,5 @@ html.side .card.isfav .fav{display:block}
   html.side .hero p{-webkit-line-clamp:3}
   html.side .hero-pic{height:22.5rem;width:15rem}
 }
+/* Télévision : ombre de sélection plus légère à dessiner (GPU de TV modestes), même rendu visible. */
+html.side .card.focus .art{box-shadow:0 0 0 3px #fff,0 8px 18px rgba(0,0,0,.55)}
