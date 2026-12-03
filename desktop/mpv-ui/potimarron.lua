@@ -21,7 +21,7 @@ local S = {
   hud = nil, flash = nil, vol_until = 0,
   pause = false, pos = 0, dur = nil, buf = nil, vol = 100, mute = false, fs = false, speed = 1,
   cache_pause = false, core_idle = false, loading = false, loaded = false,
-  aid = 'auto', sid = 'auto', title = '', aspect = 1, hinted = false,
+  aid = 'auto', sid = 'auto', title = '', aspect = 1,
   regions = {}, seek_sent = 0, click = nil, dbl = 0,
   titles = {}, next_hidden = -1,
   vlabels = nil, vcur = 0, -- qualités de la chaîne en cours (HD, Full HD, 4K…)
@@ -479,13 +479,50 @@ local function draw_center()
       ICON[S.flash.icon](W / 2, H / 2, 46 * s * (1 + 0.5 * k), WHITE, 1 - k)
     end
   end
-  if S.loading or S.cache_pause or (S.loaded and S.core_idle and not S.pause) then
-    local ph = (t * 1.6) % 1
-    for i = 0, 11 do
-      local a = (i / 12) * 2 * math.pi
-      local d = ((ph - i / 12) % 1)
-      fill(circ(W / 2 + math.cos(a) * 30 * s, H / 2 + math.sin(a) * 30 * s, 4.2 * s), WHITE, 0.15 + 0.85 * (1 - d) ^ 2)
+  -- Chargement / mise en mémoire : anneau fin, comète lumineuse qui tourne, lecture qui respire. N'apparaît qu'après 0,25 s
+  -- (pas de clignotement pour une micro-coupure), en fondu, et s'efface en fondu.
+  local busy = S.loading or S.cache_pause or (S.loaded and S.core_idle and not S.pause)
+  local k = 0
+  if busy then
+    if not S.busy_at then S.busy_at = t; S.out_at = nil end
+    k = clamp((t - S.busy_at - 0.25) / 0.4, 0, 1)
+    S.spin_peak = k
+  elseif S.busy_at then
+    S.busy_at = nil; S.out_at = t
+  end
+  if not busy and S.out_at then
+    local f = 1 - (t - S.out_at) / 0.28
+    if f <= 0 then S.out_at = nil else k = math.min(S.spin_peak or 0, f) end
+  end
+  if k > 0 then
+    local ease = k * k * (3 - 2 * k)
+    local cx, cy, R, th = W / 2, H / 2, 31 * s, 3 * s
+    fill(circ(cx, cy, 70 * s), '000000', 0.30 * ease)
+    fill(circ(cx, cy, 52 * s), '000000', 0.34 * ease)
+    -- piste
+    local function arc(a0, a1, op)
+      local n = math.max(2, math.ceil((a1 - a0) / 0.12))
+      local pts = {}
+      for i = 0, n do local a = a0 + (a1 - a0) * i / n; pts[#pts + 1] = cx + math.cos(a) * (R + th / 2); pts[#pts + 1] = cy + math.sin(a) * (R + th / 2) end
+      for i = n, 0, -1 do local a = a0 + (a1 - a0) * i / n; pts[#pts + 1] = cx + math.cos(a) * (R - th / 2); pts[#pts + 1] = cy + math.sin(a) * (R - th / 2) end
+      fill(poly(pts), WHITE, op)
     end
+    arc(0, 2 * math.pi, 0.13 * ease)
+    -- comète : vitesse légèrement modulée pour un mouvement organique, queue qui s'efface
+    local base = t * 2 * math.pi * 0.78
+    local head = base + 0.55 * math.sin(base)
+    -- (arcs emboîtés qui finissent tous sur la tête : l'opacité cumulée croît vers la tête, sans raccord visible)
+    local sweep, N = math.rad(235), 26
+    for j = 0, N - 1 do
+      local a0 = head - sweep * (1 - j / N) ^ 1.25
+      arc(a0, head, ease * 0.19)
+    end
+    local hx, hy = cx + math.cos(head) * R, cy + math.sin(head) * R
+    fill(circ(hx, hy, th * 0.5), WHITE, ease)
+    for g = 1, 3 do fill(circ(hx, hy, th * (0.9 + g * 0.7)), WHITE, 0.045 * ease) end
+    -- lecture au centre, qui respire
+    local z = 20 * s * (1 + 0.06 * math.sin(t * 3.2))
+    ICON.play(cx, cy, z, WHITE, (0.78 + 0.16 * math.sin(t * 3.2 - 1)) * ease)
   end
   local h = S.hud
   if h then
@@ -732,7 +769,7 @@ local function tick()
   if S.pause then S.visible = true end
   if S.visible and not S.menu and not S.drag and not S.vdrag and not S.pause and now() - S.last > 3 then S.visible = false end
   redraw()
-  local busy = S.flash or S.hud or S.loading or S.cache_pause or (S.loaded and S.core_idle and not S.pause)
+  local busy = S.flash or S.hud or S.loading or S.cache_pause or S.out_at or (S.loaded and S.core_idle and not S.pause)
   if busy then if not anim._on then anim._on = true; anim:resume() end
   elseif anim._on then anim._on = false; anim:stop() end
 end
@@ -890,10 +927,6 @@ mp.observe_property('panscan', 'number', function(_, v) if v and v > 0 and S.asp
 mp.register_event('start-file', function() S.loading = true; S.loaded = false; activity(); redraw() end)
 mp.register_event('file-loaded', function()
   S.loading = false; S.loaded = true; activity()
-  if not S.hinted then
-    S.hinted = true
-    hud('text', 'Clic droit : réglages  ·  A audio  ·  S sous-titres  ·  Échap : quitter', 0.5, 4.5)
-  end
   redraw()
 end)
 mp.register_event('end-file', function() S.loading = false; S.loaded = false; redraw() end)
