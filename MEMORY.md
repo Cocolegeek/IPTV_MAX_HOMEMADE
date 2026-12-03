@@ -1,4 +1,12 @@
-# État du projet (au 2 décembre 2026)
+# État du projet (au 3 décembre 2026)
+
+## Nom et design (3 déc.)
+- L'app s'appelle désormais **Kokoon** (« Coco » + cocoon). Ancien nom : Flux. Seul l'affichage a changé ; les identifiants techniques
+  restent `flux` (appId `com.cocolegeek.flux`, `flux.apk`, `FluxSetup.exe`, protocole `flux://`) pour ne pas casser les mises à jour.
+- Logo : anneau ouvert dégradé corail (#ff7a59) → violet (#8b5cf6) + bouton lecture + étincelle. Icônes PNG (web, Android, Windows)
+  générées par script ; logo SVG en ligne dans `src/app.js` (`logoMark`).
+- Design : accent corail/violet (plus de rouge Netflix), reflet qui balaie les affiches, halo au focus, bannière animée.
+- Sur Windows, le changement de `productName` déplace le dossier de données : il faudra se reconnecter (app jamais installée jusqu'ici).
 
 ## Branches
 - `main` contient tout (web, Android, Windows) depuis la fusion du 2 décembre 2026. Travailler sur `main`.
@@ -12,9 +20,8 @@
   `KeytoolException: Failed to read key flux from store ".../flux.p12": null`.
 - Cause non établie. La clé d'origine de l'utilisateur contient bien l'alias `flux` (PKCS12, AES-256).
   Piste : secrets `ANDROID_KEYSTORE_B64` / `ANDROID_KEYSTORE_PASSWORD` mal collés ou tronqués.
-- DIAGNOSTIC (run #3, d6644b0) : le keystore décodé fait 6 octets (EOFException) => le secret `ANDROID_KEYSTORE_B64` est faux
-  (vide, tronqué ou mauvaise valeur). Mot de passe : 8 caractères, probablement correct. Action : l'utilisateur recolle
-  `ANDROID_KEYSTORE_B64` (base64 du flux.p12 entier, une seule ligne), puis on relance (`workflow_dispatch` ou push).
+- DIAGNOSTIC (3 déc.) : `ANDROID_KEYSTORE_B64` est maintenant bon (2588 octets). Reste : `keytool error: keystore password was
+  incorrect` => `ANDROID_KEYSTORE_PASSWORD` (8 caractères) ne correspond pas. L'utilisateur le retape à la main, puis on relance.
 - Étape « Contrôler la clé de signature » et `cache: gradle` sont en place dans `release.yml`.
 - (Ancien plan) ajouter dans `release.yml`, après le décodage, la taille du fichier et
   `keytool -list -keystore "$KEYSTORE_FILE" -storetype pkcs12 -storepass:env KEYSTORE_PASSWORD` ;

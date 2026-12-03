@@ -1,4 +1,6 @@
-# Flux : lecteur IPTV (Xtream) perso
+# Kokoon : lecteur IPTV (Xtream) perso
+
+(Le nom technique `flux` reste dans les identifiants, fichiers `flux.apk` / `FluxSetup.exe` et le dépôt : il ne doit pas changer, sinon les mises à jour automatiques cassent.)
 
 Une seule base web (Vite, JS) pour Samsung (Tizen), LG (webOS), Google TV / Android et iOS.
 

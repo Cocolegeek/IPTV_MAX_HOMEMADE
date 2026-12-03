@@ -1,6 +1,6 @@
-# Flux : consignes pour Claude
+# Kokoon : consignes pour Claude
 
-Lecteur IPTV (Xtream) personnel. Répondre en français, en tutoyant. État du projet : voir `MEMORY.md` (à tenir à jour).
+Lecteur IPTV (Xtream) personnel, nommé Kokoon (ancien nom : Flux ; identifiants techniques `flux` à ne pas renommer : appId, `flux.apk`, `FluxSetup.exe`, protocole `flux://`). Répondre en français, en tutoyant. État du projet : voir `MEMORY.md` (à tenir à jour).
 
 ## Règles
 - Dépôt public : ne jamais y écrire d'identifiants IPTV, de lien M3U, de clé API, de mot de passe ni d'information personnelle.

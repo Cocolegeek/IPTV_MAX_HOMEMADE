@@ -147,4 +147,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: v0.1.${{ needs.version.outputs.build }}
-        run: gh release create "$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Flux $VERSION" --notes "Application Android (flux.apk) et logiciel Windows (FluxSetup.exe)." --latest
+        run: gh release create "$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Kokoon $VERSION" --notes "Application Android (flux.apk) et logiciel Windows (FluxSetup.exe)." --latest

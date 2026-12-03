@@ -1,6 +1,6 @@
 {
   "name": "flux-desktop",
-  "productName": "Flux",
+  "productName": "Kokoon",
   "version": "0.1.0",
   "private": true,
   "description": "Lecteur IPTV personnel",
@@ -15,7 +15,7 @@
   },
   "build": {
     "appId": "com.cocolegeek.flux",
-    "productName": "Flux",
+    "productName": "Kokoon",
     "files": ["main.js", "preload.js", "mpv.js", "app/**"],
     "extraResources": [{ "from": "vendor/mpv", "to": "mpv" }],
     "win": { "target": "nsis", "icon": "../public/icon-512.png" },

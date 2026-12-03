@@ -1,6 +1,6 @@
 {
   "appId": "com.cocolegeek.flux",
-  "appName": "Flux",
+  "appName": "Kokoon",
   "webDir": "dist",
   "server": { "androidScheme": "http" },
   "android": {
