@@ -22,7 +22,7 @@ export function tudum() {
   const ctx = prepareAudio();
   if (!ctx) return;
   try {
-    const t = ctx.currentTime + 0.3;
+    const t = ctx.currentTime + 0.05;
     const master = ctx.createGain(); master.gain.value = 0.85;
     const comp = ctx.createDynamicsCompressor();
     master.connect(comp); comp.connect(ctx.destination);
@@ -31,34 +31,41 @@ export function tudum() {
       g.gain.linearRampToValueAtTime(peak, at + rise);
       g.gain.exponentialRampToValueAtTime(0.0001, at + rise + fall);
     };
+    const noise = (len) => { const n = Math.floor(ctx.sampleRate * len), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return b; };
     const thump = (at, f0, f1, len, vol) => {
       const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + len);
-      env(g, at, vol, 0.012, len + 0.25);
-      o.connect(g); g.connect(master); o.start(at); o.stop(at + len + 0.6);
-      // légère harmonique pour que le coup « sonne » sur de petits haut-parleurs
-      const h = ctx.createOscillator(), hg = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + len);
+      env(g, at, vol, 0.012, len + 0.3);
+      o.connect(g); g.connect(master); o.start(at); o.stop(at + len + 0.7);
+      const h = ctx.createOscillator(), hg = ctx.createGain();   // harmonique : le coup « sonne » aussi sur de petits haut-parleurs
       h.type = 'triangle'; h.frequency.setValueAtTime(f0 * 2, at); h.frequency.exponentialRampToValueAtTime(f1 * 2, at + len);
       env(hg, at, vol * 0.35, 0.01, len * 0.7);
       h.connect(hg); hg.connect(master); h.start(at); h.stop(at + len + 0.4);
     };
-    const click = (at, vol) => {
-      const n = ctx.sampleRate * 0.06, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
-      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      s.buffer = buf; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = vol;
-      s.connect(f); f.connect(g); g.connect(master); s.start(at);
+    const hit = (at, vol, f) => {
+      const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noise(0.08); fl.type = 'lowpass'; fl.frequency.value = f; g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.07);
+      s.connect(fl); fl.connect(g); g.connect(master); s.start(at);
     };
-    thump(t, 130, 50, 0.34, 0.8); click(t, 0.5);
-    thump(t + 0.5, 105, 38, 0.62, 1.0); click(t + 0.5, 0.7);
-    // nappe : deux dents de scie légèrement désaccordées dont le filtre s'ouvre
+    // Premier temps (rubans qui convergent), montée de souffle, second temps puissant (flash) et nappe brillante.
+    thump(t + 0.5, 118, 52, 0.4, 0.75); hit(t + 0.5, 0.5, 600);
+    const rs = ctx.createBufferSource(), rb = ctx.createBiquadFilter(), rg = ctx.createGain();
+    rs.buffer = noise(0.7); rb.type = 'bandpass'; rb.Q.value = 1.2;
+    rb.frequency.setValueAtTime(300, t + 0.55); rb.frequency.exponentialRampToValueAtTime(7000, t + 1.05);
+    rg.gain.setValueAtTime(0.0001, t + 0.55); rg.gain.exponentialRampToValueAtTime(0.35, t + 1.02); rg.gain.linearRampToValueAtTime(0.0001, t + 1.08);
+    rs.connect(rb); rb.connect(rg); rg.connect(master); rs.start(t + 0.55);
+    thump(t + 1.05, 100, 32, 0.9, 1.0); hit(t + 1.05, 0.8, 900);
     const lp = ctx.createBiquadFilter(), pad = ctx.createGain();
     lp.type = 'lowpass'; lp.Q.value = 2;
-    lp.frequency.setValueAtTime(180, t + 0.5); lp.frequency.exponentialRampToValueAtTime(2600, t + 1.7);
-    pad.gain.setValueAtTime(0.0001, t + 0.5); pad.gain.linearRampToValueAtTime(0.16, t + 0.8); pad.gain.exponentialRampToValueAtTime(0.0001, t + 2.1);
-    [110, 110.8, 165].forEach((f) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(t + 0.5); o.stop(t + 2.2); });
+    lp.frequency.setValueAtTime(220, t + 1.05); lp.frequency.exponentialRampToValueAtTime(3200, t + 2.2);
+    pad.gain.setValueAtTime(0.0001, t + 1.05); pad.gain.linearRampToValueAtTime(0.17, t + 1.3); pad.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
+    [110, 110.8, 165, 220.5].forEach((f) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(t + 1.05); o.stop(t + 2.9); });
     lp.connect(pad); pad.connect(master);
+    [1319, 1976, 2637].forEach((f, k) => {   // scintillement aigu sur le flash
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f; env(g, t + 1.12 + k * 0.07, 0.05, 0.01, 0.9);
+      o.connect(g); g.connect(master); o.start(t + 1.12 + k * 0.07); o.stop(t + 2.3);
+    });
   } catch { /* le son est un bonus : jamais bloquant */ }
 }
 
@@ -66,19 +73,57 @@ const mount = (el) => { document.body.appendChild(el); return el; };
 const node = (cls, html) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; return e; };
 const letters = (from, step) => [...NAME].map((c, i) => `<span style="animation-delay:${(from + i * step).toFixed(2)}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
 
-// ---------- animation de démarrage (≈ 2,6 s) ----------
+// ---------- animation de démarrage (≈ 3,4 s, rendu vectoriel + canvas : net en 4K) ----------
+// Rubans de lumière qui convergent, flash, apparition du logo avec reflet horizontal, étincelles, puis le nom.
+function sparks(canvas, from) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = (canvas.width = Math.floor(innerWidth * dpr)), H = (canvas.height = Math.floor(innerHeight * dpr));
+  const cx = W / 2, cy = H * 0.46, u = Math.min(W, H) / 100;
+  const list = Array.from({ length: 70 }, () => {
+    const a = Math.random() * Math.PI * 2, v = (0.5 + Math.random() * 2.6) * u * 0.12;
+    return { x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - u * 0.05, r: (0.12 + Math.random() * 0.4) * u, life: 0, max: 50 + Math.random() * 50, hot: Math.random() < 0.4 };
+  });
+  let last = 0;
+  const frame = (now) => {
+    if (!canvas.isConnected) return;
+    if (!last) last = now;
+    const k = Math.min(2, (now - last) / 16.7); last = now;
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    let alive = 0;
+    list.forEach((p) => {
+      p.life += k; if (p.life > p.max) return; alive++;
+      p.x += p.vx * k; p.y += p.vy * k; p.vx *= 0.985; p.vy = p.vy * 0.985 + u * 0.004 * k;
+      const t = 1 - p.life / p.max;
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3);
+      g.addColorStop(0, p.hot ? `rgba(255,235,220,${t})` : `rgba(255,70,60,${t})`);
+      g.addColorStop(1, 'rgba(238,28,37,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 3, 0, 6.283); ctx.fill();
+    });
+    if (alive) requestAnimationFrame(frame);
+  };
+  setTimeout(() => requestAnimationFrame(frame), from);
+}
 export function startIntro({ sound }) {
-  const el = mount(node('intro', `<div class="glow"></div><div class="line"></div><div class="intro-in">${logoMark()}<div class="word">${letters(1.0, 0.04)}</div></div>`));
+  const ribbons = Array.from({ length: 34 }, (_, i) => {
+    const x = 4 + (i / 33) * 92 + (Math.random() - 0.5) * 2, d = (Math.random() * 0.25).toFixed(2), w = (0.12 + Math.random() * 0.4).toFixed(2), o = (0.45 + Math.random() * 0.55).toFixed(2);
+    return `<i style="left:${x.toFixed(1)}vw;--dx:${(50 - x).toFixed(1)}vw;--w:${w}vmin;--o:${o};animation-delay:${d}s"></i>`;
+  }).join('');
+  const el = mount(node('intro film', `<div class="ribbons">${ribbons}</div><div class="flash"></div><div class="glow"></div><div class="flare"></div><canvas class="sparks"></canvas><div class="vig"></div>
+    <div class="intro-in">${logoMark()}<div class="word">${letters(1.75, 0.045)}</div></div>`));
+  sparks(el.querySelector('.sparks'), 1000);
   const t0 = Date.now();
   let skip; const skipped = new Promise((ok) => (skip = ok));
   el.onclick = () => skip();
   if (sound) tudum();
   return {
     el, skip,
-    // `ready` : promesse du chargement en cours (catalogue, images). L'animation joue au moins 2,4 s et au plus 5,2 s.
+    // `ready` : promesse du chargement en cours (catalogue, images). L'animation joue au moins 3,4 s et au plus 6 s.
     async finish(ready) {
       const used = Date.now() - t0;
-      await Promise.race([Promise.all([wait(Math.max(0, 2400 - used)), ready]), wait(Math.max(0, 5200 - used)), skipped]);
+      await Promise.race([Promise.all([wait(Math.max(0, 3400 - used)), ready]), wait(Math.max(0, 6000 - used)), skipped]);
       el.classList.add('out');
       setTimeout(() => el.remove(), 800);
     },

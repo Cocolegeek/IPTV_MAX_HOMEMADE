@@ -251,3 +251,19 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 @media (max-height:500px){.inst .mark,.upd .mark{width:3.5rem;height:3.5rem}.steps{display:none}.inst-sub{margin-bottom:.8rem}}
 .low .intro .mark,.low .intro .glow,.low .intro .line,.low .intro .word span{animation-duration:.01s;animation-delay:0s}
 .low .inst .mark,.low .upd .mark{animation:none}
+
+/* ---------- Intro « film » : rubans, flash, reflet, étincelles ---------- */
+.intro.film .mark{width:34vmin;height:34vmin;margin:0 0 1vmin;opacity:0;-webkit-transform:scale(.7);transform:scale(.7);animation:logoIn 1.1s 1s cubic-bezier(.15,.9,.2,1) forwards;filter:drop-shadow(0 0 3vmin rgba(238,28,37,.55))}
+.intro.film .glow{animation:bloom 2.2s 1s ease-out forwards}
+.intro.film .word{font-size:5.6vmin;letter-spacing:.16em;text-shadow:0 0 2vmin rgba(238,28,37,.55)}
+.ribbons{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden}
+.ribbons i{position:absolute;top:-10vh;height:120vh;width:var(--w);margin-left:-.4vmin;opacity:0;background:linear-gradient(180deg,rgba(238,28,37,0),rgba(238,28,37,.9) 22%,#fff 50%,rgba(238,28,37,.9) 78%,rgba(238,28,37,0));box-shadow:0 0 1.6vmin .3vmin rgba(238,28,37,.65);will-change:transform,opacity;animation:ribbon 1.15s ease-in-out forwards}
+@keyframes ribbon{0%{opacity:0;-webkit-transform:translateX(0) scaleY(.3);transform:translateX(0) scaleY(.3)}25%{opacity:var(--o);-webkit-transform:translateX(0) scaleY(1);transform:translateX(0) scaleY(1)}78%{opacity:var(--o);-webkit-transform:translateX(var(--dx)) scaleY(1);transform:translateX(var(--dx)) scaleY(1)}100%{opacity:0;-webkit-transform:translateX(var(--dx)) scaleY(1.2);transform:translateX(var(--dx)) scaleY(1.2)}}
+.flash{position:absolute;top:0;right:0;bottom:0;left:0;background:radial-gradient(circle at 50% 46%,#fff,rgba(255,150,140,.9) 18%,rgba(238,28,37,0) 62%);opacity:0;animation:flash .9s 1s ease-out forwards}
+@keyframes flash{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
+.flare{position:absolute;left:0;right:0;top:46%;height:.5vmin;margin-top:-.25vmin;background:linear-gradient(90deg,rgba(255,80,70,0),rgba(255,120,110,.8) 30%,#fff 50%,rgba(255,120,110,.8) 70%,rgba(255,80,70,0));box-shadow:0 0 3vmin .6vmin rgba(238,28,37,.7);opacity:0;-webkit-transform:scaleX(.05);transform:scaleX(.05);animation:flare 1.5s 1s ease-out forwards}
+@keyframes flare{0%{opacity:0;-webkit-transform:scaleX(.05);transform:scaleX(.05)}15%{opacity:1}100%{opacity:0;-webkit-transform:scaleX(1);transform:scaleX(1)}}
+.sparks{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+.vig{position:absolute;top:0;right:0;bottom:0;left:0;background:radial-gradient(120% 90% at 50% 46%,rgba(0,0,0,0) 55%,rgba(0,0,0,.75));pointer-events:none}
+@keyframes logoIn{0%{opacity:0;-webkit-transform:scale(.7);transform:scale(.7)}35%{opacity:1;-webkit-transform:scale(1.08);transform:scale(1.08)}100%{opacity:1;-webkit-transform:scale(1);transform:scale(1)}}
+.low .ribbons,.low .flash,.low .flare,.low .sparks{display:none}

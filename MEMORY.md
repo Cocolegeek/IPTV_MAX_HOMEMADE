@@ -7,7 +7,8 @@
 - À faire côté utilisateur : désinstaller l'ancienne app Android UNE fois, installer `flux.apk`, autoriser « installer des applications ».
 
 ## Écrans de démarrage, installation, mise à jour (3 déc.)
-- `src/screens.js` : animation de démarrage (~2,4 s, logo + faisceau rouge + lettres) avec « tudum » **synthétisé** (WebAudio, aucun fichier audio, original),
+- `src/screens.js` : animation de démarrage « film » (~3,4 s : 34 rubans de lumière rouge qui convergent, flash, logo avec reflet horizontal, étincelles canvas, nom en lettres ; vectoriel + canvas net en 4K) avec « tu-dum » à deux temps **synthétisé** (WebAudio : coup, montée de souffle, grand coup, nappe, scintillement ; original, aucun fichier audio). Inspirée du style cinéma, pas copiée d'une marque ; la vidéo YouTube donnée par l'utilisateur n'a pas pu être lue (YouTube bloqué dans la session), à ajuster s'il la décrit.
+  Écran d'installation et de mise à jour ci-dessous :
   écran d'installation (première fois / cache vidé : barre de progression et étapes, puis tudum), écran de mise à jour.
 - Pendant l'animation : accueil construit, images préchargées, TMDB réchauffé pour 10 titres, onglets Films/Séries/Direct préconstruits.
 - OK / Retour (ou un toucher) passent l'animation. Réglages : « Animation de démarrage » et « Son de démarrage » ; mode économie = pas d'animation. `?nointro` pour la couper.
