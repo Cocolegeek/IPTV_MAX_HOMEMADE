@@ -5,7 +5,8 @@
 // Marque : potimarron à trois nervures (dégradé rouge, filet clair) avec bouton lecture. Chaque instance a ses propres
 // identifiants de dégradé (un <svg> masqué par display:none casserait ceux d'un voisin).
 let markId = 0;
-export const logoMark = () => {
+// `sweep` (intro seulement) : ajoute un reflet de lumière qui balaie la marque.
+export const logoMark = (sweep) => {
   const g = 'pm' + ++markId;
   return `<svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><defs>
 <linearGradient id="${g}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a52"/><stop offset=".5" stop-color="#ee1c25"/><stop offset="1" stop-color="#9c0a12"/></linearGradient>
@@ -13,7 +14,7 @@ export const logoMark = () => {
 <g stroke="#fff" stroke-opacity=".42" stroke-width="1.3"><ellipse class="rib" cx="30" cy="63" rx="22" ry="25" fill="url(#${g}a)"/><ellipse class="rib" cx="70" cy="63" rx="22" ry="25" fill="url(#${g}a)"/><ellipse class="rib" cx="50" cy="62" rx="19" ry="29" fill="url(#${g}b)"/></g>
 <ellipse class="gl" cx="41" cy="46" rx="4.2" ry="10" fill="#fff" opacity=".2" transform="rotate(16 41 46)"/>
 <path class="stem" d="M47 34C45.5 25 49 18 57 14l3 4.6c-5.4 3-6.6 8-5.6 15.4z" fill="#fff"/>
-<path class="play" d="M45.5 51.5v21l18-10.5z" fill="#fff" stroke="#fff" stroke-width="4.4" stroke-linejoin="round"/></svg>`;
+<path class="play" d="M45.5 51.5v21l18-10.5z" fill="#fff" stroke="#fff" stroke-width="4.4" stroke-linejoin="round"/>${sweep ? `<defs><mask id="${g}m" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><g fill="#fff"><ellipse cx="30" cy="63" rx="22" ry="25"/><ellipse cx="70" cy="63" rx="22" ry="25"/><ellipse cx="50" cy="62" rx="19" ry="29"/></g></mask><linearGradient id="${g}s" x1="0" y1="0" x2="1" y2="0" gradientTransform="rotate(16 .5 .5)"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><g mask="url(#${g}m)"><rect class="sweep" x="-60" y="0" width="60" height="100" fill="url(#${g}s)"/></g>` : ''}</svg>`;
 };
 // Mot-symbole : POTIMARRON en capitales larges, TV dans une pastille rouge.
 export const wordmark = () => '<b>POTIMARRON</b><i>TV</i>';
@@ -87,27 +88,39 @@ const node = (cls, html) => { const e = document.createElement('div'); e.classNa
 const WORD = 'POTIMARRON';
 const letters = (from, step) => [...WORD].map((c, i) => `<span class="lt"><em style="animation-delay:${(from + i * step).toFixed(2)}s">${c}</em></span>`).join('') + '<span class="tv">TV</span>';
 
-// ---------- animation de démarrage (≈ 3,2 s, vectoriel : net en 4K) ----------
-// Sobre : le potimarron se dessine, s'allume au second temps du son (≈ 1,05 s), le nom se lève lettre par lettre, filet fin.
+// ---------- animation de démarrage (≈ 3,8 s, vectoriel : net en 4K) ----------
+// Façon Netflix : écran noir, les trois nervures du potimarron se lèvent l'une après l'autre (premier temps du son, 0,5 s),
+// puis flash, reflet de lumière et bouton lecture au second temps (1,05 s) ; le nom se lève lettre par lettre,
+// « By Coco » apparaît très discrètement, et la caméra « entre » dans la marque à la sortie.
+const INTRO_MS = 3800;
+// Traînées de lumière verticales qui s'écartent du potimarron au second temps (comme les rubans de l'intro Netflix) : valeurs fixes, pas de hasard.
+const strands = (n) => Array.from({ length: n }, (_, i) => {
+  const u = ((i + 0.5) / n) * 2 - 1;
+  const x = u * 44 + Math.sin(i * 12.9898) * 2.4;
+  const w = 0.3 + ((i * 37) % 7) * 0.15;
+  const h = 62 + ((i * 53) % 9) * 6;
+  const d = 1.05 + Math.abs(u) * 0.4 + ((i * 29) % 5) * 0.02;
+  return `<i class="s${1 + ((i * 7) % 4)}" style="left:${x.toFixed(2)}vmin;width:${w.toFixed(2)}vmin;height:${h}vmin;margin-top:${-h / 2}vmin;animation-delay:${d.toFixed(2)}s"></i>`;
+}).join('');
 export function startIntro({ sound }) {
-  const el = mount(node('intro film', `<div class="vig"></div>
-    <div class="intro-in"><div class="glow"></div>${logoMark()}<div class="word">${letters(1.16, 0.045)}</div><div class="rule"></div><div class="wait"><i></i><i></i><i></i></div></div>`));
+  const el = mount(node('intro film', `<div class="vig"></div><div class="flash"></div>
+    <div class="intro-in"><div class="glow"></div><div class="strands">${strands(34)}</div><div class="streak"></div>${logoMark(true)}<div class="word">${letters(1.55, 0.05)}</div><div class="rule"></div><div class="by">By Coco</div><div class="wait"><i></i><i></i><i></i></div></div>`));
   const t0 = Date.now();
   let skip; const skipped = new Promise((ok) => (skip = ok));
   el.onclick = () => skip();
   if (sound) tudum();
   return {
     el, skip,
-    // `ready` : promesse du chargement en cours (catalogue, images). L'animation joue au moins 3,2 s et au plus 6 s.
+    // `ready` : promesse du chargement en cours (catalogue, images). L'animation joue au moins 3,8 s et au plus 6 s.
     async finish(ready) {
       const used = Date.now() - t0;
       // Si le chargement dure plus que l'animation, trois points pulsent sous le nom au lieu d'un écran figé.
       let done = false;
       Promise.resolve(ready).then(() => { done = true; }, () => { done = true; });
-      setTimeout(() => { if (!done && el.isConnected) el.classList.add('waiting'); }, Math.max(0, 3200 - used) + 200);
-      await Promise.race([Promise.all([wait(Math.max(0, 3200 - used)), ready]), wait(Math.max(0, 6000 - used)), skipped]);
+      setTimeout(() => { if (!done && el.isConnected) el.classList.add('waiting'); }, Math.max(0, INTRO_MS - used) + 200);
+      await Promise.race([Promise.all([wait(Math.max(0, INTRO_MS - used)), ready]), wait(Math.max(0, 6000 - used)), skipped]);
       el.classList.add('out');
-      setTimeout(() => el.remove(), 800);
+      setTimeout(() => el.remove(), 900);
     },
   };
 }

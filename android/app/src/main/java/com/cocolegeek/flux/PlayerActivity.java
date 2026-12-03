@@ -121,6 +121,17 @@ public class PlayerActivity extends AppCompatActivity {
     private String audioMode = "auto";
     private String modeChosen = "";
     private final java.util.Set<Integer> retried = new java.util.HashSet<>();
+    // Téléphone / tablette : commandes façon Netflix mobile (la télévision garde la mise en page à la télécommande).
+    private boolean phone;
+    private boolean locked;
+    private LinearLayout unlockBtn;
+    private Slider lum;
+    private FrameLayout langDlg;
+    private LinearLayout langAudio;
+    private LinearLayout langSubs;
+    private Pick pickA;
+    private Pick pickS;
+    private final Runnable unlockHide = () -> unlockBtn.setVisibility(View.GONE);
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -154,7 +165,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     /** Icônes dessinées à la main (pas de police ni d'image : rendu identique sur Pixel, TV et tablette). */
     private static class Icon extends View {
-        static final int PLAY = 0, PAUSE = 1, PREV = 2, NEXT = 3, BACK = 4, SEEK_BACK = 5, SEEK_FWD = 6, GEAR = 7, CC = 8, ASPECT = 9, LIST = 10;
+        static final int PLAY = 0, PAUSE = 1, PREV = 2, NEXT = 3, BACK = 4, SEEK_BACK = 5, SEEK_FWD = 6, GEAR = 7, CC = 8, ASPECT = 9, LIST = 10, REPLAY = 11, FORWARD = 12, LOCK = 13;
         int kind;
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Path path = new Path();
@@ -271,6 +282,35 @@ public class PlayerActivity extends AppCompatActivity {
                     c.drawCircle(4.8f, 12, 1.5f, p);
                     c.drawCircle(4.8f, 17, 1.5f, p);
                     break;
+                case REPLAY:
+                case FORWARD:
+                    // Flèche circulaire avec « 10 » (tracé sur une grille de 48)
+                    c.save();
+                    c.scale(0.5f, 0.5f);
+                    stroke(3.2f);
+                    r.set(9, 9.5f, 39, 39.5f);
+                    if (kind == REPLAY) {
+                        path.arcTo(r, -90, 296.6f);
+                        path.moveTo(27, 3.5f); path.lineTo(20.5f, 9.5f); path.lineTo(27, 15.5f);
+                    } else {
+                        path.arcTo(r, -90, -296.6f);
+                        path.moveTo(21, 3.5f); path.lineTo(27.5f, 9.5f); path.lineTo(21, 15.5f);
+                    }
+                    c.drawPath(path, p);
+                    label(c, "10", 24, 30.5f, 15f);
+                    c.restore();
+                    break;
+                case LOCK:
+                    stroke(2f);
+                    r.set(5.5f, 10.5f, 18.5f, 20f);
+                    c.drawRoundRect(r, 2, 2, p);
+                    path.moveTo(8.5f, 10.5f);
+                    path.lineTo(8.5f, 8);
+                    r.set(8.5f, 4.5f, 15.5f, 11.5f);
+                    path.arcTo(r, 180, 180);
+                    path.lineTo(15.5f, 10.5f);
+                    c.drawPath(path, p);
+                    break;
                 case ASPECT:
                     stroke(2.2f);
                     path.moveTo(4, 9); path.lineTo(4, 4); path.lineTo(9, 4);
@@ -291,6 +331,7 @@ public class PlayerActivity extends AppCompatActivity {
         float frac;
         float buffered;
         boolean big;
+        boolean red;
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         final RectF rect = new RectF();
 
@@ -313,8 +354,70 @@ public class PlayerActivity extends AppCompatActivity {
             paint.setColor(RED);
             rect.set(0, cy - h, w * frac, cy + h);
             canvas.drawRoundRect(rect, h, h, paint);
-            paint.setColor(Color.WHITE);
+            paint.setColor(red ? RED : Color.WHITE);
             canvas.drawCircle(Math.max(h, Math.min(w - h, w * frac)), cy, (big ? 9 : 6.5f) * d, paint);
+        }
+    }
+
+    /** Curseur vertical de luminosité (côté gauche, comme sur Netflix mobile). */
+    private static class Slider extends View {
+        float frac = 0.5f;
+        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final RectF rect = new RectF();
+
+        Slider(Context c) {
+            super(c);
+        }
+
+        /** Luminosité (0 à 1) pour une ordonnée locale : même course que le dessin. */
+        float fracAt(float y) {
+            float d = getResources().getDisplayMetrics().density;
+            float top = 4 * d;
+            float bot = getHeight() - 28 * d;
+            return Math.max(0f, Math.min(1f, (bot - y) / Math.max(1f, bot - top)));
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float d = getResources().getDisplayMetrics().density;
+            float w = getWidth();
+            float h = getHeight();
+            float cx = w / 2f;
+            float tw = 4 * d;
+            float top = 4 * d;
+            float bot = h - 28 * d;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0x55FFFFFF);
+            rect.set(cx - tw / 2, top, cx + tw / 2, bot);
+            canvas.drawRoundRect(rect, tw / 2, tw / 2, paint);
+            float y = bot - (bot - top) * frac;
+            paint.setColor(Color.WHITE);
+            rect.set(cx - tw / 2, y, cx + tw / 2, bot);
+            canvas.drawRoundRect(rect, tw / 2, tw / 2, paint);
+            canvas.drawCircle(cx, y, 7 * d, paint);
+            float sy = h - 12 * d;
+            canvas.drawCircle(cx, sy, 4 * d, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.6f * d);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            for (int i = 0; i < 8; i++) {
+                double a = i * Math.PI / 4;
+                float cs = (float) Math.cos(a);
+                float sn = (float) Math.sin(a);
+                canvas.drawLine(cx + cs * 6.5f * d, sy + sn * 6.5f * d, cx + cs * 9 * d, sy + sn * 9 * d, paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
+        }
+    }
+
+    /** Piste choisie dans la boîte « Audio et sous-titres » (appliquée seulement avec « Appliquer »). */
+    private static class Pick {
+        final Tracks.Group group;
+        final int track;
+
+        Pick(Tracks.Group group, int track) {
+            this.group = group;
+            this.track = track;
         }
     }
 
@@ -343,6 +446,7 @@ public class PlayerActivity extends AppCompatActivity {
         titleView = text(18, Color.WHITE, true);
         titleView.setSingleLine(true);
         titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (phone) titleView.setGravity(Gravity.CENTER_HORIZONTAL);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL);
         tp.leftMargin = dp(60);
         tp.rightMargin = dp(60);
@@ -364,12 +468,12 @@ public class PlayerActivity extends AppCompatActivity {
         });
         centerRow.addView(prevIcon, new LinearLayout.LayoutParams(dp(52), dp(52)));
         if (!live) {
-            Icon rew = new Icon(this, Icon.SEEK_BACK);
+            Icon rew = new Icon(this, phone ? Icon.REPLAY : Icon.SEEK_BACK);
             rew.setOnClickListener(v -> {
                 skip(-10000);
                 showControls(true);
             });
-            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(dp(56), dp(56));
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(dp(phone ? 68 : 56), dp(phone ? 68 : 56));
             rl.leftMargin = dp(10);
             centerRow.addView(rew, rl);
         }
@@ -377,22 +481,22 @@ public class PlayerActivity extends AppCompatActivity {
         GradientDrawable disc = new GradientDrawable();
         disc.setShape(GradientDrawable.OVAL);
         disc.setColor(0x66000000);
-        playIcon.setBackground(disc);
+        if (!phone) playIcon.setBackground(disc);
         playIcon.setOnClickListener(v -> {
             toggle();
             showControls(true);
         });
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(80), dp(80));
-        pl.leftMargin = dp(18);
-        pl.rightMargin = dp(18);
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(phone ? 92 : 80), dp(phone ? 92 : 80));
+        pl.leftMargin = dp(phone ? 40 : 18);
+        pl.rightMargin = dp(phone ? 40 : 18);
         centerRow.addView(playIcon, pl);
         if (!live) {
-            Icon fwd = new Icon(this, Icon.SEEK_FWD);
+            Icon fwd = new Icon(this, phone ? Icon.FORWARD : Icon.SEEK_FWD);
             fwd.setOnClickListener(v -> {
                 skip(10000);
                 showControls(true);
             });
-            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(dp(56), dp(56));
+            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(dp(phone ? 68 : 56), dp(phone ? 68 : 56));
             fl.rightMargin = dp(10);
             centerRow.addView(fwd, fl);
         }
@@ -402,49 +506,92 @@ public class PlayerActivity extends AppCompatActivity {
             showControls(true);
         });
         centerRow.addView(nextIcon, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        if (phone && !live) {
+            // Netflix mobile : seulement -10 / lecture / +10 ; l'épisode suivant est dans la rangée du bas.
+            prevIcon.setVisibility(View.GONE);
+            nextIcon.setVisibility(View.GONE);
+        }
         root.addView(centerRow, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
-        // Bas : temps et boutons au-dessus, barre rouge en dessous
+        // Bas. Téléphone : barre rouge avec temps restant, puis boutons légendés (Netflix mobile).
+        // Télévision : temps et boutons au-dessus, barre rouge en dessous.
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.VERTICAL);
         b.setBackground(fade(false));
-        b.setPadding(dp(28), dp(48), dp(28), dp(10));
-        FrameLayout info = new FrameLayout(this);
+        b.setPadding(dp(28), dp(48), dp(28), dp(phone ? 8 : 10));
         timeView = text(14, Color.WHITE, false);
         timeView.setGravity(Gravity.CENTER_VERTICAL);
-        info.addView(timeView, new FrameLayout.LayoutParams(-2, -1, Gravity.START));
         durView = text(1, Color.TRANSPARENT, false);
         durView.setVisibility(View.GONE);
-        info.addView(durView, new FrameLayout.LayoutParams(0, 0));
         liveBadge = text(13, Color.WHITE, true);
         liveBadge.setText("● EN DIRECT");
         liveBadge.setTextColor(RED);
         liveBadge.setGravity(Gravity.CENTER_VERTICAL);
-        info.addView(liveBadge, new FrameLayout.LayoutParams(-2, -1, Gravity.START));
-        LinearLayout tools = new LinearLayout(this);
-        tools.setOrientation(LinearLayout.HORIZONTAL);
         String[] queued = getIntent().getStringArrayExtra("titles");
-        if (!live && queued != null && queued.length > 1) {
-            // Série : bouton « Épisodes » pour voir la liste et en choisir un pendant la lecture.
-            Icon eps = new Icon(this, Icon.LIST);
-            eps.setOnClickListener(v -> openEpisodes());
-            tools.addView(eps, new LinearLayout.LayoutParams(dp(44), dp(40)));
-        }
-        Icon cc = new Icon(this, Icon.CC);
-        cc.setOnClickListener(v -> openPanel());
-        tools.addView(cc, new LinearLayout.LayoutParams(dp(44), dp(40)));
-        Icon fit = new Icon(this, Icon.ASPECT);
-        fit.setOnClickListener(v -> {
-            zoom(!zoomed);
-            showControls(true);
-        });
-        tools.addView(fit, new LinearLayout.LayoutParams(dp(44), dp(40)));
-        info.addView(tools, new FrameLayout.LayoutParams(-2, -1, Gravity.END));
-        b.addView(info, new LinearLayout.LayoutParams(-1, dp(40)));
+        final boolean series = !live && queued != null && queued.length > 1;
         bar = new Bar(this);
-        b.addView(bar, new LinearLayout.LayoutParams(-1, dp(28)));
+        if (phone) {
+            bar.red = true;
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.addView(liveBadge, new LinearLayout.LayoutParams(-2, -2));
+            line.addView(bar, new LinearLayout.LayoutParams(0, dp(32), 1f));
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+            tl.leftMargin = dp(14);
+            line.addView(timeView, tl);
+            b.addView(line, new LinearLayout.LayoutParams(-1, dp(36)));
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER);
+            row.addView(tool(Icon.LOCK, "Verrouiller l'écran", () -> lock(true)), new LinearLayout.LayoutParams(0, dp(44), 1f));
+            if (series) row.addView(tool(Icon.LIST, "Épisodes", () -> openEpisodes()), new LinearLayout.LayoutParams(0, dp(44), 1f));
+            row.addView(tool(Icon.CC, "Audio et sous-titres", () -> openLangs()), new LinearLayout.LayoutParams(0, dp(44), 1f));
+            if (series) {
+                row.addView(tool(Icon.NEXT, "Épisode suivant", () -> {
+                    if (player != null && player.hasNextMediaItem()) player.seekToNextMediaItem();
+                    showControls(true);
+                }), new LinearLayout.LayoutParams(0, dp(44), 1f));
+            }
+            b.addView(row, new LinearLayout.LayoutParams(-1, dp(48)));
+        } else {
+            FrameLayout info = new FrameLayout(this);
+            info.addView(timeView, new FrameLayout.LayoutParams(-2, -1, Gravity.START));
+            info.addView(durView, new FrameLayout.LayoutParams(0, 0));
+            info.addView(liveBadge, new FrameLayout.LayoutParams(-2, -1, Gravity.START));
+            LinearLayout tools = new LinearLayout(this);
+            tools.setOrientation(LinearLayout.HORIZONTAL);
+            if (series) {
+                // Série : bouton « Épisodes » pour voir la liste et en choisir un pendant la lecture.
+                Icon eps = new Icon(this, Icon.LIST);
+                eps.setOnClickListener(v -> openEpisodes());
+                tools.addView(eps, new LinearLayout.LayoutParams(dp(44), dp(40)));
+            }
+            Icon cc = new Icon(this, Icon.CC);
+            cc.setOnClickListener(v -> openPanel());
+            tools.addView(cc, new LinearLayout.LayoutParams(dp(44), dp(40)));
+            Icon fit = new Icon(this, Icon.ASPECT);
+            fit.setOnClickListener(v -> {
+                zoom(!zoomed);
+                showControls(true);
+            });
+            tools.addView(fit, new LinearLayout.LayoutParams(dp(44), dp(40)));
+            info.addView(tools, new FrameLayout.LayoutParams(-2, -1, Gravity.END));
+            b.addView(info, new LinearLayout.LayoutParams(-1, dp(40)));
+            b.addView(bar, new LinearLayout.LayoutParams(-1, dp(28)));
+        }
         bottom = b;
         root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+
+        if (phone) {
+            // Curseur de luminosité à gauche, au-dessus de la rangée du bas
+            lum = new Slider(this);
+            lum.frac = currentBrightness();
+            FrameLayout.LayoutParams lmp = new FrameLayout.LayoutParams(dp(44), dp(124), Gravity.START | Gravity.TOP);
+            lmp.leftMargin = dp(26);
+            lmp.topMargin = dp(72);
+            root.addView(lum, lmp);
+        }
 
         // Bulle ±10 s sur le côté, comme sur YouTube
         seekBubble = text(18, Color.WHITE, true);
@@ -529,6 +676,58 @@ public class PlayerActivity extends AppCompatActivity {
         panel.addView(panelList, new FrameLayout.LayoutParams(-1, -2));
         root.addView(panel, new FrameLayout.LayoutParams(dp(340), -1, Gravity.END));
 
+        unlockBtn = new LinearLayout(this);
+        unlockBtn.setOrientation(LinearLayout.HORIZONTAL);
+        unlockBtn.setGravity(Gravity.CENTER);
+        GradientDrawable ub = new GradientDrawable();
+        ub.setCornerRadius(dp(24));
+        ub.setColor(0xCC000000);
+        ub.setStroke(dp(1), 0x66FFFFFF);
+        unlockBtn.setBackground(ub);
+        unlockBtn.setPadding(dp(18), dp(10), dp(22), dp(10));
+        Icon ulock = new Icon(this, Icon.LOCK);
+        ulock.setClickable(false);
+        ulock.setFocusable(false);
+        unlockBtn.addView(ulock, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        TextView ult = text(14, Color.WHITE, true);
+        ult.setText("Déverrouiller");
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-2, -2);
+        ulp.leftMargin = dp(8);
+        unlockBtn.addView(ult, ulp);
+        unlockBtn.setClickable(true);
+        unlockBtn.setOnClickListener(v -> lock(false));
+        unlockBtn.setVisibility(View.GONE);
+        FrameLayout.LayoutParams ubp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        ubp.bottomMargin = dp(40);
+        root.addView(unlockBtn, ubp);
+
+        // Boîte « Audio | Sous-titres » (Netflix mobile) : deux colonnes, Annuler / Appliquer
+        langDlg = new FrameLayout(this);
+        langDlg.setBackgroundColor(0xEE0B0B10);
+        langDlg.setClickable(true);
+        langDlg.setVisibility(View.GONE);
+        LinearLayout cols = new LinearLayout(this);
+        cols.setOrientation(LinearLayout.HORIZONTAL);
+        cols.setPadding(dp(40), dp(20), dp(40), dp(80));
+        langAudio = langColumn(cols, "Audio");
+        langSubs = langColumn(cols, "Sous-titres");
+        langDlg.addView(cols, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout btns = new LinearLayout(this);
+        btns.setOrientation(LinearLayout.HORIZONTAL);
+        TextView cancel = langButton("Annuler", false);
+        cancel.setOnClickListener(v -> closeLangs());
+        TextView apply = langButton("Appliquer", true);
+        apply.setOnClickListener(v -> applyLangs());
+        LinearLayout.LayoutParams cbp = new LinearLayout.LayoutParams(-2, -2);
+        cbp.rightMargin = dp(12);
+        btns.addView(cancel, cbp);
+        btns.addView(apply, new LinearLayout.LayoutParams(-2, -2));
+        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        bp.rightMargin = dp(40);
+        bp.bottomMargin = dp(20);
+        langDlg.addView(btns, bp);
+        root.addView(langDlg, new FrameLayout.LayoutParams(-1, -1));
+
         taps = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onDown(MotionEvent e) {
@@ -601,6 +800,10 @@ public class PlayerActivity extends AppCompatActivity {
                     WindowManager.LayoutParams lp = getWindow().getAttributes();
                     lp.screenBrightness = v;
                     getWindow().setAttributes(lp);
+                    if (lum != null) {
+                        lum.frac = v;
+                        lum.invalidate();
+                    }
                     say("Luminosité   " + Math.round(v * 100) + " %");
                 }
                 return true;
@@ -622,6 +825,11 @@ public class PlayerActivity extends AppCompatActivity {
         });
         root.setOnTouchListener((v, e) -> {
             int action = e.getActionMasked();
+            if (locked) {
+                // Écran verrouillé : un appui n'affiche que le bouton « Déverrouiller »
+                if (action == MotionEvent.ACTION_UP) showUnlock();
+                return true;
+            }
             if (action == MotionEvent.ACTION_DOWN && panel.getVisibility() == View.VISIBLE) {
                 closePanel();
                 return true;
@@ -629,18 +837,30 @@ public class PlayerActivity extends AppCompatActivity {
             if (action == MotionEvent.ACTION_DOWN) {
                 scaling = false;
                 mode = 0;
-                float y = e.getY();
-                if (controls && !live && y > root.getHeight() - dp(70) && player != null && player.getDuration() != C.TIME_UNSET) {
+                if (phone && controls && lum != null && overView(lum, e, dp(12))) {
+                    mode = 5;
+                } else if (controls && !live && overBar(e) && player != null && player.getDuration() != C.TIME_UNSET) {
                     mode = 4;
                     bar.big = true;
                 }
             }
+            if (mode == 5) {
+                int[] where = new int[2];
+                lum.getLocationOnScreen(where);
+                setBrightness(lum.fracAt(e.getRawY() - where[1]));
+                handler.removeCallbacks(autoHide);
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    mode = 0;
+                    showControls(true);
+                }
+                return true;
+            }
             if (mode == 4) {
-                float f = Math.max(0, Math.min(1, (e.getX() - dp(28)) / Math.max(1, root.getWidth() - dp(56))));
+                float f = barFrac(e);
                 seekTo = (long) (f * player.getDuration());
                 bar.frac = f;
                 bar.invalidate();
-                timeView.setText(clock(seekTo) + " / " + clock(player.getDuration()));
+                timeView.setText(timeText(seekTo, player.getDuration()));
                 if (action == MotionEvent.ACTION_UP) player.seekTo(seekTo);
                 if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                     mode = 0;
@@ -997,6 +1217,248 @@ public class PlayerActivity extends AppCompatActivity {
         root.requestFocus();
     }
 
+    /** Télévision (ou boîtier Android TV) : on garde les commandes pensées pour la télécommande. */
+    private boolean isTv() {
+        android.app.UiModeManager ui = (android.app.UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
+        if (ui != null && ui.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION) return true;
+        return getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK);
+    }
+
+    private static boolean overView(View v, MotionEvent e, int pad) {
+        int[] where = new int[2];
+        v.getLocationOnScreen(where);
+        float x = e.getRawX();
+        float y = e.getRawY();
+        return x >= where[0] - pad && x <= where[0] + v.getWidth() + pad && y >= where[1] - pad && y <= where[1] + v.getHeight() + pad;
+    }
+
+    /** Le doigt est-il sur la barre de progression ? (téléphone : la barre elle-même ; télévision : le bas de l'écran) */
+    private boolean overBar(MotionEvent e) {
+        if (!phone) return e.getY() > root.getHeight() - dp(70);
+        return overView(bar, e, dp(14));
+    }
+
+    private float barFrac(MotionEvent e) {
+        if (!phone) return Math.max(0, Math.min(1, (e.getX() - dp(28)) / Math.max(1, root.getWidth() - dp(56))));
+        int[] where = new int[2];
+        bar.getLocationOnScreen(where);
+        return Math.max(0, Math.min(1, (e.getRawX() - where[0]) / Math.max(1, bar.getWidth())));
+    }
+
+    /** Téléphone : temps restant (comme Netflix) ; télévision : « position / durée ». */
+    private String timeText(long pos, long dur) {
+        if (dur == C.TIME_UNSET || dur <= 0) return clock(pos);
+        return phone ? clock(dur - pos) : clock(pos) + " / " + clock(dur);
+    }
+
+    private float currentBrightness() {
+        float cur = getWindow().getAttributes().screenBrightness;
+        if (cur >= 0) return cur;
+        try {
+            return android.provider.Settings.System.getInt(getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f;
+        } catch (Exception ex) {
+            return 0.5f;
+        }
+    }
+
+    private void setBrightness(float value) {
+        float v = Math.max(0.02f, Math.min(1f, value));
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.screenBrightness = v;
+        getWindow().setAttributes(lp);
+        if (lum != null) {
+            lum.frac = v;
+            lum.invalidate();
+        }
+    }
+
+    /** Bouton de la rangée du bas : icône + légende (toute la zone est cliquable). */
+    private LinearLayout tool(int kind, String label, Runnable action) {
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.HORIZONTAL);
+        t.setGravity(Gravity.CENTER);
+        t.setClickable(true);
+        t.setFocusable(true);
+        t.setOnClickListener(v -> action.run());
+        Icon ic = new Icon(this, kind);
+        ic.setClickable(false);
+        ic.setFocusable(false);
+        t.addView(ic, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        TextView l = text(13, Color.WHITE, true);
+        l.setText(label);
+        l.setSingleLine(true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.leftMargin = dp(8);
+        t.addView(l, lp);
+        return t;
+    }
+
+    private void lock(boolean on) {
+        locked = on;
+        if (on) {
+            showControls(false);
+            showUnlock();
+        } else {
+            handler.removeCallbacks(unlockHide);
+            unlockBtn.setVisibility(View.GONE);
+            showControls(true);
+        }
+    }
+
+    private void showUnlock() {
+        unlockBtn.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(unlockHide);
+        handler.postDelayed(unlockHide, 2500);
+    }
+
+    private LinearLayout langColumn(LinearLayout cols, String title) {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        TextView h = text(22, Color.WHITE, true);
+        h.setText(title);
+        h.setPadding(dp(14), 0, dp(14), dp(8));
+        col.addView(h);
+        ScrollView sv = new ScrollView(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(list, new FrameLayout.LayoutParams(-1, -2));
+        col.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+        lp.leftMargin = dp(8);
+        lp.rightMargin = dp(8);
+        cols.addView(col, lp);
+        return list;
+    }
+
+    private TextView langButton(String label, boolean primary) {
+        TextView t = text(16, primary ? Color.BLACK : Color.WHITE, true);
+        t.setText(label);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(30), dp(12), dp(30), dp(12));
+        t.setBackground(focusable(primary ? Color.WHITE : 0xFF3A3A40, primary ? Color.WHITE : 0xFF55555C, dp(8)));
+        t.setFocusable(true);
+        t.setClickable(true);
+        return t;
+    }
+
+    private void langRow(LinearLayout col, String label, boolean selected, Runnable action) {
+        TextView r = text(16, Color.WHITE, selected);
+        r.setText((selected ? "✓   " : "      ") + label);
+        r.setPadding(dp(14), dp(12), dp(14), dp(12));
+        if (selected) {
+            GradientDrawable outline = new GradientDrawable();
+            outline.setColor(0x14FFFFFF);
+            outline.setCornerRadius(dp(10));
+            outline.setStroke(dp(2), Color.WHITE);
+            r.setBackground(outline);
+        } else {
+            r.setBackground(focusable(0x00000000, 0x33FFFFFF, dp(10)));
+        }
+        r.setFocusable(true);
+        r.setClickable(true);
+        r.setOnClickListener(v -> action.run());
+        col.addView(r);
+    }
+
+    private void langNote(LinearLayout col, String message) {
+        TextView n = text(14, 0xAAFFFFFF, false);
+        n.setText(message);
+        n.setPadding(dp(14), dp(12), dp(14), dp(12));
+        col.addView(n);
+    }
+
+    private static boolean sameTrack(Pick p, Tracks.Group g, int i) {
+        return p != null && p.track == i && p.group.getMediaTrackGroup().equals(g.getMediaTrackGroup());
+    }
+
+    private void openLangs() {
+        if (player == null) return;
+        pickA = null;
+        pickS = null;
+        boolean subs = subtitlesOn();
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            for (int i = 0; i < g.length; i++) {
+                if (!g.isTrackSelected(i)) continue;
+                if (g.getType() == C.TRACK_TYPE_AUDIO && g.isTrackSupported(i)) pickA = new Pick(g, i);
+                if (g.getType() == C.TRACK_TYPE_TEXT && subs) pickS = new Pick(g, i);
+            }
+        }
+        showControls(false);
+        buildLangs();
+        langDlg.setVisibility(View.VISIBLE);
+    }
+
+    private void buildLangs() {
+        langAudio.removeAllViews();
+        langSubs.removeAllViews();
+        Tracks tracks = player.getCurrentTracks();
+        int n = 0;
+        for (Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_AUDIO) continue;
+            for (int i = 0; i < g.length; i++) {
+                if (!g.isTrackSupported(i)) continue;
+                n++;
+                final Tracks.Group gg = g;
+                final int ti = i;
+                Format f = g.getTrackFormat(i);
+                langRow(langAudio, language(f, n) + detail(f), sameTrack(pickA, g, i), () -> {
+                    pickA = new Pick(gg, ti);
+                    buildLangs();
+                });
+            }
+        }
+        if (n == 0) langNote(langAudio, "Une seule piste audio sur ce flux.");
+        langRow(langSubs, "Désactivés", pickS == null, () -> {
+            pickS = null;
+            buildLangs();
+        });
+        int s = 0;
+        for (Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_TEXT) continue;
+            for (int i = 0; i < g.length; i++) {
+                s++;
+                final Tracks.Group gg = g;
+                final int ti = i;
+                Format tf = g.getTrackFormat(i);
+                String extra = (tf.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 ? "  ·  forcés" : (tf.roleFlags & C.ROLE_FLAG_CAPTION) != 0 ? "  ·  sourds et malentendants" : "";
+                langRow(langSubs, language(tf, s) + extra, sameTrack(pickS, g, i), () -> {
+                    pickS = new Pick(gg, ti);
+                    buildLangs();
+                });
+            }
+        }
+        if (s == 0) langNote(langSubs, "Aucun sous-titre sur ce flux.");
+    }
+
+    private void applyLangs() {
+        if (player != null) {
+            TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon();
+            boolean fr = audioIsFrench();
+            if (pickA != null) {
+                String lang = pickA.group.getTrackFormat(pickA.track).language;
+                fr = lang != null && lang.startsWith("fr");
+                b.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                        .setOverrideForType(new TrackSelectionOverride(pickA.group.getMediaTrackGroup(), pickA.track));
+            }
+            if (pickS == null) {
+                b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
+            } else {
+                b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                        .setOverrideForType(new TrackSelectionOverride(pickS.group.getMediaTrackGroup(), pickS.track));
+            }
+            player.setTrackSelectionParameters(b.build());
+            // Même logique que la liste des réglages : le choix devient la préférence (VF, VO ou VO sous-titrée)
+            if (pickS == null) modeChosen = fr ? "vf" : "vo";
+            else if (!fr) modeChosen = "vostfr";
+        }
+        closeLangs();
+    }
+
+    private void closeLangs() {
+        langDlg.setVisibility(View.GONE);
+        showControls(true);
+    }
+
     private void zoom(boolean on) {
         zoomed = on;
         view.setResizeMode(on ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM : AspectRatioFrameLayout.RESIZE_MODE_FIT);
@@ -1046,11 +1508,13 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void showControls(boolean show) {
+        if (show && locked) return;
         controls = show;
         int v = show ? View.VISIBLE : View.GONE;
         top.setVisibility(v);
         bottom.setVisibility(v);
         centerRow.setVisibility(v);
+        if (lum != null) lum.setVisibility(v);
         handler.removeCallbacks(autoHide);
         if (show) {
             refresh();
@@ -1071,7 +1535,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (!live && mode != 4) {
             long dur = player.getDuration();
             long pos = player.getCurrentPosition();
-            timeView.setText(dur == C.TIME_UNSET ? clock(pos) : clock(pos) + " / " + clock(dur));
+            timeView.setText(timeText(pos, dur));
             bar.frac = dur == C.TIME_UNSET || dur <= 0 ? 0 : Math.min(1f, pos / (float) dur);
             bar.buffered = dur == C.TIME_UNSET || dur <= 0 ? 0 : Math.min(1f, player.getBufferedPosition() / (float) dur);
             bar.invalidate();
@@ -1085,6 +1549,7 @@ public class PlayerActivity extends AppCompatActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         live = getIntent().getBooleanExtra("live", false);
+        phone = !isTv();
         index = saved != null ? saved.getInt("index") : getIntent().getIntExtra("index", 0);
         position = saved != null ? saved.getLong("position") : (long) (getIntent().getDoubleExtra("position", 0) * 1000);
         buildUi();
@@ -1228,6 +1693,18 @@ public class PlayerActivity extends AppCompatActivity {
         int code = event.getKeyCode();
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         if (player == null) return super.dispatchKeyEvent(event);
+        if (locked && code == KeyEvent.KEYCODE_BACK) {
+            // Écran verrouillé : Retour ne quitte pas, il affiche « Déverrouiller »
+            if (!down) showUnlock();
+            return true;
+        }
+        if (langDlg.getVisibility() == View.VISIBLE) {
+            if (code == KeyEvent.KEYCODE_BACK) {
+                if (!down) closeLangs();
+                return true;
+            }
+            return super.dispatchKeyEvent(event);
+        }
         if (panel.getVisibility() == View.VISIBLE) {
             if (code == KeyEvent.KEYCODE_BACK) {
                 if (!down) closePanel();

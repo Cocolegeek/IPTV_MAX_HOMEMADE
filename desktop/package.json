@@ -18,7 +18,7 @@
     "productName": "Potimarron TV",
     "files": ["main.js", "preload.js", "mpv.js", "netdiag.js", "app/**"],
     "extraResources": [{ "from": "vendor/mpv", "to": "mpv" }, { "from": "mpv-ui", "to": "mpv-ui" }],
-    "win": { "target": "nsis", "icon": "../public/icon-512.png" },
+    "win": { "target": "nsis", "icon": "icon.png" },
     "nsis": { "oneClick": true, "perMachine": false, "artifactName": "FluxSetup.${ext}" },
     "publish": [{ "provider": "github", "owner": "Cocolegeek", "repo": "IPTV_MAX_HOMEMADE" }]
   }
