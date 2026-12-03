@@ -110,6 +110,8 @@ public class PlayerActivity extends AppCompatActivity {
     private int nextDismissed = -1;
     // Générique : durée de l'intro et début du générique de fin appris par série (valeurs reçues de l'application, renvoyées à la fermeture).
     private TextView skipBtn;
+    /** Télévision : bouton où atterrit « bas » (Audio et sous-titres) quand on passe des touches de lecture aux boutons. */
+    private View tvTool;
     private int introLen;
     private int creditsLead;
     private int learnedIl = -1;
@@ -541,6 +543,14 @@ public class PlayerActivity extends AppCompatActivity {
         String[] queued = getIntent().getStringArrayExtra("titles");
         final boolean series = !live && queued != null && queued.length > 1;
         bar = new Bar(this);
+        if (!phone) {
+            // Télécommande : la barre de progression se sélectionne comme un bouton (gauche / droite avancent, OK met en pause).
+            bar.setFocusable(true);
+            bar.setOnFocusChangeListener((v, f) -> {
+                bar.big = f;
+                bar.invalidate();
+            });
+        }
         if (phone) {
             bar.red = true;
             LinearLayout line = new LinearLayout(this);
@@ -581,6 +591,7 @@ public class PlayerActivity extends AppCompatActivity {
             }
             Icon cc = new Icon(this, Icon.CC);
             cc.setOnClickListener(v -> openPanel());
+            tvTool = cc;
             tools.addView(cc, new LinearLayout.LayoutParams(dp(44), dp(40)));
             Icon fit = new Icon(this, Icon.ASPECT);
             fit.setOnClickListener(v -> {
@@ -674,7 +685,7 @@ public class PlayerActivity extends AppCompatActivity {
 
         // Bouton « Passer le générique » : visible pendant le début d'un épisode.
         skipBtn = text(15, Color.WHITE, true);
-        skipBtn.setText("Passer le générique  ▸▸");
+        skipBtn.setText(phone ? "Passer le générique  ▸▸" : "Passer le générique  ▸▸    OK");
         skipBtn.setGravity(Gravity.CENTER);
         skipBtn.setPadding(dp(22), dp(11), dp(22), dp(11));
         GradientDrawable skb = new GradientDrawable();
@@ -1603,7 +1614,7 @@ public class PlayerActivity extends AppCompatActivity {
         handler.removeCallbacks(autoHide);
         if (show) {
             refresh();
-            handler.postDelayed(autoHide, 3500);
+            handler.postDelayed(autoHide, phone ? 3500 : 5500);
         }
     }
 
@@ -1833,6 +1844,41 @@ public class PlayerActivity extends AppCompatActivity {
             }
             return super.dispatchKeyEvent(event);
         }
+        int rep0 = event.getRepeatCount();
+        boolean dpad = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_LEFT
+                || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+        // Télécommande : quand un bouton des commandes est sélectionné, les flèches se déplacent d'un bouton à l'autre (comme sur Netflix),
+        // OK l'active, Retour referme les commandes. Sur la barre de progression, gauche / droite avancent et reculent.
+        View foc = root.findFocus();
+        if (!phone && controls && dpad && foc != null && foc != root && (foc instanceof Icon || foc == bar)) {
+            if (down) showControls(true);
+            if (foc == bar) {
+                boolean lr = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
+                if (lr) {
+                    if (down) skip((code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1) * 10000L * (1 + Math.min(rep0 / 4, 5)));
+                    return true;
+                }
+                if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
+                    if (down && rep0 == 0) toggle();
+                    return true;
+                }
+            }
+            return super.dispatchKeyEvent(event);
+        }
+        // « Passer le générique » affiché : OK le déclenche (la pause reste sur la touche lecture / pause ou dans les commandes).
+        if (!live && !phone && skipBtn.getVisibility() == View.VISIBLE && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
+            if (down && rep0 == 0) skipIntro();
+            return true;
+        }
+        // Film ou série : haut / bas affichent les commandes et y placent la sélection (haut : lecture, bas : audio et sous-titres).
+        if (!live && !phone && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
+            if (down && rep0 == 0) {
+                showControls(true);
+                View t = code == KeyEvent.KEYCODE_DPAD_UP ? playIcon : (tvTool != null ? tvTool : bar);
+                t.requestFocus();
+            }
+            return true;
+        }
         // En direct : haut/bas (ou CH+/CH-) changent de chaîne.
         if (live) {
             if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_MEDIA_PREVIOUS) return channel(true, down);
@@ -1842,7 +1888,7 @@ public class PlayerActivity extends AppCompatActivity {
                 || code == KeyEvent.KEYCODE_CAPTIONS || code == KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK;
         // Direct : OK ouvre les réglages (mettre un direct en pause n'a pas de sens) ; film : haut/bas les ouvrent.
         boolean openKey = menuKey || (live && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER))
-                || (!live && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN));
+                || (!live && phone && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN));
         if (openKey) {
             if (down && event.getRepeatCount() == 0) openPanel();
             return true;
