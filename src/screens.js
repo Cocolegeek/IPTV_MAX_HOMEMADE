@@ -94,13 +94,14 @@ const letters = (from, step) => [...WORD].map((c, i) => `<span class="lt"><em st
 // « By Coco » apparaît très discrètement, et la caméra « entre » dans la marque à la sortie.
 const INTRO_MS = 3800;
 // Traînées de lumière verticales qui s'écartent du potimarron au second temps (comme les rubans de l'intro Netflix) : valeurs fixes, pas de hasard.
+// Toutes les tailles de l'intro sont en `em` : l'échelle (1,1 % de la plus petite dimension de l'écran, 1,2 % en portrait) se règle dans `.intro-in`.
 const strands = (n) => Array.from({ length: n }, (_, i) => {
   const u = ((i + 0.5) / n) * 2 - 1;
-  const x = u * 44 + Math.sin(i * 12.9898) * 2.4;
-  const w = 0.3 + ((i * 37) % 7) * 0.15;
-  const h = 62 + ((i * 53) % 9) * 6;
+  const x = u * 57 + Math.sin(i * 12.9898) * 3.1;
+  const w = 0.39 + ((i * 37) % 7) * 0.2;
+  const h = 80 + ((i * 53) % 9) * 8;
   const d = 1.05 + Math.abs(u) * 0.4 + ((i * 29) % 5) * 0.02;
-  return `<i class="s${1 + ((i * 7) % 4)}" style="left:${x.toFixed(2)}vmin;width:${w.toFixed(2)}vmin;height:${h}vmin;margin-top:${-h / 2}vmin;animation-delay:${d.toFixed(2)}s"></i>`;
+  return `<i class="s${1 + ((i * 7) % 4)}" style="left:${x.toFixed(2)}em;width:${w.toFixed(2)}em;height:${h}em;margin-top:${-h / 2}em;animation-delay:${d.toFixed(2)}s"></i>`;
 }).join('');
 export function startIntro({ sound }) {
   const el = mount(node('intro film', `<div class="vig"></div><div class="flash"></div>

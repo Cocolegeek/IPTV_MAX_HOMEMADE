@@ -437,6 +437,19 @@ function removeProg(it, c, refocus) {
   const left = row ? row.children : null;
   focus((left && left.length ? left[Math.min(i, left.length - 1)] : null) || pane.querySelector('.card') || pane.querySelector('.hero [data-f]') || pane.querySelector('[data-f]'));
 }
+// Retire une chaîne de « Regardées récemment » (Direct), ou toute la rangée (all).
+function removeRecent(it, c, refocus, all) {
+  const i = c && c.parentElement ? Array.prototype.indexOf.call(c.parentElement.children, c) : -1;
+  const wasFocused = refocus || (!!c && current() === c);
+  const pane = c && c.closest ? c.closest('.pane') : null;
+  kv.set('liveRecent', all ? [] : kv.get('liveRecent', []).filter((x) => fresh(x).id !== it.id));
+  Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); });
+  toast(all ? 'Historique du direct effacé' : 'Retirée de « Regardées récemment »');
+  if (!wasFocused || !pane) return;
+  const row = pane.querySelector('.row.recent .row-scroll');
+  const left = row ? row.children : null;
+  focus((left && left.length ? left[Math.min(i, left.length - 1)] : null) || pane.querySelector('.card') || pane.querySelector('[data-f]'));
+}
 // Menu d'une affiche de « Poursuivre la lecture » (clic droit, appui long, touche Menu / Info) : retirer de la liste ou gérer les favoris.
 function resumeMenu(c) {
   const it = c._item;
@@ -444,7 +457,11 @@ function resumeMenu(c) {
   const list = $('.cp-list', m), last = c;
   m._close = () => { m.remove(); if (last.isConnected) focus(last); };
   const add = (label, sub, fn) => { const b = h(`<button data-f class="opt"><span>${label}<small>${sub}</small></span></button>`); b.onclick = fn; list.appendChild(b); return b; };
-  const first = add('Retirer de « Poursuivre la lecture »', 'Efface la position de lecture', () => { m.remove(); removeProg(it, c, true); });
+  const recent = c._resume === 'recent';
+  const first = recent
+    ? add('Retirer de « Regardées récemment »', 'Cette chaîne seulement', () => { m.remove(); removeRecent(it, c, true); })
+    : add('Retirer de « Poursuivre la lecture »', 'Efface la position de lecture', () => { m.remove(); removeProg(it, c, true); });
+  if (recent) add('Tout effacer', 'Vide la rangée « Regardées récemment »', () => { m.remove(); removeRecent(it, c, true, true); });
   add(isFav(it) ? 'Retirer des favoris' : 'Ajouter aux favoris', 'Dans la rangée « Favoris »', () => { toggleFav(it); m._close(); });
   app.appendChild(m);
   $('.d-close', m).onclick = m._close;
@@ -491,7 +508,7 @@ function pinRows(t) {
   if (resume.length) rows.push({ id: 'resume', title: 'POURSUIVRE LA LECTURE', items: resume, resume: true });
   const fav = Object.values(favs()).filter((f) => f.item && types.includes(f.item.type)).sort((a, b) => b.at - a.at).map((f) => fresh(f.item)).filter((x, i, a) => a.indexOf(x) === i);
   if (fav.length) rows.push({ id: 'favs', title: 'Favoris', items: fav, wide: t === 'live' });
-  if (t === 'live') { const rec = liveRecent(); if (rec.length) rows.push({ id: 'recent', title: 'Regardées récemment', items: rec, wide: true }); }
+  if (t === 'live') { const rec = liveRecent(); if (rec.length) rows.push({ id: 'recent', title: 'Regardées récemment', items: rec, wide: true, resume: 'recent' }); }
   return rows;
 }
 const catSel = { movies: null, series: null, live: null };
@@ -597,14 +614,14 @@ function cardEl(it, wide, resume) {
   cap.textContent = titleOf2(it);
   c.appendChild(art); c.appendChild(cap);
   if (resume) {
-    const sub = progSub(it), pct = progPct(it);
+    const sub = resume === 'recent' ? '' : progSub(it), pct = resume === 'recent' ? 0 : progPct(it);
     if (sub) { const s = document.createElement('div'); s.className = 'cap now'; s.textContent = sub; c.appendChild(s); }
     if (pct) { const b = document.createElement('div'); b.className = 'pbar'; const i = document.createElement('i'); i.style.width = pct + '%'; b.appendChild(i); art.appendChild(b); }
     const rm = document.createElement('div');
-    rm.className = 'rm'; rm.setAttribute('role', 'button'); rm.setAttribute('aria-label', 'Retirer de Poursuivre la lecture');
+    rm.className = 'rm'; rm.setAttribute('role', 'button'); rm.setAttribute('aria-label', resume === 'recent' ? 'Retirer de Regardées récemment' : 'Retirer de Poursuivre la lecture');
     rm.innerHTML = '<b>✕</b><span>Menu</span>';
     art.appendChild(rm);
-    c._resume = true;
+    c._resume = resume;
   }
   const star = document.createElement('div');
   star.className = 'fav';
@@ -622,7 +639,7 @@ function wireCards(el) {
     const c = e.target.closest ? e.target.closest('.card') : null;
     if (!c || !c._item) return;
     if (e.target.closest('.fav')) { toggleFav(c._item); return; }
-    if (e.target.closest('.rm')) { removeProg(c._item, c); return; }
+    if (e.target.closest('.rm')) { if (c._resume === 'recent') removeRecent(c._item, c); else removeProg(c._item, c); return; }
     if (c._fv && Date.now() - c._fv < 800) return; // appui long déjà traité
     open(c._item);
   });
@@ -781,6 +798,11 @@ let heroT = 0, heroItem = null;
 function heroEl() {
   const el = heroEl0();
   bindHeroSwipe(el);
+  // Un clic sur le bandeau (image, titre, synopsis) ouvre directement la page du programme ; les boutons et les pastilles gardent leur rôle.
+  el.addEventListener('click', (e) => {
+    if (e.target.closest && e.target.closest('button,a,input,.catbar,.hero-dots,[data-f]')) return;
+    if (el._fi) open(el._fi);
+  });
   return el;
 }
 function heroEl0() {

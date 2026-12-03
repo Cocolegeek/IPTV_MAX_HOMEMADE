@@ -535,15 +535,16 @@ public class PlayerActivity extends AppCompatActivity {
             LinearLayout line = new LinearLayout(this);
             line.setOrientation(LinearLayout.HORIZONTAL);
             line.setGravity(Gravity.CENTER_VERTICAL);
-            line.addView(liveBadge, new LinearLayout.LayoutParams(-2, -2));
             line.addView(bar, new LinearLayout.LayoutParams(0, dp(32), 1f));
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
             tl.leftMargin = dp(14);
             line.addView(timeView, tl);
-            b.addView(line, new LinearLayout.LayoutParams(-1, dp(36)));
+            // En direct il n'y a pas de barre : « EN DIRECT » prend place dans la rangée des boutons, à leur niveau.
+            if (!live) b.addView(line, new LinearLayout.LayoutParams(-1, dp(36)));
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER);
+            if (live) row.addView(liveBadge, new LinearLayout.LayoutParams(0, dp(44), 1f));
             row.addView(tool(Icon.LOCK, "Verrouiller l'écran", () -> lock(true)), new LinearLayout.LayoutParams(0, dp(44), 1f));
             if (series) row.addView(tool(Icon.LIST, "Épisodes", () -> openEpisodes()), new LinearLayout.LayoutParams(0, dp(44), 1f));
             row.addView(tool(Icon.CC, "Audio et sous-titres", () -> openLangs()), new LinearLayout.LayoutParams(0, dp(44), 1f));
