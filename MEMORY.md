@@ -2,7 +2,7 @@
 
 ## Nouvelle clé Android (3 déc.)
 - Ancien mot de passe oublié : nouvelle clé. Workflow `cle-android.yml` (à lancer à la main) la génère dans le cloud et affiche le base64 chiffré.
-- Étapes utilisateur : (1) secret `ANDROID_KEYSTORE_PASSWORD` = nouveau mot de passe de 16+ caractères ; (2) lancer « Créer la clé Android » ;
+- Étapes utilisateur : (1) secret `ANDROID_KEYSTORE_PASSWORD` = nouveau mot de passe de choisi par l'utilisateur (app perso, aucune donnée sensible) ; (2) lancer « Créer la clé Android » ;
   (3) copier le texte entre DEBUT/FIN dans le secret `ANDROID_KEYSTORE_B64` ; (4) dire « relance ». Ensuite désinstaller l'ancienne app Android une fois.
 - Après réussite : supprimer `cle-android.yml` et les journaux de cette exécution.
 

@@ -1,5 +1,5 @@
 name: Créer la clé Android (une seule fois)
-# À lancer à la main (Actions > Run workflow) APRÈS avoir mis un NOUVEAU mot de passe long (20+ caractères) dans le secret ANDROID_KEYSTORE_PASSWORD.
+# À lancer à la main (Actions > Run workflow) APRÈS avoir mis un NOUVEAU mot de passe dans le secret ANDROID_KEYSTORE_PASSWORD.
 # Génère la clé de signature `flux` et affiche sa version chiffrée en base64 : à coller dans le secret ANDROID_KEYSTORE_B64.
 # Le fichier est chiffré par ton mot de passe (les journaux d'un dépôt public sont lisibles : d'où le mot de passe long).
 on:
@@ -14,8 +14,8 @@ jobs:
     steps:
       - name: Générer la clé
         run: |
-          if [ "${#KEYSTORE_PASSWORD}" -lt 16 ]; then
-            echo "::error::Mot de passe trop court (${#KEYSTORE_PASSWORD} caractères). Mets au moins 16 caractères dans ANDROID_KEYSTORE_PASSWORD."
+          if [ "${#KEYSTORE_PASSWORD}" -lt 6 ]; then
+            echo "::error::Mot de passe trop court (${#KEYSTORE_PASSWORD} caractères). Mets au moins 6 caractères dans ANDROID_KEYSTORE_PASSWORD."
             exit 1
           fi
           keytool -genkeypair -alias flux -keyalg RSA -keysize 2048 -validity 36500 \
