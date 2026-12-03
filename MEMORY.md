@@ -79,3 +79,5 @@ recherche français/anglais (variable de dépôt `TMDB_KEY` non définie).
 - Non vérifié sur appareil : seule la construction GitHub Actions compile le Java.
 - Réglages : tampon « Auto » (15 s direct / 45 s film) et format du direct « Auto » (MPEG-TS sur l'appli, repli HLS si échec, Android et mpv). Web : Auto = HLS.
 - Direct : les cartes de chaînes affichent le programme en cours (get_short_epg) et son affiche via TMDB (`programArt`) si le titre correspond exactement.
+- Mises à jour : bandeau en bas (`updateBanner`, screens.js) visible à tout moment, masquable (✕ → revient après 20 min), jamais pendant une lecture. Android : recherche toutes les 15 min et au retour dans l'appli, « Mettre à jour » ouvre l'écran de téléchargement. Windows : vérification toutes les 30 min + au retour sur la fenêtre, bandeau de progression puis « Redémarrer ».
+- Android plein écran : `MainActivity.immersive()` (barres système masquées, sous l'encoche, balayage pour les rappeler).

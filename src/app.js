@@ -5,7 +5,7 @@ import { createIndex, norm } from './search.js';
 import { isNative, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
 import { findUpdate, installUpdate, watchDesktopUpdate, installDesktop } from './update.js';
-import { logoMark, startIntro, startInstall, startUpdate, prepareAudio } from './screens.js';
+import { logoMark, startIntro, startInstall, startUpdate, updateBanner, hideUpdateBanner, prepareAudio } from './screens.js';
 import { focus, current, onBack, onMenu, onKey } from './nav.js';
 import { idbGet, idbSet } from './cache.js';
 
@@ -651,10 +651,12 @@ let updScreen = null;
 function whenIdle(fn) { if (playing || $('.modal:not(.update), .splash, .intro:not(.upd)')) return setTimeout(() => whenIdle(fn), 3000); fn(); }
 function offerUpdate({ version, url }) {
   if (updScreen) return;
+  hideUpdateBanner();
   whenIdle(() => {
+    if (updScreen) return;
     const previous = current();
     const u = (updScreen = startUpdate({ version }));
-    const close = () => { u.close(); updScreen = null; if (previous && previous.isConnected) focus(previous, false); };
+    const close = () => { u.close(); updScreen = null; hiddenUntil = Date.now() + LATER; if (previous && previous.isConnected) focus(previous, false); };
     u.el._close = close;
     let go;
     const buttons = (busy) => {
@@ -677,40 +679,33 @@ function offerUpdate({ version, url }) {
     buttons(false);
   });
 }
-let updDismissed = false, updReadyShown = false;
-function desktopUpdate(d) {
-  if (!updScreen || !d) return;
-  if (d.state === 'downloading') {
-    updScreen.setStatus('Téléchargement en arrière-plan…');
-    updScreen.setProgress((d.percent || 0) / 100, `${d.percent || 0} %` + (d.total ? `  ·  ${mb(d.loaded)} / ${mb(d.total)} Mo` : ''));
-  } else if (d.state === 'ready') {
-    updReadyShown = true;
-    updScreen.setProgress(1, '100 %'); updScreen.setStatus('Prête : un redémarrage de quelques secondes suffit.');
-    const go = updScreen.setButtons([{ label: 'Redémarrer et installer', primary: true, onClick: () => installDesktop() }, { label: 'Plus tard', onClick: () => updScreen.el._close() }]);
-    if (go) focus(go, false);
+// Bandeau de mise à jour : visible à tout moment dans l'application (pas seulement au démarrage), masquable (« plus tard »),
+// il revient après 20 minutes tant que la mise à jour n'est pas installée. Jamais pendant une lecture ni sur l'animation d'ouverture.
+let updInfo = null, desk = null, hiddenUntil = 0;
+const LATER = 20 * 60000;
+function renderUpdate() {
+  const busy = playing || playerOpen() || $('.splash, .intro:not(.upd)');
+  if (updScreen || busy || Date.now() < hiddenUntil || (!updInfo && !(desk && desk.state && desk.state !== 'idle'))) return hideUpdateBanner();
+  const later = () => { hiddenUntil = Date.now() + LATER; hideUpdateBanner(); };
+  const v = (x) => 'Potimarron TV v0.1.' + String(x || '').split('.').pop();
+  if (desk && desk.state === 'ready') {
+    updateBanner({ text: ['Mise à jour prête', v(desk.version) + ' · redémarrage de quelques secondes'], actions: [{ label: 'Redémarrer', onClick: () => installDesktop() }], onHide: later });
+  } else if (desk && desk.state === 'downloading') {
+    updateBanner({ text: ['Mise à jour en cours de téléchargement', (desk.percent || 0) + ' %' + (desk.total ? ' · ' + mb(desk.loaded) + ' / ' + mb(desk.total) + ' Mo' : '')], percent: desk.percent || 0, onHide: later });
+  } else if (updInfo) {
+    updateBanner({ text: ['Nouvelle version disponible', 'Potimarron TV ' + updInfo.version], actions: [{ label: 'Mettre à jour', onClick: () => offerUpdate(updInfo) }], onHide: later });
   }
 }
-// Windows : l'écran s'ouvre dès que le téléchargement démarre, suit la progression, puis propose le redémarrage.
-// « Plus tard » le masque jusqu'à ce que la mise à jour soit prête (une seule réapparition).
-function openDesktopUpdate(d) {
-  if (!d || d.state === 'idle') return;
-  if (updScreen) return desktopUpdate(d);
-  if (updDismissed && !(d.state === 'ready' && !updReadyShown)) return;
-  whenIdle(() => {
-    if (updScreen) return desktopUpdate(d);
-    const previous = current();
-    const u = (updScreen = startUpdate({ version: 'v0.1.' + String(d.version || '').split('.').pop() }));
-    u.el._close = () => { u.close(); updScreen = null; updDismissed = true; if (previous && previous.isConnected) focus(previous, false); };
-    const go = u.setButtons([{ label: 'Plus tard', onClick: u.el._close }]);
-    if (go) focus(go, false);
-    desktopUpdate(d);
-  });
-}
+const checkUpdate = () => findUpdate().then((u) => { updInfo = u; renderUpdate(); });
 
 // ---------- démarrage ----------
 if (acct) boot(); else loginView();
 if (new URLSearchParams(location.search).has('demo')) { acct = { demo: true }; boot(); }
-findUpdate().then((u) => u && setTimeout(() => offerUpdate(u), 3000));
-watchDesktopUpdate((d) => openDesktopUpdate(d));
+setTimeout(checkUpdate, 3000);
+setInterval(checkUpdate, 15 * 60000);
+setInterval(renderUpdate, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+watchDesktopUpdate((d) => { if (d && d.state === 'ready' && !(desk && desk.state === 'ready')) hiddenUntil = 0; desk = d; renderUpdate(); });
 // Aperçu de l'écran de mise à jour (mode démo seulement) : ?demo=1&demoupdate=1
-if (new URLSearchParams(location.search).has('demoupdate')) setTimeout(() => { const f = (n) => openDesktopUpdate({ state: n < 100 ? 'downloading' : 'ready', version: '0.1.200', percent: n, loaded: n * 300000, total: 30000000 }); let n = 5; const t = setInterval(() => { f(n); n += 19; if (n > 100) { f(100); clearInterval(t); } }, 500); }, 1500);
+const watchDemo = (d) => { desk = d; renderUpdate(); };
+if (new URLSearchParams(location.search).has('demoupdate')) setTimeout(() => { const f = (n) => watchDemo({ state: n < 100 ? 'downloading' : 'ready', version: '0.1.200', percent: n, loaded: n * 300000, total: 30000000 }); let n = 5; const t = setInterval(() => { f(n); n += 19; if (n > 100) { f(100); clearInterval(t); } }, 500); }, 1500);

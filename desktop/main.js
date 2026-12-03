@@ -111,7 +111,10 @@ function watchUpdates() {
   autoUpdater.on('update-downloaded', (info) => send({ state: 'ready', version: info.version, percent: 100 }));
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
   check();
-  setInterval(check, 6 * 3600 * 1000);
+  // Vérification régulière pendant que le logiciel reste ouvert, et au retour sur la fenêtre.
+  setInterval(check, 30 * 60 * 1000);
+  let last = Date.now();
+  app.on('browser-window-focus', () => { if (Date.now() - last > 10 * 60 * 1000) { last = Date.now(); check(); } });
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();

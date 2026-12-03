@@ -179,3 +179,45 @@ export function startUpdate({ version }) {
   el._close = () => ctrl.close();
   return ctrl;
 }
+
+// Bandeau de mise à jour, utilisable pendant que l'application tourne : texte, progression facultative, boutons, croix pour masquer.
+let ubar = null;
+export function updateBanner({ text, percent, actions, onHide }) {
+  if (!ubar) {
+    ubar = document.createElement('div');
+    ubar.className = 'ubar';
+    ubar.innerHTML = '<div class="ubar-ico"></div><div class="ubar-txt"><b></b><span></span><i class="ubar-bar"><u></u></i></div><div class="ubar-act"></div>';
+    ubar.querySelector('.ubar-ico').innerHTML = logoMark();
+    document.body.appendChild(ubar);
+    // Apparition au prochain affichage (transition CSS).
+    setTimeout(() => ubar && ubar.classList.add('on'), 30);
+  }
+  const [title, sub] = Array.isArray(text) ? text : [text, ''];
+  ubar.querySelector('b').textContent = title;
+  ubar.querySelector('span').textContent = sub || '';
+  const bar = ubar.querySelector('.ubar-bar');
+  bar.style.display = percent == null ? 'none' : 'block';
+  if (percent != null) bar.firstChild.style.width = Math.max(2, Math.min(100, percent)) + '%';
+  const act = ubar.querySelector('.ubar-act');
+  const mark = (actions || []).map((a) => a.label).join('|') + '|' + (onHide ? 1 : 0);
+  if (act._mark !== mark) {
+    act._mark = mark;
+    act.innerHTML = '';
+    (actions || []).forEach((a) => {
+      const b = document.createElement('button');
+      b.setAttribute('data-f', ''); b.className = 'btn primary'; b.textContent = a.label; b.onclick = a.onClick; act.appendChild(b);
+    });
+    if (onHide) {
+      const x = document.createElement('button');
+      x.setAttribute('data-f', ''); x.className = 'btn ubar-x'; x.setAttribute('aria-label', 'Masquer'); x.textContent = '✕'; x.onclick = onHide; act.appendChild(x);
+    }
+  } else (actions || []).forEach((a, i) => { act.children[i].onclick = a.onClick; });
+  if (onHide) act.lastChild.onclick = onHide;
+}
+export function hideUpdateBanner() {
+  if (!ubar) return;
+  const el = ubar;
+  ubar = null;
+  el.classList.remove('on');
+  setTimeout(() => el.remove(), 400);
+}
