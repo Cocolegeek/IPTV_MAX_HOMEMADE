@@ -1,4 +1,9 @@
-# Koala TV : lecteur IPTV (Xtream) perso
+# Potimarron TV : lecteur IPTV (Xtream) perso
+
+## Télécharger
+- Page simple : https://cocolegeek.github.io/IPTV_MAX_HOMEMADE/telecharger.html
+- Android / Google TV : https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/flux.apk
+- Windows : https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/FluxSetup.exe
 
 (Le nom technique `flux` reste dans les identifiants, fichiers `flux.apk` / `FluxSetup.exe` et le dépôt : il ne doit pas changer, sinon les mises à jour automatiques cassent.)
 

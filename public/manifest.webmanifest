@@ -1,6 +1,6 @@
 {
-  "name": "Koala TV",
-  "short_name": "Koala TV",
+  "name": "Potimarron TV",
+  "short_name": "Potimarron TV",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

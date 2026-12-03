@@ -7,9 +7,10 @@
 - À faire côté utilisateur : désinstaller l'ancienne app Android UNE fois, installer `flux.apk`, autoriser « installer des applications ».
 
 ## Nom et design (3 déc.)
-- L'app s'appelle **Koala TV** (anciens noms : Flux, puis Kokoon). Seul l'affichage change ; identifiants techniques `flux` inchangés
+- L'app s'appelle **Potimarron TV** (anciens noms : Flux, Kokoon, Koala TV). Seul l'affichage change ; identifiants techniques `flux` inchangés
   (appId `com.cocolegeek.flux`, `flux.apk`, `FluxSetup.exe`, protocole `flux://`) pour ne pas casser les mises à jour.
-- Logo : tête de koala sur fond rouge (style YouTube/Netflix). Icônes PNG générées par script ; logo SVG en ligne dans `src/app.js` (`logoMark`).
+- Logo : potimarron blanc minimaliste, bouton lecture en creux, sur fond rouge (style YouTube/Netflix).
+- Téléchargement : page `public/telecharger.html` (Pages) et liens `releases/latest/download/flux.apk` / `FluxSetup.exe` (dans le README). Icônes PNG générées par script ; logo SVG en ligne dans `src/app.js` (`logoMark`).
 - Design : dominante rouge (#ee1c25), reflet qui balaie les affiches, halo rouge au focus, bannière animée.
 - Sur Windows, un changement de `productName` déplace le dossier de données : se reconnecter après la mise à jour.
 

@@ -1,6 +1,6 @@
 {
   "appId": "com.cocolegeek.flux",
-  "appName": "Koala TV",
+  "appName": "Potimarron TV",
   "webDir": "dist",
   "server": { "androidScheme": "http" },
   "android": {

@@ -147,4 +147,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: v0.1.${{ needs.version.outputs.build }}
-        run: gh release create "$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Koala TV $VERSION" --notes "Application Android (flux.apk) et logiciel Windows (FluxSetup.exe)." --latest
+        run: gh release create "$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Potimarron TV $VERSION" --notes "Application Android (flux.apk) et logiciel Windows (FluxSetup.exe)." --latest

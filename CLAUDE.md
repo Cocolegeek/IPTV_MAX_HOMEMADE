@@ -1,6 +1,6 @@
-# Koala TV : consignes pour Claude
+# Potimarron TV : consignes pour Claude
 
-Lecteur IPTV (Xtream) personnel, nommé Koala TV (anciens noms : Flux, Kokoon ; identifiants techniques `flux` à ne pas renommer : appId, `flux.apk`, `FluxSetup.exe`, protocole `flux://`). Répondre en français, en tutoyant. État du projet : voir `MEMORY.md` (à tenir à jour).
+Lecteur IPTV (Xtream) personnel, nommé Potimarron TV (anciens noms : Flux, Kokoon, Koala TV ; identifiants techniques `flux` à ne pas renommer : appId, `flux.apk`, `FluxSetup.exe`, protocole `flux://`). Répondre en français, en tutoyant. État du projet : voir `MEMORY.md` (à tenir à jour).
 
 ## Règles
 - Travail : l'utilisateur demande, je fais, je teste ce qui peut l'être, je pousse directement sur `main` sans demander. Un push sur `main` publie le site et les applications.
