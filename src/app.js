@@ -1362,7 +1362,9 @@ function play(it, q, i, resume) {
     $('.p-eps', pv).onclick = episodesPanel;
     $('.p-qual', pv).onclick = qualityPanel;
     $('.p-close', pv).onclick = closePlayer;
+    holdFast();
     $('video', pv).addEventListener('click', (e) => {
+      if (Date.now() - holdAt < 450) return; // fin d'un appui long (vitesse ×2) : pas un clic
       if (touchUi()) return tchTap(e);
       const v = $('video', pv), shown = $('.osd', pv).classList.contains('on'); showOsd(); if (shown) v.paused ? v.play() : v.pause();
     });
@@ -1530,6 +1532,25 @@ function tchRipple(left) {
   setTimeout(() => r.remove(), 600);
 }
 // Un appui sur la vidéo affiche ou masque les commandes ; deux appuis sur le côté gauche / droit avancent de 10 s.
+// Appui long sur la vidéo (doigt ou souris) : vitesse ×2 tant qu'on maintient, retour à la vitesse d'avant au relâchement. Pas pour le direct.
+let holdAt = 0;
+function holdFast() {
+  const v = $('video', pv); let timer = 0, sx = 0, sy = 0, prev = 1, on = false;
+  const badge = h('<div class="p-fast">▶▶ &nbsp;×2</div>'); pv.appendChild(badge);
+  const stop = () => {
+    clearTimeout(timer);
+    if (on) { on = false; v.playbackRate = prev; badge.classList.remove('on'); holdAt = Date.now(); }
+  };
+  v.addEventListener('pointerdown', (e) => {
+    const it = queue[qi];
+    if (!it || it.type === 'live' || tchLocked || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    sx = e.clientX; sy = e.clientY; clearTimeout(timer);
+    timer = setTimeout(() => { if (v.paused) return; on = true; prev = v.playbackRate || 1; v.playbackRate = 2; badge.classList.add('on'); }, 500);
+  });
+  v.addEventListener('pointermove', (e) => { if (!on && Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 14) clearTimeout(timer); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => v.addEventListener(n, stop));
+  v.addEventListener('contextmenu', (e) => e.preventDefault());
+}
 function tchTap(e) {
   const t = $('.tch', pv), live = queue[qi] && queue[qi].type === 'live';
   const now = Date.now();

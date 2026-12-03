@@ -984,3 +984,7 @@ html.side input.focus,html.side input:focus{box-shadow:none}
 /* Lecteur tactile : heure au-dessus du point pendant le glissement. */
 .tch-tip{position:absolute;bottom:1.4rem;min-width:3.4rem;padding:.25rem .5rem;border-radius:.4rem;background:rgba(0,0,0,.75);color:#fff;font-size:.85rem;font-weight:700;text-align:center;-webkit-transform:translateX(-50%);transform:translateX(-50%);opacity:0;pointer-events:none;transition:opacity .12s}
 .tch-tip.on{opacity:1}
+
+/* Lecteur web : pastille de vitesse ×2 pendant l'appui long. */
+.p-fast{position:absolute;top:12%;left:50%;z-index:6;padding:.45rem 1.1rem;border-radius:2rem;background:rgba(0,0,0,.7);color:#fff;font-size:1.05rem;font-weight:800;letter-spacing:.04em;-webkit-transform:translateX(-50%);transform:translateX(-50%);opacity:0;pointer-events:none;transition:opacity .15s}
+.p-fast.on{opacity:1}
