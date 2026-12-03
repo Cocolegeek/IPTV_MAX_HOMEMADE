@@ -34,6 +34,8 @@ public class NativePlayerPlugin extends Plugin {
             intent.putExtra("position", call.getDouble("position", 0.0));
             intent.putExtra("live", Boolean.TRUE.equals(call.getBoolean("live", false)));
             intent.putExtra("autoNext", Boolean.TRUE.equals(call.getBoolean("autoNext", true)));
+            intent.putExtra("skipIl", call.getInt("skipIl", 0));
+            intent.putExtra("skipCr", call.getInt("skipCr", 0));
             intent.putExtra("buffer", call.getInt("buffer", 30));
             intent.putExtra("maxQuality", call.getInt("maxQuality", 0));
             intent.putExtra("aspect", call.getString("aspect", "contain"));
@@ -55,6 +57,8 @@ public class NativePlayerPlugin extends Plugin {
             out.put("index", data.getIntExtra("index", 0));
             out.put("position", data.getDoubleExtra("position", 0));
             out.put("duration", data.getDoubleExtra("duration", 0));
+            out.put("skipIl", data.getIntExtra("skipIl", -1));
+            out.put("skipCr", data.getIntExtra("skipCr", -1));
             String mode = data.getStringExtra("mode");
             if (mode != null && !mode.isEmpty()) out.put("mode", mode);
             String picks = data.getStringExtra("picks");

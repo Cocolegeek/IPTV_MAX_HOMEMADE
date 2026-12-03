@@ -1197,6 +1197,7 @@ function play(it, q, i, resume) {
     pv = h(`<div class="player"><video playsinline></video><div class="osd"><div class="osd-title"></div><div class="osd-sub"></div>
       <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div><div class="osd-hint">◀ ▶ avancer · ▲ ▼ chaîne · OK pause · M réglages</div></div><div class="p-err hidden"></div>
       <div class="nextup hidden"><small>ÉPISODE SUIVANT</small><b></b><span></span><button data-f class="btn primary np-go">▶ Lire maintenant</button><button data-f class="btn np-skip">Ignorer</button></div>
+      <button data-f class="btn sk-intro hidden">Passer le générique ▸▸</button>
       <button data-f class="btn p-eps" aria-label="Épisodes">☰ Épisodes</button>
       <button data-f class="btn p-qual hidden" aria-label="Qualité de la chaîne">Qualité</button>
       <button class="btn p-close" aria-label="Fermer">✕</button>
@@ -1207,7 +1208,9 @@ function play(it, q, i, resume) {
     P = createPlayer($('video', pv));
     tchInit();
     $('.np-go', pv).onclick = () => go(1);
-    $('.np-skip', pv).onclick = () => { npHidden = qi; $('.nextup', pv).classList.add('hidden'); };
+    $('.np-skip', pv).onclick = () => { const v = $('video', pv); if (v.duration) learnSkip(queue[qi], { cr: v.duration - v.currentTime }); npHidden = qi; $('.nextup', pv).classList.add('hidden'); };
+    $('.sk-intro', pv).onclick = skipIntro;
+    $('video', pv).addEventListener('seeked', onSeeked);
     $('.p-eps', pv).onclick = episodesPanel;
     $('.p-qual', pv).onclick = qualityPanel;
     $('.p-close', pv).onclick = closePlayer;
@@ -1250,7 +1253,7 @@ async function playOnDevice(q, i, resume) {
       // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
       variants: list.map((x) => (x.type === 'live' && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(acct, { type: 'live', id: v.id }, auto ? { ...st, liveFormat: 'm3u8' } : st), a: auto ? api.streamUrl(acct, { type: 'live', id: v.id }, { ...st, liveFormat: 'ts' }) : '' })) }) : '')),
       titles: list.map(titleOf),
-      index: i - from, position: resume || 0, live: q[i].type === 'live', autoNext: !!st.autoNext,
+      index: i - from, position: resume || 0, live: q[i].type === 'live', autoNext: !!st.autoNext, skipIl: skGet(q[i]).il || 0, skipCr: skGet(q[i]).cr || 0,
       engine: st.engine || 'exo', origLang, audioMode: st.audioMode || 'auto', buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality, aspect: st.aspect,
     });
     // Un choix fait dans le lecteur (audio ou sous-titres) devient le réglage par défaut.
@@ -1258,6 +1261,8 @@ async function playOnDevice(q, i, resume) {
     // Qualités choisies dans le lecteur (index de la chaîne dans la liste → index de la qualité) : retenues pour la prochaine fois.
     if (r.picks) { try { const pk = typeof r.picks === 'string' ? JSON.parse(r.picks) : r.picks; Object.keys(pk).forEach((n) => { const x = list[+n]; if (x && x.vars && x.vars[pk[n]]) rememberQ(x, x.vars[pk[n]].id); }); } catch { /* ignoré */ } }
     const it = list[r.index];
+    // Durées apprises dans le lecteur (intro, générique de fin), retenues pour la série.
+    if (it && (r.skipIl > 0 || r.skipCr > 0)) learnSkip(it, { il: r.skipIl > 0 ? r.skipIl : null, cr: r.skipCr > 0 ? r.skipCr : null });
     if (it && it.type !== 'live' && r.duration && r.position > 5) saveProgress(it, r.position, r.duration, list[r.index + 1]);
   } catch (e) {
     alert('Lecture impossible : ' + e.message);
@@ -1277,6 +1282,7 @@ function saveProgress(it, t, duration, next) {
 }
 
 async function startItem(resume) {
+  introDone = -1; npAt = -1; skipLast = null; npHidden = -1;
   const it = queue[qi];
   const video = $('video', pv);
   $('.p-err', pv).classList.add('hidden');
@@ -1292,7 +1298,45 @@ async function startItem(resume) {
   await P.load(url, web, it.type === 'live');
   if (resume) video.currentTime = resume;
 }
-function go(d) { qi = (qi + d + queue.length) % queue.length; $('.nextup', pv).classList.add('hidden'); startItem(); }
+function go(d) {
+  // Épisode suivant demandé avant la fin, sans la carte : le reste est considéré comme le générique de fin.
+  const v = $('video', pv), it = queue[qi];
+  if (d === 1 && v && v.duration && $('.nextup', pv).classList.contains('hidden') && v.duration - v.currentTime > 20) learnSkip(it, { cr: v.duration - v.currentTime });
+  qi = (qi + d + queue.length) % queue.length; $('.nextup', pv).classList.add('hidden'); startItem();
+}
+// ---------- générique : passer l'intro, épisode suivant dès le générique de fin ----------
+// Xtream ne donne aucun chapitre : durée de l'intro et début du générique de fin sont appris par série (réglages de l'utilisateur), avec des valeurs de départ.
+const skKey = (it) => (it && it.type === 'ep' && it.parent ? 'series' + it.parent.id : null);
+const skGet = (it) => { const k = skKey(it); return (k && kv.get('skips', {})[k]) || {}; };
+function learnSkip(it, o) {
+  const k = skKey(it); if (!k) return;
+  const m = kv.get('skips', {}), cur = m[k] || {};
+  if (o.il != null) cur.il = Math.max(10, Math.min(240, Math.round(o.il)));
+  if (o.cr != null) cur.cr = Math.max(15, Math.min(360, Math.round(o.cr)));
+  m[k] = cur; kv.set('skips', m);
+}
+let skipLast = null, introDone = -1, npAt = -1, skOwn = false;
+function skipIntro() {
+  const v = $('video', pv), it = queue[qi]; if (!v.duration) return;
+  const il = skGet(it).il || 85;
+  skipLast = { from: v.currentTime, to: Math.min(v.currentTime + il, v.duration - 30), at: Date.now() };
+  introDone = qi; skOwn = true; v.currentTime = skipLast.to;
+  $('.sk-intro', pv).classList.add('hidden');
+}
+// Juste après « Passer le générique », un déplacement à la main corrige la durée apprise pour la série.
+function onSeeked() {
+  const v = $('video', pv);
+  if (skOwn) { skOwn = false; return; }
+  if (skipLast && Date.now() - skipLast.at < 12000 && Math.abs(v.currentTime - skipLast.to) > 3) {
+    learnSkip(queue[qi], { il: v.currentTime - skipLast.from }); skipLast = null;
+  }
+}
+function updateSkip(v, it) {
+  const b = $('.sk-intro', pv);
+  const on = it.type === 'ep' && introDone !== qi && v.currentTime >= 3 && v.currentTime <= 240 && v.duration > 600;
+  if (on === !b.classList.contains('hidden')) return;
+  b.classList.toggle('hidden', !on);
+}
 // ---------- lecteur web au toucher : commandes façon Netflix mobile ----------
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const TI = {
@@ -1442,14 +1486,19 @@ function qualityPanel() {
   pv.appendChild(p);
   focus($('.choice.on', p) || $('.opt', p), false);
 }
-// Carte « Épisode suivant » pendant les 20 dernières secondes.
+// Carte « Épisode suivant » dès le générique de fin (appris par série ; sinon 3 % de la durée, entre 25 et 75 s) ; avec l'enchaînement automatique, lecture 8 s plus tard.
 function updateNextUp(v, it) {
   const c = $('.nextup', pv);
-  const due = it.type !== 'live' && qi < queue.length - 1 && v.duration > 120 && v.duration - v.currentTime <= 20 && npHidden !== qi;
-  if (!due) { if (!c.classList.contains('hidden')) c.classList.add('hidden'); return; }
+  const left = v.duration - v.currentTime;
+  const lead = skGet(it).cr || Math.max(25, Math.min(75, Math.round(v.duration * 0.03)));
+  const due = it.type !== 'live' && qi < queue.length - 1 && v.duration > 120 && left <= lead && npHidden !== qi;
+  if (!due) { npAt = -1; if (!c.classList.contains('hidden')) c.classList.add('hidden'); return; }
+  if (npAt < 0) npAt = v.currentTime;
+  const wait = Math.max(0, Math.ceil(8 - (v.currentTime - npAt)));
   $('b', c).textContent = titleOf(queue[qi + 1]);
-  $('span', c).textContent = st.autoNext ? 'Lecture dans ' + Math.ceil(v.duration - v.currentTime) + ' s' : 'Choisis « Lire maintenant »';
+  $('span', c).textContent = st.autoNext ? 'Lecture dans ' + wait + ' s' : 'Choisis « Lire maintenant »';
   if (c.classList.contains('hidden')) { c.classList.remove('hidden'); }
+  if (st.autoNext && wait === 0 && !v.paused) { npAt = -1; go(1); }
 }
 function showOsd() {
   const o = $('.osd', pv), x = $('.p-close', pv), t = $('.tch', pv);
@@ -1466,6 +1515,7 @@ function onTime() {
   $('.osd-time', pv).textContent = `${fmt(v.currentTime)} / ${fmt(v.duration)}`;
   tchSync();
   updateNextUp(v, it);
+  updateSkip(v, it);
   const now = Date.now();
   if (now - saveT > 10000) {
     saveT = now;

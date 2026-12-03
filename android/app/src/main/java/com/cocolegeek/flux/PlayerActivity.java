@@ -108,6 +108,17 @@ public class PlayerActivity extends AppCompatActivity {
     private TextView nextTitle;
     private TextView nextCount;
     private int nextDismissed = -1;
+    // Générique : durée de l'intro et début du générique de fin appris par série (valeurs reçues de l'application, renvoyées à la fermeture).
+    private TextView skipBtn;
+    private int introLen;
+    private int creditsLead;
+    private int learnedIl = -1;
+    private int learnedCr = -1;
+    private int skipDoneIdx = -1;
+    private long skipFromPos = -1;
+    private long skipAt;
+    private boolean skipOwn;
+    private long nextShownAt = -1;
     private boolean episodesView;
     private boolean autoNextOn = true;
     private LinearLayout panelList;
@@ -502,7 +513,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
         nextIcon = new Icon(this, Icon.NEXT);
         nextIcon.setOnClickListener(v -> {
-            if (live) channel(false, true); else if (player != null && player.hasNextMediaItem()) player.seekToNextMediaItem();
+            if (live) channel(false, true); else if (player != null && player.hasNextMediaItem()) { learnCreditsIfEarly(); player.seekToNextMediaItem(); }
             showControls(true);
         });
         centerRow.addView(nextIcon, new LinearLayout.LayoutParams(dp(52), dp(52)));
@@ -660,6 +671,25 @@ public class PlayerActivity extends AppCompatActivity {
         ncp.rightMargin = dp(28);
         ncp.bottomMargin = dp(112);
         root.addView(nextCard, ncp);
+
+        // Bouton « Passer le générique » : visible pendant le début d'un épisode.
+        skipBtn = text(15, Color.WHITE, true);
+        skipBtn.setText("Passer le générique  ▸▸");
+        skipBtn.setGravity(Gravity.CENTER);
+        skipBtn.setPadding(dp(22), dp(11), dp(22), dp(11));
+        GradientDrawable skb = new GradientDrawable();
+        skb.setColor(0x99080A0F);
+        skb.setCornerRadius(dp(30));
+        skb.setStroke(dp(2), 0xDDFFFFFF);
+        skipBtn.setBackground(skb);
+        skipBtn.setFocusable(true);
+        skipBtn.setClickable(true);
+        skipBtn.setOnClickListener(v -> skipIntro());
+        skipBtn.setVisibility(View.GONE);
+        FrameLayout.LayoutParams skp = new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.BOTTOM);
+        skp.rightMargin = dp(28);
+        skp.bottomMargin = dp(112);
+        root.addView(skipBtn, skp);
 
         if (live) {
             timeView.setVisibility(View.GONE);
@@ -1137,6 +1167,46 @@ public class PlayerActivity extends AppCompatActivity {
         return t == null ? "" : t.toString();
     }
 
+    private static int clampInt(long v, int lo, int hi) {
+        return (int) Math.max(lo, Math.min(hi, v));
+    }
+
+    /** Épisode suivant demandé avant la fin sans la carte : le reste est considéré comme le générique de fin. */
+    private void learnCreditsIfEarly() {
+        if (player == null || nextCard.getVisibility() == View.VISIBLE) return;
+        long dur = player.getDuration();
+        long left = dur == C.TIME_UNSET ? 0 : dur - player.getCurrentPosition();
+        if (left > 20000) {
+            learnedCr = clampInt(left / 1000, 15, 360);
+            creditsLead = learnedCr;
+        }
+    }
+
+    private void skipIntro() {
+        if (player == null) return;
+        long dur = player.getDuration();
+        long pos = player.getCurrentPosition();
+        long to = pos + (introLen > 0 ? introLen : 85) * 1000L;
+        if (dur != C.TIME_UNSET) to = Math.min(to, dur - 30000);
+        skipFromPos = pos;
+        skipAt = System.currentTimeMillis();
+        skipDoneIdx = player.getCurrentMediaItemIndex();
+        skipOwn = true;
+        player.seekTo(to);
+        skipBtn.setVisibility(View.GONE);
+    }
+
+    private void updateSkip() {
+        if (live || player == null || skipBtn == null) return;
+        long dur = player.getDuration();
+        long pos = player.getCurrentPosition();
+        boolean show = dur != C.TIME_UNSET && dur > 600000 && pos >= 3000 && pos <= 240000
+                && skipDoneIdx != player.getCurrentMediaItemIndex() && panel.getVisibility() != View.VISIBLE
+                && nextCard.getVisibility() != View.VISIBLE;
+        int want = show ? View.VISIBLE : View.GONE;
+        if (skipBtn.getVisibility() != want) skipBtn.setVisibility(want);
+    }
+
     private void playNextNow() {
         if (player == null || !player.hasNextMediaItem()) return;
         player.seekToNextMediaItem();
@@ -1145,25 +1215,39 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void dismissNext() {
-        if (player != null) nextDismissed = player.getCurrentMediaItemIndex();
+        if (player != null) {
+            nextDismissed = player.getCurrentMediaItemIndex();
+            long dur = player.getDuration();
+            if (dur != C.TIME_UNSET) {
+                learnedCr = clampInt((dur - player.getCurrentPosition()) / 1000, 15, 360);
+                creditsLead = learnedCr;
+            }
+        }
         nextCard.setVisibility(View.GONE);
     }
 
-    /** Affiche la carte « Épisode suivant » pendant les dernières secondes d'un épisode. */
+    /** Affiche la carte « Épisode suivant » dès le générique de fin (appris par série, sinon 3 % de la durée entre 25 et 75 s) ; enchaînement automatique 8 s plus tard. */
     private void updateNext() {
         if (live || player == null || nextCard == null) return;
         long dur = player.getDuration();
         long pos = player.getCurrentPosition();
-        boolean show = player.hasNextMediaItem() && dur != C.TIME_UNSET && dur > 120000 && dur - pos <= 20000
+        long lead = creditsLead > 0 ? creditsLead * 1000L : Math.max(25000L, Math.min(75000L, dur == C.TIME_UNSET ? 0 : dur * 3 / 100));
+        boolean show = player.hasNextMediaItem() && dur != C.TIME_UNSET && dur > 120000 && dur - pos <= lead
                 && nextDismissed != player.getCurrentMediaItemIndex() && panel.getVisibility() != View.VISIBLE;
         if (!show) {
+            nextShownAt = -1;
             if (nextCard.getVisibility() != View.GONE) nextCard.setVisibility(View.GONE);
             return;
         }
+        if (nextShownAt < 0) nextShownAt = pos;
         nextTitle.setText(titleAt(player.getNextMediaItemIndex()));
-        long left = Math.max(0, (dur - pos + 999) / 1000);
-        nextCount.setText(autoNextOn ? "Lecture dans " + left + " s" : "OK pour continuer · Retour pour ignorer");
+        long wait = Math.max(0, (8000 - (pos - nextShownAt) + 999) / 1000);
+        nextCount.setText(autoNextOn ? "Lecture dans " + wait + " s" : "OK pour continuer · Retour pour ignorer");
         if (nextCard.getVisibility() != View.VISIBLE) nextCard.setVisibility(View.VISIBLE);
+        if (autoNextOn && wait == 0 && player.isPlaying()) {
+            nextShownAt = -1;
+            playNextNow();
+        }
     }
 
     private void openEpisodes() {
@@ -1542,6 +1626,7 @@ public class PlayerActivity extends AppCompatActivity {
             bar.invalidate();
         }
         updateNext();
+        updateSkip();
     }
 
     @Override
@@ -1614,6 +1699,8 @@ public class PlayerActivity extends AppCompatActivity {
         }
         applyLanguagePrefs();
         autoNextOn = getIntent().getBooleanExtra("autoNext", true);
+        introLen = getIntent().getIntExtra("skipIl", 0);
+        creditsLead = getIntent().getIntExtra("skipCr", 0);
         player.setPauseAtEndOfMediaItems(!autoNextOn);
         player.addListener(new Player.Listener() {
             @Override
@@ -1643,8 +1730,22 @@ public class PlayerActivity extends AppCompatActivity {
                 if (panel.getVisibility() == View.VISIBLE) buildPanel();
             }
 
+            // Juste après « Passer le générique », un déplacement à la main corrige la durée apprise pour la série.
+            @Override
+            public void onPositionDiscontinuity(Player.PositionInfo oldPos, Player.PositionInfo newPos, int reason) {
+                if (reason != Player.DISCONTINUITY_REASON_SEEK) return;
+                if (skipOwn) { skipOwn = false; return; }
+                if (skipFromPos >= 0 && System.currentTimeMillis() - skipAt < 12000) {
+                    learnedIl = clampInt((newPos.positionMs - skipFromPos) / 1000, 10, 240);
+                    introLen = learnedIl;
+                    skipFromPos = -1;
+                }
+            }
+
             @Override
             public void onMediaItemTransition(MediaItem item, int reason) {
+                nextShownAt = -1;
+                skipFromPos = -1;
                 nextCard.setVisibility(View.GONE);
                 refresh();
                 watchStart();
@@ -1807,6 +1908,8 @@ public class PlayerActivity extends AppCompatActivity {
         setResult(RESULT_OK, new Intent()
                 .putExtra("mode", modeChosen)
                 .putExtra("picks", picks.toString())
+                .putExtra("skipIl", learnedIl)
+                .putExtra("skipCr", learnedCr)
                 .putExtra("index", index)
                 .putExtra("position", position / 1000.0)
                 .putExtra("duration", duration == C.TIME_UNSET ? 0 : duration / 1000.0));
