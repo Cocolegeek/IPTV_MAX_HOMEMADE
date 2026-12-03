@@ -1,5 +1,5 @@
 name: Applications (Android et Windows)
-# (Relance après correction du secret de signature.)
+# (Relance après nouvelle clé de signature.)
 # Sur main : construit l'APK et le logiciel Windows puis publie une version, que les applications installées récupèrent.
 # Sur app-android : construit seulement (vérification), sans rien publier.
 on:
