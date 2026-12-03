@@ -203,6 +203,19 @@ export async function altTitles(query, signal) {
   return titles.map((t) => ({ type: t.startsWith('movie:') ? 'movie' : 'series', title: t.slice(t.indexOf(':') + 1) }));
 }
 
+// Recherche d'une personne (acteur, réalisateur) : les plus connues d'abord, avec photo.
+export async function searchPeople(query, signal) {
+  const key = tmdbKey.get();
+  if (!key) return [];
+  try {
+    const r = await fetch(`https://api.themoviedb.org/3/search/person?api_key=${encodeURIComponent(key)}&language=fr-FR&query=${encodeURIComponent(query)}`, { signal });
+    return ((await r.json()).results || [])
+      .filter((x) => x.profile_path && (x.known_for_department === 'Acting' || x.known_for_department === 'Directing'))
+      .sort((a, b) => (b.popularity || 0) - (a.popularity || 0)).slice(0, 8)
+      .map((x) => ({ id: x.id, name: x.name, photo: img(x.profile_path, 'w185'), job: x.known_for_department === 'Directing' ? 'Réalisation' : 'Acteur' }));
+  } catch { return []; }
+}
+
 // Fiche détaillée : distribution (avec photos), réalisation, avis, titres proches. Gardée en mémoire pour la session.
 const detailMem = new Map();
 const tmdbGet = async (path, key, lang) => {
@@ -221,7 +234,8 @@ export function person(id) {
       const j = await tmdbGet(`person/${encodeURIComponent(id)}?append_to_response=combined_credits`, key, 'fr-FR');
       if (!j || !j.id) return null;
       const seen = new Set();
-      const credits = ((j.combined_credits && j.combined_credits.cast) || [])
+      const crew = ((j.combined_credits && j.combined_credits.crew) || []).filter((c) => c.job === 'Director').map((c) => ({ ...c, character: 'Réalisation' }));
+      const credits = ((j.combined_credits && j.combined_credits.cast) || []).concat(crew)
         .filter((c) => (c.media_type === 'movie' || c.media_type === 'tv') && !(c.genre_ids || []).some((g) => g === 10767 || g === 10763))
         .filter((c) => { const k = c.media_type + c.id; if (seen.has(k)) return false; seen.add(k); return true; })
         .map((c) => ({

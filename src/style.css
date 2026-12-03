@@ -929,3 +929,8 @@ html.touch .osd,html.touch .p-close,html.touch .p-eps,html.touch .p-qual,html.to
 @media (max-width:640px){*{scrollbar-width:none}*::-webkit-scrollbar{display:none;width:0;height:0}}
 html.touch *{scrollbar-width:none}
 html.touch *::-webkit-scrollbar{display:none;width:0;height:0}
+
+/* Recherche : acteurs et réalisateurs sous les titres */
+.people{margin:1.6rem 0 1rem}
+.people h3{margin:0 0 .8rem;font-size:.9rem;letter-spacing:.12em;text-transform:uppercase;color:#dfe1e8}
+.people .cast .c{cursor:pointer}

@@ -1,6 +1,6 @@
 import { account, settings, tmdbKey, kv, m3u } from './store.js';
 import * as api from './api.js';
-import { enrich, details, person, programArt, cleanTitle, altTitles, episodeStills } from './tmdb.js';
+import { enrich, details, person, programArt, cleanTitle, altTitles, searchPeople, episodeStills } from './tmdb.js';
 import { pickVariant, groupLive } from './quality.js';
 import { createIndex, indexBuilder, norm } from './search.js';
 import { isNative, isTv, playNative, onNativeBack } from './native.js';
@@ -1583,6 +1583,15 @@ function prepareIndex() {
     if (cat === c && searchCat !== c) { searchCat = c; searchIdx = idx; }
   });
 }
+// Résultats de recherche : acteurs et réalisateurs trouvés, dans une catégorie sous les titres ; un appui ouvre sa filmographie.
+function peopleSection(host, people) {
+  let box = $('.people', host);
+  if (!people || !people.length) { if (box) box.remove(); return; }
+  if (!box) { box = h('<div class="people"></div>'); host.appendChild(box); }
+  box.innerHTML = '<h3>Acteurs et réalisateurs</h3><div class="cast">' + people.map((a, n) => `<div class="c" data-f data-i="${n}" role="button" aria-label="Voir la filmographie de ${esc(a.name)}"><div class="ph" style="background-image:url('${a.photo}')"></div><b>${esc(a.name)}</b><small>${esc(a.job)}</small></div>`).join('') + '</div>';
+  box.onclick = (e) => { const c = e.target.closest ? e.target.closest('.c[data-i]') : null; if (c) actorView(people[+c.dataset.i]); };
+}
+
 function searchView(main) {
   prepareIndex();
   if (document.documentElement.classList.contains('side')) return searchViewTv(main);
@@ -1605,7 +1614,7 @@ function searchView(main) {
   const run = () => {
     clearTimeout(remote); if (ctrl) ctrl.abort();
     const q = (lastQuery = input.value.trim());
-    if (q.length < 2) return draw([]);
+    if (q.length < 2) { peopleSection(v, null); return draw([]); }
     const search = index();
     const local = search(q);
     const online = !!tmdbKey.get() && q.length >= 3;
@@ -1613,8 +1622,9 @@ function searchView(main) {
     if (!online) return;
     remote = setTimeout(async () => {
       ctrl = window.AbortController ? new AbortController() : null;
-      const alts = await altTitles(q, ctrl && ctrl.signal);
+      const [alts, people] = await Promise.all([altTitles(q, ctrl && ctrl.signal), searchPeople(q, ctrl && ctrl.signal)]);
       if (q !== lastQuery || !v.isConnected) return;
+      peopleSection(v, people);
       const found = local.map((r) => r.item);
       // Titres traduits : correspondance exacte du titre uniquement, pour éviter le bruit.
       alts.forEach((alt) => search(alt.title, 10).forEach(({ item }) => {
@@ -1666,7 +1676,7 @@ function searchViewTv(main) {
   const run = () => {
     clearTimeout(remote); if (ctrl) ctrl.abort();
     lastQuery = q.trim();
-    if (lastQuery.length < 2) { draw([]); return suggest([]); }
+    if (lastQuery.length < 2) { peopleSection($('.tvs-right', v), null); draw([]); return suggest([]); }
     const search = index();
     const local = search(lastQuery);
     const online = !!tmdbKey.get() && lastQuery.length >= 3;
@@ -1676,8 +1686,9 @@ function searchViewTv(main) {
     const mine = lastQuery;
     remote = setTimeout(async () => {
       ctrl = window.AbortController ? new AbortController() : null;
-      const alts = await altTitles(mine, ctrl && ctrl.signal);
+      const [alts, people] = await Promise.all([altTitles(mine, ctrl && ctrl.signal), searchPeople(mine, ctrl && ctrl.signal)]);
       if (mine !== lastQuery || !v.isConnected) return;
+      peopleSection($('.tvs-right', v), people);
       const found = local.map((r) => r.item);
       alts.forEach((alt) => search(alt.title, 10).forEach(({ item }) => {
         if (item.type === alt.type && norm(cleanTitle(item.name).title) === norm(alt.title) && found.indexOf(item) < 0) found.push(item);
