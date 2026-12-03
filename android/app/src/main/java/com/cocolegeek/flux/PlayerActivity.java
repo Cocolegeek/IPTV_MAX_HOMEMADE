@@ -423,7 +423,7 @@ public class PlayerActivity extends AppCompatActivity {
         centerBtn.setText(playing ? "❚❚" : "▶");
         boolean loading = player.getPlaybackState() == Player.STATE_BUFFERING;
         spinner.setVisibility(loading ? View.VISIBLE : View.GONE);
-        CharSequence title = player.getMediaMetadata().getTitle();
+        CharSequence title = player.getMediaMetadata().title;
         if (title != null) titleView.setText(title);
         if (!live && mode != 4) {
             long dur = player.getDuration();
