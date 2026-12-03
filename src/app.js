@@ -821,6 +821,9 @@ function heroGo(hero, d) {
   const list = hero._list; if (!list || list.length < 2) return;
   hero._i = (hero._i + d + list.length) % list.length;
   const it = list[hero._i];
+  // Balayage au doigt : l'ancienne image est retirée tout de suite, sinon elle reste visible sous la nouvelle pendant son chargement.
+  const box = $('.hero-bgs', hero);
+  if (box) { while (box.firstChild) box.removeChild(box.firstChild); box._css = null; }
   heroItem = it; updateHero(it, hero); heroDots(hero);
   fullInfo(it).then((e) => { if (e && hero._fi === it) { it.tmdb = e; it.tmdbPoster = it.tmdbPoster || e.poster; updateHero(it, hero); } });
 }
@@ -925,14 +928,14 @@ function updateHero(it, root) {
   if (phone && (poster0 || bg)) {
     // Carte portrait : l'affiche en haute définition, à défaut le visuel large.
     const url0 = poster0 ? (st.lowPower ? poster0 : poster0.replace(/\/t\/p\/w(342|500)/, '/t/p/w780')) : bg;
-    getImage(url0, (src) => { if (root || heroItem === it || !heroItem) { setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); tint(src); } }, null, true);
+    getImage(url0, (src) => { if (hero._fi === it) { setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); tint(src); } }, null, true);
   }
-  else if (bg) getImage(bg, (src) => { if (root || heroItem === it || !heroItem) setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); }, null, true);
+  else if (bg) getImage(bg, (src) => { if (hero._fi === it) setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); }, null, true);
   else if (it.tmdbPoster || e.poster || it.poster) {
     // Pas de visuel large : affiche nette à droite, sur un fond flou de la même affiche.
     $('.hero-bgs', hero).classList.add('soft');
     getImage(it.tmdbPoster || e.poster || it.poster, (src) => {
-      if (!(root || heroItem === it || !heroItem)) return;
+      if (hero._fi !== it) return;
       const u = `url("${src.replace(/"/g, '%22')}")`;
       setHeroBg(hero, u);
       if (pic) { pic.style.backgroundImage = u; pic.classList.add('on'); }
