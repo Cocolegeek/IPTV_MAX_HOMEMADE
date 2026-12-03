@@ -209,6 +209,34 @@ const tmdbGet = async (path, key, lang) => {
   const r = await fetch(`https://api.themoviedb.org/3/${path}${path.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(key)}${lang ? '&language=' + lang : ''}`);
   return r.json();
 };
+// Fiche d'un(e) acteur(trice) : biographie et filmographie (films et séries, du plus connu au moins connu). Émissions et journaux télévisés écartés.
+const personMem = new Map();
+export function person(id) {
+  const key = tmdbKey.get();
+  if (!key || !id) return Promise.resolve(null);
+  if (personMem.has(id)) return personMem.get(id);
+  const p = (async () => {
+    await slot();
+    try {
+      const j = await tmdbGet(`person/${encodeURIComponent(id)}?append_to_response=combined_credits`, key, 'fr-FR');
+      if (!j || !j.id) return null;
+      const seen = new Set();
+      const credits = ((j.combined_credits && j.combined_credits.cast) || [])
+        .filter((c) => (c.media_type === 'movie' || c.media_type === 'tv') && !(c.genre_ids || []).some((g) => g === 10767 || g === 10763))
+        .filter((c) => { const k = c.media_type + c.id; if (seen.has(k)) return false; seen.add(k); return true; })
+        .map((c) => ({
+          kind: c.media_type === 'movie' ? 'movie' : 'tv', id: c.id, title: c.title || c.name || '', original: c.original_title || c.original_name || '',
+          year: String(c.release_date || c.first_air_date || '').slice(0, 4), role: String(c.character || '').replace(/\s*\(.*?\)\s*/g, ' ').trim(), pop: c.popularity || 0,
+        }))
+        .filter((c) => c.title)
+        .sort((a, b) => b.pop - a.pop);
+      return { id: j.id, name: j.name, photo: img(j.profile_path, 'w342'), bio: String(j.biography || '').trim(), born: j.birthday || '', place: j.place_of_birth || '', job: j.known_for_department || '', credits };
+    } catch { return null; } finally { free(); }
+  })();
+  personMem.set(id, p);
+  p.then((v) => { if (!v) personMem.delete(id); });
+  return p;
+}
 export async function details(item) {
   const key = tmdbKey.get();
   if (!key || item.type === 'live') return null;
@@ -242,7 +270,7 @@ export async function details(item) {
         year: String(j.release_date || j.first_air_date || '').slice(0, 4), plot: j.overview || '',
         poster: img(j.poster_path, 'w500'), backdrop: img(j.backdrop_path, 'w1280'),
         director: director.slice(0, 3),
-        cast: ((j.credits && j.credits.cast) || []).slice(0, 12).map((c) => ({ name: c.name, role: c.character, photo: img(c.profile_path, 'w185') })),
+        cast: ((j.credits && j.credits.cast) || []).slice(0, 12).map((c) => ({ id: c.id, name: c.name, role: c.character, photo: img(c.profile_path, 'w185') })),
         reviews: reviews.slice(0, 3).map((r) => ({ author: r.author, rating: r.author_details && r.author_details.rating, text: String(r.content || '').replace(/\s+/g, ' ').slice(0, 420) })),
         near: near.map((m) => ({ title: m.title || m.name, original: m.original_title || m.original_name, year: String(m.release_date || m.first_air_date || '').slice(0, 4) })),
       };

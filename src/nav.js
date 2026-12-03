@@ -86,7 +86,8 @@ function railMove(dir) {
 }
 function move(dir) {
   if (cur && cur.isConnected && document.documentElement.classList.contains('side') && cur.closest && cur.closest('.topbar') && !document.querySelector('.modal')) return railMove(dir);
-  const scope = document.querySelector('.modal:not(.hidden)') || document;
+  const open = document.querySelectorAll('.modal:not(.hidden)'); // fenêtres superposées (fiche, acteur…) : celle du dessus, la dernière, répond
+  const scope = open.length ? open[open.length - 1] : document;
   if (cur && cur.isConnected && !scope.querySelector('.modal') && rowMove(dir)) return;
   // Depuis le bouton de la bannière, « bas » mène à la première rangée.
   if (cur && (cur.id === 'hplay' || cur.id === 'hfav') && dir === 'down') {

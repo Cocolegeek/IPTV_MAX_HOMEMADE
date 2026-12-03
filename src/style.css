@@ -783,3 +783,31 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 html.side .card .rm{opacity:0}
 html.side .card.focus .rm{opacity:1;background:rgba(0,0,0,.72)}
 html.side .card.focus .rm span{display:block}
+
+/* ===== Distribution cliquable et écran acteur ===== */
+.cast .c[data-i]{cursor:pointer;border-radius:.8rem;padding:.2rem 0 .1rem;transition:transform .15s}
+.cast .c[data-i] .ph{transition:box-shadow .15s,transform .15s}
+.cast .c[data-i]:hover .ph,.cast .c.focus .ph{box-shadow:0 0 0 3px #fff;-webkit-transform:scale(1.06);transform:scale(1.06)}
+.cast .c.focus b{color:#fff}
+.modal.actor{z-index:21}
+.a-head{display:flex;align-items:flex-start;padding-top:1rem}
+.a-ph{flex:0 0 auto;width:9rem;height:9rem;margin-right:1.6rem;border-radius:50%;background:rgba(255,255,255,.08) center top/cover no-repeat;box-shadow:0 8px 28px rgba(0,0,0,.5);opacity:0;transition:opacity .35s}
+.a-ph.on,.a-ph.none{opacity:1}
+.a-main{flex:1 1 auto;min-width:0}
+.a-main h1{font-size:2.2rem;line-height:1.1;margin-bottom:.4rem}
+.a-bio{margin-top:.8rem;max-width:52rem;color:#c9ccd6;line-height:1.55;font-size:1rem}
+.a-list{margin-top:1.6rem}
+.a-list h3{margin:1.4rem 0 .8rem;font-size:1.05rem;letter-spacing:.08em;text-transform:uppercase}
+.a-list h3 span{margin-left:.5rem;color:var(--mut);font-weight:600}
+.a-grid{padding-top:.2rem}
+.a-rest{list-style:none;margin:0;padding:0;columns:2 22rem;-webkit-columns:2 22rem}
+.a-rest li{display:flex;align-items:baseline;padding:.4rem 0;border-bottom:1px solid rgba(255,255,255,.06);break-inside:avoid;-webkit-column-break-inside:avoid}
+.a-rest i{flex:0 0 3rem;font-style:normal;color:var(--mut);font-size:.85rem}
+.a-rest b{flex:0 1 auto;font-weight:600;font-size:.95rem;margin-right:.7rem}
+.a-rest small{flex:1 1 auto;min-width:0;color:var(--mut);font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:640px){
+  .a-head{flex-direction:column;align-items:center;text-align:center}
+  .a-ph{margin:0 0 1rem;width:8rem;height:8rem}
+  .a-main h1{font-size:1.7rem}
+  .a-rest{columns:1;-webkit-columns:1}
+}

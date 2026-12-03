@@ -1,6 +1,6 @@
 import { account, settings, tmdbKey, kv, m3u } from './store.js';
 import * as api from './api.js';
-import { enrich, details, programArt, cleanTitle, altTitles, episodeStills } from './tmdb.js';
+import { enrich, details, person, programArt, cleanTitle, altTitles, episodeStills } from './tmdb.js';
 import { pickVariant, groupLive } from './quality.js';
 import { createIndex, indexBuilder, norm } from './search.js';
 import { isNative, isTv, playNative, onNativeBack } from './native.js';
@@ -204,7 +204,7 @@ function shell() {
 // Le logo ramène à l'accueil depuis n'importe où (fiche, lecteur, liste de catégories).
 function goHome() {
   const c = $('.modal.catpick'); if (c) c.remove();
-  const d = $('.modal.detail'); if (d && d._close) d._close();
+  [...document.querySelectorAll('.modal.detail')].reverse().forEach((d) => d._close && d._close());
   if (playerOpen()) closePlayer();
   showTab('home');
   const main = $('#main'); if (main) main.scrollTop = 0;
@@ -926,16 +926,22 @@ function updateHero(it, root) {
 // ---------- ouverture d'un élément ----------
 // Titres proches : ceux que TMDB suggère et que ton catalogue contient ; à défaut, les mieux notés de la même catégorie.
 let nearIdx = null;
-function nearInCatalog(it, d) {
-  const list = it.type === 'series' ? cat.series : cat.movies;
+// Titre normalisé -> éléments du catalogue qui le portent (plusieurs s'il y a des refaits : l'année départage).
+function titleMap(list) {
   if (!nearIdx || nearIdx.list !== list) {
     const map = new Map();
-    list.forEach((x) => { const k = norm(cleanTitle(x.name).title); if (k && !map.has(k)) map.set(k, x); });
+    list.forEach((x) => { const k = norm(cleanTitle(x.name).title); if (!k) return; const l = map.get(k); if (l) l.push(x); else map.set(k, [x]); });
     nearIdx = { list, map };
   }
+  return nearIdx.map;
+}
+function nearInCatalog(it, d) {
+  const list = it.type === 'series' ? cat.series : cat.movies;
+  const map = titleMap(list);
   const out = [], seen = new Set([it]);
   ((d && d.near) || []).forEach((n) => [n.title, n.original].forEach((t) => {
-    const x = t && nearIdx.map.get(norm(t));
+    const l = t && map.get(norm(t));
+    const x = l && l[0];
     if (x && !seen.has(x)) { seen.add(x); out.push(x); }
   }));
   if (out.length < 8) list.filter((x) => cleanCat(x.catName) === cleanCat(it.catName) && !seen.has(x)).sort((a, b) => b.rating - a.rating).slice(0, 14 - out.length).forEach((x) => out.push(x));
@@ -970,6 +976,55 @@ function nearArrows(row) {
 }
 const hours = (min) => (min ? (min >= 60 ? Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') : min + ' min') : '');
 
+// Écran d'un(e) acteur(trice) : photo, biographie, ses films et séries présents dans ton catalogue (cliquables), puis le reste de sa filmographie.
+const born = (b) => { const m = String(b || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? 'Né(e) le ' + m[3] + '/' + m[2] + '/' + m[1] : ''; };
+function matchCredits(credits) {
+  const mine = [], rest = [], seen = new Set();
+  credits.forEach((c) => {
+    const l = [c.title, c.original].reduce((a, t) => a || (t && titleMap(c.kind === 'movie' ? cat.movies : cat.series).get(norm(t))), null);
+    let x = null;
+    if (l) x = (c.year && l.filter((y) => String(cleanTitle(y.name).year || '') === c.year)[0]) || l[0];
+    if (x && !seen.has(x)) { seen.add(x); mine.push(x); } else if (!x) rest.push(c);
+  });
+  return { mine, rest };
+}
+async function actorView(a) {
+  if (!a || !a.id || $('.modal.actor[data-pid="' + a.id + '"]')) return;
+  const m = h(`<div class="modal detail actor scroll-y" data-pid="${esc(a.id)}"><div class="d-body"><div class="a-head"><div class="a-ph"></div><div class="a-main"><h1>${esc(a.name)}</h1><div class="meta"></div><p class="a-bio"></p></div></div><div class="a-list"><p class="meta">Chargement de la filmographie…</p></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
+  const last = current();
+  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
+  app.appendChild(m);
+  $('.d-close', m).onclick = m._close;
+  const ph = $('.a-ph', m);
+  if (a.photo) getImage(a.photo, (u) => { ph.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; ph.classList.add('on'); }); else ph.classList.add('none');
+  focus($('.d-close', m), false);
+  const p = await person(a.id);
+  if (!m.parentNode) return;
+  const box = $('.a-list', m);
+  if (!p) { box.innerHTML = '<p class="meta">Filmographie indisponible (TMDB injoignable).</p>'; return; }
+  if (p.photo && !a.photo) getImage(p.photo, (u) => { ph.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; ph.classList.remove('none'); ph.classList.add('on'); });
+  $('.meta', m).textContent = [p.job === 'Acting' ? 'Acteur' : p.job, born(p.born), p.place].filter(Boolean).join('  ·  ');
+  const bio = $('.a-bio', m);
+  bio.textContent = p.bio.length > 520 ? p.bio.slice(0, 520).replace(/\s+\S*$/, '') + '…' : p.bio;
+  const { mine, rest } = matchCredits(p.credits);
+  box.innerHTML = '';
+  if (mine.length) {
+    box.appendChild(h(`<h3>Dans ton catalogue <span>${mine.length}</span></h3>`));
+    const g = h('<div class="grid a-grid"></div>');
+    wireCards(g);
+    const f = document.createDocumentFragment();
+    mine.forEach((it) => f.appendChild(cardEl(it)));
+    g.appendChild(f);
+    box.appendChild(g);
+    // Télécommande / clavier : la première affiche est sélectionnée. Au toucher, la page reste en haut (photo, nom, biographie).
+    if (!document.documentElement.classList.contains('touch') && !(window.matchMedia && matchMedia('(max-width:640px)').matches)) focus($('.card', g), false);
+  } else box.appendChild(h('<p class="meta">Aucun de ses films ou séries n’est dans ton catalogue pour l’instant.</p>'));
+  if (rest.length) {
+    box.appendChild(h(`<h3>Autres films et séries <span>${rest.length}</span></h3>`));
+    box.appendChild(h('<ul class="a-rest">' + rest.slice(0, 40).map((c) => `<li><i>${esc(c.year || '')}</i><b>${esc(c.title)}</b><small>${esc(c.role || '')}${c.kind === 'tv' ? (c.role ? ' · ' : '') + 'série' : ''}</small></li>`).join('') + '</ul>'));
+  }
+}
+
 // Fiche complète : synopsis, genres, durée, réalisation, distribution avec photos, avis, titres proches.
 async function fillDetails(m, it, infoP) {
   const [d, pi] = await Promise.all([details(it), infoP]);
@@ -995,12 +1050,14 @@ async function fillDetails(m, it, infoP) {
   if (director) credit(it.type === 'series' ? 'Création' : 'Réalisation', director);
   if (!(d && d.cast && d.cast.length) && i.cast) credit('Avec', String(i.cast).split(',').slice(0, 8).join(', '));
   if (d && d.cast && d.cast.length) {
-    html += '<h3>Distribution</h3><div class="cast">' + d.cast.map((c) => `<div class="c"><div class="ph"${c.photo ? ` style="background-image:url('${c.photo}')"` : ''}></div><b>${esc(c.name)}</b><small>${esc(c.role || '')}</small></div>`).join('') + '</div>';
+    html += '<h3>Distribution</h3><div class="cast">' + d.cast.map((c, n) => `<div class="c"${c.id ? ` data-f data-i="${n}" role="button" aria-label="Voir la filmographie de ${esc(c.name)}"` : ''}><div class="ph"${c.photo ? ` style="background-image:url('${c.photo}')"` : ''}></div><b>${esc(c.name)}</b><small>${esc(c.role || '')}</small></div>`).join('') + '</div>';
   }
   if (d && d.reviews && d.reviews.length) {
     html += '<h3>Avis</h3>' + d.reviews.map((v) => `<div class="rev"><b>${esc(v.author || 'Anonyme')}</b>${v.rating ? `<span>★ ${esc(v.rating)}/10</span>` : ''}<p>${esc(v.text)}${v.text.length >= 420 ? '…' : ''}</p></div>`).join('');
   }
   x.innerHTML = html;
+  const castBox = $('.cast', x);
+  if (castBox) castBox.addEventListener('click', (e) => { const c = e.target.closest ? e.target.closest('.c[data-i]') : null; if (c) actorView(d.cast[+c.dataset.i]); });
   const near = nearInCatalog(it, d);
   if (near.length) {
     const row = rowEl({ title: it.type === 'series' ? 'Séries similaires' : 'Films similaires', items: near });
@@ -1262,7 +1319,7 @@ const goBack = () => {
   const ab = $('.modal.about'); if (ab) return ab._close();
   const po = $('.modal.pickopt'); if (po) return po._close();
   const cp = $('.modal.catpick'); if (cp) return cp._close();
-  const m = $('.modal.detail'); if (m) return m._close();
+  const dm = document.querySelectorAll('.modal.detail'), m = dm[dm.length - 1]; if (m) return m._close(); // la fiche ou l'acteur du dessus
   const t = document.querySelector('.tab.focus'); if (!t && $('.topbar')) focus($('.tab.active') || $('.tab'));
 };
 onBack(goBack);
