@@ -1,14 +1,13 @@
 /* Compatible Chromium 53 (vieilles TV) : pas de gap en flex, ni inset, clamp() ou aspect-ratio.
    Tout est en rem : la taille de base suit la largeur de l'écran. */
-/* Polices embarquées (licence OFL, voir src/fonts) : Plus Jakarta Sans pour l'interface, Unbounded pour le nom. */
+/* Polices embarquées (licence OFL, voir src/fonts) : Plus Jakarta Sans pour l'interface, Audiowide pour le nom (proche de Nasalization, qui n'est gratuite que pour un usage personnel). */
 @font-face{font-family:"Plus Jakarta Sans";font-weight:400;font-display:swap;src:url(./fonts/plus-jakarta-sans-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"Plus Jakarta Sans";font-weight:500;font-display:swap;src:url(./fonts/plus-jakarta-sans-latin-500-normal.woff2) format("woff2")}
 @font-face{font-family:"Plus Jakarta Sans";font-weight:600;font-display:swap;src:url(./fonts/plus-jakarta-sans-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:"Plus Jakarta Sans";font-weight:700;font-display:swap;src:url(./fonts/plus-jakarta-sans-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:"Plus Jakarta Sans";font-weight:800;font-display:swap;src:url(./fonts/plus-jakarta-sans-latin-800-normal.woff2) format("woff2")}
-@font-face{font-family:"Unbounded";font-weight:700;font-display:swap;src:url(./fonts/unbounded-latin-700-normal.woff2) format("woff2")}
-@font-face{font-family:"Unbounded";font-weight:800;font-display:swap;src:url(./fonts/unbounded-latin-800-normal.woff2) format("woff2")}
-:root{--bg:#0b0c11;--fg:#f4f5f8;--mut:#a2a6b6;--acc:#ee1c25;--acc2:#a30b13;--display:"Unbounded","Plus Jakarta Sans",system-ui,sans-serif}
+@font-face{font-family:"Audiowide";font-weight:400;font-display:swap;src:url(./fonts/audiowide-latin-400-normal.woff2) format("woff2")}
+:root{--bg:#0b0c11;--fg:#f4f5f8;--mut:#a2a6b6;--acc:#ee1c25;--acc2:#a30b13;--display:"Audiowide","Plus Jakarta Sans",system-ui,sans-serif}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{font-size:16px}
 html,body{height:100%;background:#0b0c11;color:var(--fg);overflow:hidden}
@@ -24,10 +23,10 @@ button,input{font:inherit;color:inherit;border:0;outline:0;background:none;curso
 .topbar{position:absolute;top:0;left:0;right:0;height:4.5rem;z-index:5;display:flex;align-items:center;padding:0 4vw;background:linear-gradient(rgba(11,12,17,.95),rgba(11,12,17,0))}
 .logo{display:flex;align-items:center;font-size:1.25rem;margin-right:2.5rem}
 /* Mot-symbole (barre, connexion, intro) : POTIMARRON blanc, TV en pastille rouge */
-.wm{display:inline-flex;align-items:center;font-family:var(--display);font-weight:800;letter-spacing:.045em;color:#fff;white-space:nowrap;line-height:1}
+.wm{display:inline-flex;align-items:center;font-family:var(--display);font-weight:400;letter-spacing:.06em;color:#fff;white-space:nowrap;line-height:1}
 .wm b{font-weight:inherit}
 .wm i{font-style:normal;margin-left:.55em;padding:.28em .55em .26em;border-radius:.42em;background:linear-gradient(135deg,#ff4b3a,#c10f1a);font-size:.58em;letter-spacing:.1em;box-shadow:0 .1em .7em rgba(238,28,37,.38)}
-.logo .wm{font-size:.92rem}
+.logo .wm{font-size:1.02rem}
 .mark{width:2rem;height:2rem;margin-right:.6rem;flex:0 0 auto;filter:drop-shadow(0 .1rem .3rem rgba(0,0,0,.45))}
 nav{display:flex}
 .tab{padding:.45rem 1.1rem;margin-right:.35rem;border-radius:2rem;color:var(--mut);font-weight:500;white-space:nowrap;transition:background .15s,color .15s}
@@ -90,7 +89,7 @@ input.focus,input:focus{border-color:#fff;background:rgba(255,255,255,.14)}
 .brand{display:flex;align-items:center;justify-content:center}
 .brand .mark{width:3.2rem;height:3.2rem;margin-right:.7rem}
 .login .ver{margin-top:1rem;text-align:center;font-size:.75rem;color:var(--mut);opacity:.7}
-.login h1.wm{font-size:1.35rem;justify-content:center}
+.login h1.wm{font-size:1.45rem;justify-content:center}
 .sub{color:var(--mut);margin:.25rem 0 1.5rem;text-align:center}
 .err{color:#ff8080;margin-bottom:.9rem;word-wrap:break-word}
 .login .btn{display:block;width:100%;margin:.6rem 0 0}
@@ -234,7 +233,7 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .intro.out .intro-in{-webkit-transform:scale(1.18);transform:scale(1.18)}
 .intro .mark{width:26vmin;height:26vmin;margin:0 0 3.2vmin;filter:none;flex:0 0 auto;overflow:visible}
 .intro .glow{position:absolute;left:50%;top:13vmin;width:90vmin;height:90vmin;margin:-45vmin 0 0 -45vmin;border-radius:50%;background:radial-gradient(circle,rgba(238,28,37,.34),rgba(238,28,37,.1) 38%,rgba(238,28,37,0) 66%);opacity:0;-webkit-transform:scale(.55);transform:scale(.55);animation:glowIn 2.2s .85s cubic-bezier(.16,1,.3,1) forwards}
-.intro .word{display:flex;align-items:center;font-family:var(--display);font-weight:800;font-size:4.5vmin;letter-spacing:.05em;color:#fff;white-space:nowrap;line-height:1}
+.intro .word{display:flex;align-items:center;font-family:var(--display);font-weight:400;font-size:4.8vmin;letter-spacing:.07em;color:#fff;white-space:nowrap;line-height:1}
 .intro .word .lt{display:block;overflow:hidden;padding:.2em .015em .24em;margin:-.2em 0 -.24em}
 .intro .word .lt em{display:block;font-style:normal;-webkit-transform:translateY(110%);transform:translateY(110%);animation:ltIn .9s cubic-bezier(.16,1,.3,1) forwards}
 .intro .word .tv{margin-left:.6em;padding:.28em .55em .26em;border-radius:.42em;font-size:.58em;letter-spacing:.1em;background:linear-gradient(135deg,#ff4b3a,#c10f1a);box-shadow:0 0 4vmin rgba(238,28,37,.5);opacity:0;-webkit-transform:translateX(-1.4vmin) scale(.86);transform:translateX(-1.4vmin) scale(.86);animation:tvIn .8s 1.82s cubic-bezier(.16,1,.3,1) forwards}
@@ -672,3 +671,115 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
   @media (min-width:641px){html:not(.side) .topbar::before{-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4)}}
 }
 .low .topbar::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+
+/* ===== Téléphone façon Netflix mobile : en-tête de page, pastilles, carte à la une arrondie (qu'on fait glisser),
+   voile teinté par l'affiche, barre du bas sobre. Rien de tout cela sur PC / TV. ===== */
+.phbar,.amb,.hero-dots{display:none}
+.homechips{display:none}
+@media (max-width:640px){
+  .amb{display:block;position:fixed;top:0;left:0;right:0;height:78vh;z-index:0;pointer-events:none;background:linear-gradient(var(--amb,#2a0e13) 0,rgba(11,12,17,0) 100%);opacity:1;transition:background .6s}
+  #main{z-index:1}
+  .phbar{display:flex;position:fixed;top:0;left:0;right:0;z-index:6;align-items:center;height:calc(3.6rem + env(safe-area-inset-top));padding:env(safe-area-inset-top) 4vw 0;transition:background .25s}
+  .phbar.solid{background:rgba(11,12,17,.9);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+  .ph-mark{display:flex;margin-right:.6rem}
+  .phbar .mark{width:1.9rem;height:1.9rem;margin:0;filter:none}
+  .phbar h1{flex:1;font-size:1.6rem;font-weight:800;letter-spacing:-.02em;line-height:1}
+  .phbar .ph-set{display:flex;align-items:center;justify-content:center;width:2.7rem;height:2.7rem;margin-right:-.5rem;border-radius:50%;color:#fff}
+  .phbar .ph-set .ti{display:block;width:1.55rem;height:1.55rem;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  /* barre du bas : 5 onglets, actif blanc, les autres gris */
+  .topbar{background:rgba(11,12,17,.94);border-top:1px solid rgba(255,255,255,.07);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);padding:.35rem .3rem .45rem;padding-bottom:calc(.45rem + env(safe-area-inset-bottom))}
+  .topbar .tab[data-tab=settings]{display:none}
+  .tab{color:#80859a;font-size:.68rem;font-weight:600;padding:.45rem 0 .3rem}
+  .tab.active{color:#fff;font-weight:700}
+  .tab.active::after{display:none}
+  .tab.active .ti,.tab:active .ti{filter:none;-webkit-transform:none;transform:none}
+  .tab .ti{width:1.6rem;height:1.6rem;margin-bottom:.25rem}
+  /* chaque page commence sous l'en-tête */
+  .settings,.search{padding-top:4.8rem}
+  .pane > .rows:first-child,#main > .pane > .rows:first-child{padding-top:4.8rem}
+  .catbar.solo{padding-top:4.2rem}
+  /* carte à la une : arrondie, portrait, texte centré en bas */
+  .hero{height:calc(7.4rem + 122vw);min-height:0;max-height:none}
+  .hero-bgs,.hero-fade{top:7.2rem;left:4vw;right:4vw;bottom:0;border-radius:1.15rem}
+  .hero-bgs{overflow:hidden;box-shadow:0 22px 50px rgba(0,0,0,.5)}
+  .hero-bg{background-position:center top}
+  .hero-fade{background:linear-gradient(0deg,rgba(11,12,17,.97) 3%,rgba(11,12,17,.72) 26%,rgba(11,12,17,0) 58%)}
+  .hero-txt{left:calc(4vw + 1rem);right:calc(4vw + 1rem);bottom:1.8rem;max-width:none;text-align:center;-webkit-animation:none;animation:none}
+  .hero-txt.swap{-webkit-animation:none;animation:none}
+  .hero-txt .badge{display:none}
+  .hero h1{font-size:1.85rem;line-height:1.08;margin:0 0 .45rem;letter-spacing:-.02em}
+  .hero .meta{font-size:.82rem;color:#e6e8ee}
+  .hero p{display:none}
+  .hero-actions{display:flex;margin-top:.95rem}
+  .hero-actions .btn{flex:1 1 0;display:flex;align-items:center;justify-content:center;height:2.9rem;margin:0 0 0 .5rem;padding:0 .4rem;border:0;border-radius:.5rem;font-size:.98rem;box-shadow:none;white-space:nowrap}
+  .hero-actions .btn:first-child{margin-left:0}
+  .hero-actions .btn.primary{background:#fff;color:#0b0c11}
+  .hero-actions .btn:not(.primary){background:rgba(120,122,134,.55);color:#fff}
+  .hero-dots{display:flex;position:absolute;left:0;right:0;bottom:.7rem;justify-content:center}
+  .hero-dots i{width:.4rem;height:.4rem;margin:0 .17rem;border-radius:.4rem;background:rgba(255,255,255,.35);-webkit-transition:width .25s,background .25s;transition:width .25s,background .25s}
+  .hero-dots i.on{width:1.15rem;background:#fff}
+  .hero{touch-action:pan-y}
+  /* pastilles sous l'en-tête : Direct / Films / Séries (accueil) ou catégories + recherche (autres pages) */
+  .hero .catbar.on-hero{top:3.9rem;left:0;right:0;z-index:4;display:flex}
+  .homechips{display:flex}
+  .homechips .chip{display:inline-flex;align-items:center;height:2.75rem;margin:0 .5rem 0 0;padding:0 1.25rem;border-radius:1.4rem;font-size:.92rem;font-weight:600;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14)}
+  .hero + .rows{margin-top:.8rem}
+  /* rangées : titres nets, affiches portrait propres, un bout de la suivante visible */
+  .row h2{font-size:1.1rem;font-weight:700;letter-spacing:-.01em}
+  .row-scroll{padding-top:.7rem}
+  .card{width:28.5vw;margin-right:.5rem}
+  .card.wide{width:62vw}
+  .card .art{border-radius:.4rem}
+  .card .cap{margin-top:.4rem;font-size:.78rem}
+  /* écran tactile : aucun contour de sélection « télécommande » */
+  .touch .card.focus .art{box-shadow:none}
+  .touch .card.focus .cap{color:var(--mut)}
+  .touch .tab.focus{background:none;border-color:transparent;color:#80859a}
+  .touch .tab.active.focus{color:#fff}
+  .touch .btn.focus{background:rgba(255,255,255,.12);color:inherit;box-shadow:none;-webkit-transform:none;transform:none}
+  .touch .btn.primary.focus{background:#fff;color:#0b0c11}
+  .touch .hero-actions .btn.focus:not(.primary){background:rgba(120,122,134,.55);color:#fff}
+  .touch .chip.focus{background:rgba(255,255,255,.12);color:#fff}
+}
+
+/* ===== Recherche sur télévision : clavier AZERTY à gauche, résultats à droite ===== */
+.tvs{display:flex;align-items:flex-start;padding:2.2rem 3vw 2rem 2rem}
+.tvs-left{flex:0 0 29rem;width:29rem;margin-right:2.2rem}
+.tvs-field{display:flex;align-items:center;height:3.5rem;margin-bottom:1rem;padding:0 1.2rem;border-radius:.7rem;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:1.3rem;font-weight:600}
+.tvs-q{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tvs-q.ph{color:var(--mut);font-weight:500}
+.tvs-caret{flex:0 0 auto;width:2px;height:1.5rem;margin-left:.15rem;background:var(--acc);-webkit-animation:blink 1s steps(1) infinite;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.tvs-keys{display:flex;flex-wrap:wrap;margin:0 -.14rem}
+.tvs .key{flex:0 0 calc(10% - .28rem);margin:.14rem;height:2.7rem;display:flex;align-items:center;justify-content:center;border-radius:.5rem;background:rgba(255,255,255,.07);font-size:1.1rem;font-weight:600;color:#e8eaf0;transition:background .12s,transform .12s}
+.tvs .key.sp{flex-basis:calc(50% - .28rem)}.tvs .key.bs{flex-basis:calc(30% - .28rem)}.tvs .key.cl{flex-basis:calc(20% - .28rem)}
+.tvs .key.focus,.tvs .key:hover{background:#fff;color:#0b0c11;-webkit-transform:scale(1.07);transform:scale(1.07);z-index:2;position:relative}
+.tvs-sugg{margin-top:1.1rem}
+.tvs-sugg h3{margin:0 0 .4rem;padding:0 .4rem;font-size:.82rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);font-weight:700}
+.tvs .sg{display:block;width:100%;padding:.7rem .9rem;border-radius:.5rem;text-align:left;font-size:1.08rem;color:#d6d9e2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvs .sg.focus,.tvs .sg:hover{background:#fff;color:#0b0c11}
+.tvs-right{flex:1 1 auto;min-width:0}
+.tvs-title{font-size:1.45rem;font-weight:700;margin-bottom:.2rem}
+.tvs-right .meta{min-height:1.4rem;margin:.2rem 0 .6rem}
+.tvs-right .grid{padding-top:.3rem}
+
+/* Logo : un seul bloc cliquable (marque + nom) qui ramène à l'accueil ; sélectionnable à la télécommande */
+.logo{padding:.4rem .8rem;margin-left:-.8rem;border-radius:.9rem;cursor:pointer;text-align:left;transition:background .15s,color .15s}
+.logo:hover{background:rgba(255,255,255,.09)}
+.logo:active{background:rgba(255,255,255,.14)}
+.logo.focus{background:#fff}
+.logo.focus .wm{color:#0b0c11}
+.side .logo{margin-left:0}
+@media (max-width:640px){.ph-mark{padding:.3rem;margin:0 .35rem 0 -.3rem;border-radius:.7rem;cursor:pointer}.ph-mark:active{background:rgba(255,255,255,.12)}}
+
+/* ===== Poursuivre la lecture : bouton « retirer » ===== */
+.card .rm{position:absolute;top:.4rem;left:.4rem;z-index:3;display:flex;align-items:center;height:1.8rem;min-width:1.8rem;padding:0;border-radius:.9rem;background:rgba(0,0,0,.6);color:#fff;font-size:.85rem;opacity:0;transition:opacity .15s,background .15s;cursor:pointer}
+.card .rm b{display:block;width:1.8rem;line-height:1.8rem;text-align:center;font-weight:700}
+.card .rm span{display:none;padding-right:.7rem;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.card .rm:hover{background:#ee1c25}
+@media (hover:hover){.card:hover .rm{opacity:1}}
+@media (pointer:coarse){.card .rm{opacity:.85}}
+/* Télévision : pas de souris, la touche Menu / Info ouvre le menu de l'affiche sélectionnée */
+html.side .card .rm{opacity:0}
+html.side .card.focus .rm{opacity:1;background:rgba(0,0,0,.72)}
+html.side .card.focus .rm span{display:block}

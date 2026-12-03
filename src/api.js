@@ -155,10 +155,10 @@ const mk = (type, n, cats) => Array.from({ length: n }, (_, i) => ({
   rating: 5 + ((i * 13) % 50) / 10, added: 1700000000 - i * 5000, ext: 'mp4', plot: 'Un synopsis de démonstration pour tester la mise en page et la navigation.',
   hue: (i * 47) % 360,
 }));
-// Démo : certaines chaînes existent en HD, Full HD et 4K en plus de la version standard.
+// Démo : certaines chaînes existent en HD, Full HD et 4K (la première aussi en HDR) en plus de la version standard.
 function withQualities(live) {
   const extra = [];
-  [0, 3, 7, 12, 20].forEach((i, n) => ['HD', 'FHD', '4K'].forEach((t, k) => extra.push({ ...live[i], id: 1000 + n * 10 + k, name: live[i].name + ' ' + t })));
+  [0, 3, 7, 12, 20].forEach((i, n) => ['HD', 'FHD', '4K'].concat(n === 0 ? ['HDR (Résolution Exclus)'] : []).forEach((t, k) => extra.push({ ...live[i], id: 1000 + n * 10 + k, name: live[i].name + ' ' + t })));
   return live.concat(extra);
 }
 function demoCatalog() {

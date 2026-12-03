@@ -8,20 +8,26 @@ const TAGS = [
   [2, 'HD', 'HD|720P?'],
   [1, 'SD', 'SD|LQ|480P?'],
 ];
-const CODEC = 'HEVC|H\\.?26[45]|50 ?FPS|60 ?FPS';
+// Mentions qui ne changent pas la chaîne : codec, cadence, « (Résolution Exclusive) »… retirées du nom pour regrouper.
+const CODEC = 'HEVC|H\\.?26[45]|50 ?FPS|60 ?FPS|R[ée]solution Exclu\\w*';
+// HDR : une variante à part (plus haute que la 4K de même nom), souvent annoncée « HDR » ou « HDR10+ ».
+const HDR = 'HDR10\\+?|HDR|DOLBY ?VISION';
 const BOUND = '(^|[^A-Za-z0-9])';
 const AHEAD = '(?![A-Za-z0-9])';
 const reOf = (alt) => new RegExp(BOUND + '(?:' + alt + ')' + AHEAD, 'i');
 const TIER_RE = TAGS.map((t) => [t[0], t[1], reOf(t[2])]);
-const STRIP_RE = new RegExp(BOUND + '(?:' + TAGS.map((t) => t[2]).join('|') + '|' + CODEC + ')' + AHEAD, 'gi');
+const STRIP_RE = new RegExp(BOUND + '(?:' + TAGS.map((t) => t[2]).join('|') + '|' + HDR + '|' + CODEC + ')' + AHEAD, 'gi');
 const HEVC_RE = reOf('HEVC|H\\.?265');
-const HEIGHT = { 1: 480, 1.5: 576, 2: 720, 3: 1080, 4: 2160 };
+const HDR_RE = reOf(HDR);
+const HEIGHT = { 1: 480, 1.5: 576, 2: 720, 3: 1080, 4: 2160, 4.5: 2160, 3.5: 1080, 2.5: 720 };
 
 // Qualité annoncée par le nom : { w: poids, label }. Sans étiquette : « Standard » (entre SD et HD).
 export function qualityOf(name) {
   const n = String(name || '');
-  for (const t of TIER_RE) if (t[2].test(n)) return { w: t[0], label: t[1] };
-  return { w: 1.5, label: 'Standard' };
+  // HDR : classé au-dessus de la 4K ; sans autre indication, on le suppose en ultra haute définition.
+  const hdr = HDR_RE.test(n);
+  for (const t of TIER_RE) if (t[2].test(n)) return hdr && t[0] >= 2 ? { w: t[0] + 0.5, label: t[1] + ' HDR' } : { w: t[0], label: t[1] };
+  return hdr ? { w: 4.5, label: 'HDR' } : { w: 1.5, label: 'Standard' };
 }
 
 const strip = (s) => s.replace(STRIP_RE, '$1');
@@ -60,7 +66,9 @@ export function groupLive(list) {
       return { id: e.x.id, name: e.x.name, label: n > 1 ? e.label + ' ' + n : e.label, h: HEIGHT[e.w] || 576 };
     });
     const best = v[0].x;
-    return { ...best, name: baseName(best.name) || best.name, vars };
+    // Logo : celui de la version au nom « propre » (« TF1 »), plutôt que celui d'une variante au logo « 4K » ou « HDR ».
+    const plain = g.filter((x) => baseName(x.name) === String(x.name).trim() && x.icon)[0];
+    return { ...best, icon: plain ? plain.icon : best.icon, name: baseName(best.name) || best.name, vars };
   });
 }
 

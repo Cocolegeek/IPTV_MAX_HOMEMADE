@@ -76,7 +76,8 @@ const railTab = () => (document.documentElement.classList.contains('side') && !d
 function railMove(dir) {
   const tabs = [...document.querySelectorAll('.topbar .tab')];
   const i = tabs.indexOf(cur);
-  if (dir === 'down' || dir === 'up') { const n = tabs[i + (dir === 'down' ? 1 : -1)]; if (n) focus(n); return; }
+  const logo = document.querySelector('.topbar .logo');
+  if (dir === 'down' || dir === 'up') { const n = tabs[i + (dir === 'down' ? 1 : -1)] || (dir === 'up' && i === 0 ? logo : null); if (n) focus(n); return; }
   if (dir === 'right') {
     const hp = document.querySelector('#hplay');
     const t = hp && hp.offsetParent !== null ? hp : document.querySelector('#main .rows .card') || document.querySelector('#main [data-f]');
@@ -121,7 +122,7 @@ function move(dir) {
   else if (dir === 'left' && railTab()) focus(railTab());
 }
 
-const map = { 37: 'left', 39: 'right', 38: 'up', 40: 'down', 13: 'ok', 8: 'back', 27: 'back', 10009: 'back', 461: 'back', 415: 'play', 19: 'pause', 413: 'stop', 417: 'ff', 412: 'rw', 77: 'menu', 457: 'menu', 10: 'ok', 70: 'fav' };
+const map = { 37: 'left', 39: 'right', 38: 'up', 40: 'down', 13: 'ok', 8: 'back', 27: 'back', 10009: 'back', 461: 'back', 415: 'play', 19: 'pause', 413: 'stop', 417: 'ff', 412: 'rw', 77: 'menu', 82: 'menu', 457: 'menu', 10: 'ok', 70: 'fav' };
 let lastKey = 0;
 addEventListener('keydown', (e) => {
   // Dans un champ, un caractère imprimable (dont « m ») reste de la saisie.

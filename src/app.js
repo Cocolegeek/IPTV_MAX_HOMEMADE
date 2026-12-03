@@ -24,6 +24,10 @@ document.documentElement.classList.toggle('low', st.lowPower);
 // Menu : barre du haut, ou barre latérale (télévision par défaut).
 const applyMenu = () => document.documentElement.classList.toggle('side', st.menu === 'side' || ((st.menu || 'auto') === 'auto' && isTv));
 applyMenu();
+if (window.matchMedia && matchMedia('(pointer:coarse)').matches && !isTv) {
+  document.documentElement.classList.add('touch');
+  window.addEventListener('keydown', () => document.documentElement.classList.remove('touch'), { once: true });
+}
 
 // ---------- écran de connexion ----------
 const isLink = (s) => /\/(get|player_api)\.php\?/i.test(s);
@@ -172,19 +176,21 @@ const ICONS = {
 const tabIcon = (k) => `<svg class="ti" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 
 function shell() {
-  app.innerHTML = `<header class="topbar">
-    <div class="logo" data-f>${logoMark()}<span class="wm">${wordmark()}</span></div>
-    <nav>${tabs.map(([k, l]) => `<button data-f data-tab="${k}" class="tab" aria-label="${l}">${tabIcon(k)}<span>${k === 'search' ? '<b class="lg">Recherche</b><b class="sh">Explorer</b>' : l}</span></button>`).join('')}</nav>
+  app.innerHTML = `<div class="amb"></div><header class="phbar"><button class="ph-mark" aria-label="Accueil">${logoMark()}</button><h1 id="phtitle"></h1><button data-f class="ph-set" aria-label="Réglages">${tabIcon('settings')}</button></header><header class="topbar">
+    <button data-f class="logo" aria-label="Accueil">${logoMark()}<span class="wm">${wordmark()}</span></button>
+    <nav>${tabs.map(([k, l]) => `<button data-f data-tab="${k}" class="tab" aria-label="${l}">${tabIcon(k)}<span>${k === 'search' ? '<b class="lg">Recherche</b><b class="sh">Recherche</b>' : l}</span></button>`).join('')}</nav>
   </header><main class="view scroll-y" id="main"></main>`;
   app.querySelectorAll('.tab').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
   app.querySelector('.logo').onclick = goHome;
+  app.querySelector('.ph-set').onclick = () => showTab('settings');
+  app.querySelector('.ph-mark').onclick = goHome;
   // La barre du haut devient opaque dès qu'on défile (sans coût : une classe, au plus une fois par image).
-  const main = app.querySelector('#main'), bar = app.querySelector('.topbar');
+  const main = app.querySelector('#main'), bar = app.querySelector('.topbar'), phbar = app.querySelector('.phbar'), amb = app.querySelector('.amb');
   let ticking = false;
   main.addEventListener('scroll', () => {
     if (ticking) return;
     ticking = true;
-    requestAnimationFrame(() => { ticking = false; bar.classList.toggle('solid', main.scrollTop > 40); });
+    requestAnimationFrame(() => { ticking = false; bar.classList.toggle('solid', main.scrollTop > 40); phbar.classList.toggle('solid', main.scrollTop > 30); amb.style.opacity = Math.max(0, 1 - main.scrollTop / 420); });
   }, { passive: true });
 }
 // Le logo ramène à l'accueil depuis n'importe où (fiche, lecteur, liste de catégories).
@@ -207,6 +213,7 @@ function showTab(t) {
     const c = current(); if (c && prev.el.contains(c)) prev.focusEl = c;
   }
   tab = t;
+  { const ph = app.querySelector('#phtitle'); if (ph) ph.textContent = (tabs.find((x) => x[0] === t) || [0, ''])[1]; }
   // Barre latérale : choisir un onglet laisse le focus dans le menu (flèche droite pour entrer dans la page).
   const cur0 = current(), inRail = document.documentElement.classList.contains('side') && cur0 && cur0.closest && cur0.closest('.topbar');
   const fcs = (el, sm) => { if (!inRail) focus(el, sm); };
@@ -286,6 +293,11 @@ function buildCatalogPane(t, pane) {
       pane._gbar = gb;
     }
   }
+  if (t === 'home') {
+    const hb = h('<div class="catbar on-hero homechips"></div>');
+    [['live', 'Direct'], ['movies', 'Films'], ['series', 'Séries']].forEach(([k, l]) => { const b = h(`<button data-f class="btn chip">${l}</button>`); b.onclick = () => showTab(k); hb.appendChild(b); });
+    const hr = $('#hero', pane); if (hr) hr.appendChild(hb);
+  }
   if (t !== 'home') {
     const bar = catBar(t, rerender);
     const hero = $('#hero', pane);
@@ -316,6 +328,10 @@ async function featureHero(t, pane) {
   pane._feat = pick;
   const hero = $('#hero', pane);
   if (!hero) return;
+  // À la une : les meilleurs titres récents, qu'on fait défiler d'un geste du doigt (téléphone).
+  hero._list = found.concat(recent.filter((x) => !found.includes(x) && (x.poster || x.backdrop))).slice(0, 6);
+  hero._i = 0;
+  heroDots(hero);
   const live = pane.parentNode; // visible seulement si l'onglet est affiché
   if (live) heroItem = pick;
   updateHero(pick, hero);
@@ -391,6 +407,35 @@ function toast(msg) {
   clearTimeout(toastT);
   toastT = setTimeout(() => t.classList.remove('on'), 1800);
 }
+// Retire un titre de « Poursuivre la lecture » : la position mémorisée est effacée, les rangées se mettent à jour, le focus reste à la même place.
+function removeProg(it, c, refocus) {
+  const p = prog(), k = progKey(it);
+  if (!p[k]) return;
+  const i = c && c.parentElement ? Array.prototype.indexOf.call(c.parentElement.children, c) : -1;
+  const wasFocused = refocus || (!!c && current() === c);
+  const pane = c && c.closest ? c.closest('.pane') : null;
+  delete p[k];
+  kv.set('prog', p);
+  Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); });
+  toast('Retiré de « Poursuivre la lecture »');
+  if (!wasFocused || !pane) return;
+  const row = pane.querySelector('.row.resume .row-scroll');
+  const left = row ? row.children : null;
+  focus((left && left.length ? left[Math.min(i, left.length - 1)] : null) || pane.querySelector('.card') || pane.querySelector('.hero [data-f]') || pane.querySelector('[data-f]'));
+}
+// Menu d'une affiche de « Poursuivre la lecture » (clic droit, appui long, touche Menu / Info) : retirer de la liste ou gérer les favoris.
+function resumeMenu(c) {
+  const it = c._item;
+  const m = h(`<div class="modal pickopt scroll-y"><div class="cp-in"><h2>${esc(titleOf2(it))}</h2><div class="cp-list"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
+  const list = $('.cp-list', m), last = c;
+  m._close = () => { m.remove(); if (last.isConnected) focus(last); };
+  const add = (label, sub, fn) => { const b = h(`<button data-f class="opt"><span>${label}<small>${sub}</small></span></button>`); b.onclick = fn; list.appendChild(b); return b; };
+  const first = add('Retirer de « Poursuivre la lecture »', 'Efface la position de lecture', () => { m.remove(); removeProg(it, c, true); });
+  add(isFav(it) ? 'Retirer des favoris' : 'Ajouter aux favoris', 'Dans la rangée « Favoris »', () => { toggleFav(it); m._close(); });
+  app.appendChild(m);
+  $('.d-close', m).onclick = m._close;
+  focus(first);
+}
 const favLabel = (it) => (isFav(it) ? '★ Dans mes favoris' : '☆ Ajouter aux favoris');
 function toggleFav(it) {
   const f = favs(), k = favKey(it);
@@ -420,7 +465,8 @@ function setHeroFav(hero) {
   const b = $('#hfav', hero);
   if (b && hero._fi) b.textContent = favLabel(hero._fi);
 }
-const progPct = (it) => { const p = prog()[(it.type === 'series' ? 'series' : 'movie') + it.id]; return p && p.d ? Math.min(100, Math.round((p.t / p.d) * 100)) : 0; };
+const progKey = (it) => (it.type === 'series' ? 'series' : 'movie') + it.id;
+const progPct = (it) => { const p = prog()[progKey(it)]; return p && p.d ? Math.min(100, Math.round((p.t / p.d) * 100)) : 0; };
 const progSub = (it) => { const p = it.type === 'series' ? prog()['series' + it.id] : null; return p && p.ep && p.ep.season != null ? 'S' + p.ep.season + ' · E' + p.ep.num : ''; };
 // Rangées épinglées en tête d'un onglet : POURSUIVRE LA LECTURE, puis Favoris (absentes pendant une recherche ou une catégorie).
 function pinRows(t) {
@@ -540,6 +586,11 @@ function cardEl(it, wide, resume) {
     const sub = progSub(it), pct = progPct(it);
     if (sub) { const s = document.createElement('div'); s.className = 'cap now'; s.textContent = sub; c.appendChild(s); }
     if (pct) { const b = document.createElement('div'); b.className = 'pbar'; const i = document.createElement('i'); i.style.width = pct + '%'; b.appendChild(i); art.appendChild(b); }
+    const rm = document.createElement('div');
+    rm.className = 'rm'; rm.setAttribute('role', 'button'); rm.setAttribute('aria-label', 'Retirer de Poursuivre la lecture');
+    rm.innerHTML = '<b>✕</b><span>Menu</span>';
+    art.appendChild(rm);
+    c._resume = true;
   }
   const star = document.createElement('div');
   star.className = 'fav';
@@ -557,6 +608,7 @@ function wireCards(el) {
     const c = e.target.closest ? e.target.closest('.card') : null;
     if (!c || !c._item) return;
     if (e.target.closest('.fav')) { toggleFav(c._item); return; }
+    if (e.target.closest('.rm')) { removeProg(c._item, c); return; }
     if (c._fv && Date.now() - c._fv < 800) return; // appui long déjà traité
     open(c._item);
   });
@@ -566,7 +618,7 @@ function wireCards(el) {
     if (!c || !c._item) return;
     e.preventDefault();
     c._fv = Date.now();
-    toggleFav(c._item);
+    if (c._resume) resumeMenu(c); else toggleFav(c._item);
   });
   el.addEventListener('focusitem', (e) => { const c = e.target; if (c && c._item) hover(c, c._item); });
 }
@@ -713,9 +765,63 @@ async function fullInfo(it) {
 // ---------- hero ----------
 let heroT = 0, heroItem = null;
 function heroEl() {
+  const el = heroEl0();
+  bindHeroSwipe(el);
+  return el;
+}
+function heroEl0() {
   return h(`<section class="hero" id="hero"><div class="hero-bgs"></div><div class="hero-fade"></div><div class="hero-pic"></div>
     <div class="hero-txt"><div class="badge" id="hbadge"></div><h1 id="htitle"></h1><div class="meta" id="hmeta"></div><p id="hplot"></p>
-    <div class="hero-actions"><button data-f class="btn primary" id="hplay">▶ Regarder</button><button data-f class="btn" id="hfav">☆ Favoris</button></div></div></section>`);
+    <div class="hero-actions"><button data-f class="btn primary" id="hplay">▶ Regarder</button><button data-f class="btn" id="hfav">☆ Favoris</button></div></div><div class="hero-dots"></div></section>`);
+}
+// ---------- bannière tactile : glisser à gauche / à droite change le titre à la une ----------
+function heroDots(hero) {
+  const box = $('.hero-dots', hero); if (!box) return;
+  const n = (hero._list || []).length;
+  box.innerHTML = n > 1 ? Array.from({ length: n }, (_, i) => `<i${i === hero._i ? ' class="on"' : ''}></i>`).join('') : '';
+}
+function heroGo(hero, d) {
+  const list = hero._list; if (!list || list.length < 2) return;
+  hero._i = (hero._i + d + list.length) % list.length;
+  const it = list[hero._i];
+  heroItem = it; updateHero(it, hero); heroDots(hero);
+  fullInfo(it).then((e) => { if (e && hero._fi === it) { it.tmdb = e; it.tmdbPoster = it.tmdbPoster || e.poster; updateHero(it, hero); } });
+}
+function bindHeroSwipe(hero) {
+  let x0 = 0, y0 = 0, dx = 0, mode = 0, t0 = 0;
+  const parts = () => [$('.hero-bgs', hero), $('.hero-fade', hero), $('.hero-txt', hero)];
+  const move = (v, a, tr) => parts().forEach((e) => { if (!e) return; e.style.transition = tr || 'none'; e.style.transform = v ? 'translateX(' + v + 'px)' : ''; e.style.opacity = a == null ? '' : a; });
+  const snap = () => { move(0, 1, 'transform .25s ease-out, opacity .2s'); setTimeout(() => move(0, null), 300); };
+  hero.addEventListener('touchstart', (e) => {
+    mode = 0;
+    if (e.touches.length !== 1 || !hero._list || hero._list.length < 2 || $('.pane.searching')) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; mode = 1; t0 = Date.now();
+  }, { passive: true });
+  hero.addEventListener('touchmove', (e) => {
+    if (!mode) return;
+    const t = e.touches[0], dy = t.clientY - y0; dx = t.clientX - x0;
+    if (mode === 1) {
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) mode = 2;
+      else if (Math.abs(dy) > 10) { mode = 0; return; }
+    }
+    if (mode === 2) move(dx * 0.6, 1 - Math.min(0.5, Math.abs(dx) / 500));
+  }, { passive: true });
+  hero.addEventListener('touchcancel', () => { if (mode === 2) snap(); mode = 0; }, { passive: true });
+  hero.addEventListener('touchend', () => {
+    if (mode !== 2) { mode = 0; return; }
+    mode = 0;
+    if (Math.abs(dx) > 70 || (Date.now() - t0 < 300 && Math.abs(dx) > 30)) {
+      const d = dx < 0 ? 1 : -1, w = innerWidth;
+      move(-d * w * 0.5, 0, 'transform .16s ease-in, opacity .16s ease-in');
+      setTimeout(() => {
+        heroGo(hero, d);
+        move(d * w * 0.35, 0);
+        void hero.offsetWidth;
+        move(0, 1, 'transform .34s cubic-bezier(.16,1,.3,1), opacity .26s ease-out');
+        setTimeout(() => move(0, null), 420);
+      }, 160);
+    } else snap();
+  }, { passive: true });
 }
 function hover(c, it) {
   clearTimeout(heroT);
@@ -739,6 +845,29 @@ function setHeroBg(hero, css) {
   requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('img')));
   setTimeout(() => { while (box.firstChild && box.firstChild !== d) box.removeChild(box.firstChild); }, 700);
 }
+// Voile d'ambiance (téléphone) : couleur dominante de l'affiche, assombrie, qui teinte le haut de l'écran.
+function tint(src) {
+  const el = $('.amb'); if (!el) return;
+  const small = String(src).replace(/\/t\/p\/(w\d+|original)\//, '/t/p/w92/');
+  const im = new Image();
+  im.crossOrigin = 'anonymous';
+  im.onload = () => {
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 12;
+      const g = c.getContext('2d'); g.drawImage(im, 0, 0, 12, 12);
+      const d = g.getImageData(0, 0, 12, 12).data;
+      let r = 0, gr = 0, b = 0, w = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const wt = 0.15 + (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])) / 255;
+        r += d[i] * wt; gr += d[i + 1] * wt; b += d[i + 2] * wt; w += wt;
+      }
+      r /= w; gr /= w; b /= w;
+      const k = Math.min(1, 0.42 * 255 / Math.max(r, gr, b, 1));
+      el.style.setProperty('--amb', `rgb(${Math.round(r * k)},${Math.round(gr * k)},${Math.round(b * k)})`);
+    } catch (e) { /* image protégée : on garde la teinte par défaut */ }
+  };
+  im.src = small;
+}
 function updateHero(it, root) {
   const hero = root || $('#hero'); if (!hero || !it) return;
   $('#hplay', hero).onclick = () => open(it);
@@ -755,7 +884,13 @@ function updateHero(it, root) {
   $('.hero-bgs', hero).classList.remove('soft');
   const pic = $('.hero-pic', hero);
   if (pic) pic.classList.remove('on');
-  if (bg) getImage(bg, (src) => { if (root || heroItem === it || !heroItem) setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); }, null, true);
+  const phone = window.matchMedia && matchMedia('(max-width:640px)').matches, poster0 = it.tmdbPoster || e.poster || it.poster;
+  if (phone && (poster0 || bg)) {
+    // Carte portrait : l'affiche en haute définition, à défaut le visuel large.
+    const url0 = poster0 ? (st.lowPower ? poster0 : poster0.replace(/\/t\/p\/w(342|500)/, '/t/p/w780')) : bg;
+    getImage(url0, (src) => { if (root || heroItem === it || !heroItem) { setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); tint(src); } }, null, true);
+  }
+  else if (bg) getImage(bg, (src) => { if (root || heroItem === it || !heroItem) setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); }, null, true);
   else if (it.tmdbPoster || e.poster || it.poster) {
     // Pas de visuel large : affiche nette à droite, sur un fond flou de la même affiche.
     $('.hero-bgs', hero).classList.add('soft');
@@ -1091,7 +1226,8 @@ onKey((k) => {
   // Touche F, Menu ou Info sur une affiche : favori ajouté ou retiré (télécommande, clavier).
   if ((k === 'fav' || k === 'menu') && !playerOpen() && !$('.modal')) {
     const c = current();
-    if (c && c._item && c.classList.contains('card')) { toggleFav(c._item); return true; }
+    // Dans « Poursuivre la lecture », Menu / Info ouvre le menu (retirer, favoris) ; F reste le raccourci des favoris.
+    if (c && c._item && c.classList.contains('card')) { if (k === 'menu' && c._resume) resumeMenu(c); else toggleFav(c._item); return true; }
   }
   if (!playerOpen() || $('.modal.panel')) return false;
   const v = $('video', pv), it = queue[qi], live = it.type === 'live';
@@ -1128,6 +1264,7 @@ function index() {
   return searchIdx;
 }
 function searchView(main) {
+  if (document.documentElement.classList.contains('side')) return searchViewTv(main);
   const v = h(`<section class="search"><input data-f type="search" placeholder="Film, série ou chaîne" value="${esc(lastQuery)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
     <p class="meta"></p><div class="grid"></div></section>`);
   main.appendChild(v);
@@ -1168,6 +1305,80 @@ function searchView(main) {
   input.oninput = () => { clearTimeout(wait); wait = setTimeout(run, 150); };
   run();
   focus(input, false);
+}
+
+// ---------- recherche sur télévision : clavier AZERTY à gauche (télécommande), suggestions dessous, résultats à droite ----------
+const TV_KEYS = ['AZERTYUIOP', 'QSDFGHJKLM', "WXCVBN'-.:", '1234567890'];
+function searchViewTv(main) {
+  const v = h(`<section class="search tvs"><aside class="tvs-left"><div class="tvs-field"><span class="tvs-q"></span><i class="tvs-caret"></i></div>
+    <div class="tvs-keys"></div><div class="tvs-sugg"></div></aside>
+    <div class="tvs-right"><h2 class="tvs-title"></h2><p class="meta"></p><div class="grid"></div></div></section>`);
+  main.appendChild(v);
+  const field = $('.tvs-q', v), keysBox = $('.tvs-keys', v), sugg = $('.tvs-sugg', v), info = $('.meta', v), grid = $('.grid', v), ttl = $('.tvs-title', v);
+  wireCards(grid);
+  let q = lastQuery || '', wait = 0, remote = 0, ctrl = null, shown = [];
+  const paint = () => { field.textContent = q || 'Film, série ou chaîne'; field.classList.toggle('ph', !q); };
+  const recentQ = () => kv.get('recentQ', []);
+  const keepQ = () => { const t = q.trim(); if (t.length < 2) return; kv.set('recentQ', [t].concat(recentQ().filter((x) => x !== t)).slice(0, 8)); };
+  grid.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.card')) keepQ(); });
+  // Sans recherche : les derniers ajouts du catalogue, pour que la page ne soit jamais vide.
+  const fresh = () => [].concat(cat.movies, cat.series).filter((x) => x.added).sort((a, b) => b.added - a.added).slice(0, 24);
+  const draw = (items, done) => {
+    const idle = q.trim().length < 2;
+    ttl.textContent = idle ? 'Ajoutés récemment' : 'Résultats';
+    if (idle) items = fresh();
+    if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
+      shown = items; grid.innerHTML = '';
+      const f = document.createDocumentFragment();
+      items.forEach((it) => { const c = cardEl(it); if (it.type === 'live') c.classList.add('live'); f.appendChild(c); });
+      grid.appendChild(f);
+    }
+    info.textContent = idle ? '' : items.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';
+  };
+  const suggest = (items) => {
+    const idle = q.trim().length < 2;
+    const names = idle ? recentQ() : [];
+    if (!idle) items.forEach((it) => { const n = cleanTitle(it.name).title || it.name; if (n && names.indexOf(n) < 0 && names.length < 6) names.push(n); });
+    sugg.innerHTML = names.length ? `<h3>${idle ? 'Recherches récentes' : 'Suggestions'}</h3>` : '';
+    names.forEach((n) => { const b = h(`<button data-f class="sg">${esc(n)}</button>`); b.onclick = () => { q = n; paint(); run(); }; sugg.appendChild(b); });
+  };
+  const run = () => {
+    clearTimeout(remote); if (ctrl) ctrl.abort();
+    lastQuery = q.trim();
+    if (lastQuery.length < 2) { draw([]); return suggest([]); }
+    const search = index();
+    const local = search(lastQuery);
+    const online = !!tmdbKey.get() && lastQuery.length >= 3;
+    draw(local.map((r) => r.item), !online);
+    suggest(local.map((r) => r.item));
+    if (!online) return;
+    const mine = lastQuery;
+    remote = setTimeout(async () => {
+      ctrl = window.AbortController ? new AbortController() : null;
+      const alts = await altTitles(mine, ctrl && ctrl.signal);
+      if (mine !== lastQuery || !v.isConnected) return;
+      const found = local.map((r) => r.item);
+      alts.forEach((alt) => search(alt.title, 10).forEach(({ item }) => {
+        if (item.type === alt.type && norm(cleanTitle(item.name).title) === norm(alt.title) && found.indexOf(item) < 0) found.push(item);
+      }));
+      draw(found.slice(0, 60), true);
+    }, 450);
+  };
+  const edit = (fn) => { q = fn(q); paint(); clearTimeout(wait); wait = setTimeout(run, 180); };
+  const key = (label, cls, fn) => { const b = h(`<button data-f class="key ${cls || ''}">${label}</button>`); b.onclick = fn; keysBox.appendChild(b); return b; };
+  TV_KEYS.forEach((row) => [...row].forEach((c) => key(c, '', () => edit((t) => (t.length < 60 ? t + c.toLowerCase() : t)))));
+  key('Espace', 'sp', () => edit((t) => (t && !/ $/.test(t) ? t + ' ' : t)));
+  key('⌫', 'bs', () => edit((t) => t.slice(0, -1)));
+  key('✕', 'cl', () => edit(() => ''));
+  // Clavier physique (ou télécommande à touches) : les lettres s'ajoutent directement.
+  const onKey = (e) => {
+    if (!v.isConnected) return document.removeEventListener('keydown', onKey);
+    if (e.ctrlKey || e.metaKey || e.altKey || $('.modal') || !/^[a-zA-Z0-9àâçéèêëîïôûùüÿœ]$/.test(e.key)) return;
+    e.preventDefault(); edit((t) => t + e.key.toLowerCase());
+  };
+  document.addEventListener('keydown', onKey);
+  paint(); run();
+  focus(keysBox.firstChild, false);
 }
 
 // ---------- réglages ----------
@@ -1263,7 +1474,7 @@ function aboutView() {
     <p>Ce produit utilise l’API de TMDB mais n’est ni approuvé ni certifié par TMDB. Affiches, visuels, synopsis, distributions et avis : The Movie Database (themoviedb.org).</p>
     <p>Vignettes d’épisodes et de programmes : TVmaze (tvmaze.com, licence CC BY-SA).</p>
     <h3>Composants</h3>
-    <p>ExoPlayer / Media3 (Apache-2.0), FFmpeg (GPL-3.0), VLC / libVLC (LGPL-2.1+), mpv (GPL-2.0+), Capacitor et Electron (MIT), hls.js et mpegts.js (Apache-2.0), polices Plus Jakarta Sans et Unbounded (SIL OFL 1.1). Détail dans NOTICE.md du dépôt.</p>
+    <p>ExoPlayer / Media3 (Apache-2.0), FFmpeg (GPL-3.0), VLC / libVLC (LGPL-2.1+), mpv (GPL-2.0+), Capacitor et Electron (MIT), hls.js et mpegts.js (Apache-2.0), polices Plus Jakarta Sans et Audiowide (SIL OFL 1.1). Détail dans NOTICE.md du dépôt.</p>
     </div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
   app.appendChild(m);
   const last = current();
