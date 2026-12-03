@@ -686,16 +686,7 @@ public class PlayerActivity extends AppCompatActivity {
         player.addListener(new Player.Listener() {
             @Override
             public void onPlayerError(PlaybackException error) {
-                // Direct : si le format rapide (MPEG-TS) échoue, on retente une fois la même chaîne en HLS.
-                int at = player.getCurrentMediaItemIndex();
-                if (live && alts != null && at < alts.length && !alts[at].isEmpty() && retried.add(at)) {
-                    MediaItem old = player.getCurrentMediaItem();
-                    player.replaceMediaItem(at, new MediaItem.Builder().setUri(alts[at]).setMediaMetadata(old.mediaMetadata).build());
-                    player.seekToDefaultPosition(at);
-                    player.prepare();
-                    player.play();
-                    return;
-                }
+                if (swapToAlt()) return;
                 String message = "Flux indisponible (" + error.getErrorCodeName() + ")";
                 Throwable cause = error.getCause();
                 if (cause instanceof HttpDataSource.InvalidResponseCodeException) {
@@ -723,6 +714,7 @@ public class PlayerActivity extends AppCompatActivity {
             @Override
             public void onMediaItemTransition(MediaItem item, int reason) {
                 refresh();
+                watchStart();
                 if (live) showControls(true);
             }
         });
@@ -730,7 +722,30 @@ public class PlayerActivity extends AppCompatActivity {
         player.setMediaItems(items, Math.max(0, Math.min(index, items.size() - 1)), live ? C.TIME_UNSET : position);
         player.prepare();
         player.play();
+        watchStart();
         handler.post(tick);
+    }
+
+    /** Direct : bascule une fois la même chaîne sur son adresse de secours (HLS ↔ MPEG-TS). */
+    private boolean swapToAlt() {
+        if (player == null || !live || alts == null) return false;
+        int at = player.getCurrentMediaItemIndex();
+        if (at >= alts.length || alts[at] == null || alts[at].isEmpty() || !retried.add(at)) return false;
+        MediaItem old = player.getCurrentMediaItem();
+        if (old == null) return false;
+        player.replaceMediaItem(at, new MediaItem.Builder().setUri(alts[at]).setMediaMetadata(old.mediaMetadata).build());
+        player.seekToDefaultPosition(at);
+        player.prepare();
+        player.play();
+        return true;
+    }
+
+    /** Un direct qui n'a pas démarré après 12 s passe sur l'adresse de secours. */
+    private void watchStart() {
+        final int at = player == null ? -1 : player.getCurrentMediaItemIndex();
+        handler.postDelayed(() -> {
+            if (player != null && live && player.getCurrentMediaItemIndex() == at && player.getPlaybackState() != Player.STATE_READY) swapToAlt();
+        }, 12000);
     }
 
     private boolean channel(boolean previous, boolean down) {

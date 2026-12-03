@@ -501,8 +501,8 @@ async function playOnDevice(q, i, resume) {
   const auto = st.liveFormat === 'auto', isLive = q[i].type === 'live';
   try {
     const r = await playNative({
-      urls: list.map((x) => api.streamUrl(acct, x.type === 'ep' ? { ...x, type: 'series' } : x, auto ? { ...st, liveFormat: 'ts' } : st)),
-      alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(acct, x, { ...st, liveFormat: 'm3u8' }) : '')),
+      urls: list.map((x) => api.streamUrl(acct, x.type === 'ep' ? { ...x, type: 'series' } : x, auto ? { ...st, liveFormat: 'm3u8' } : st)),
+      alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(acct, x, { ...st, liveFormat: 'ts' }) : '')),
       titles: list.map(titleOf),
       index: i - from, position: resume || 0, live: q[i].type === 'live', autoNext: !!st.autoNext,
       buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality, aspect: st.aspect,
@@ -634,7 +634,7 @@ function searchView(main) {
 const opts = [
   ['buffer', 'Tampon (avance de lecture)', [0, 10, 20, 30, 60, 90], (v) => (v ? v + ' s' : 'Auto')],
   ['maxQuality', 'Qualité maximale', [0, 480, 720, 1080, 2160], (v) => (v ? v + 'p' : 'Auto')],
-  ['liveFormat', 'Format du direct', ['auto', 'm3u8', 'ts'], (v) => ({ auto: 'Auto (adapté à chaque chaîne)', ts: 'MPEG-TS (rapide)', m3u8: 'HLS (stable)' }[v])],
+  ['liveFormat', 'Format du direct', ['auto', 'm3u8', 'ts'], (v) => ({ auto: 'Auto (HLS puis MPEG-TS)', ts: 'MPEG-TS (rapide)', m3u8: 'HLS (stable)' }[v])],
   ['aspect', 'Affichage vidéo', ['contain', 'cover', 'fill'], (v) => ({ contain: 'Ajusté', cover: 'Remplir', fill: 'Étiré' }[v])],
   ['intro', 'Animation de démarrage', [true, false], (v) => (v ? 'Oui' : 'Non')],
   ['introSound', 'Son de démarrage', [true, false], (v) => (v ? 'Oui' : 'Non')],

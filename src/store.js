@@ -5,7 +5,7 @@ const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catc
 export const defaults = {
   buffer: 0,           // secondes préchargées ; 0 = auto (15 s en direct, 45 s en film)
   maxQuality: 0,       // 0 = auto, sinon hauteur max (ex. 1080)
-  liveFormat: 'auto',   // auto | m3u8 | ts (auto : MPEG-TS sur l'appli, repli HLS si le flux échoue)
+  liveFormat: 'auto',   // auto | m3u8 | ts (auto : HLS, repli MPEG-TS si le flux échoue ou ne démarre pas)
   aspect: 'contain',   // contain | cover | fill
   lowPower: false,     // coupe animations lourdes (vieilles TV)
   autoNext: true,

@@ -72,12 +72,22 @@ function play(bin, o, launch = spawn) {
       let retries = 0;
       const tried = new Set();
       let hinted = false;
+      let loaded = false;
+      let loadT = null;
       const open = (i) => {
         clearTimeout(retry);
+        clearTimeout(loadT);
+        loaded = false;
         if (i !== state.index) { state.index = i; state.position = 0; state.duration = 0; resume = 0; retries = 0; }
         send('set_property', 'force-media-title', String(titles[i] || 'Flux'));
         send('set_property', 'pause', false);
         send('loadfile', urls[i], 'replace');
+        // Direct : rien de lisible après 15 s → adresse de secours (une fois).
+        if (o.live) {
+          loadT = setTimeout(() => {
+            if (state.index === i && !loaded && /^https?:\/\//i.test(alts[i] || '') && !tried.has(i)) { tried.add(i); send('loadfile', alts[i], 'replace'); }
+          }, 15000);
+        }
       };
       const handle = (msg) => {
         if (msg.event === 'property-change') {
@@ -87,6 +97,7 @@ function play(bin, o, launch = spawn) {
           const step = { 'flux-prev': -1, 'flux-next': 1 }[msg.args && msg.args[0]];
           if (step) open((state.index + step + urls.length) % urls.length);
         } else if (msg.event === 'file-loaded') {
+          loaded = true; clearTimeout(loadT);
           // La reprise ne vaut que pour le premier titre ouvert.
           if (resume) { send('seek', resume, 'absolute'); resume = 0; }
           if (!hinted) { hinted = true; send('show-text', 'A audio  ·  S sous-titres  ·  R format  ·  Z remplir  ·  I infos  ·  Échap quitter', 5000); }
