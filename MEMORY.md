@@ -6,6 +6,10 @@
 - Les journaux de l'exécution « Créer la clé Android » (#1) contiennent la clé chiffrée : à supprimer dans Actions si voulu.
 - À faire côté utilisateur : désinstaller l'ancienne app Android UNE fois, installer `flux.apk`, autoriser « installer des applications ».
 
+## Plugins Claude (3 déc.)
+- Déclarés dans `.claude/settings.json` : `frontend-design@claude-plugins-official` (design d'interface) et `streaming-skills-plugin@confluent-agent-skills` (skills Kafka/Flink de Confluent, sans rapport direct avec l'app).
+- `frontend-design` suit la branche par défaut de la marketplace officielle (elle refuse qu'on fige un commit précis).
+
 ## Performance et cache (3 déc.)
 - Catalogue en cache IndexedDB (`src/cache.js`) : affichage en ~0,1 s au lancement, mise à jour en arrière-plan, appliquée au prochain changement d'onglet.
 - Onglets conservés (`panes`) : retour instantané, défilement et sélection gardés. Affiches créées par lots, une seule écoute par conteneur.
