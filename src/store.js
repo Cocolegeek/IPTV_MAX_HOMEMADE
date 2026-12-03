@@ -22,9 +22,11 @@ export const settings = {
   get: () => ({ ...defaults, ...get('settings', {}) }),
   set: (v) => set('settings', v),
 };
-// Clé TMDB : celle saisie dans les Réglages, sinon celle fournie au build (VITE_TMDB_KEY).
+// Clé TMDB : celle saisie dans les Réglages, sinon celle fournie au build (VITE_TMDB_KEY), sinon la clé par défaut
+// ci-dessous (clé gratuite de l'utilisateur, volontairement dans le dépôt : elle est de toute façon lisible dans l'app).
+const TMDB_DEFAULT_KEY = 'bb7a7ef8e180dedddd8fa9616aed3c22';
 export const tmdbKey = {
-  get: () => get('tmdbKey', '') || import.meta.env.VITE_TMDB_KEY || '',
+  get: () => get('tmdbKey', '') || import.meta.env.VITE_TMDB_KEY || TMDB_DEFAULT_KEY,
   custom: () => get('tmdbKey', ''),
   set: (v) => set('tmdbKey', v),
 };
