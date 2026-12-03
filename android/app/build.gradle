@@ -9,7 +9,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Numéro fourni par la construction GitHub : il doit augmenter à chaque version.
         versionCode((System.getenv("APP_BUILD") ?: "1") as Integer)
-        versionName "0.1." + (System.getenv("APP_BUILD") ?: "1")
+        versionName "1.0." + (System.getenv("APP_BUILD") ?: "1")
         // Appareils 64 et 32 bits (Pixel, Google TV Streamer…) : pas de x86, pour garder l'application légère.
         ndk { abiFilters "arm64-v8a", "armeabi-v7a" }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

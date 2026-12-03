@@ -45,9 +45,8 @@ function loginView(err, typed) {
     <input data-f id="usr" placeholder="Nom d'utilisateur" value="${esc(val.user)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
     <input data-f id="pwd" placeholder="Mot de passe" type="password" value="${esc(val.pass)}" autocomplete="off">
     <button data-f class="btn primary" id="go">Se connecter</button>
-    <button data-f class="btn" id="demo">Mode démo</button>
     ${isNative || api.defaultProxy() || custom ? '' : '<button data-f class="btn" id="adv">Options avancées</button>'}
-    <p class="ver">Version ${Number(import.meta.env.VITE_BUILD) ? '0.1.' + Number(import.meta.env.VITE_BUILD) : 'locale'}${window.fluxDesktop ? ' · Windows' : ''}</p>
+    <p class="ver">Version ${Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale'}${window.fluxDesktop ? ' · Windows' : ''}</p>
     ${isNative || (api.defaultProxy() && !custom) ? '' : `<input data-f id="prx" class="${custom ? '' : 'hidden'}" placeholder="URL du proxy" value="${esc(custom)}" autocapitalize="off" autocomplete="off">`}
   </div></div>`);
   app.appendChild(v);
@@ -84,7 +83,6 @@ function loginView(err, typed) {
       acct = a; account.set(a); boot();
     } catch (e) { loginView('Échec : ' + e.message, a); }
   };
-  $('#demo', v).onclick = () => { acct = { demo: true }; boot(); };
   focus($('#srv', v));
 }
 
@@ -1932,12 +1930,12 @@ function actionRow(label, value, fn, cls) {
   b.onclick = () => fn(b);
   return b;
 }
-const buildLabel = () => (Number(import.meta.env.VITE_BUILD) ? '0.1.' + Number(import.meta.env.VITE_BUILD) : 'locale');
+const buildLabel = () => (Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale');
 function aboutView() {
   const m = h(`<div class="modal about scroll-y"><div class="ab-in">
     <h1>Potimarron TV</h1>
     <p>Potimarron TV est un lecteur. Il ne fournit, n’héberge et ne recommande aucun contenu : tu dois disposer des droits sur les flux que tu lis.</p>
-    <p>Version ${Number(import.meta.env.VITE_BUILD) ? '0.1.' + Number(import.meta.env.VITE_BUILD) : 'locale'}. Logiciel libre sous licence GPL-3.0, code source sur GitHub (Cocolegeek/IPTV_MAX_HOMEMADE).</p>
+    <p>Version ${Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale'}. Logiciel libre sous licence GPL-3.0, code source sur GitHub (Cocolegeek/IPTV_MAX_HOMEMADE).</p>
     <h3>Données</h3>
     <p>Ce produit utilise l’API de TMDB mais n’est ni approuvé ni certifié par TMDB. Affiches, visuels, synopsis, distributions et avis : The Movie Database (themoviedb.org).</p>
     <p>Vignettes d’épisodes et de programmes : TVmaze (tvmaze.com, licence CC BY-SA).</p>
@@ -2043,7 +2041,7 @@ function renderUpdate() {
   const busy = playing || playerOpen() || $('.splash, .intro:not(.upd)');
   if (updScreen || busy || Date.now() < hiddenUntil || (!updInfo && !(desk && desk.state && desk.state !== 'idle'))) return hideUpdateBanner();
   const later = () => { hiddenUntil = Date.now() + LATER; hideUpdateBanner(); };
-  const v = (x) => 'Potimarron TV v0.1.' + String(x || '').split('.').pop();
+  const v = (x) => 'Potimarron TV v1.0.' + String(x || '').split('.').pop();
   if (desk && desk.state === 'ready') {
     updateBanner({ text: ['Mise à jour prête', v(desk.version) + ' · redémarrage de quelques secondes'], actions: [{ label: 'Redémarrer', onClick: () => installDesktop() }], onHide: later });
   } else if (desk && desk.state === 'downloading') {
@@ -2064,4 +2062,4 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 watchDesktopUpdate((d) => { if (d && d.state === 'ready' && !(desk && desk.state === 'ready')) hiddenUntil = 0; desk = d; renderUpdate(); });
 // Aperçu de l'écran de mise à jour (mode démo seulement) : ?demo=1&demoupdate=1
 const watchDemo = (d) => { desk = d; renderUpdate(); };
-if (new URLSearchParams(location.search).has('demoupdate')) setTimeout(() => { const f = (n) => watchDemo({ state: n < 100 ? 'downloading' : 'ready', version: '0.1.200', percent: n, loaded: n * 300000, total: 30000000 }); let n = 5; const t = setInterval(() => { f(n); n += 19; if (n > 100) { f(100); clearInterval(t); } }, 500); }, 1500);
+if (new URLSearchParams(location.search).has('demoupdate')) setTimeout(() => { const f = (n) => watchDemo({ state: n < 100 ? 'downloading' : 'ready', version: '1.0.200', percent: n, loaded: n * 300000, total: 30000000 }); let n = 5; const t = setInterval(() => { f(n); n += 19; if (n > 100) { f(100); clearInterval(t); } }, 500); }, 1500);

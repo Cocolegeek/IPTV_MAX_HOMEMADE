@@ -1,6 +1,6 @@
 {
   "id": "com.example.flux",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "vendor": "perso",
   "type": "web",
   "main": "index.html",

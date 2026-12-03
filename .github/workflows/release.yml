@@ -122,7 +122,7 @@ jobs:
           cp -r dist desktop/app
       - run: npm ci
         working-directory: desktop
-      - run: npx electron-builder --win --publish never -c.extraMetadata.version=0.1.${{ needs.version.outputs.build }}
+      - run: npx electron-builder --win --publish never -c.extraMetadata.version=1.0.${{ needs.version.outputs.build }}
         shell: bash
         working-directory: desktop
       - uses: actions/upload-artifact@v4
@@ -147,5 +147,5 @@ jobs:
       - name: Publier la version
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: v0.1.${{ needs.version.outputs.build }}
+          VERSION: v1.0.${{ needs.version.outputs.build }}
         run: gh release create "$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Potimarron TV $VERSION" --notes "Application Android (flux.apk) et logiciel Windows (FluxSetup.exe)." --latest
