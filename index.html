@@ -11,6 +11,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Potimarron TV">
+  <!-- Connexions ouvertes d'avance vers les services d'images et d'infos : la première affiche n'attend plus la négociation TLS. -->
+  <link rel="preconnect" href="https://image.tmdb.org">
+  <link rel="preconnect" href="https://api.themoviedb.org" crossorigin>
+  <link rel="dns-prefetch" href="https://image.tmdb.org">
+  <link rel="dns-prefetch" href="https://api.themoviedb.org">
   <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>

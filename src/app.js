@@ -13,6 +13,10 @@ import { idbGet, idbSet } from './cache.js';
 const $ = (s, r = document) => r.querySelector(s);
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Version web seulement : le site se garde en cache (retour instantané, démarrage hors ligne). Inactif dans les applications Android / Windows et en développement.
+if (!isNative && import.meta.env.PROD && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/[?&]nosw\b/.test(location.search)) {
+  addEventListener('load', () => setTimeout(() => { navigator.serviceWorker.register('./sw.js').catch(() => {}); }, 2500));
+}
 const app = $('#app');
 let acct = account.get();
 api.setProxy((acct && acct.proxy) || api.defaultProxy());
@@ -788,7 +792,7 @@ const seen = window.IntersectionObserver && new IntersectionObserver((entries) =
 function whenVisible(el, load) { if (!seen) return load(); el._load = load; seen.observe(el); }
 
 // File de chargement des images : 6 à la fois, décodées avant affichage (pas de saccade), abandon au bout de 15 s.
-const imgQ = []; let imgActive = 0; const imgBad = new Set();
+const imgQ = []; let imgActive = 0; const imgBad = new Set(), imgOk = new Set();
 function getImage(src, ok, fail, first) {
   if (imgBad.has(src)) { if (fail) fail(); return; }
   const job = { src, ok, fail };
@@ -803,7 +807,7 @@ function pumpImages() {
     let over = false;
     const end = (good) => {
       if (over) return; over = true; clearTimeout(t); imgActive--;
-      if (good) j.ok(j.src); else { imgBad.add(j.src); if (j.fail) j.fail(); }
+      if (good) { imgOk.add(j.src); j.ok(j.src); } else { imgBad.add(j.src); if (j.fail) j.fail(); }
       pumpImages();
     };
     const t = setTimeout(() => { i.onload = i.onerror = null; i.src = ''; end(false); }, 15000);
@@ -985,8 +989,27 @@ function bindHeroSwipe(hero) {
     } else snap();
   }, { passive: true });
 }
+// Préchargement de la fiche : quand on s'attarde sur un titre (~0,7 s), sa fiche TMDB et sa liste d'épisodes sont demandées d'avance.
+// Les appels au serveur IPTV passent par la file discrète (un à la fois, espacés, suspendus en cas d'erreur) ; au clic, on n'utilise
+// que ce qui est déjà arrivé, sans jamais attendre un préchargement en cours.
+const infoMem = new Map();
+const infoKey = (it) => it.type + it.id;
+function infoReady(it) { const h = infoMem.get(infoKey(it)); return h && h.v && Date.now() - h.at < 180000 ? h.v : null; }
+function warmInfo(it) {
+  if (!it || it.type === 'live') return;
+  details(it).catch(() => {});
+  const k = infoKey(it), old = infoMem.get(k);
+  if (old && (old.busy || Date.now() - old.at < 180000)) return;
+  const rec = { busy: true, at: Date.now(), v: null };
+  infoMem.set(k, rec);
+  (it.type === 'series' ? api.seriesInfo(acct, it.id, true) : api.vodInfo(acct, it.id, true))
+    .then((v) => { rec.v = v || null; rec.at = Date.now(); }).catch(() => {}).then(() => { rec.busy = false; if (!rec.v) infoMem.delete(k); });
+  if (infoMem.size > 40) infoMem.delete(infoMem.keys().next().value);
+}
+let warmT = 0;
 function hover(c, it) {
-  clearTimeout(heroT);
+  clearTimeout(heroT); clearTimeout(warmT);
+  warmT = setTimeout(() => { if (heroItem === it && !$('.modal') && !playerOpen()) warmInfo(it); }, 700);
   heroT = setTimeout(async () => {
     if ($('.pane.searching')) return;
     heroItem = it; updateHero(it);
@@ -1052,7 +1075,13 @@ function updateHero(it, root) {
     const url0 = poster0 ? (st.lowPower ? poster0 : poster0.replace(/\/t\/p\/w(342|500)/, '/t/p/w780')) : bg;
     getImage(url0, (src) => { if (hero._fi === it) { setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); tint(src); } }, null, true);
   }
-  else if (bg) getImage(bg, (src) => { if (hero._fi === it) setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); }, null, true);
+  else if (bg) {
+    const show = (src) => { if (hero._fi === it) setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); };
+    // Chargement progressif : la version légère s'affiche tout de suite, la haute définition la remplace en fondu dès qu'elle est prête.
+    const lite = bg !== e.backdrop && e.backdrop && !imgOk.has(bg) ? e.backdrop : null;
+    if (lite) { let hd = false; getImage(lite, (u) => { if (!hd) show(u); }, null, true); getImage(bg, (u) => { hd = true; show(u); }); }
+    else getImage(bg, show, null, true);
+  }
   else if (it.tmdbPoster || e.poster || it.poster) {
     // Pas de visuel large : affiche nette à droite, sur un fond flou de la même affiche.
     $('.hero-bgs', hero).classList.add('soft');
@@ -1281,7 +1310,8 @@ async function open(it) {
   const dhue = it.hue != null ? it.hue : hash(it.name) % 360;
   m.classList.toggle('has-bd', !!bg);
   $('.d-bg', m).style.backgroundImage = bg ? `url("${bg}")` : `radial-gradient(120% 120% at 70% 20%, hsl(${dhue}, 50%, 30%), hsl(${dhue}, 40%, 8%))`;
-  const infoP = it.type === 'series' ? api.seriesInfo(acct, it.id).catch(() => ({ seasons: {}, info: {} })) : api.vodInfo(acct, it.id);
+  const warm = infoReady(it);
+  const infoP = warm ? Promise.resolve(warm) : it.type === 'series' ? api.seriesInfo(acct, it.id).catch(() => ({ seasons: {}, info: {} })) : api.vodInfo(acct, it.id);
   plotMore(m);
   fillDetails(m, it, infoP);
   const close = () => { m.remove(); focus(lastFocus); };
