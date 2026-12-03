@@ -39,6 +39,7 @@ function loginView(err, typed) {
     <button data-f class="btn primary" id="go">Se connecter</button>
     <button data-f class="btn" id="demo">Mode démo</button>
     ${isNative || api.defaultProxy() || custom ? '' : '<button data-f class="btn" id="adv">Options avancées</button>'}
+    <p class="ver">Version ${Number(import.meta.env.VITE_BUILD) ? '0.1.' + Number(import.meta.env.VITE_BUILD) : 'locale'}${window.fluxDesktop ? ' · Windows' : ''}</p>
     ${isNative || (api.defaultProxy() && !custom) ? '' : `<input data-f id="prx" class="${custom ? '' : 'hidden'}" placeholder="URL du proxy" value="${esc(custom)}" autocapitalize="off" autocomplete="off">`}
   </div></div>`);
   app.appendChild(v);

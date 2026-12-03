@@ -48,6 +48,7 @@ async function call(a, action, extra = '') {
   } catch (e) {
     clearTimeout(timer);
     if (/^Serveur injoignable \(/.test(e.message)) throw e;
+    if (desktop && desktop.http && e.message !== 'délai') throw new Error('Serveur injoignable (appel interne : ' + String(e.message).replace(/^Error invoking remote method '[^']*': /, '').slice(0, 80) + ')');
     throw new Error('Serveur injoignable, vérifie l’adresse et ta connexion');
   }
   if (!r.ok) {
