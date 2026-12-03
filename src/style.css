@@ -975,4 +975,8 @@ html.side .card.isfav .fav{display:block}
   html.side .hero-pic{height:22.5rem;width:15rem}
 }
 /* Télévision : ombre de sélection plus légère à dessiner (GPU de TV modestes), même rendu visible. */
-html.side .card.focus .art{box-shadow:0 0 0 3px #fff,0 8px 18px rgba(0,0,0,.55)}
+html.side .card.focus .art{box-shadow:0 8px 18px rgba(0,0,0,.55)}
+html.side .card.focus{-webkit-transform:scale(1.1);transform:scale(1.1)}
+html.side .cast .c.focus .ph{box-shadow:0 8px 18px rgba(0,0,0,.55);-webkit-transform:scale(1.1);transform:scale(1.1)}
+html.side .d-main .more.focus{outline:0;background:rgba(255,255,255,.2);border-radius:.4rem}
+html.side input.focus,html.side input:focus{box-shadow:none}
