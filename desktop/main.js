@@ -4,6 +4,7 @@ const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const mpv = require('./mpv');
+const { diagnose } = require('./netdiag');
 
 // Identifiant demandé par le fournisseur (voir aussi capacitor.config.json).
 const userAgent = 'VLC/3.0.20 LibVLC/3.0.20';
@@ -111,7 +112,10 @@ ipcMain.handle('flux:http', async (event, url) => {
   } catch (e) {
     // Seuls les codes d'erreur réseau sont renvoyés : le message complet pourrait contenir l'adresse et les identifiants.
     const code = String((e && e.message) || e).match(/ERR_[A-Z_]+/);
-    return { error: (first || 'inconnue') + (code ? ' / ' + code[0] : '') };
+    // Où ça casse (DNS, connexion TCP, réponse) : sans identifiants, pour comprendre un blocage côté réseau ou serveur.
+    let where = '';
+    try { where = await diagnose(url); } catch { /* diagnostic indisponible */ }
+    return { error: (first || 'inconnue') + (code ? ' / ' + code[0] : '') + (where ? ' · ' + where : '') };
   } finally { clearTimeout(timer); }
 });
 ipcMain.handle('flux:update-state', () => update);

@@ -1,0 +1,20 @@
+# Crédits et licences
+
+**Potimarron TV** est un lecteur : il ne fournit, n'héberge et ne recommande aucun contenu. L'utilisateur est seul responsable des flux qu'il lit et doit disposer des droits correspondants.
+
+Le projet est publié sous licence **GNU GPL v3** (voir `LICENSE`), car il embarque des composants GPL (décodeur FFmpeg sur Android, mpv sur Windows). Le code source est disponible dans ce dépôt.
+
+## Composants tiers
+| Composant | Rôle | Licence |
+|---|---|---|
+| [AndroidX Media3 / ExoPlayer](https://github.com/androidx/media) | lecteur vidéo Android | Apache-2.0 |
+| [FFmpeg](https://ffmpeg.org) via [jellyfin/media3-ffmpeg-decoder](https://github.com/jellyfin/jellyfin-android) | audio AC3 / E-AC3 / DTS sur Android | GPL-3.0 (LGPL-2.1+ pour FFmpeg seul) |
+| [VLC / libVLC](https://www.videolan.org) | second moteur vidéo Android (optionnel) | LGPL-2.1+ |
+| [mpv](https://mpv.io) | lecteur vidéo Windows | GPL-2.0+ |
+| [Capacitor](https://capacitorjs.com) | application Android | MIT |
+| [Electron](https://www.electronjs.org), electron-updater | logiciel Windows | MIT |
+| [hls.js](https://github.com/video-dev/hls.js), [mpegts.js](https://github.com/xqq/mpegts.js) | lecture web | Apache-2.0 |
+
+## Données
+Ce produit utilise l'API de TMDB mais n'est ni approuvé ni certifié par TMDB.
+Affiches, visuels, synopsis, distributions et avis proviennent de [The Movie Database](https://www.themoviedb.org). L'usage de la clé TMDB gratuite est réservé à un usage non commercial.

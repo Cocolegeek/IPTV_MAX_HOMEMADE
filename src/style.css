@@ -338,3 +338,23 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .rev p{margin:.4rem 0 0;font-size:.9rem;color:#cfd1da}
 .d-extra .near{margin:1.6rem -4vw 0}
 @media (max-width:640px){.d-poster{display:none}}
+.about{padding:5rem 4vw 3rem}.ab-in{max-width:40rem;margin:0 auto}.ab-in h1{margin-bottom:1rem}.ab-in h3{margin:1.4rem 0 .4rem}.ab-in p{color:#cfd1da;margin:.5rem 0}
+
+.catbar{display:flex;align-items:center}
+.catq{flex:1;min-width:6.5rem;max-width:20rem;margin:0;padding:.55rem 1rem;border-radius:2rem;font-size:.9rem}
+.catbar .meta.empty,.rows .meta.empty{padding:2rem 4vw;color:var(--mut)}
+
+/* Favoris et reprise */
+.card .fav{position:absolute;top:.4rem;right:.4rem;z-index:3;width:1.8rem;height:1.8rem;line-height:1.8rem;text-align:center;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:1rem;opacity:0;transition:opacity .15s}
+.card.isfav .fav{opacity:1;color:#ffc83d}
+.card.focus .fav{opacity:1}
+@media (hover:hover){.card:hover .fav{opacity:1}}
+@media (pointer:coarse){.card .fav{opacity:.85}}
+.card .pbar{position:absolute;left:0;right:0;bottom:0;z-index:2;height:.28rem;background:rgba(255,255,255,.28)}
+.card .pbar i{display:block;height:100%;background:#ee1c25}
+.row.resume h2{letter-spacing:.06em}
+#hfav{margin-left:.7rem}
+.btn.fav-btn{margin-left:.5rem}
+.toast{position:fixed;left:50%;bottom:2.2rem;z-index:300;padding:.7rem 1.3rem;border-radius:2rem;background:rgba(20,22,30,.94);color:#fff;font-size:.95rem;box-shadow:0 8px 30px rgba(0,0,0,.6);opacity:0;-webkit-transform:translate(-50%,12px);transform:translate(-50%,12px);transition:opacity .2s,transform .2s;pointer-events:none}
+.toast.on{opacity:1;-webkit-transform:translate(-50%,0);transform:translate(-50%,0)}
+@media (max-width:640px){#hfav{margin-left:.3rem}.toast{bottom:5rem}}

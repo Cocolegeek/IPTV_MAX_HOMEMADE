@@ -63,7 +63,7 @@ function move(dir) {
   const scope = document.querySelector('.modal:not(.hidden)') || document;
   if (cur && cur.isConnected && !scope.querySelector('.modal') && rowMove(dir)) return;
   // Depuis le bouton de la bannière, « bas » mène à la première rangée.
-  if (cur && cur.id === 'hplay' && dir === 'down') {
+  if (cur && (cur.id === 'hplay' || cur.id === 'hfav') && dir === 'down') {
     const first = scope.querySelector('.rows .row .row-scroll');
     const best = first && closestX(first.querySelectorAll(sel), centerX(cur));
     if (best) return focus(best);
@@ -95,7 +95,7 @@ function move(dir) {
   if (best) focus(best);
 }
 
-const map = { 37: 'left', 39: 'right', 38: 'up', 40: 'down', 13: 'ok', 8: 'back', 27: 'back', 10009: 'back', 461: 'back', 415: 'play', 19: 'pause', 413: 'stop', 417: 'ff', 412: 'rw', 77: 'menu', 457: 'menu', 10: 'ok' };
+const map = { 37: 'left', 39: 'right', 38: 'up', 40: 'down', 13: 'ok', 8: 'back', 27: 'back', 10009: 'back', 461: 'back', 415: 'play', 19: 'pause', 413: 'stop', 417: 'ff', 412: 'rw', 77: 'menu', 457: 'menu', 10: 'ok', 70: 'fav' };
 let lastKey = 0;
 addEventListener('keydown', (e) => {
   // Dans un champ, un caractère imprimable (dont « m ») reste de la saisie.

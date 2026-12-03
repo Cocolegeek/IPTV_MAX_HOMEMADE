@@ -41,7 +41,7 @@ async function call(a, action, extra = '') {
       // Logiciel Windows : l'appel part du cœur du logiciel ; en cas d'échec on donne la vraie cause (ERR_...).
       const res = await Promise.race([desktop.http(url), late]);
       clearTimeout(timer);
-      if (res.error) throw new Error('Serveur injoignable (' + res.error + '), vérifie l’adresse et ta connexion');
+      if (res.error) throw new Error('Serveur injoignable (' + res.error + '), vérifie l’adresse et ta connexion' + (/RESET/.test(res.error) ? ', ou patiente quelques minutes : le serveur coupe peut-être la connexion après trop de requêtes' : ''));
       r = { ok: res.status >= 200 && res.status < 300, status: res.status, text: async () => res.body, json: async () => JSON.parse(res.body) };
     } else r = await Promise.race([fetch(px(url)), late]);
     clearTimeout(timer);
@@ -49,7 +49,7 @@ async function call(a, action, extra = '') {
     clearTimeout(timer);
     if (/^Serveur injoignable \(/.test(e.message)) throw e;
     if (desktop && desktop.http && e.message !== 'délai') throw new Error('Serveur injoignable (appel interne : ' + String(e.message).replace(/^Error invoking remote method '[^']*': /, '').slice(0, 80) + ')');
-    throw new Error('Serveur injoignable, vérifie l’adresse et ta connexion');
+    throw new Error('Serveur injoignable (ou connexion coupée par le serveur), vérifie l’adresse et ta connexion, ou patiente quelques minutes');
   }
   if (!r.ok) {
     const body = await r.text().catch(() => '');
@@ -90,9 +90,24 @@ export async function loadCatalog(a, onProgress = () => {}) {
   return { live, movies, series };
 }
 
-export async function seriesInfo(a, id) {
+// Appels d'arrière-plan (programme en cours, fiches pour les bannières) : un seul à la fois, espacés, et suspendus 10 minutes
+// si le serveur coupe la connexion. Un serveur IPTV qui reçoit trop de requêtes d'un coup peut bloquer l'adresse IP un moment.
+let bgChain = Promise.resolve();
+let bgPause = 0;
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+function quiet(fn) {
+  const job = bgChain.then(async () => {
+    if (Date.now() < bgPause) throw new Error('pause');
+    try { return await fn(); } catch (e) { if (/injoignable|délai/.test(e.message)) bgPause = Date.now() + 600000; throw e; }
+  });
+  bgChain = job.then(() => pause(350), () => pause(350));
+  return job;
+}
+const maybeQuiet = (bg, fn) => (bg ? quiet(fn) : fn());
+
+export async function seriesInfo(a, id, bg) {
   if (a.demo) return demoSeries();
-  const j = await call(a, 'get_series_info', '&series_id=' + id);
+  const j = await maybeQuiet(bg, () => call(a, 'get_series_info', '&series_id=' + id));
   const seasons = {};
   Object.entries(j.episodes || {}).forEach(([s, eps]) => {
     seasons[s] = eps.map((e) => ({ id: e.id, title: e.title, num: e.episode_num, ext: e.container_extension || 'mp4', plot: e.info && e.info.plot, img: e.info && e.info.movie_image, dur: e.info && e.info.duration }));
@@ -100,15 +115,15 @@ export async function seriesInfo(a, id) {
   return { seasons, info: j.info || {} };
 }
 
-export async function vodInfo(a, id) {
+export async function vodInfo(a, id, bg) {
   if (a.demo) return {};
-  try { const j = await call(a, 'get_vod_info', '&vod_id=' + id); return j.info || {}; } catch { return {}; }
+  try { const j = await maybeQuiet(bg, () => call(a, 'get_vod_info', '&vod_id=' + id)); return j.info || {}; } catch { return bg ? null : {}; }
 }
 
 export async function shortEpg(a, id) {
   if (a.demo) return null;
   try {
-    const j = await call(a, 'get_short_epg', `&stream_id=${id}&limit=2`);
+    const j = await quiet(() => call(a, 'get_short_epg', `&stream_id=${id}&limit=2`));
     const e = (j.epg_listings || [])[0];
     if (!e) return null;
     const dec = (s) => { try { return decodeURIComponent(escape(atob(s))); } catch { return s; } };

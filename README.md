@@ -74,3 +74,6 @@ Identifiants et clé TMDB saisie dans les Réglages restent sur l'appareil (loca
 ## Clé TMDB par défaut
 Ajouter la variable de dépôt `TMDB_KEY` (Settings > Secrets and variables > Actions > Variables), clé « API v3 », puis relancer le déploiement.
 Elle est incluse dans le JavaScript publié : n'importe quel visiteur peut la lire.
+
+## Licence et crédits
+Potimarron TV est un lecteur : aucun contenu n'est fourni, l'utilisateur doit avoir les droits sur les flux qu'il lit. Licence GPL-3.0 (`LICENSE`), composants tiers et mention TMDB dans [`NOTICE.md`](NOTICE.md).

@@ -216,16 +216,33 @@ function showTab(t) {
   if (first) { focus(first, false); if (!p.el._feat) updateHero(first._item); else { heroItem = p.el._feat; updateHero(p.el._feat); } }
 }
 function buildCatalogPane(t, pane) {
-  const rows = buildRows(t);
+  let rows = buildRows(t);
   if (t !== 'live') { pane.appendChild(heroEl()); featureHero(t, pane); }
   const host = h('<div class="rows"></div>');
   pane.appendChild(host);
   wireCards(host);
   let n = 0;
   const more = () => { rows.slice(n, n + 3).forEach((r) => host.appendChild(rowEl(r))); n += 3; };
+  // Rangées épinglées (reprise, favoris) : placées avant les autres, refaites à chaque changement sans toucher au reste.
+  let pinned = [];
+  const renderPin = () => {
+    pinned.forEach((e) => e.remove());
+    pinned = pinRows(t).map((r) => rowEl(r));
+    pinned.slice().reverse().forEach((e) => host.insertBefore(e, host.firstChild));
+  };
+  pane._pin = renderPin;
+  renderPin();
   more();
+  // Recherche dans l'onglet : les rangées sont remplacées par les résultats, sans reconstruire la page (le clavier reste ouvert).
+  const rerender = () => {
+    host.innerHTML = '';
+    rows = buildRows(t);
+    n = 0;
+    renderPin();
+    if (!rows.length && tabQ[t].length >= 2) host.appendChild(h('<p class="meta empty">Aucun résultat dans cet onglet.</p>')); else more();
+  };
   if (t !== 'home') {
-    const bar = catBar(t);
+    const bar = catBar(t, rerender);
     const hero = $('#hero', pane);
     if (hero) { bar.className += ' on-hero'; hero.appendChild(bar); } else { bar.className += ' solo'; pane.insertBefore(bar, host); }
   }
@@ -260,10 +277,14 @@ async function featureHero(t, pane) {
 }
 
 // ---------- catégories ----------
-function catBar(t) {
-  const b = h(`<div class="catbar"><button data-f class="btn chip">${esc(catSel[t] || 'Toutes les catégories')} ▾</button>${catSel[t] ? '<button data-f class="btn chip">✕ Effacer</button>' : ''}</div>`);
-  b.firstChild.onclick = () => pickCat(t);
-  if (b.children[1]) b.children[1].onclick = () => setCat(t, null);
+function catBar(t, onQuery) {
+  const what = { movies: 'dans les films', series: 'dans les séries', live: 'dans le direct' }[t];
+  const b = h(`<div class="catbar"><button data-f class="btn chip cat-pick">${esc(catSel[t] || 'Toutes les catégories')} ▾</button>${catSel[t] ? '<button data-f class="btn chip cat-clear">✕</button>' : ''}<input data-f class="catq" type="search" placeholder="Rechercher ${what}" value="${esc(tabQ[t])}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></div>`);
+  $('.cat-pick', b).onclick = () => pickCat(t);
+  const x = $('.cat-clear', b); if (x) x.onclick = () => setCat(t, null);
+  const q = $('.catq', b);
+  let w = 0;
+  q.oninput = () => { clearTimeout(w); w = setTimeout(() => { const v = q.value.trim(); if (v !== tabQ[t]) { tabQ[t] = v; onQuery(); } }, 220); };
   return b;
 }
 function setCat(t, name) { catSel[t] = name; delete panes[t]; showTab(t); }
@@ -294,9 +315,89 @@ function pickCat(t) {
 // ---------- rangées ----------
 const byCat = (list) => { const m = new Map(); list.forEach((i) => { const k = i.catName || 'Autres'; if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); return [...m]; };
 const prog = () => kv.get('prog', {});
+// Favoris (films, séries, chaînes) : mémorisés sur l'appareil, retrouvés dans la rangée « Favoris » de chaque onglet.
+let favMap = null;
+const favs = () => favMap || (favMap = kv.get('favs', {}));
+const favKey = (it) => it.type + it.id;
+const isFav = (it) => !!favs()[favKey(it)];
+// Version à jour de l'élément dans le catalogue (les copies mémorisées peuvent dater).
+let lk = null;
+const fresh = (it) => {
+  if (!lk || lk.cat !== cat) { const m = new Map(); ['live', 'movies', 'series'].forEach((t) => cat[t].forEach((x) => m.set(x.type + x.id, x))); lk = { cat, m }; }
+  return lk.m.get(it.type + it.id) || it;
+};
+let toastT = 0;
+function toast(msg) {
+  let t = $('.toast');
+  if (!t) { t = h('<div class="toast"></div>'); app.appendChild(t); }
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('on'), 1800);
+}
+const favLabel = (it) => (isFav(it) ? '★ Dans mes favoris' : '☆ Ajouter aux favoris');
+function toggleFav(it) {
+  const f = favs(), k = favKey(it);
+  if (f[k]) delete f[k]; else f[k] = { at: Date.now(), item: strip(it) };
+  kv.set('favs', f);
+  const on = !!f[k];
+  const cur = current(), curItem = cur && cur._item;
+  // Étoile des cartes, bouton de la bannière et rangées épinglées de tous les onglets déjà construits.
+  Object.keys(panes).forEach((n) => {
+    const el = panes[n].el;
+    el.querySelectorAll('.card').forEach((c) => { if (c._item && favKey(c._item) === k) c.classList.toggle('isfav', on); });
+    if (el._pin) el._pin();
+    const hr = $('#hero', el);
+    if (hr && hr._fi) setHeroFav(hr);
+  });
+  document.querySelectorAll('.card').forEach((c) => { if (c._item && favKey(c._item) === k) c.classList.toggle('isfav', on); });
+  // Si la carte ciblée a disparu (retrait depuis la rangée Favoris), on retrouve le même titre ailleurs dans la page.
+  if (cur && !cur.isConnected) {
+    const pane = panes[tab] && panes[tab].el;
+    const again = pane && [...pane.querySelectorAll('.card')].find((c) => c._item && favKey(c._item) === k);
+    focus(again || (pane && pane.querySelector('.card')), false);
+  }
+  toast(on ? '★ Ajouté aux favoris' : 'Retiré des favoris');
+  return on;
+}
+function setHeroFav(hero) {
+  const b = $('#hfav', hero);
+  if (b && hero._fi) b.textContent = favLabel(hero._fi);
+}
+const progPct = (it) => { const p = prog()[(it.type === 'series' ? 'series' : 'movie') + it.id]; return p && p.d ? Math.min(100, Math.round((p.t / p.d) * 100)) : 0; };
+const progSub = (it) => { const p = it.type === 'series' ? prog()['series' + it.id] : null; return p && p.ep && p.ep.season != null ? 'S' + p.ep.season + ' · E' + p.ep.num : ''; };
+// Rangées épinglées en tête d'un onglet : POURSUIVRE LA LECTURE, puis Favoris (absentes pendant une recherche ou une catégorie).
+function pinRows(t) {
+  if ((tabQ[t] && tabQ[t].length >= 2) || catSel[t]) return [];
+  const types = t === 'movies' ? ['movie'] : t === 'series' ? ['series'] : t === 'live' ? ['live'] : ['movie', 'series'];
+  const rows = [];
+  const resume = t === 'live' ? [] : Object.values(prog()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).slice(0, 20).map((p) => fresh(p.item));
+  if (resume.length) rows.push({ id: 'resume', title: 'POURSUIVRE LA LECTURE', items: resume, resume: true });
+  const fav = Object.values(favs()).filter((f) => f.item && types.includes(f.item.type)).sort((a, b) => b.at - a.at).map((f) => fresh(f.item));
+  if (fav.length) rows.push({ id: 'favs', title: 'Favoris', items: fav, wide: t === 'live' });
+  return rows;
+}
 const catSel = { movies: null, series: null, live: null };
+const tabQ = { movies: '', series: '', live: '' };
+const tabIdx = {};
+// Index de recherche de l'onglet (limité à la catégorie choisie le cas échéant), refait seulement si le catalogue ou la catégorie change.
+function tabSearch(t) {
+  const key = String(catSel[t]);
+  const c = tabIdx[t];
+  if (c && c.cat === cat && c.key === key) return c.search;
+  const found = catSel[t] ? byCat(cat[t]).find(([k]) => k === catSel[t]) : null;
+  const list = found ? found[1] : cat[t];
+  const search = createIndex(list, (i) => cleanTitle(i.name).title || i.name);
+  tabIdx[t] = { cat, key, search };
+  return search;
+}
 function buildRows(t) {
   const rows = [];
+  if (tabQ[t] && tabQ[t].length >= 2) {
+    const items = tabSearch(t)(tabQ[t], 120).map((r) => r.item);
+    for (let i = 0; i < items.length; i += 12) rows.push({ title: i ? '' : 'Résultats pour « ' + tabQ[t] + ' »', items: items.slice(i, i + 12), wide: t === 'live' });
+    return rows;
+  }
   if (catSel[t]) {
     // Une seule catégorie : toutes ses entrées, en rangées successives.
     const found = byCat(cat[t]).find(([k]) => k === catSel[t]);
@@ -306,8 +407,6 @@ function buildRows(t) {
   }
   const add = (title, items, wide) => items.length && rows.push({ title, items: items.slice(0, 40), wide });
   if (t === 'home') {
-    const resume = Object.values(prog()).sort((a, b) => b.at - a.at).map((p) => p.item).slice(0, 20);
-    add('Reprendre la lecture', resume);
     add('Films récemment ajoutés', [...cat.movies].sort((a, b) => b.added - a.added));
     add('Séries à suivre', [...cat.series].sort((a, b) => b.added - a.added));
     add('Mieux notés', [...cat.movies, ...cat.series].sort((a, b) => b.rating - a.rating));
@@ -321,15 +420,15 @@ function buildRows(t) {
 const jobs = []; let jobT = 0;
 const later = (fn) => { jobs.push(fn); if (!jobT) jobT = setTimeout(function run() { const j = jobs.shift(); if (j) j(); jobT = jobs.length ? setTimeout(run, 24) : 0; }, 24); };
 function rowEl(r) {
-  const el = h(`<section class="row"><h2>${esc(r.title)}</h2><div class="row-scroll"></div></section>`);
+  const el = h(`<section class="row${r.id ? ' pinned ' + r.id : ''}"><h2>${esc(r.title)}</h2><div class="row-scroll"></div></section>`);
   const sc = $('.row-scroll', el);
-  const add = (from) => { const f = document.createDocumentFragment(); for (let i = from; i < from + 12 && i < r.items.length; i++) f.appendChild(cardEl(r.items[i], r.wide)); sc.appendChild(f); };
+  const add = (from) => { const f = document.createDocumentFragment(); for (let i = from; i < from + 12 && i < r.items.length; i++) f.appendChild(cardEl(r.items[i], r.wide, r.resume)); sc.appendChild(f); };
   add(0);
   for (let i = 12; i < r.items.length; i += 12) later(() => add(i));
   return el;
 }
 const titleOf2 = (it) => it._t || (it._t = cleanTitle(it.name).title || it.name);
-function cardEl(it, wide) {
+function cardEl(it, wide, resume) {
   const c = document.createElement('div');
   c.setAttribute('data-f', '');
   c.className = wide ? 'card wide' : 'card';
@@ -341,13 +440,37 @@ function cardEl(it, wide) {
   cap.className = 'cap';
   cap.textContent = titleOf2(it);
   c.appendChild(art); c.appendChild(cap);
+  if (resume) {
+    const sub = progSub(it), pct = progPct(it);
+    if (sub) { const s = document.createElement('div'); s.className = 'cap now'; s.textContent = sub; c.appendChild(s); }
+    if (pct) { const b = document.createElement('div'); b.className = 'pbar'; const i = document.createElement('i'); i.style.width = pct + '%'; b.appendChild(i); art.appendChild(b); }
+  }
+  const star = document.createElement('div');
+  star.className = 'fav';
+  star.textContent = '★';
+  art.appendChild(star);
+  if (isFav(it)) c.classList.add('isfav');
   c._item = it; c._art = art;
   whenVisible(c, () => loadArt(art, it));
   return c;
 }
 // Un seul écouteur par conteneur (au lieu de deux par affiche).
 function wireCards(el) {
-  el.addEventListener('click', (e) => { const c = e.target.closest ? e.target.closest('.card') : null; if (c && c._item) open(c._item); });
+  el.addEventListener('click', (e) => {
+    const c = e.target.closest ? e.target.closest('.card') : null;
+    if (!c || !c._item) return;
+    if (e.target.closest('.fav')) { toggleFav(c._item); return; }
+    if (c._fv && Date.now() - c._fv < 800) return; // appui long déjà traité
+    open(c._item);
+  });
+  // Clic droit (PC) ou appui long (téléphone) : ajoute ou retire des favoris.
+  el.addEventListener('contextmenu', (e) => {
+    const c = e.target.closest ? e.target.closest('.card') : null;
+    if (!c || !c._item) return;
+    e.preventDefault();
+    c._fv = Date.now();
+    toggleFav(c._item);
+  });
   el.addEventListener('focusitem', (e) => { const c = e.target; if (c && c._item) hover(c, c._item); });
 }
 // Miniatures chargées seulement quand la carte approche de l'écran (marge : un écran en hauteur, deux en largeur).
@@ -388,8 +511,8 @@ function pumpImages() {
 }
 // L'affiche apparaît en fondu par-dessus le dégradé de couleur.
 function setPic(art, src) {
-  let p = art.firstChild;
-  if (!p) { p = document.createElement('div'); p.className = 'pic'; art.appendChild(p); }
+  let p = art.querySelector('.pic');
+  if (!p) { p = document.createElement('div'); p.className = 'pic'; art.insertBefore(p, art.firstChild); }
   p.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
   if (!p.classList.contains('on')) requestAnimationFrame(() => p.classList.add('on'));
 }
@@ -434,11 +557,18 @@ function providerInfo(it) {
   const k = it.type + it.id;
   if (piMem.has(k)) return piMem.get(k);
   const p = (async () => {
+    // Fiche déjà reçue du serveur dans les 14 derniers jours : aucune requête.
+    const ck = 'pi:' + ckey() + ':' + k;
+    const old = await idbGet(ck);
+    if (old && old.v && Date.now() - old.at < 14 * 864e5) return old.v;
     try {
-      const i = (it.type === 'series' ? (await api.seriesInfo(acct, it.id)).info : await api.vodInfo(acct, it.id)) || {};
+      const i = it.type === 'series' ? (await api.seriesInfo(acct, it.id, true)).info : await api.vodInfo(acct, it.id, true);
+      if (!i) throw new Error('indisponible'); // pas de mémorisation d'un échec : nouvel essai plus tard
       const bd = [].concat(i.backdrop_path || [])[0];
-      return { backdrop: /^https?:\/\//i.test(bd || '') ? bd : null, poster: i.movie_image || i.cover, plot: i.plot || i.description, rating: +i.rating || 0, year: String(i.releasedate || i.releaseDate || '').slice(0, 4) };
-    } catch { return null; }
+      const v = { backdrop: /^https?:\/\//i.test(bd || '') ? bd : null, poster: i.movie_image || i.cover, plot: i.plot || i.description, rating: +i.rating || 0, year: String(i.releasedate || i.releaseDate || '').slice(0, 4) };
+      idbSet(ck, { v, at: Date.now() });
+      return v;
+    } catch { piMem.delete(k); return null; }
   })();
   piMem.set(k, p);
   return p;
@@ -457,7 +587,7 @@ let heroT = 0, heroItem = null;
 function heroEl() {
   return h(`<section class="hero" id="hero"><div class="hero-bgs"></div><div class="hero-fade"></div><div class="hero-pic"></div>
     <div class="hero-txt"><div class="badge" id="hbadge"></div><h1 id="htitle"></h1><div class="meta" id="hmeta"></div><p id="hplot"></p>
-    <div class="hero-actions"><button data-f class="btn primary" id="hplay">▶ Regarder</button></div></div></section>`);
+    <div class="hero-actions"><button data-f class="btn primary" id="hplay">▶ Regarder</button><button data-f class="btn" id="hfav">☆ Favoris</button></div></div></section>`);
 }
 function hover(c, it) {
   clearTimeout(heroT);
@@ -483,6 +613,9 @@ function setHeroBg(hero, css) {
 function updateHero(it, root) {
   const hero = root || $('#hero'); if (!hero || !it) return;
   $('#hplay', hero).onclick = () => open(it);
+  hero._fi = it;
+  $('#hfav', hero).onclick = () => toggleFav(it);
+  setHeroFav(hero);
   const e = it.tmdb || {};
   // Visuel en haute définition (TMDB « original ») sauf en mode économie.
   const hd = (u) => (u && !st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
@@ -594,24 +727,42 @@ async function open(it) {
     const b = h(`<button data-f class="btn primary">▶ ${pr && pr.t > 30 ? 'Reprendre' : 'Lecture'}</button>`);
     b.onclick = () => { m.remove(); play(it, [it], 0, pr && pr.t); };
     act.appendChild(b); focus(b);
+    act.appendChild(favButton(it));
   } else {
     const info = await infoP;
     if (!m.parentNode) return; // fiche fermée pendant le chargement
     const seasons = Object.keys(info.seasons);
     const eps = $('#eps', m);
     if (info.info && info.info.plot && !it.plot) $('.plot', m).textContent = info.info.plot;
+    const queueOf = (s) => info.seasons[s].map((x) => ({ type: 'ep', id: x.id, ext: x.ext, name: `${it.name} · S${s}E${x.num}`, key: 'ep' + x.id, parent: it, season: s, num: x.num }));
     const showSeason = (s) => {
       eps.innerHTML = '';
       info.seasons[s].forEach((e) => {
         const row = h(`<div data-f class="ep"><div class="n">${esc(e.num)}</div><div><b>${esc(e.title)}</b><small>${esc(e.dur || '')}</small><div class="pl">${esc(e.plot || '')}</div></div></div>`);
-        row.onclick = () => { const q = info.seasons[s].map((x) => ({ type: 'ep', id: x.id, ext: x.ext, name: `${it.name} · S${s}E${x.num}`, key: 'ep' + x.id, parent: it })); m.remove(); play(q[info.seasons[s].indexOf(e)], q, info.seasons[s].indexOf(e)); };
+        row.onclick = () => { const q = queueOf(s), at = info.seasons[s].indexOf(e); m.remove(); play(q[at], q, at); };
         eps.appendChild(row);
       });
     };
-    seasons.forEach((s, i) => { const b = h(`<button data-f class="btn ${i ? '' : 'primary'}">Saison ${esc(s)}</button>`); b.onclick = () => { act.querySelectorAll('.btn').forEach((x) => x.classList.remove('primary')); b.classList.add('primary'); showSeason(s); }; act.appendChild(b); });
-    if (seasons.length) showSeason(seasons[0]);
+    // Dernier épisode regardé : bouton « Reprendre » (ou « Continuer » vers l'épisode suivant) en premier.
+    const pr = prog()['series' + it.id];
+    const at = pr && pr.ep && info.seasons[pr.ep.season] ? info.seasons[pr.ep.season].findIndex((x) => String(x.id) === String(pr.ep.id)) : -1;
+    if (at >= 0) {
+      const b = h(`<button data-f class="btn primary">▶ ${pr.t > 30 ? 'Reprendre' : 'Continuer'} S${esc(pr.ep.season)} · E${esc(pr.ep.num)}</button>`);
+      b.onclick = () => { const q = queueOf(pr.ep.season); m.remove(); play(q[at], q, at, pr.t > 30 ? pr.t : 0); };
+      act.appendChild(b);
+    }
+    seasons.forEach((s, i) => { const b = h(`<button data-f class="btn ${i || at >= 0 ? '' : 'primary'}">Saison ${esc(s)}</button>`); b.onclick = () => { act.querySelectorAll('.btn').forEach((x) => x.classList.remove('primary')); b.classList.add('primary'); showSeason(s); }; act.appendChild(b); });
+    if (seasons.length) showSeason(at >= 0 ? pr.ep.season : seasons[0]);
+    act.appendChild(favButton(it));
     focus(act.firstChild);
   }
+}
+
+// Bouton « favoris » de la fiche d'un film ou d'une série.
+function favButton(it) {
+  const b = h(`<button data-f class="btn fav-btn">${favLabel(it)}</button>`);
+  b.onclick = () => { toggleFav(it); b.textContent = favLabel(it); };
+  return b;
 }
 
 // ---------- lecteur ----------
@@ -659,7 +810,7 @@ async function playOnDevice(q, i, resume) {
     // Un choix fait dans le lecteur (audio ou sous-titres) devient le réglage par défaut.
     if (r.mode && r.mode !== st.audioMode) { st.audioMode = r.mode; settings.set(st); }
     const it = list[r.index];
-    if (it && it.type !== 'live' && r.duration && r.position > 5) saveProgress(it, r.position, r.duration);
+    if (it && it.type !== 'live' && r.duration && r.position > 5) saveProgress(it, r.position, r.duration, list[r.index + 1]);
   } catch (e) {
     alert('Lecture impossible : ' + e.message);
   }
@@ -667,9 +818,13 @@ async function playOnDevice(q, i, resume) {
   delete panes.home;
   if (tab === 'home' && $('#main') && !$('.modal')) showTab('home');
 }
-function saveProgress(it, t, duration) {
+function saveProgress(it, t, duration, next) {
   const p = prog(); const base = it.type === 'ep' ? it.parent : it; const k = it.type === 'ep' ? 'series' + base.id : 'movie' + it.id;
-  if (duration - t < 90) delete p[k]; else p[k] = { t, at: Date.now(), item: strip(base) };
+  const ref = (e) => ({ id: e.id, season: e.season, num: e.num });
+  if (duration - t < 90) {
+    // Épisode terminé : la série reprend à l'épisode suivant s'il y en a un ; un film terminé sort de la liste.
+    if (it.type === 'ep' && next && next.type === 'ep') p[k] = { t: 0, d: 0, at: Date.now(), item: strip(base), ep: ref(next) }; else delete p[k];
+  } else p[k] = { t, d: duration, at: Date.now(), item: strip(base), ...(it.type === 'ep' ? { ep: ref(it) } : {}) };
   kv.set('prog', p);
 }
 
@@ -697,7 +852,7 @@ function onTime() {
   const now = Date.now();
   if (now - saveT > 10000) {
     saveT = now;
-    saveProgress(it, v.currentTime, v.duration);
+    saveProgress(it, v.currentTime, v.duration, queue[qi + 1]);
   }
 }
 const strip = (i) => { const { tmdb, _t, ...r } = i; return r; };
@@ -707,6 +862,11 @@ function playerOpen() { return pv && pv.isConnected; }
 onKey((k) => {
   const anim = document.querySelector('.intro:not(.upd):not(.out)');
   if (anim) { if (k === 'ok' || k === 'back') anim.click(); return true; }
+  // Touche F, Menu ou Info sur une affiche : favori ajouté ou retiré (télécommande, clavier).
+  if ((k === 'fav' || k === 'menu') && !playerOpen() && !$('.modal')) {
+    const c = current();
+    if (c && c._item && c.classList.contains('card')) { toggleFav(c._item); return true; }
+  }
   if (!playerOpen() || $('.modal.panel')) return false;
   const v = $('video', pv), it = queue[qi], live = it.type === 'live';
   if (!$('.p-err', pv).classList.contains('hidden') && k === 'ok') { startItem(); return true; }
@@ -723,6 +883,7 @@ const goBack = () => {
   const pan = $('.modal.panel'); if (pan) return pan.remove();
   if (playerOpen()) return closePlayer();
   const u = $('.modal.update'); if (u) return u._close();
+  const ab = $('.modal.about'); if (ab) return ab._close();
   const cp = $('.modal.catpick'); if (cp) return cp._close();
   const m = $('.modal.detail'); if (m) return m._close();
   const t = document.querySelector('.tab.focus'); if (!t && $('.topbar')) focus($('.tab.active') || $('.tab'));
@@ -803,6 +964,22 @@ function controls(host, onChange) {
     host.appendChild(b);
   });
 }
+function aboutView() {
+  const m = h(`<div class="modal about scroll-y"><div class="ab-in">
+    <h1>Potimarron TV</h1>
+    <p>Potimarron TV est un lecteur. Il ne fournit, n’héberge et ne recommande aucun contenu : tu dois disposer des droits sur les flux que tu lis.</p>
+    <p>Version ${Number(import.meta.env.VITE_BUILD) ? '0.1.' + Number(import.meta.env.VITE_BUILD) : 'locale'}. Logiciel libre sous licence GPL-3.0, code source sur GitHub (Cocolegeek/IPTV_MAX_HOMEMADE).</p>
+    <h3>Données</h3>
+    <p>Ce produit utilise l’API de TMDB mais n’est ni approuvé ni certifié par TMDB. Affiches, visuels, synopsis, distributions et avis : The Movie Database (themoviedb.org).</p>
+    <h3>Composants</h3>
+    <p>ExoPlayer / Media3 (Apache-2.0), FFmpeg (GPL-3.0), VLC / libVLC (LGPL-2.1+), mpv (GPL-2.0+), Capacitor et Electron (MIT), hls.js et mpegts.js (Apache-2.0). Détail dans NOTICE.md du dépôt.</p>
+    </div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
+  app.appendChild(m);
+  const last = current();
+  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
+  $('.d-close', m).onclick = m._close;
+  focus($('.d-close', m));
+}
 function settingsView(main) {
   const v = h('<section class="settings"><h1>Réglages</h1><div class="opts"></div></section>');
   controls($('.opts', v));
@@ -812,7 +989,9 @@ function settingsView(main) {
   out.onclick = () => { idbSet(ckey(), null); account.clear(); acct = null; loginView(); };
   const clr = h('<button data-f class="btn">Vider le cache (catalogue et affiches)</button>');
   clr.onclick = () => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); clr.textContent = 'Cache vidé'; };
-  $('.opts', v).append(k, clr, out);
+  const about = h('<button data-f class="btn">À propos et licences</button>');
+  about.onclick = aboutView;
+  $('.opts', v).append(k, clr, about, out);
   main.appendChild(v);
   focus($('.opt', v), false);
 }
