@@ -1,10 +1,12 @@
 -- Interface du lecteur Potimarron TV (mpv) : barre façon YouTube, menus audio / sous-titres / vitesse / format de l'image.
 -- Script maison, sans aucune dépendance : il remplace l'interface de base de mpv (--osc=no).
--- Options : --script-opts=potimarron-live=yes|no (direct : pas de barre de progression ni de saut dans le temps).
+-- Options : --script-opts=potimarron-live=yes|no (direct : pas de barre de progression ni de saut dans le temps),
+--           potimarron-autonext=yes|no (série : enchaîne seul l'épisode suivant ; sinon la carte « Épisode suivant » attend un clic).
 local mp = require 'mp'
 local options = require 'mp.options'
+local utils = require 'mp.utils'
 
-local o = { live = false }
+local o = { live = false, autonext = true }
 options.read_options(o, 'potimarron')
 
 local ov = mp.create_osd_overlay('ass-events')
@@ -21,6 +23,7 @@ local S = {
   cache_pause = false, core_idle = false, loading = false, loaded = false,
   aid = 'auto', sid = 'auto', title = '', aspect = 1, hinted = false,
   regions = {}, seek_sent = 0, click = nil, dbl = 0,
+  titles = {}, next_hidden = -1,
 }
 
 local function now() return mp.get_time() end
@@ -161,6 +164,12 @@ function ICON.fullscreen(cx, cy, z, c, op, exit)
     corner(1, 1); corner(-1, 1); corner(1, -1); corner(-1, -1)
   end
 end
+function ICON.list(cx, cy, z, c, op)
+  for i = -1, 1 do
+    fill(circ(cx - z * 0.34, cy + i * z * 0.3, z * 0.06), c, op)
+    fill(rrect(cx - z * 0.16, cy + i * z * 0.3 - z * 0.035, cx + z * 0.42, cy + i * z * 0.3 + z * 0.035, z * 0.035), c, op)
+  end
+end
 function ICON.dots(cx, cy, z, c, op) for i = -1, 1 do fill(circ(cx + i * z * 0.3, cy, z * 0.08), c, op) end end
 
 -- ---------- données du lecteur ----------
@@ -251,6 +260,16 @@ local function open_speed(parent)
   open_menu('Vitesse de lecture', items, parent)
   for i, it in ipairs(items) do if it.check then S.menu.sel = i end end
 end
+local function goto_index(i) mp.commandv('script-message', 'flux-goto', tostring(i)) end
+local function ep_title(i) return S.titles[i + 1] or ('Épisode ' .. (i + 1)) end
+local function open_episodes(parent)
+  local items = {}
+  for i = 0, S.count - 1 do
+    local at = i
+    items[#items + 1] = { label = ep_title(i), check = i == S.idx, fn = function() close_menu(); if at ~= S.idx then goto_index(at) end end }
+  end
+  open_menu('Épisodes', items, parent, S.idx + 1)
+end
 local function open_aspect(parent)
   local items = {}
   for i, a in ipairs(ASPECTS) do items[#items + 1] = { label = a[1], check = S.aspect == i, fn = function() S.aspect = i; a[2](); close_menu() end } end
@@ -262,6 +281,7 @@ function open_main()
   local function sub(label, value, opener) return { label = label, value = value, arrow = true, fn = function() opener(S.menu) end } end
   main.items[#main.items + 1] = sub('Audio', current_track('audio'), open_audio)
   main.items[#main.items + 1] = sub('Sous-titres', current_track('sub'), open_subs)
+  if S.count > 1 and not o.live then main.items[#main.items + 1] = sub('Épisodes', '', open_episodes) end
   if not o.live then main.items[#main.items + 1] = sub('Vitesse', speed_label(S.speed), open_speed) end
   main.items[#main.items + 1] = sub('Format de l’image', ASPECTS[S.aspect][1], open_aspect)
   S.menu = { title = main.title, items = main.items, sel = 1, scroll = 0 }
@@ -387,6 +407,7 @@ local function draw_bottom()
   button(rx, cy, size, 'fullscreen', toggle_fs, 'fs', nil, S.fs); rx = rx - size
   button(rx, cy, size, 'gear', toggle_menu, 'gear'); rx = rx - size
   button(rx, cy, size, 'globe', function() open_audio(nil) end, 'audio'); rx = rx - size
+  if S.count > 1 and not o.live then button(rx, cy, size, 'list', function() open_episodes(nil) end, 'eps'); rx = rx - size end
   button(rx, cy, size, 'cc', function() open_subs(nil) end, 'subs', S.sid ~= 'no' and S.sid ~= nil and tracks('sub')[1] ~= nil and S.sid ~= false)
 end
 
@@ -426,6 +447,40 @@ local function draw_center()
       end
     end
   end
+end
+
+-- Carte « Épisode suivant » : les 20 dernières secondes d'un épisode (série).
+local function next_due()
+  if o.live or S.count <= 1 or S.idx >= S.count - 1 or not S.loaded or S.menu then return false end
+  if S.next_hidden == S.idx then return false end
+  local dur = S.dur or 0
+  return dur > 120 and (dur - (S.pos or 0)) <= 20
+end
+local function next_dismiss() S.next_hidden = S.idx; redraw() end
+local function next_play() S.next_hidden = -1; goto_index(S.idx + 1) end
+local function draw_next()
+  if not next_due() then return end
+  local s, W, H = S.s, S.W, S.H
+  local w, h = 330 * s, 158 * s
+  local x2 = W - 36 * s
+  local x1 = x2 - w
+  local y2 = (S.visible and (H - 124 * s) or (H - 48 * s))
+  local y1 = y2 - h
+  fill(rrect(x1, y1, x2, y2, 14 * s), DARK, 0.94)
+  stroke(rrect(x1, y1, x2, y2, 14 * s), WHITE, 0.14, 1.2 * s)
+  region(x1, y1, x2, y2, function() end, 'nextcard')
+  text('ÉPISODE SUIVANT', x1 + 20 * s, y1 + 24 * s, 12 * s, 'B8BCC8', 1, 4, true)
+  text(ep_title(S.idx + 1), x1 + 20 * s, y1 + 50 * s, 18 * s, WHITE, 1, 4, true, { x1, y1, x2 - 16 * s, y2 })
+  local left = math.max(0, math.ceil((S.dur or 0) - (S.pos or 0)))
+  text(o.autonext and ('Lecture dans ' .. left .. ' s') or 'Entrée pour continuer · Échap pour ignorer', x1 + 20 * s, y1 + 74 * s, 14 * s, 'FF8A85', 1, 4, false)
+  local bx1, by1, bx2, by2 = x1 + 18 * s, y1 + 92 * s, x2 - 18 * s, y1 + 134 * s
+  local hv = over(bx1, by1, bx2, by2)
+  fill(rrect(bx1, by1, bx2, by2, 9 * s), WHITE, hv and 1 or 0.94)
+  ICON.play(bx1 + 30 * s, (by1 + by2) / 2, 22 * s, '000000', 1)
+  text('Lire maintenant', (bx1 + bx2) / 2 + 8 * s, (by1 + by2) / 2, 17 * s, '000000', 1, 5, true)
+  region(bx1, by1, bx2, by2, next_play, 'nextgo')
+  text('Ignorer', x2 - 20 * s, y1 + 24 * s, 13 * s, 'B8BCC8', over(x2 - 90 * s, y1 + 8 * s, x2 - 10 * s, y1 + 40 * s) and 1 or 0.8, 6, false)
+  region(x2 - 90 * s, y1 + 8 * s, x2 - 10 * s, y1 + 40 * s, next_dismiss, 'nextskip')
 end
 
 local function draw_menu()
@@ -491,6 +546,7 @@ function redraw()
   S.regions = {}
   if S.visible then draw_top(); draw_bottom() end
   draw_center()
+  draw_next()
   if S.menu then draw_menu() end
   if #out == 0 then
     if S.shown then ov:remove(); S.shown = false end
@@ -593,9 +649,14 @@ local function k_down()
   elseif o.live then channel(1) else add_volume(-5) end
 end
 local function k_enter()
+  if not S.menu and next_due() then next_play(); return end
   if S.menu then local it = S.menu.items[S.menu.sel]; if it and it.fn then it.fn(); redraw() end else toggle_pause() end
 end
-local function k_back() if S.menu then menu_back() else mp.commandv('quit') end end
+local function k_back()
+  if S.menu then menu_back()
+  elseif next_due() then next_dismiss()
+  else mp.commandv('quit') end
+end
 
 local function bind(key, name, fn, opts) mp.add_forced_key_binding(key, name, fn, opts) end
 bind('mouse_move', 'pt_move', on_move)
@@ -650,6 +711,10 @@ mp.register_event('file-loaded', function()
 end)
 mp.register_event('end-file', function() S.loading = false; S.loaded = false; redraw() end)
 -- L'application indique la position dans la liste (chaînes, épisodes) : boutons précédent / suivant.
+mp.register_script_message('flux-titles', function(json)
+  local t = utils.parse_json(json)
+  if type(t) == 'table' then S.titles = t end
+end)
 mp.register_script_message('flux-index', function(i, n) S.idx, S.count = tonumber(i) or 0, tonumber(n) or 1; redraw() end)
 
 redraw()

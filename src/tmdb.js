@@ -57,28 +57,95 @@ async function lookup(item, title, year, ck) {
   } catch { return null; } finally { free(); }
 }
 
-// Affiche d'un programme en cours (film ou série) d'après son titre dans le guide ; null si rien de fiable.
+// Affiche ou visuel d'un programme en cours (film ou série) d'après son titre dans le guide ; null si rien de fiable.
 export async function programArt(title) {
   const key = tmdbKey.get();
   const t = (title || '').replace(/\s*[\[(].*?[\])]\s*/g, ' ').trim();
-  if (!key || t.length < 3) return null;
-  const ck = 'prog:' + t.toLowerCase();
+  if (t.length < 3) return null;
+  const ck = 'prog2:' + t.toLowerCase();
   if (cache[ck] !== undefined) return cache[ck];
   if (inflight.has(ck)) return inflight.get(ck);
   const p = (async () => {
-    await slot();
-    try {
-      const r = await fetch(`https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(key)}&language=fr-FR&query=${encodeURIComponent(t)}`);
-      const j = await r.json();
-      const m = (j.results || []).find((x) => (x.media_type === 'movie' || x.media_type === 'tv') && x.poster_path && ((x.title || x.name || '').toLowerCase() === t.toLowerCase()));
-      const out = m ? { poster: img(m.poster_path, 'w342') } : null;
-      cache[ck] = out; save();
-      return out;
-    } catch { return null; } finally { free(); }
+    let out = null;
+    if (key) {
+      await slot();
+      try {
+        const r = await fetch(`https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(key)}&language=fr-FR&query=${encodeURIComponent(t)}`);
+        const j = await r.json();
+        const m = (j.results || []).find((x) => (x.media_type === 'movie' || x.media_type === 'tv') && (x.backdrop_path || x.poster_path) && ((x.title || x.name || '').toLowerCase() === t.toLowerCase()));
+        if (m) out = { poster: img(m.poster_path, 'w342'), backdrop: img(m.backdrop_path, 'w780') };
+      } catch { return null; } finally { free(); }
+    }
+    // Sans clé TMDB ou sans résultat : TVmaze (gratuit, sans clé), seulement si le titre correspond exactement.
+    if (!out) {
+      const v = await tvmazeShow(t);
+      if (v && v.image) out = { poster: v.image.medium || v.image.original, backdrop: null };
+    }
+    cache[ck] = out; save();
+    return out;
   })();
   const clear = () => inflight.delete(ck);
   p.then(clear, clear);
   inflight.set(ck, p);
+  return p;
+}
+
+// ---------- TVmaze (https://www.tvmaze.com/api, données CC BY-SA) : séries, épisodes et leurs images, sans clé ----------
+// TVmaze limite à ~20 appels / 10 s : on les espace.
+let tvChain = Promise.resolve();
+const tvGet = (path) => {
+  const job = tvChain.then(async () => {
+    const r = await fetch('https://api.tvmaze.com' + path);
+    if (!r.ok) throw new Error('tvmaze ' + r.status);
+    return r.json();
+  });
+  tvChain = job.then(() => new Promise((ok) => setTimeout(ok, 550)), () => new Promise((ok) => setTimeout(ok, 550)));
+  return job;
+};
+const tvNorm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const tvShows = new Map();
+export function tvmazeShow(title, embed) {
+  const k = tvNorm(title) + (embed ? '|e' : '');
+  if (tvShows.has(k)) return tvShows.get(k);
+  const p = (async () => {
+    try {
+      const j = await tvGet('/singlesearch/shows?q=' + encodeURIComponent(title) + (embed ? '&embed=episodes' : ''));
+      return j && tvNorm(j.name) === tvNorm(title) ? j : null;
+    } catch { return null; }
+  })();
+  tvShows.set(k, p);
+  return p;
+}
+
+// Vignettes des épisodes d'une saison : TMDB (images « still »), sinon TVmaze. Renvoie { numéro d'épisode : url } (peut être vide).
+const stillMem = new Map();
+export function episodeStills(item, season) {
+  const mk = item.type + item.id + ':' + season;
+  if (stillMem.has(mk)) return stillMem.get(mk);
+  const p = (async () => {
+    const out = {};
+    const key = tmdbKey.get();
+    const { title } = cleanTitle(item.name);
+    if (key) {
+      try {
+        const e = item.tmdb && item.tmdb.id ? item.tmdb : await enrich(item);
+        if (e && e.id && e.kind === 'tv') {
+          await slot();
+          try {
+            const j = await tmdbGet(`tv/${e.id}/season/${season}`, key, 'fr-FR');
+            (j.episodes || []).forEach((x) => { if (x.still_path) out[x.episode_number] = img(x.still_path, 'w300'); });
+          } finally { free(); }
+        }
+      } catch { /* repli sur TVmaze */ }
+    }
+    if (!Object.keys(out).length && title) {
+      const v = await tvmazeShow(title, true);
+      const eps = (v && v._embedded && v._embedded.episodes) || [];
+      eps.forEach((x) => { if (String(x.season) === String(season) && x.image && x.number != null) out[x.number] = x.image.medium || x.image.original; });
+    }
+    return out;
+  })();
+  stillMem.set(mk, p);
   return p;
 }
 

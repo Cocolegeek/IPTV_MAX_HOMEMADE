@@ -18,3 +18,5 @@ Le projet est publié sous licence **GNU GPL v3** (voir `LICENSE`), car il embar
 ## Données
 Ce produit utilise l'API de TMDB mais n'est ni approuvé ni certifié par TMDB.
 Affiches, visuels, synopsis, distributions et avis proviennent de [The Movie Database](https://www.themoviedb.org). L'usage de la clé TMDB gratuite est réservé à un usage non commercial.
+
+Les vignettes d'épisodes et de programmes de secours proviennent de l'API gratuite de [TVmaze](https://www.tvmaze.com), sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

@@ -10,6 +10,7 @@ export const defaults = {
   lowPower: false,     // coupe animations lourdes (vieilles TV)
   autoNext: true,
   audioMode: 'auto',   // auto | vf | vo | vostfr (langue de l'audio et des sous-titres)
+  menu: 'auto',        // auto | top | side (auto : barre latérale sur télévision)
   intro: true,         // animation de démarrage
   introSound: true,    // son de démarrage (tudum)
 };

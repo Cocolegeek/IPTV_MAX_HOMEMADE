@@ -21,6 +21,7 @@ export function focus(el, smooth = true) {
   if (cur) cur.classList.remove('focus');
   cur = el; el.classList.add('focus');
   el.focus({ preventScroll: true });
+  document.documentElement.classList.toggle('railopen', !!(el.closest && el.closest('.topbar')));
   // Défilement horizontal seulement si la carte sort de la rangée visible (pas de saccade à chaque pas).
   const row = el.closest('.row-scroll');
   if (row) {
@@ -59,6 +60,7 @@ function rowMove(dir) {
   if (dir === 'left' || dir === 'right') {
     const n = sibling(cur, dir);
     if (n && n.hasAttribute('data-f')) focus(n);
+    else if (dir === 'left' && railTab()) focus(railTab());
     return true;
   }
   let o = sibling(row.parentElement, dir);
@@ -69,7 +71,20 @@ function rowMove(dir) {
   return true;
 }
 
+// Barre latérale (TV) : le menu est à gauche ; flèche gauche depuis la page y revient, flèche droite en sort.
+const railTab = () => (document.documentElement.classList.contains('side') && !document.querySelector('.modal') ? document.querySelector('.topbar .tab.active') || document.querySelector('.topbar .tab') : null);
+function railMove(dir) {
+  const tabs = [...document.querySelectorAll('.topbar .tab')];
+  const i = tabs.indexOf(cur);
+  if (dir === 'down' || dir === 'up') { const n = tabs[i + (dir === 'down' ? 1 : -1)]; if (n) focus(n); return; }
+  if (dir === 'right') {
+    const hp = document.querySelector('#hplay');
+    const t = hp && hp.offsetParent !== null ? hp : document.querySelector('#main .rows .card') || document.querySelector('#main [data-f]');
+    if (t) focus(t);
+  }
+}
 function move(dir) {
+  if (cur && cur.isConnected && document.documentElement.classList.contains('side') && cur.closest && cur.closest('.topbar') && !document.querySelector('.modal')) return railMove(dir);
   const scope = document.querySelector('.modal:not(.hidden)') || document;
   if (cur && cur.isConnected && !scope.querySelector('.modal') && rowMove(dir)) return;
   // Depuis le bouton de la bannière, « bas » mène à la première rangée.
@@ -103,6 +118,7 @@ function move(dir) {
     if (s < bs) { bs = s; best = e; }
   }
   if (best) focus(best);
+  else if (dir === 'left' && railTab()) focus(railTab());
 }
 
 const map = { 37: 'left', 39: 'right', 38: 'up', 40: 'down', 13: 'ok', 8: 'back', 27: 'back', 10009: 'back', 461: 'back', 415: 'play', 19: 'pause', 413: 'stop', 417: 'ff', 412: 'rw', 77: 'menu', 457: 'menu', 10: 'ok', 70: 'fav' };

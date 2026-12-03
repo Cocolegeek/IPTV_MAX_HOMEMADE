@@ -40,7 +40,7 @@ function args(o, pipe) {
     '--save-position-on-quit=no', '--audio-display=no', '--sub-font-size=44', '--sub-border-size=2.4',
     '--title=${force-media-title} - Potimarron TV',
   ];
-  if (ui) list.push('--script=' + o.ui, '--script-opts=potimarron-live=' + (o.live ? 'yes' : 'no'));
+  if (ui) list.push('--script=' + o.ui, '--script-opts=potimarron-live=' + (o.live ? 'yes' : 'no') + ',potimarron-autonext=' + (o.autoNext ? 'yes' : 'no'));
   else list.push('--osd-playing-msg=${force-media-title}');
   list.push(...languages(o));
   if (o.aspect === 'cover') list.push('--panscan=1.0');
@@ -92,6 +92,9 @@ function play(bin, o, launch = spawn) {
       if (done) return s.destroy();
       socket = s;
       const send = (...command) => { if (!socket.destroyed) socket.write(JSON.stringify({ command }) + '\n'); };
+      // Titres de la liste (épisodes) pour le menu « Épisodes » et la carte « Épisode suivant ».
+      const sendTitles = () => { if (o.ui) send('script-message-to', 'potimarron', 'flux-titles', JSON.stringify(urls.map((_, i) => String(titles[i] || '')))); };
+      sendTitles();
       // Un seul titre chargé à la fois : mpv n'enchaîne jamais de lui-même (erreur, coupure du direct).
       let resume = o.live ? 0 : Number(o.position) || 0;
       let buffer = '';
@@ -121,13 +124,16 @@ function play(bin, o, launch = spawn) {
           if (msg.name === 'time-pos' && msg.data > 0) state.position = msg.data;
           else if (msg.name === 'duration' && msg.data > 0) state.duration = msg.data;
         } else if (msg.event === 'client-message') {
-          const step = { 'flux-prev': -1, 'flux-next': 1 }[msg.args && msg.args[0]];
+          const name = msg.args && msg.args[0];
+          const step = { 'flux-prev': -1, 'flux-next': 1 }[name];
           if (step) open((state.index + step + urls.length) % urls.length);
+          else if (name === 'flux-goto') { const i = Number(msg.args[1]); if (Number.isInteger(i) && i >= 0 && i < urls.length) open(i); }
         } else if (msg.event === 'file-loaded') {
           loaded = true; clearTimeout(loadT);
           // La reprise ne vaut que pour le premier titre ouvert.
           if (resume) { send('seek', resume, 'absolute'); resume = 0; }
           send('script-message-to', 'potimarron', 'flux-index', String(state.index), String(urls.length));
+          sendTitles();
           if (!hinted) { hinted = true; if (!o.ui) send('show-text', 'A audio  ·  S sous-titres  ·  R format  ·  Z remplir  ·  Échap quitter', 5000); }
         } else if (msg.event === 'end-file') {
           if (msg.reason === 'error' && o.live && /^https?:\/\//i.test(alts[state.index] || '') && !tried.has(state.index)) {

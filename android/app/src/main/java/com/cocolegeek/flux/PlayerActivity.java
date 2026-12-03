@@ -101,6 +101,12 @@ public class PlayerActivity extends AppCompatActivity {
     private boolean scaling;
     private boolean fast;
     private ScrollView panel;
+    private LinearLayout nextCard;
+    private TextView nextTitle;
+    private TextView nextCount;
+    private int nextDismissed = -1;
+    private boolean episodesView;
+    private boolean autoNextOn = true;
     private LinearLayout panelList;
     private String[] alts;
     private String origLang = "";
@@ -140,7 +146,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     /** Icônes dessinées à la main (pas de police ni d'image : rendu identique sur Pixel, TV et tablette). */
     private static class Icon extends View {
-        static final int PLAY = 0, PAUSE = 1, PREV = 2, NEXT = 3, BACK = 4, SEEK_BACK = 5, SEEK_FWD = 6, GEAR = 7, CC = 8, ASPECT = 9;
+        static final int PLAY = 0, PAUSE = 1, PREV = 2, NEXT = 3, BACK = 4, SEEK_BACK = 5, SEEK_FWD = 6, GEAR = 7, CC = 8, ASPECT = 9, LIST = 10;
         int kind;
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Path path = new Path();
@@ -245,6 +251,17 @@ public class PlayerActivity extends AppCompatActivity {
                     r.set(3, 5.5f, 21, 18.5f);
                     c.drawRoundRect(r, 2.8f, 2.8f, p);
                     label(c, "CC", 12, 15, 7.4f);
+                    break;
+                case LIST:
+                    stroke(2.2f);
+                    path.moveTo(9, 7); path.lineTo(20, 7);
+                    path.moveTo(9, 12); path.lineTo(20, 12);
+                    path.moveTo(9, 17); path.lineTo(20, 17);
+                    c.drawPath(path, p);
+                    fill();
+                    c.drawCircle(4.8f, 7, 1.5f, p);
+                    c.drawCircle(4.8f, 12, 1.5f, p);
+                    c.drawCircle(4.8f, 17, 1.5f, p);
                     break;
                 case ASPECT:
                     stroke(2.2f);
@@ -398,6 +415,13 @@ public class PlayerActivity extends AppCompatActivity {
         info.addView(liveBadge, new FrameLayout.LayoutParams(-2, -1, Gravity.START));
         LinearLayout tools = new LinearLayout(this);
         tools.setOrientation(LinearLayout.HORIZONTAL);
+        String[] queued = getIntent().getStringArrayExtra("titles");
+        if (!live && queued != null && queued.length > 1) {
+            // Série : bouton « Épisodes » pour voir la liste et en choisir un pendant la lecture.
+            Icon eps = new Icon(this, Icon.LIST);
+            eps.setOnClickListener(v -> openEpisodes());
+            tools.addView(eps, new LinearLayout.LayoutParams(dp(44), dp(40)));
+        }
         Icon cc = new Icon(this, Icon.CC);
         cc.setOnClickListener(v -> openPanel());
         tools.addView(cc, new LinearLayout.LayoutParams(dp(44), dp(40)));
@@ -436,6 +460,50 @@ public class PlayerActivity extends AppCompatActivity {
         FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         hp.topMargin = dp(56);
         root.addView(hud, hp);
+
+        // Carte « Épisode suivant » : apparaît à la fin d'un épisode (série) avec compte à rebours si l'enchaînement est automatique.
+        nextCard = new LinearLayout(this);
+        nextCard.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable ncb = new GradientDrawable();
+        ncb.setColor(0xE6101018);
+        ncb.setCornerRadius(dp(14));
+        ncb.setStroke(dp(1), 0x33FFFFFF);
+        nextCard.setBackground(ncb);
+        nextCard.setPadding(dp(18), dp(14), dp(18), dp(14));
+        TextView nk = text(11, 0xAAFFFFFF, true);
+        nk.setText("ÉPISODE SUIVANT");
+        nextCard.addView(nk);
+        nextTitle = text(16, Color.WHITE, true);
+        nextTitle.setSingleLine(true);
+        nextTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams ntp = new LinearLayout.LayoutParams(-1, -2);
+        ntp.topMargin = dp(4);
+        nextCard.addView(nextTitle, ntp);
+        nextCount = text(13, 0xFFFF8A85, false);
+        nextCard.addView(nextCount);
+        TextView go = text(15, Color.BLACK, true);
+        go.setText("▶  Lire maintenant");
+        go.setGravity(Gravity.CENTER);
+        go.setPadding(dp(18), dp(10), dp(18), dp(10));
+        go.setBackground(focusable(Color.WHITE, Color.WHITE, dp(8)));
+        go.setFocusable(true);
+        go.setClickable(true);
+        go.setOnClickListener(v -> playNextNow());
+        LinearLayout.LayoutParams gop = new LinearLayout.LayoutParams(-1, -2);
+        gop.topMargin = dp(10);
+        nextCard.addView(go, gop);
+        TextView ignore = text(13, 0xCCFFFFFF, false);
+        ignore.setText("Ignorer");
+        ignore.setGravity(Gravity.CENTER);
+        ignore.setPadding(dp(18), dp(8), dp(18), dp(2));
+        ignore.setClickable(true);
+        ignore.setOnClickListener(v -> dismissNext());
+        nextCard.addView(ignore);
+        nextCard.setVisibility(View.GONE);
+        FrameLayout.LayoutParams ncp = new FrameLayout.LayoutParams(dp(300), -2, Gravity.END | Gravity.BOTTOM);
+        ncp.rightMargin = dp(28);
+        ncp.bottomMargin = dp(112);
+        root.addView(nextCard, ncp);
 
         if (live) {
             timeView.setVisibility(View.GONE);
@@ -685,11 +753,23 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void buildPanel() {
         if (player == null) return;
+        if (episodesView) {
+            buildEpisodes();
+            return;
+        }
         panelList.removeAllViews();
         Tracks tracks = player.getCurrentTracks();
         TrackSelectionParameters params = player.getTrackSelectionParameters();
         TextView first = null;
 
+        if (!live && player.getMediaItemCount() > 1) {
+            header("Série");
+            first = row("Épisodes  ›", false, () -> {
+                episodesView = true;
+                buildPanel();
+                panel.scrollTo(0, 0);
+            });
+        }
         header("Audio");
         int n = 0;
         for (Tracks.Group g : tracks.getGroups()) {
@@ -767,6 +847,71 @@ public class PlayerActivity extends AppCompatActivity {
         if (first != null) first.requestFocus();
     }
 
+    private String titleAt(int i) {
+        CharSequence t = player.getMediaItemAt(i).mediaMetadata.title;
+        return t == null ? "" : t.toString();
+    }
+
+    private void playNextNow() {
+        if (player == null || !player.hasNextMediaItem()) return;
+        player.seekToNextMediaItem();
+        player.play();
+        nextCard.setVisibility(View.GONE);
+    }
+
+    private void dismissNext() {
+        if (player != null) nextDismissed = player.getCurrentMediaItemIndex();
+        nextCard.setVisibility(View.GONE);
+    }
+
+    /** Affiche la carte « Épisode suivant » pendant les dernières secondes d'un épisode. */
+    private void updateNext() {
+        if (live || player == null || nextCard == null) return;
+        long dur = player.getDuration();
+        long pos = player.getCurrentPosition();
+        boolean show = player.hasNextMediaItem() && dur != C.TIME_UNSET && dur > 120000 && dur - pos <= 20000
+                && nextDismissed != player.getCurrentMediaItemIndex() && panel.getVisibility() != View.VISIBLE;
+        if (!show) {
+            if (nextCard.getVisibility() != View.GONE) nextCard.setVisibility(View.GONE);
+            return;
+        }
+        nextTitle.setText(titleAt(player.getNextMediaItemIndex()));
+        long left = Math.max(0, (dur - pos + 999) / 1000);
+        nextCount.setText(autoNextOn ? "Lecture dans " + left + " s" : "OK pour continuer · Retour pour ignorer");
+        if (nextCard.getVisibility() != View.VISIBLE) nextCard.setVisibility(View.VISIBLE);
+    }
+
+    private void openEpisodes() {
+        if (player == null) return;
+        showControls(false);
+        episodesView = true;
+        panel.setVisibility(View.VISIBLE);
+        buildPanel();
+    }
+
+    private void buildEpisodes() {
+        panelList.removeAllViews();
+        header("Épisodes");
+        row("‹  Retour aux réglages", false, () -> {
+            episodesView = false;
+            buildPanel();
+            panel.scrollTo(0, 0);
+        });
+        int now = player.getCurrentMediaItemIndex();
+        TextView current = null;
+        for (int i = 0; i < player.getMediaItemCount(); i++) {
+            final int at = i;
+            TextView r = row(titleAt(i), i == now, () -> {
+                player.seekTo(at, 0);
+                player.play();
+                closePanel();
+                showControls(true);
+            });
+            if (i == now) current = r;
+        }
+        if (current != null) current.requestFocus();
+    }
+
     private void setAspect(int mode) {
         view.setResizeMode(mode);
         zoomed = mode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM;
@@ -775,6 +920,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void openPanel() {
         if (player == null) return;
+        episodesView = false;
         showControls(false);
         buildPanel();
         panel.setVisibility(View.VISIBLE);
@@ -782,6 +928,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void closePanel() {
+        episodesView = false;
         panel.setVisibility(View.GONE);
         root.requestFocus();
     }
@@ -865,6 +1012,7 @@ public class PlayerActivity extends AppCompatActivity {
             bar.buffered = dur == C.TIME_UNSET || dur <= 0 ? 0 : Math.min(1f, player.getBufferedPosition() / (float) dur);
             bar.invalidate();
         }
+        updateNext();
     }
 
     @Override
@@ -928,7 +1076,8 @@ public class PlayerActivity extends AppCompatActivity {
                     .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build()).build());
         }
         applyLanguagePrefs();
-        player.setPauseAtEndOfMediaItems(!getIntent().getBooleanExtra("autoNext", true));
+        autoNextOn = getIntent().getBooleanExtra("autoNext", true);
+        player.setPauseAtEndOfMediaItems(!autoNextOn);
         player.addListener(new Player.Listener() {
             @Override
             public void onPlayerError(PlaybackException error) {
@@ -959,6 +1108,7 @@ public class PlayerActivity extends AppCompatActivity {
 
             @Override
             public void onMediaItemTransition(MediaItem item, int reason) {
+                nextCard.setVisibility(View.GONE);
                 refresh();
                 watchStart();
                 if (live) showControls(true);
@@ -1013,6 +1163,17 @@ public class PlayerActivity extends AppCompatActivity {
                 return true;
             }
             return super.dispatchKeyEvent(event);
+        }
+        if (!live && nextCard.getVisibility() == View.VISIBLE) {
+            // Carte « Épisode suivant » affichée : OK enchaîne, Retour l'ignore.
+            if (code == KeyEvent.KEYCODE_BACK) {
+                if (!down) dismissNext();
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
+                if (down && event.getRepeatCount() == 0) playNextNow();
+                return true;
+            }
         }
         if (code == KeyEvent.KEYCODE_BACK) {
             // Un premier Retour masque les contrôles, le suivant quitte la vidéo.

@@ -121,7 +121,12 @@ export async function vodInfo(a, id, bg) {
 }
 
 export async function shortEpg(a, id) {
-  if (a.demo) return null;
+  if (a.demo) {
+    // Démonstration : un programme fictif, pour voir l'affichage (titre, horaires, avancement).
+    const T = ['Journal de 20h', 'Le grand match', 'Film du soir', 'Magazine de la santé', 'Concert en direct', 'Documentaire nature'];
+    const now = Math.floor(Date.now() / 1000), len = 3600 + (id % 4) * 900, off = 600 + (id * 377) % (len - 900);
+    return { title: T[id % T.length], start: now - off, end: now - off + len };
+  }
   try {
     const j = await quiet(() => call(a, 'get_short_epg', `&stream_id=${id}&limit=2`));
     const e = (j.epg_listings || [])[0];
@@ -150,7 +155,7 @@ const mk = (type, n, cats) => Array.from({ length: n }, (_, i) => ({
 }));
 function demoCatalog() {
   return {
-    live: mk('live', 40, ['Cinéma', 'Sport', 'Actualités']),
+    live: mk('live', 60, ['Cinéma', 'Sport', 'Actualités', 'Enfants', 'Musique']),
     movies: mk('movie', 80, ['Action', 'Science-fiction', 'Comédie', 'Drame', 'Thriller']),
     series: mk('series', 50, ['Séries SF', 'Policier', 'Fantastique']),
   };
