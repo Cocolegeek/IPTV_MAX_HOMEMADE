@@ -106,7 +106,9 @@ function prebuild(t) {
   const p = { el: h('<div class="pane"></div>'), scroll: 0, rows: null, focusEl: null };
   panes[t] = p;
   const first = buildCatalogPane(t, p.el);
-  if (first) updateHero(first._item, $('#hero', p.el));
+  const hr = $('#hero', p.el);
+  // Pas de bannière sur l'onglet Direct : sans cette garde, il écrasait celle de l'accueil.
+  if (first && hr && !p.el._feat) updateHero(first._item, hr);
 }
 const quickIntro = () => new URLSearchParams(location.search).has('nointro') || st.lowPower || st.intro === false;
 
@@ -192,7 +194,7 @@ function showTab(t) {
     main.scrollTop = p.scroll || 0;
     if (p.rows) [...p.el.querySelectorAll('.row-scroll')].forEach((r, n) => { r.scrollLeft = p.rows[n] || 0; });
     const f = p.focusEl && p.focusEl.isConnected ? p.focusEl : p.el.querySelector('.card');
-    if (f) { focus(f, false); if (f._item && !p.focusEl) { heroItem = f._item; updateHero(f._item); } }
+    if (f) { focus(f, false); const fi = p.el._feat || f._item; if (fi && !p.focusEl) { heroItem = fi; updateHero(fi); } }
     return;
   }
   p = { el: h('<div class="pane"></div>'), scroll: 0, rows: null, focusEl: null };
@@ -202,11 +204,11 @@ function showTab(t) {
   if (t === 'search') return searchView(p.el);
   panes[t] = p;
   const first = buildCatalogPane(t, p.el);
-  if (first) { focus(first, false); updateHero(first._item); }
+  if (first) { focus(first, false); if (!p.el._feat) updateHero(first._item); else { heroItem = p.el._feat; updateHero(p.el._feat); } }
 }
 function buildCatalogPane(t, pane) {
   const rows = buildRows(t);
-  if (t !== 'live') pane.appendChild(heroEl());
+  if (t !== 'live') { pane.appendChild(heroEl()); featureHero(t, pane); }
   const host = h('<div class="rows"></div>');
   pane.appendChild(host);
   wireCards(host);
@@ -220,6 +222,27 @@ function buildCatalogPane(t, pane) {
     if (idx >= host.children.length - 2) more();
   });
   return host.querySelector('.card');
+}
+
+// Bannière : un film (ou une série) récent bien noté avec son visuel TMDB, au lieu du premier élément venu.
+async function featureHero(t, pane) {
+  const list = t === 'series' ? cat.series : cat.movies;
+  const recent = [...list].filter((x) => x.added).sort((a, b) => b.added - a.added).slice(0, 14);
+  if (!recent.length) return;
+  const found = [];
+  for (const it of recent) {
+    const e = await enrich(it);
+    if (e && e.backdrop) { it.tmdb = e; it.tmdbPoster = it.tmdbPoster || e.poster; found.push(it); if (found.length >= 4 && found.some((x) => +x.tmdb.rating >= 6.5)) break; }
+  }
+  if (!found.length) return;
+  found.sort((a, b) => (+b.tmdb.rating || 0) - (+a.tmdb.rating || 0));
+  const pick = found[0];
+  pane._feat = pick;
+  const hero = $('#hero', pane);
+  if (!hero) return;
+  const live = pane.parentNode; // visible seulement si l'onglet est affiché
+  if (live) heroItem = pick;
+  updateHero(pick, hero);
 }
 
 // ---------- rangées ----------
@@ -383,8 +406,10 @@ function updateHero(it, root) {
   const hero = root || $('#hero'); if (!hero || !it) return;
   $('#hplay', hero).onclick = () => open(it);
   const e = it.tmdb || {};
-  const bg = e.backdrop || it.backdrop;
-  if (bg) getImage(bg, (src) => { if (heroItem === it || !heroItem) setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); }, null, true);
+  // Visuel en haute définition (TMDB « original ») sauf en mode économie.
+  const hd = (u) => (u && !st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
+  const bg = hd(e.backdrop) || it.backdrop;
+  if (bg) getImage(bg, (src) => { if (root || heroItem === it || !heroItem) setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); }, null, true);
   else { const hue = it.hue != null ? it.hue : hash(it.name) % 360; setHeroBg(hero, `radial-gradient(120% 120% at 70% 20%, hsl(${hue}, 50%, 30%), hsl(${hue}, 40%, 8%))`); }
   $('#hbadge', hero).textContent = it.type === 'movie' ? 'FILM' : it.type === 'series' ? 'SÉRIE' : 'DIRECT';
   $('#htitle', hero).textContent = e.title || cleanTitle(it.name).title || it.name;
