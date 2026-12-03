@@ -16,7 +16,8 @@ export function onNativeBack(back) {
   if (!Capacitor.isNativePlatform()) return;
   App.addListener('backButton', () => {
     const overlay = document.querySelector('.modal');
-    if (!overlay && document.querySelector('.login, .splash, .tab.focus')) App.exitApp();
-    else back();
+    // Télévision : Retour depuis le menu quitte. Téléphone : `back()` répond « exit » quand il n'y a plus rien à fermer (accueil).
+    if (!overlay && document.querySelector(isTv ? '.login, .splash, .tab.focus' : '.login, .splash')) App.exitApp();
+    else if (back() === 'exit') App.exitApp();
   });
 }

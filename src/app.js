@@ -1756,6 +1756,7 @@ onKey((k) => {
 });
 onMenu(() => { if (playerOpen() && !$('.modal.panel')) panel(); });
 const goBack = () => {
+  const anim = document.querySelector('.intro:not(.upd):not(.out)'); if (anim) return anim.click();
   const pan = $('.modal.panel, .modal.langs'); if (pan) return pan.remove();
   if (playerOpen()) return closePlayer();
   const u = $('.modal.update'); if (u) return u._close();
@@ -1763,10 +1764,27 @@ const goBack = () => {
   const po = $('.modal.pickopt'); if (po) return po._close();
   const cp = $('.modal.catpick'); if (cp) return cp._close();
   const dm = document.querySelectorAll('.modal.detail'), m = dm[dm.length - 1]; if (m) return m._close(); // la fiche ou l'acteur du dessus
+  // Téléphone : comme toute appli Android, Retour depuis un autre onglet ramène à l'accueil, puis depuis l'accueil quitte l'appli.
+  if (!isTv && matchMedia('(max-width:640px)').matches) {
+    if (!$('.topbar')) return 'exit';
+    if (tab !== 'home') { showTab('home'); const mn = $('#main'); if (mn) mn.scrollTop = 0; return; }
+    return 'exit';
+  }
   const t = document.querySelector('.tab.focus'); if (!t && $('.topbar')) focus($('.tab.active') || $('.tab'));
 };
 onBack(goBack);
 onNativeBack(goBack);
+// Téléphone (navigateur ou appli installée depuis le site) : le geste Retour d'Android passe par l'historique ; une entrée est ajoutée
+// au premier toucher (sinon Chrome l'ignore) et on la remet à chaque Retour tant qu'il reste une fiche, le lecteur ou un autre onglet à fermer.
+if (!isNative && !isTv && navigator.maxTouchPoints > 0 && window.history && history.pushState) {
+  let armed = false;
+  const arm = () => { if (armed) return; armed = true; history.pushState({ ptv: 1 }, ''); };
+  addEventListener('pointerdown', arm, { once: true, passive: true });
+  addEventListener('popstate', () => {
+    if (!armed) return;
+    if (goBack() === 'exit') { armed = false; history.back(); } else history.pushState({ ptv: 1 }, '');
+  });
+}
 
 // ---------- recherche ----------
 let searchCat = null, searchIdx = null, lastQuery = '';
