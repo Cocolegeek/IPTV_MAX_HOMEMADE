@@ -62,7 +62,7 @@ async function lookup(item, title, year, ck) {
 // puis la partie avant « - » ou « : » (ex. « Les Simpson - Le retour » → « Les Simpson »).
 function programTitles(title) {
   const t = String(title || '').replace(/\s*[\[(].*?[\])]\s*/g, ' ')
-    .replace(/\bS\d{1,2}\s*[ée.]?\s*E\d{1,3}\b/gi, ' ').replace(/\b(saison|season|épisode|episode|ép\.?|ep\.?)\s*\d+\b/gi, ' ')
+    .replace(/\bS\d{1,2}\s*[ée.]?\s*E\d{1,3}\b/gi, ' ').replace(/(^|\s)(saison|season|épisode|episode|ép\.?|ep\.?)\s*\d+(?=\s|$)/gi, ' ')
     .replace(/^\s*(en\s+)?direct\s*[:\-–]\s*/i, '').replace(/\s+(19|20)\d{2}\s*$/, '')
     .replace(/\s+/g, ' ').trim();
   const out = [t];
@@ -120,13 +120,25 @@ const tvGet = (path) => {
 };
 const tvNorm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const tvShows = new Map();
-export function tvmazeShow(title, embed) {
-  const k = tvNorm(title) + (embed ? '|e' : '');
+// Série TVmaze correspondant à un titre, ou null. Vérifié avec les vraies données de TVmaze :
+// - plusieurs séries peuvent porter le même nom (« Capital » : une persane, une anglaise, une française) → on préfère la française,
+//   puis l'anglaise (séries doublées) et on écarte les autres langues ;
+// - un titre traduit (« La Petite Maison dans la prairie ») n'est connu que comme titre alternatif : on le vérifie sur la première réponse.
+export function tvmazeShow(title) {
+  const k = tvNorm(title);
   if (tvShows.has(k)) return tvShows.get(k);
   const p = (async () => {
     try {
-      const j = await tvGet('/singlesearch/shows?q=' + encodeURIComponent(title) + (embed ? '&embed=episodes' : ''));
-      return j && tvNorm(j.name) === tvNorm(title) ? j : null;
+      const want = tvNorm(title);
+      const list = (await tvGet('/search/shows?q=' + encodeURIComponent(title))) || [];
+      const same = list.map((x) => x.show).filter((x) => x && tvNorm(x.name) === want);
+      let show = same.find((x) => x.language === 'French') || same.find((x) => x.language === 'English') || null;
+      if (!show && !same.length && list[0] && list[0].score >= 0.5) {
+        const aka = await tvGet('/shows/' + list[0].show.id + '/akas').catch(() => []);
+        if ((aka || []).some((a) => tvNorm(a.name) === want)) show = list[0].show;
+      }
+      if (!show) return null;
+      return show;
     } catch { return null; }
   })();
   tvShows.set(k, p);
@@ -155,9 +167,14 @@ export function episodeStills(item, season) {
       } catch { /* repli sur TVmaze */ }
     }
     if (!Object.keys(out).length && title) {
-      const v = await tvmazeShow(title, true);
-      const eps = (v && v._embedded && v._embedded.episodes) || [];
-      eps.forEach((x) => { if (String(x.season) === String(season) && x.image && x.number != null) out[x.number] = x.image.medium || x.image.original; });
+      // Une saison à la fois (une série comme « Plus belle la vie » compte des milliers d'épisodes).
+      const v = await tvmazeShow(title);
+      if (v) {
+        const seasons = await tvGet('/shows/' + v.id + '/seasons').catch(() => []);
+        const sn = (seasons || []).find((x) => String(x.number) === String(season));
+        const eps = sn ? await tvGet('/seasons/' + sn.id + '/episodes').catch(() => []) : [];
+        (eps || []).forEach((x) => { if (x.image && x.number != null) out[x.number] = x.image.original || x.image.medium; });
+      }
     }
     return out;
   })();
