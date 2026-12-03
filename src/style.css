@@ -637,3 +637,6 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 @media (max-width:640px){.catbar .cat-pick,.catbar .catq{flex:1 1 0;min-width:0;width:auto;max-width:none;box-sizing:border-box}}
 .catbar .cat-pick,.catbar .catq{height:2.9rem;padding-top:0;padding-bottom:0}
 @media (max-width:640px){.catbar .cat-pick,.catbar .catq{height:44px;min-height:44px}}
+
+/* Barre de menu : le dégradé couvre aussi la bordure de 1 px (sinon il s'y répète et trace une ligne sombre sur l'image) */
+.topbar,.topbar.solid{background-origin:border-box}
