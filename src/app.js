@@ -250,7 +250,7 @@ function showTab(t) {
 }
 function buildCatalogPane(t, pane) {
   let rows = buildRows(t);
-  if (t !== 'live') { pane.appendChild(heroEl()); featureHero(t, pane); }
+  if (t !== 'live') { const he = heroEl(); he.classList.toggle('mono', t === 'movies' || t === 'series'); pane.appendChild(he); featureHero(t, pane); }
   const host = h('<div class="rows"></div>');
   pane.appendChild(host);
   wireCards(host);
@@ -908,8 +908,8 @@ function updateHero(it, root) {
   const hero = root || $('#hero'); if (!hero || !it) return;
   $('#hplay', hero).onclick = () => open(it);
   // Changement de titre à la une : le texte réapparaît en fondu au lieu de changer d'un coup.
-  const tx = $('.hero-txt', hero);
-  if (tx && hero._fi && hero._fi !== it) { tx.classList.remove('swap'); void tx.offsetWidth; tx.classList.add('swap'); }
+  const tx = $('.hero-txt', hero), again = hero._fi === it;
+  if (tx && hero._fi && !again) { tx.classList.remove('swap', 'soft'); void tx.offsetWidth; tx.classList.add('swap'); }
   hero._fi = it;
   $('#hfav', hero).onclick = () => toggleFav(it);
   setHeroFav(hero);
@@ -938,11 +938,23 @@ function updateHero(it, root) {
     }, null, true);
   }
   else { const hue = it.hue != null ? it.hue : hash(it.name) % 360; setHeroBg(hero, `radial-gradient(120% 120% at 70% 20%, hsl(${hue}, 50%, 30%), hsl(${hue}, 40%, 8%))`); }
-  $('#hbadge', hero).textContent = it.type === 'movie' ? 'FILM' : it.type === 'series' ? 'SÉRIE' : 'DIRECT';
-  $('#htitle', hero).textContent = e.title || cleanTitle(it.name).title || it.name;
+  // Texte : la place du synopsis (3 lignes) et de la ligne d'infos est réservée, et un long titre est réduit pour tenir sur deux lignes ;
+  // le bloc est ancré en bas, donc infos, synopsis et boutons ne bougent pas d'un titre à l'autre.
+  const title = e.title || cleanTitle(it.name).title || it.name;
   const r = +(e.rating || it.rating) || 0;
-  $('#hmeta', hero).textContent = [e.year, r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', cleanCat(it.catName)].filter(Boolean).join('  ·  ');
-  $('#hplot', hero).textContent = e.plot || it.plot || '';
+  const meta = [e.year, r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', cleanCat(it.catName)].filter(Boolean).join('  ·  ');
+  const plot = e.plot || it.plot || '';
+  const was = hero._txt;
+  if (was && was.title === title && was.meta === meta && was.plot === plot) return;
+  hero._txt = { title, meta, plot };
+  $('#hbadge', hero).textContent = it.type === 'movie' ? 'FILM' : it.type === 'series' ? 'SÉRIE' : 'DIRECT';
+  const h1 = $('#htitle', hero);
+  h1.textContent = title;
+  h1.className = title.length > 56 ? 't3' : title.length > 36 ? 't2' : '';
+  $('#hmeta', hero).textContent = meta;
+  $('#hplot', hero).textContent = plot;
+  // Même titre complété après coup (TMDB) : le texte se fond doucement au lieu de changer d'un coup.
+  if (tx && again) { tx.classList.remove('swap', 'soft'); void tx.offsetWidth; tx.classList.add('soft'); }
 }
 
 // ---------- ouverture d'un élément ----------

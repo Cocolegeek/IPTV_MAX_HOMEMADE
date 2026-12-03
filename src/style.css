@@ -47,7 +47,7 @@ nav{display:flex}
 .badge{font-size:.75rem;letter-spacing:.3em;color:var(--acc);font-weight:800}
 .hero-txt{animation:rise .7s ease-out both}
 @keyframes rise{from{opacity:0;-webkit-transform:translateY(1.2rem);transform:translateY(1.2rem)}to{opacity:1;-webkit-transform:none;transform:none}}
-.hero h1{font-size:3.2rem;line-height:1.05;margin:.4rem 0 .6rem;font-weight:800;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+.hero h1{font-size:calc(3.2rem * var(--ts,1));line-height:1.05;margin:.4rem 0 .6rem;font-weight:800;text-shadow:0 2px 18px rgba(0,0,0,.6)}
 .meta{color:var(--mut);font-size:.95rem}
 .hero p{margin-top:.7rem;color:#dcdee6;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .hero-actions{margin-top:1.2rem}
@@ -166,8 +166,8 @@ input.focus,input:focus{border-color:#fff;background:rgba(255,255,255,.14)}
   .hero{height:62vh;min-height:22rem}
   .hero-fade{background:linear-gradient(0deg,#0b0c11 3%,rgba(11,12,17,.65) 35%,rgba(11,12,17,0) 70%)}
   .hero-txt{bottom:1.5rem;text-align:center}
-  .hero h1{font-size:2rem}
-  .hero p{-webkit-line-clamp:2}
+  .hero h1{font-size:calc(2rem * var(--ts,1))}
+  .hero p{-webkit-line-clamp:2;min-height:3em}
   .hero-actions .btn{margin:0 .3rem}
   #main > .rows:first-child{padding-top:1.5rem}
   .row h2{font-size:1.05rem}
@@ -183,7 +183,7 @@ input.focus,input:focus{border-color:#fff;background:rgba(255,255,255,.14)}
 /* Écran bas (téléphone en paysage) */
 @media (max-height:500px){
   .hero{height:90vh;min-height:0}
-  .hero h1{font-size:1.8rem}.hero p{display:none}
+  .hero h1{font-size:calc(1.8rem * var(--ts,1))}.hero p{display:none}
   .login-card{padding:1rem}.sub{margin-bottom:.75rem}
 }
 
@@ -435,7 +435,11 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 
 /* Bannière assez haute pour que le bouton de catégories ne passe plus sur le texte ; ligne d'infos sur une seule ligne */
 @media (min-width:641px){.hero{min-height:34rem}.catbar.on-hero{top:5rem}}
-.hero .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.5em;line-height:1.5}
+.hero.mono .badge{display:none}
+.hero h1.t2{--ts:.78}
+.hero h1.t3{--ts:.62}
+.hero p{min-height:4.5em}
 
 /* ===== Réglages : sections, explications, lignes d'information ===== */
 .settings{max-width:52rem;padding-bottom:5rem}
@@ -484,7 +488,7 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 @keyframes rowIn{from{opacity:0;-webkit-transform:translateY(1.1rem);transform:translateY(1.1rem)}to{opacity:1;-webkit-transform:none;transform:none}}
 @keyframes modalIn{from{opacity:0;-webkit-transform:translateY(.8rem);transform:translateY(.8rem)}to{opacity:1;-webkit-transform:none;transform:none}}
 @keyframes panelIn{from{opacity:0;-webkit-transform:translateX(2.5rem);transform:translateX(2.5rem)}to{opacity:1;-webkit-transform:none;transform:none}}
-@keyframes heroSwap{from{opacity:0;-webkit-transform:translateY(.7rem);transform:translateY(.7rem)}to{opacity:1;-webkit-transform:none;transform:none}}
+@keyframes heroSwap{from{opacity:.1;-webkit-transform:translateY(.5rem);transform:translateY(.5rem)}to{opacity:1;-webkit-transform:none;transform:none}}
 #main > .pane > .hero{animation:fadeIn .5s ease-out both}
 #main .rows > .row:nth-child(-n+3){animation:rowIn .5s cubic-bezier(.2,.8,.2,1) both}
 #main .rows > .row:nth-child(2){animation-delay:.07s}
@@ -492,7 +496,9 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .settings,.search{animation:fadeIn .35s ease-out both}
 .modal.detail,.modal.about,.modal.catpick,.modal.pickopt{animation:modalIn .32s cubic-bezier(.2,.8,.2,1) both}
 .modal.panel{animation:panelIn .28s cubic-bezier(.2,.8,.2,1) both}
-.hero-txt.swap{animation:heroSwap .45s ease-out both}
+.hero-txt.swap{animation:heroSwap .38s cubic-bezier(.2,.8,.2,1) both}
+.hero-txt.soft{animation:heroSoft .4s ease-out both}
+@keyframes heroSoft{from{opacity:.2}to{opacity:1}}
 .low *,.low *::before,.low *::after{animation:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 
@@ -733,9 +739,9 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
   .hero-bg{background-position:center top}
   .hero-fade{background:linear-gradient(0deg,rgba(11,12,17,.97) 3%,rgba(11,12,17,.72) 26%,rgba(11,12,17,0) 58%)}
   .hero-txt{left:calc(4vw + 1rem);right:calc(4vw + 1rem);bottom:1.8rem;max-width:none;text-align:center;-webkit-animation:none;animation:none}
-  .hero-txt.swap{-webkit-animation:none;animation:none}
+  .hero-txt.swap,.hero-txt.soft{-webkit-animation:none;animation:none}
   .hero-txt .badge{display:none}
-  .hero h1{font-size:1.85rem;line-height:1.08;margin:0 0 .45rem;letter-spacing:-.02em}
+  .hero h1{font-size:calc(1.85rem * var(--ts,1));line-height:1.08;margin:0 0 .45rem;letter-spacing:-.02em}
   .hero .meta{font-size:.82rem;color:#e6e8ee}
   .hero p{display:none}
   .hero-actions{display:flex;margin-top:.95rem}
