@@ -11,7 +11,7 @@
   (appId `com.cocolegeek.flux`, `flux.apk`, `FluxSetup.exe`, protocole `flux://`) pour ne pas casser les mises à jour.
 - Logo : potimarron blanc minimaliste, bouton lecture en creux, sur fond rouge (style YouTube/Netflix).
 - Téléchargement : page `public/telecharger.html` (Pages) et liens `releases/latest/download/flux.apk` / `FluxSetup.exe` (dans le README). Icônes PNG générées par script ; logo SVG en ligne dans `src/app.js` (`logoMark`).
-- Design : dominante rouge (#ee1c25), reflet qui balaie les affiches, halo rouge au focus, bannière animée.
+- Design : dominante rouge (#ee1c25), verre dépoli (translucide + backdrop-filter en bonus, désactivé en mode économie), survol des menus en verre, reflet sur les affiches, halo rouge au focus, bannière animée.
 - Sur Windows, un changement de `productName` déplace le dossier de données : se reconnecter après la mise à jour.
 
 ## Branches

@@ -169,7 +169,43 @@ input.focus,input:focus{border-color:#fff;background:rgba(255,255,255,.14)}
   .login-card{padding:1rem}.sub{margin-bottom:.75rem}
 }
 
+/* Verre dépoli « premium » : translucide partout. Le flou (backdrop-filter) est un bonus : sans lui (vieilles TV),
+   les fonds translucides restent lisibles. */
+.topbar{background:linear-gradient(rgba(11,12,17,.82),rgba(11,12,17,.35));border-bottom:1px solid rgba(255,255,255,.06)}
+.tab{border:1px solid transparent;transition:background .2s,color .2s,box-shadow .2s,border-color .2s}
+.tab:hover{color:var(--fg);background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.14);box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.tab.active{background:rgba(238,28,37,.16);border-color:rgba(238,28,37,.5);box-shadow:0 0 20px rgba(238,28,37,.28),inset 0 1px 0 rgba(255,255,255,.12)}
+.tab.focus{background:rgba(255,255,255,.95);border-color:#fff}
+.btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.btn.primary{border-color:transparent}
+input{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,255,255,.13);box-shadow:0 0 0 3px rgba(238,28,37,.25)}
+.opt,.ep{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);transition:background .2s,border-color .2s,box-shadow .2s}
+.panel{background:rgba(14,15,21,.78);border-left:1px solid rgba(255,255,255,.08)}
+.login-card{background:rgba(18,19,27,.62)}
+.modal.update{background:rgba(11,12,17,.9)}
+.p-close{border:1px solid rgba(255,255,255,.14)}
+@media (hover:hover){
+  .opt:hover,.ep:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2);box-shadow:0 6px 22px rgba(0,0,0,.3)}
+  .btn:hover{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.3)}
+  .btn.primary:hover{background:#fff}
+}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  .topbar{-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);background:linear-gradient(rgba(11,12,17,.6),rgba(11,12,17,.22))}
+  .btn,.opt,.ep,input,.p-close{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  .panel{-webkit-backdrop-filter:blur(26px) saturate(1.4);backdrop-filter:blur(26px) saturate(1.4);background:rgba(14,15,21,.55)}
+  .login-card{-webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3);background:rgba(18,19,27,.45)}
+  .modal.update{-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);background:rgba(11,12,17,.7)}
+}
+@media (max-width:640px){
+  .topbar{background:rgba(11,12,17,.88)}
+  @supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.topbar{background:rgba(11,12,17,.6)}}
+  .login-card{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+
 /* Mode économie : pas d'effets coûteux */
 .low .card,.low .hero-bg,.low .osd,.low .btn{transition:none}
 .low .card.focus,.low .card:hover{transform:none}
 .low .card.focus{outline:3px solid #fff}
+.low .topbar,.low .btn,.low .opt,.low .ep,.low input,.low .panel,.low .login-card,.low .modal,.low .p-close{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.low .tab{transition:none}
