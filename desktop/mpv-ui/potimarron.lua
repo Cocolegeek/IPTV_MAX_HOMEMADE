@@ -1,0 +1,655 @@
+-- Interface du lecteur Potimarron TV (mpv) : barre façon YouTube, menus audio / sous-titres / vitesse / format de l'image.
+-- Script maison, sans aucune dépendance : il remplace l'interface de base de mpv (--osc=no).
+-- Options : --script-opts=potimarron-live=yes|no (direct : pas de barre de progression ni de saut dans le temps).
+local mp = require 'mp'
+local options = require 'mp.options'
+
+local o = { live = false }
+options.read_options(o, 'potimarron')
+
+local ov = mp.create_osd_overlay('ass-events')
+local RED, WHITE, DARK = 'EE1C25', 'FFFFFF', '12141B'
+local FONT = 'Segoe UI'
+
+local S = {
+  W = 1280, H = 720, s = 1,
+  visible = true, last = 0, shown = false,
+  mx = -1, my = -1, drag = nil, vdrag = false,
+  menu = nil, idx = 0, count = 1,
+  hud = nil, flash = nil, vol_until = 0,
+  pause = false, pos = 0, dur = nil, buf = nil, vol = 100, mute = false, fs = false, speed = 1,
+  cache_pause = false, core_idle = false, loading = false, loaded = false,
+  aid = 'auto', sid = 'auto', title = '', aspect = 1, hinted = false,
+  regions = {}, seek_sent = 0, click = nil, dbl = 0,
+}
+
+local function now() return mp.get_time() end
+local function clamp(v, a, b) return math.max(a, math.min(b, v)) end
+local function f1(n) return string.format('%.1f', n) end
+
+-- ---------- primitives ASS ----------
+local out
+local function E(s) out[#out + 1] = s end
+local function c3(hex) return hex:sub(5, 6) .. hex:sub(3, 4) .. hex:sub(1, 2) end
+local function a2(op) return string.format('%02X', clamp(math.floor((1 - (op or 1)) * 255 + 0.5), 0, 255)) end
+local function join(t)
+  for i, v in ipairs(t) do if type(v) == 'number' then t[i] = f1(v) end end
+  return table.concat(t, ' ')
+end
+local function fill(path, color, op)
+  E(string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H%s&\\1a&H%s&\\p1}%s', c3(color), a2(op), path))
+end
+local function stroke(path, color, op, w)
+  E(string.format('{\\an7\\pos(0,0)\\shad0\\1a&HFF&\\bord%s\\3c&H%s&\\3a&H%s&\\p1}%s', f1(w), c3(color), a2(op), path))
+end
+local function rect(x1, y1, x2, y2) return join({ 'm', x1, y1, 'l', x2, y1, x2, y2, x1, y2 }) end
+local function rrect(x1, y1, x2, y2, r)
+  r = math.max(0, math.min(r, (x2 - x1) / 2, (y2 - y1) / 2))
+  return join({ 'm', x1 + r, y1, 'l', x2 - r, y1, 'b', x2, y1, x2, y1, x2, y1 + r, 'l', x2, y2 - r, 'b', x2, y2, x2, y2, x2 - r, y2,
+    'l', x1 + r, y2, 'b', x1, y2, x1, y2, x1, y2 - r, 'l', x1, y1 + r, 'b', x1, y1, x1, y1, x1 + r, y1 })
+end
+local function circ(cx, cy, r, ccw)
+  local k = 0.5523 * r
+  if ccw then
+    return join({ 'm', cx - r, cy, 'b', cx - r, cy + k, cx - k, cy + r, cx, cy + r, 'b', cx + k, cy + r, cx + r, cy + k, cx + r, cy,
+      'b', cx + r, cy - k, cx + k, cy - r, cx, cy - r, 'b', cx - k, cy - r, cx - r, cy - k, cx - r, cy })
+  end
+  return join({ 'm', cx - r, cy, 'b', cx - r, cy - k, cx - k, cy - r, cx, cy - r, 'b', cx + k, cy - r, cx + r, cy - k, cx + r, cy,
+    'b', cx + r, cy + k, cx + k, cy + r, cx, cy + r, 'b', cx - k, cy + r, cx - r, cy + k, cx - r, cy })
+end
+local function poly(pts)
+  local t = { 'm', pts[1], pts[2], 'l' }
+  for i = 3, #pts do t[#t + 1] = pts[i] end
+  return join(t)
+end
+local function esc(str)
+  return (tostring(str):gsub('\\', '\\\239\187\191'):gsub('{', '\\{'):gsub('}', '\\}'):gsub('\n', ' '))
+end
+local function text(str, x, y, size, color, op, an, bold, clip)
+  E(string.format('{\\an%d\\pos(%s,%s)\\fn%s\\fs%s\\b%d\\bord0\\shad0\\1c&H%s&\\1a&H%s&\\q2%s}%s', an or 7, f1(x), f1(y), FONT, f1(size), bold and 1 or 0,
+    c3(color or WHITE), a2(op), clip and string.format('\\clip(%d,%d,%d,%d)', clip[1], clip[2], clip[3], clip[4]) or '', esc(str)))
+end
+
+-- ---------- zones cliquables ----------
+local function region(x1, y1, x2, y2, fn, tag, extra)
+  S.regions[#S.regions + 1] = { x1 = x1, y1 = y1, x2 = x2, y2 = y2, fn = fn, tag = tag, extra = extra }
+end
+local function over(x1, y1, x2, y2) return S.mx >= x1 and S.mx <= x2 and S.my >= y1 and S.my <= y2 end
+local function hit()
+  for i = #S.regions, 1, -1 do
+    local r = S.regions[i]
+    if over(r.x1, r.y1, r.x2, r.y2) then return r end
+  end
+end
+
+-- ---------- icônes (centre cx, cy, taille z) ----------
+local ICON = {}
+function ICON.play(cx, cy, z, c, op) fill(poly({ cx - z * 0.30, cy - z * 0.42, cx - z * 0.30, cy + z * 0.42, cx + z * 0.44, cy }), c, op) end
+function ICON.pause(cx, cy, z, c, op)
+  fill(rect(cx - z * 0.34, cy - z * 0.40, cx - z * 0.10, cy + z * 0.40), c, op)
+  fill(rect(cx + z * 0.10, cy - z * 0.40, cx + z * 0.34, cy + z * 0.40), c, op)
+end
+function ICON.next(cx, cy, z, c, op)
+  fill(poly({ cx - z * 0.36, cy - z * 0.38, cx - z * 0.36, cy + z * 0.38, cx + z * 0.22, cy }), c, op)
+  fill(rect(cx + z * 0.26, cy - z * 0.38, cx + z * 0.38, cy + z * 0.38), c, op)
+end
+function ICON.prev(cx, cy, z, c, op)
+  fill(poly({ cx + z * 0.36, cy - z * 0.38, cx + z * 0.36, cy + z * 0.38, cx - z * 0.22, cy }), c, op)
+  fill(rect(cx - z * 0.38, cy - z * 0.38, cx - z * 0.26, cy + z * 0.38), c, op)
+end
+function ICON.back(cx, cy, z, c, op)
+  fill(poly({ cx + z * 0.10, cy - z * 0.46, cx + z * 0.28, cy - z * 0.28, cx - z * 0.08, cy, cx + z * 0.28, cy + z * 0.28, cx + z * 0.10, cy + z * 0.46, cx - z * 0.46, cy }), c, op)
+end
+function ICON.chev(cx, cy, z, c, op)
+  fill(poly({ cx - z * 0.12, cy - z * 0.46, cx + z * 0.04, cy - z * 0.46, cx + z * 0.42, cy, cx + z * 0.04, cy + z * 0.46, cx - z * 0.12, cy + z * 0.46, cx + z * 0.26, cy }), c, op)
+end
+function ICON.check(cx, cy, z, c, op)
+  fill(poly({ cx - z * 0.46, cy + z * 0.02, cx - z * 0.30, cy - z * 0.14, cx - z * 0.10, cy + z * 0.08, cx + z * 0.32, cy - z * 0.34, cx + z * 0.48, cy - z * 0.18, cx - z * 0.10, cy + z * 0.40 }), c, op)
+end
+function ICON.volume(cx, cy, z, c, op, level, muted)
+  fill(poly({ cx - z * 0.46, cy - z * 0.16, cx - z * 0.24, cy - z * 0.16, cx + z * 0.02, cy - z * 0.42, cx + z * 0.02, cy + z * 0.42, cx - z * 0.24, cy + z * 0.16, cx - z * 0.46, cy + z * 0.16 }), c, op)
+  if muted or level <= 0 then
+    local w = z * 0.07
+    fill(poly({ cx + z * 0.14 - w, cy - z * 0.16, cx + z * 0.14 + w, cy - z * 0.16 - w, cx + z * 0.50 + w, cy + z * 0.16, cx + z * 0.50 - w, cy + z * 0.16 + w }), c, op)
+    fill(poly({ cx + z * 0.50 - w, cy - z * 0.16 - w, cx + z * 0.50 + w, cy - z * 0.16, cx + z * 0.14 + w, cy + z * 0.16 + w, cx + z * 0.14 - w, cy + z * 0.16 }), c, op)
+    return
+  end
+  local k = 0.5523
+  local function arc(r) stroke(join({ 'm', cx + z * 0.10, cy - r, 'b', cx + z * 0.10 + r * k, cy - r, cx + z * 0.10 + r, cy - r * k, cx + z * 0.10 + r, cy, 'b', cx + z * 0.10 + r, cy + r * k, cx + z * 0.10 + r * k, cy + r, cx + z * 0.10, cy + r }), c, op, z * 0.085) end
+  arc(z * 0.20)
+  if level > 40 then arc(z * 0.38) end
+end
+function ICON.cc(cx, cy, z, c, op, on)
+  stroke(rrect(cx - z * 0.46, cy - z * 0.32, cx + z * 0.46, cy + z * 0.32, z * 0.12), c, op, z * 0.09)
+  local function half(x)
+    stroke(join({ 'm', x + z * 0.15, cy - z * 0.11, 'b', x + z * 0.05, cy - z * 0.17, x - z * 0.15, cy - z * 0.15, x - z * 0.15, cy, 'b', x - z * 0.15, cy + z * 0.15, x + z * 0.05, cy + z * 0.17, x + z * 0.15, cy + z * 0.11 }), c, op, z * 0.075)
+  end
+  half(cx - z * 0.17)
+  half(cx + z * 0.19)
+  if on then fill(rect(cx - z * 0.46, cy + z * 0.46, cx + z * 0.46, cy + z * 0.54), RED, 1) end
+end
+function ICON.globe(cx, cy, z, c, op)
+  local r = z * 0.42
+  stroke(circ(cx, cy, r), c, op, z * 0.085)
+  stroke(join({ 'm', cx, cy - r, 'b', cx + r * 0.55, cy - r * 0.55, cx + r * 0.55, cy + r * 0.55, cx, cy + r, 'b', cx - r * 0.55, cy + r * 0.55, cx - r * 0.55, cy - r * 0.55, cx, cy - r }), c, op, z * 0.07)
+  fill(rect(cx - r, cy - z * 0.035, cx + r, cy + z * 0.035), c, op)
+end
+function ICON.gear(cx, cy, z, c, op)
+  local pts, n = {}, 8
+  for i = 0, n * 2 - 1 do
+    local a = (i / (n * 2)) * 2 * math.pi - math.pi / (n * 2)
+    local r = (i % 2 == 0) and z * 0.46 or z * 0.34
+    local a1, a2_ = a - math.pi / (n * 4), a + math.pi / (n * 4)
+    pts[#pts + 1] = cx + math.cos(a1) * r; pts[#pts + 1] = cy + math.sin(a1) * r
+    pts[#pts + 1] = cx + math.cos(a2_) * r; pts[#pts + 1] = cy + math.sin(a2_) * r
+  end
+  fill(poly(pts) .. ' ' .. circ(cx, cy, z * 0.16, true), c, op)
+end
+function ICON.fullscreen(cx, cy, z, c, op, exit)
+  local a, b, t = z * 0.42, z * 0.20, z * 0.075
+  local function corner(sx, sy)
+    fill(rect(cx + sx * a - (sx > 0 and 0 or 0) - (sx > 0 and b or -b) * 0 , cy + sy * a, cx + sx * a - sx * b, cy + sy * a - sy * t * 2), c, op)
+    fill(rect(cx + sx * a, cy + sy * a, cx + sx * a - sx * t * 2, cy + sy * a - sy * b), c, op)
+  end
+  if exit then
+    local function corner2(sx, sy)
+      fill(rect(cx + sx * b * 0.7, cy + sy * b * 0.7, cx + sx * b * 0.7 + sx * a * 0.75, cy + sy * b * 0.7 + sy * t * 2), c, op)
+      fill(rect(cx + sx * b * 0.7, cy + sy * b * 0.7, cx + sx * b * 0.7 + sx * t * 2, cy + sy * b * 0.7 + sy * a * 0.75), c, op)
+    end
+    corner2(1, 1); corner2(-1, 1); corner2(1, -1); corner2(-1, -1)
+  else
+    corner(1, 1); corner(-1, 1); corner(1, -1); corner(-1, -1)
+  end
+end
+function ICON.dots(cx, cy, z, c, op) for i = -1, 1 do fill(circ(cx + i * z * 0.3, cy, z * 0.08), c, op) end end
+
+-- ---------- données du lecteur ----------
+local function fmt(t)
+  if not t or t < 0 then t = 0 end
+  t = math.floor(t)
+  local h, m, s = math.floor(t / 3600), math.floor(t / 60) % 60, t % 60
+  if h > 0 then return string.format('%d:%02d:%02d', h, m, s) end
+  return string.format('%d:%02d', m, s)
+end
+local LANG = { fra = 'Français', fre = 'Français', fr = 'Français', eng = 'Anglais', en = 'Anglais', spa = 'Espagnol', es = 'Espagnol', deu = 'Allemand', ger = 'Allemand', de = 'Allemand',
+  ita = 'Italien', it = 'Italien', por = 'Portugais', pt = 'Portugais', jpn = 'Japonais', ja = 'Japonais', kor = 'Coréen', ko = 'Coréen', zho = 'Chinois', chi = 'Chinois', zh = 'Chinois',
+  rus = 'Russe', ru = 'Russe', ara = 'Arabe', ar = 'Arabe', tur = 'Turc', tr = 'Turc', hin = 'Hindi', hi = 'Hindi', nld = 'Néerlandais', dut = 'Néerlandais', nl = 'Néerlandais',
+  swe = 'Suédois', sv = 'Suédois', pol = 'Polonais', pl = 'Polonais', und = 'Langue inconnue' }
+local function tracks(kind)
+  local list, r = mp.get_property_native('track-list') or {}, {}
+  for _, t in ipairs(list) do if t.type == kind then r[#r + 1] = t end end
+  return r
+end
+local function track_label(t, i)
+  local parts = {}
+  parts[1] = LANG[(t.lang or ''):lower()] or (t.lang and t.lang ~= '' and t.lang) or ('Piste ' .. i)
+  if t.title and t.title ~= '' and t.title:lower() ~= (t.lang or ''):lower() and not (LANG[t.title:lower()]) then parts[#parts + 1] = t.title end
+  if t.type == 'audio' then
+    local ch = t['demux-channel-count']
+    local extra = {}
+    if t.codec and t.codec ~= '' then extra[#extra + 1] = t.codec:upper() end
+    if ch == 6 then extra[#extra + 1] = '5.1' elseif ch == 8 then extra[#extra + 1] = '7.1' elseif ch == 2 then extra[#extra + 1] = 'Stéréo' elseif ch == 1 then extra[#extra + 1] = 'Mono' end
+    if #extra > 0 then parts[#parts + 1] = table.concat(extra, ' ') end
+  elseif t.forced then parts[#parts + 1] = 'forcés' end
+  return table.concat(parts, ' · ')
+end
+local function current_track(kind)
+  for i, t in ipairs(tracks(kind)) do
+    if t.selected then return LANG[(t.lang or ''):lower()] or (t.lang and t.lang ~= '' and t.lang) or ('Piste ' .. i) end
+  end
+  return kind == 'sub' and 'Désactivés' or 'Automatique'
+end
+local ASPECTS = {
+  { 'Ajusté', function() mp.set_property('video-aspect-override', '-1'); mp.set_property('panscan', '0') end },
+  { 'Remplir l’écran', function() mp.set_property('video-aspect-override', '-1'); mp.set_property('panscan', '1') end },
+  { '16:9', function() mp.set_property('panscan', '0'); mp.set_property('video-aspect-override', '16:9') end },
+  { '4:3', function() mp.set_property('panscan', '0'); mp.set_property('video-aspect-override', '4:3') end },
+  { '2,35:1', function() mp.set_property('panscan', '0'); mp.set_property('video-aspect-override', '2.35:1') end },
+}
+local SPEEDS = { 0.5, 0.75, 1, 1.25, 1.5, 2 }
+local function speed_label(v) return v == 1 and 'Normale' or (tostring(v):gsub('%.', ',') .. '×') end
+
+-- ---------- messages ----------
+local function hud(kind, txt, x, secs)
+  S.hud = { kind = kind, text = txt, x = x or 0.5, at = now(), till = now() + (secs or 1.1) }
+end
+local redraw
+local function activity() S.last = now(); S.visible = true end
+
+-- ---------- menus ----------
+local function close_menu() S.menu = nil; if redraw then redraw() end end
+local open_main
+local function menu_back()
+  if S.menu and S.menu.parent then S.menu = S.menu.parent; if redraw then redraw() end else close_menu() end
+end
+local function open_menu(title, items, parent, sel)
+  S.menu = { title = title, items = items, parent = parent, sel = sel or 1, scroll = 0 }
+  activity(); redraw()
+end
+local function open_audio(parent)
+  local items = {}
+  for i, t in ipairs(tracks('audio')) do
+    items[#items + 1] = { label = track_label(t, i), check = t.selected, fn = function() mp.set_property('aid', t.id); hud('text', 'Audio : ' .. track_label(t, i), 0.5, 1.6); close_menu() end }
+  end
+  if #items == 0 then items[1] = { label = 'Une seule piste audio', fn = close_menu } end
+  open_menu('Audio', items, parent)
+  for i, it in ipairs(items) do if it.check then S.menu.sel = i end end
+end
+local function open_subs(parent)
+  local items = { { label = 'Désactivés', check = true, fn = function() mp.set_property('sid', 'no'); hud('text', 'Sous-titres désactivés', 0.5, 1.4); close_menu() end } }
+  for i, t in ipairs(tracks('sub')) do
+    if t.selected then items[1].check = false end
+    items[#items + 1] = { label = track_label(t, i), check = t.selected, fn = function() mp.set_property('sid', t.id); mp.set_property('sub-visibility', 'yes'); hud('text', 'Sous-titres : ' .. track_label(t, i), 0.5, 1.6); close_menu() end }
+  end
+  if #items == 1 then items[1].label = 'Aucun sous-titre dans ce flux' end
+  open_menu('Sous-titres', items, parent)
+  for i, it in ipairs(items) do if it.check then S.menu.sel = i end end
+end
+local function open_speed(parent)
+  local items = {}
+  for _, v in ipairs(SPEEDS) do items[#items + 1] = { label = speed_label(v), check = math.abs(S.speed - v) < 0.01, fn = function() mp.set_property_number('speed', v); close_menu() end } end
+  open_menu('Vitesse de lecture', items, parent)
+  for i, it in ipairs(items) do if it.check then S.menu.sel = i end end
+end
+local function open_aspect(parent)
+  local items = {}
+  for i, a in ipairs(ASPECTS) do items[#items + 1] = { label = a[1], check = S.aspect == i, fn = function() S.aspect = i; a[2](); close_menu() end } end
+  open_menu('Format de l’image', items, parent, S.aspect)
+end
+function open_main()
+  local main
+  main = { title = 'Réglages', items = {} }
+  local function sub(label, value, opener) return { label = label, value = value, arrow = true, fn = function() opener(S.menu) end } end
+  main.items[#main.items + 1] = sub('Audio', current_track('audio'), open_audio)
+  main.items[#main.items + 1] = sub('Sous-titres', current_track('sub'), open_subs)
+  if not o.live then main.items[#main.items + 1] = sub('Vitesse', speed_label(S.speed), open_speed) end
+  main.items[#main.items + 1] = sub('Format de l’image', ASPECTS[S.aspect][1], open_aspect)
+  S.menu = { title = main.title, items = main.items, sel = 1, scroll = 0 }
+  activity(); redraw()
+end
+local function toggle_menu() if S.menu then close_menu() else open_main() end end
+
+-- ---------- actions ----------
+local function toggle_pause() mp.commandv('cycle', 'pause') end
+local function seek_rel(d)
+  if o.live or not mp.get_property_bool('seekable') then return end
+  mp.commandv('seek', tostring(d), 'relative')
+  hud('seek', (d > 0 and '+' or '−') .. math.abs(d) .. ' s', d > 0 and 0.78 or 0.22, 0.7)
+  activity(); redraw()
+end
+local function add_volume(d)
+  mp.commandv('add', 'volume', tostring(d))
+  S.vol_until = now() + 1.6
+  activity(); redraw()
+end
+local function set_volume_x(x, x1, x2)
+  mp.set_property_number('volume', math.floor(clamp((x - x1) / (x2 - x1), 0, 1) * 100 + 0.5))
+  S.vol_until = now() + 1.6
+end
+local function seek_to_x(x, bx1, bx2, exact)
+  if not S.dur then return end
+  local t = clamp((x - bx1) / (bx2 - bx1), 0, 1) * S.dur
+  S.drag = t
+  if exact or now() - S.seek_sent > 0.12 then
+    S.seek_sent = now()
+    mp.commandv('seek', tostring(t), exact and 'absolute+exact' or 'absolute+keyframes')
+  end
+end
+local function toggle_fs() mp.commandv('cycle', 'fullscreen') end
+local function channel(step) mp.commandv('script-message', step > 0 and 'flux-next' or 'flux-prev') end
+
+-- ---------- dessin ----------
+local function gradient(y1, y2, dark_at_top, maxop)
+  local n = 26
+  local top, h = math.floor(y1), math.ceil(y2 - y1)
+  for i = 0, n - 1 do
+    local k = dark_at_top and (1 - (i + 0.5) / n) or ((i + 0.5) / n)
+    local ya, yb = top + math.floor(h * i / n), top + math.floor(h * (i + 1) / n)
+    fill(rect(0, ya, S.W, yb), '000000', maxop * k ^ 1.6)
+  end
+end
+
+local function button(cx, cy, size, icon, fn, tag, a1, a2_)
+  local r = size / 2
+  local hov = over(cx - r, cy - r, cx + r, cy + r)
+  if hov then fill(circ(cx, cy, r), WHITE, 0.17) end
+  ICON[icon](cx, cy, size * 0.54, WHITE, hov and 1 or 0.93, a1, a2_)
+  region(cx - r, cy - r, cx + r, cy + r, fn, tag)
+end
+
+local function draw_top()
+  local s, W = S.s, S.W
+  gradient(0, 132 * s, true, 0.72)
+  button(44 * s, 50 * s, 48 * s, 'back', function() mp.commandv('quit') end, 'back')
+  local title = S.title ~= '' and S.title or mp.get_property('media-title') or ''
+  text(title, 84 * s, 50 * s, 25 * s, WHITE, 1, 4, true, { 70 * s, 0, W - 60 * s, 110 * s })
+end
+
+local function draw_bottom()
+  local s, W, H = S.s, S.W, S.H
+  gradient(H - 200 * s, H, false, 0.82)
+  local live = o.live
+  local bx1, bx2, by = 32 * s, W - 32 * s, H - 96 * s
+  if not live then
+    local hover = over(bx1 - 10 * s, by - 20 * s, bx2 + 10 * s, by + 20 * s) or S.drag ~= nil
+    local th = (hover and 6 or 3.5) * s
+    local dur = S.dur or 0
+    local pos = S.drag or S.pos or 0
+    local frac = dur > 0 and clamp(pos / dur, 0, 1) or 0
+    fill(rrect(bx1, by - th / 2, bx2, by + th / 2, th / 2), WHITE, 0.28)
+    if S.buf and dur > 0 then
+      fill(rrect(bx1, by - th / 2, bx1 + (bx2 - bx1) * clamp(S.buf / dur, 0, 1), by + th / 2, th / 2), WHITE, 0.42)
+    end
+    if frac > 0 then fill(rrect(bx1, by - th / 2, bx1 + (bx2 - bx1) * frac, by + th / 2, th / 2), RED, 1) end
+    if hover then
+      fill(circ(bx1 + (bx2 - bx1) * frac, by, 8.5 * s), RED, 1)
+      local tx = S.drag and (bx1 + (bx2 - bx1) * frac) or S.mx
+      local tt = fmt(clamp((tx - bx1) / (bx2 - bx1), 0, 1) * dur)
+      local w = (#tt * 9 + 22) * s
+      local px = clamp(tx, bx1 + w / 2, bx2 - w / 2)
+      fill(rrect(px - w / 2, by - 58 * s, px + w / 2, by - 30 * s, 8 * s), '000000', 0.78)
+      text(tt, px, by - 44 * s, 17 * s, WHITE, 1, 5, true)
+    end
+    region(bx1 - 10 * s, by - 20 * s, bx2 + 10 * s, by + 20 * s, nil, 'seek', { x1 = bx1, x2 = bx2 })
+  end
+
+  local cy, size = H - 46 * s, 48 * s
+  local x = 32 * s + size / 2
+  button(x, cy, size, S.pause and 'play' or 'pause', toggle_pause, 'pp')
+  x = x + size
+  if S.count > 1 then
+    button(x, cy, size, 'prev', function() channel(-1) end, 'prev'); x = x + size
+    button(x, cy, size, 'next', function() channel(1) end, 'next'); x = x + size
+  end
+  -- volume : le curseur se déploie au survol ou après un réglage
+  local vl = S.mute and 0 or S.vol
+  button(x, cy, size, 'volume', function() mp.commandv('cycle', 'mute') end, 'mute', vl, S.mute)
+  local vx1 = x + size / 2 + 6 * s
+  local vx2 = vx1 + 96 * s
+  local vopen = over(x - size / 2, cy - size / 2, vx2 + 12 * s, cy + size / 2) or S.vdrag or now() < S.vol_until
+  x = x + size / 2 + 8 * s
+  if vopen then
+    local pct = clamp(vl / 100, 0, 1)
+    fill(rrect(vx1, cy - 2 * s, vx2, cy + 2 * s, 2 * s), WHITE, 0.3)
+    fill(rrect(vx1, cy - 2 * s, vx1 + (vx2 - vx1) * pct, cy + 2 * s, 2 * s), WHITE, 1)
+    fill(circ(vx1 + (vx2 - vx1) * pct, cy, 6.5 * s), WHITE, 1)
+    region(vx1 - 6 * s, cy - 18 * s, vx2 + 6 * s, cy + 18 * s, nil, 'vol', { x1 = vx1, x2 = vx2 })
+    x = vx2 + 18 * s
+  else x = x + 8 * s end
+  if live then
+    fill(circ(x + 6 * s, cy, 5 * s), RED, 1)
+    text('EN DIRECT', x + 20 * s, cy, 16 * s, WHITE, 1, 4, true)
+  else
+    text(fmt(S.drag or S.pos) .. ' / ' .. fmt(S.dur or 0), x, cy, 16 * s, WHITE, 1, 4, false)
+  end
+  -- à droite : sous-titres, audio, réglages, plein écran
+  local rx = W - 32 * s - size / 2
+  button(rx, cy, size, 'fullscreen', toggle_fs, 'fs', nil, S.fs); rx = rx - size
+  button(rx, cy, size, 'gear', toggle_menu, 'gear'); rx = rx - size
+  button(rx, cy, size, 'globe', function() open_audio(nil) end, 'audio'); rx = rx - size
+  button(rx, cy, size, 'cc', function() open_subs(nil) end, 'subs', S.sid ~= 'no' and S.sid ~= nil and tracks('sub')[1] ~= nil and S.sid ~= false)
+end
+
+local function draw_center()
+  local s, W, H = S.s, S.W, S.H
+  local t = now()
+  if S.flash then
+    local k = (t - S.flash.at) / 0.55
+    if k >= 1 then S.flash = nil else
+      local r = (44 + 26 * k) * s
+      fill(circ(W / 2, H / 2, r), '000000', 0.55 * (1 - k))
+      ICON[S.flash.icon](W / 2, H / 2, 46 * s * (1 + 0.5 * k), WHITE, 1 - k)
+    end
+  end
+  if S.loading or S.cache_pause or (S.loaded and S.core_idle and not S.pause) then
+    local ph = (t * 1.6) % 1
+    for i = 0, 11 do
+      local a = (i / 12) * 2 * math.pi
+      local d = ((ph - i / 12) % 1)
+      fill(circ(W / 2 + math.cos(a) * 30 * s, H / 2 + math.sin(a) * 30 * s, 4.2 * s), WHITE, 0.15 + 0.85 * (1 - d) ^ 2)
+    end
+  end
+  local h = S.hud
+  if h then
+    if t > h.till then S.hud = nil else
+      local k = clamp((h.till - t) / 0.3, 0, 1)
+      if h.kind == 'seek' then
+        local cx = W * h.x
+        fill(circ(cx, H / 2, 54 * s), '000000', 0.6 * k)
+        text(h.text, cx, H / 2, 26 * s, WHITE, k, 5, true)
+      else
+        local w = (select(2, h.text:gsub('[^\128-\191]', '')) * 11 + 44) * s
+        local cx = W * h.x
+        local y = H * 0.17
+        fill(rrect(cx - w / 2, y - 24 * s, cx + w / 2, y + 24 * s, 24 * s), '000000', 0.72 * k)
+        text(h.text, cx, y, 19 * s, WHITE, k, 5, false)
+      end
+    end
+  end
+end
+
+local function draw_menu()
+  local s, W, H = S.s, S.W, S.H
+  local m = S.menu
+  local w = 350 * s
+  local x2 = W - 28 * s
+  local x1 = x2 - w
+  local rowh = 46 * s
+  local maxrows = clamp(math.floor((H - 260 * s) / rowh), 3, 9)
+  local vis = math.min(#m.items, maxrows)
+  local y2 = H - 112 * s
+  local y1 = y2 - (54 * s + vis * rowh + 10 * s)
+  fill(rrect(x1, y1, x2, y2, 14 * s), DARK, 0.95)
+  stroke(rrect(x1, y1, x2, y2, 14 * s), WHITE, 0.12, 1.2 * s)
+  region(x1, y1, x2, y2, function() end, 'menu')
+  -- en-tête : retour + titre
+  local hy = y1 + 27 * s
+  local hov = over(x1, y1, x2, y1 + 54 * s)
+  if hov then fill(rrect(x1 + 6 * s, y1 + 6 * s, x2 - 6 * s, y1 + 48 * s, 10 * s), WHITE, 0.08) end
+  if m.parent then ICON.back(x1 + 28 * s, hy, 22 * s, WHITE, 1) end
+  text(m.title, x1 + (m.parent and 54 or 24) * s, hy, 19 * s, WHITE, 1, 4, true)
+  region(x1, y1, x2, y1 + 54 * s, menu_back, 'mback')
+  fill(rect(x1 + 14 * s, y1 + 54 * s, x2 - 14 * s, y1 + 55 * s), WHITE, 0.12)
+  -- lignes (défilement si besoin)
+  m.scroll = clamp(m.scroll or 0, 0, math.max(0, #m.items - vis))
+  if m.sel < m.scroll + 1 then m.scroll = m.sel - 1 elseif m.sel > m.scroll + vis then m.scroll = m.sel - vis end
+  for r = 1, vis do
+    local i = m.scroll + r
+    local it = m.items[i]
+    local ry1 = y1 + 58 * s + (r - 1) * rowh
+    local ry2 = ry1 + rowh
+    local mid = (ry1 + ry2) / 2
+    local hv = over(x1, ry1, x2, ry2)
+    if hv then m.sel = i end
+    if m.sel == i then fill(rrect(x1 + 6 * s, ry1 + 2 * s, x2 - 6 * s, ry2 - 2 * s, 10 * s), WHITE, hv and 0.12 or 0.09) end
+    if it.check then ICON.check(x1 + 28 * s, mid, 20 * s, RED, 1) end
+    local lx = x1 + (m.parent and 54 or 24) * s
+    if m.title ~= 'Réglages' then lx = x1 + 54 * s end
+    text(it.label, lx, mid, 18 * s, WHITE, 1, 4, it.check, { x1, ry1, x2 - (it.value and 150 or 20) * s, ry2 })
+    if it.value then text(it.value, x2 - 40 * s, mid, 15 * s, 'B8BCC8', 1, 6, false, { x2 - 190 * s, ry1, x2 - 36 * s, ry2 }) end
+    if it.arrow then ICON.chev(x2 - 24 * s, mid, 16 * s, 'B8BCC8', 1) end
+    region(x1, ry1, x2, ry2, it.fn, 'item')
+  end
+  if #m.items > vis then
+    local frac = m.scroll / (#m.items - vis)
+    local ty1 = y1 + 62 * s
+    local th = vis * rowh - 8 * s
+    local bh = math.max(24 * s, th * vis / #m.items)
+    fill(rrect(x2 - 8 * s, ty1 + (th - bh) * frac, x2 - 5 * s, ty1 + (th - bh) * frac + bh, 1.5 * s), WHITE, 0.35)
+  end
+end
+
+local function layout()
+  local W, H = mp.get_osd_size()
+  if not W or W <= 0 then W, H = 1280, 720 end
+  S.W, S.H, S.s = W, H, clamp(H / 720, 0.7, 3.5)
+end
+
+function redraw()
+  layout()
+  out = {}
+  S.regions = {}
+  if S.visible then draw_top(); draw_bottom() end
+  draw_center()
+  if S.menu then draw_menu() end
+  if #out == 0 then
+    if S.shown then ov:remove(); S.shown = false end
+  else
+    ov.res_x, ov.res_y, ov.data = S.W, S.H, table.concat(out, '\n')
+    ov:update()
+    S.shown = true
+  end
+end
+
+-- ---------- boucle : temps, masquage automatique, animations ----------
+local anim
+local function tick()
+  S.pos = mp.get_property_number('time-pos') or S.pos
+  S.dur = mp.get_property_number('duration')
+  local cache = mp.get_property_number('demuxer-cache-time')
+  S.buf = cache
+  if S.pause then S.visible = true end
+  if S.visible and not S.menu and not S.drag and not S.vdrag and not S.pause and now() - S.last > 3 then S.visible = false end
+  redraw()
+  local busy = S.flash or S.hud or S.loading or S.cache_pause or (S.loaded and S.core_idle and not S.pause)
+  if busy then if not anim._on then anim._on = true; anim:resume() end
+  elseif anim._on then anim._on = false; anim:stop() end
+end
+local slow = mp.add_periodic_timer(0.25, tick)
+anim = mp.add_periodic_timer(1 / 30, function() redraw() end)
+anim:stop(); anim._on = false
+
+-- ---------- souris et clavier ----------
+local function on_move()
+  S.mx, S.my = mp.get_mouse_pos()
+  if S.drag ~= nil then
+    local r
+    for _, g in ipairs(S.regions) do if g.tag == 'seek' then r = g end end
+    if r then seek_to_x(S.mx, r.extra.x1, r.extra.x2, false) end
+  elseif S.vdrag then
+    for _, g in ipairs(S.regions) do if g.tag == 'vol' then set_volume_x(S.mx, g.extra.x1, g.extra.x2) end end
+  end
+  activity(); redraw()
+end
+local function on_leave() S.mx, S.my = -1, -1; S.last = now() - 2; redraw() end
+
+local function on_click(e)
+  S.mx, S.my = mp.get_mouse_pos()
+  if e.event == 'up' then
+    if S.drag ~= nil then
+      for _, g in ipairs(S.regions) do if g.tag == 'seek' then seek_to_x(S.mx, g.extra.x1, g.extra.x2, true) end end
+      S.drag = nil
+    end
+    S.vdrag = false
+    activity(); redraw()
+    return
+  end
+  if e.event ~= 'down' and e.event ~= 'press' then return end
+  activity()
+  local r = hit()
+  if S.menu then
+    if r and r.fn then r.fn() elseif not r then close_menu() end
+    redraw(); return
+  end
+  if r and r.tag == 'seek' then
+    seek_to_x(S.mx, r.extra.x1, r.extra.x2, false); redraw(); return
+  end
+  if r and r.tag == 'vol' then S.vdrag = true; set_volume_x(S.mx, r.extra.x1, r.extra.x2); redraw(); return end
+  if r and r.fn then r.fn(); redraw(); return end
+  if r then return end
+  -- zone vidéo : un clic = lecture / pause (après un court délai, pour laisser passer un double-clic)
+  if now() - S.dbl < 0.4 then return end
+  if S.click then S.click:kill() end
+  S.click = mp.add_timeout(0.28, function() S.click = nil; toggle_pause() end)
+end
+local function on_dbl()
+  if S.click then S.click:kill(); S.click = nil end
+  S.dbl = now()
+  S.mx, S.my = mp.get_mouse_pos()
+  if hit() then return end
+  local third = S.W / 3
+  if not o.live and mp.get_property_bool('seekable') and S.mx < third then seek_rel(-10)
+  elseif not o.live and mp.get_property_bool('seekable') and S.mx > 2 * third then seek_rel(10)
+  else toggle_fs() end
+end
+local function on_wheel(d)
+  local m = S.menu
+  if m and over(S.W - 380 * S.s, 0, S.W, S.H) then
+    m.scroll = clamp((m.scroll or 0) + d, 0, math.max(0, #m.items - 3)); redraw(); return
+  end
+  add_volume(d > 0 and -5 or 5)
+end
+
+local function k_left() if S.menu then menu_back() else seek_rel(-10) end end
+local function k_right()
+  if S.menu then local it = S.menu.items[S.menu.sel]; if it and it.arrow and it.fn then it.fn() end else seek_rel(10) end
+end
+local function k_up()
+  if S.menu then S.menu.sel = clamp(S.menu.sel - 1, 1, #S.menu.items); redraw()
+  elseif o.live then channel(-1) else add_volume(5) end
+end
+local function k_down()
+  if S.menu then S.menu.sel = clamp(S.menu.sel + 1, 1, #S.menu.items); redraw()
+  elseif o.live then channel(1) else add_volume(-5) end
+end
+local function k_enter()
+  if S.menu then local it = S.menu.items[S.menu.sel]; if it and it.fn then it.fn(); redraw() end else toggle_pause() end
+end
+local function k_back() if S.menu then menu_back() else mp.commandv('quit') end end
+
+local function bind(key, name, fn, opts) mp.add_forced_key_binding(key, name, fn, opts) end
+bind('mouse_move', 'pt_move', on_move)
+bind('mouse_leave', 'pt_leave', on_leave)
+bind('mbtn_left', 'pt_click', on_click, { complex = true })
+bind('mbtn_left_dbl', 'pt_dbl', on_dbl)
+bind('mbtn_right', 'pt_menu', toggle_menu)
+bind('wheel_up', 'pt_wup', function() on_wheel(-1) end)
+bind('wheel_down', 'pt_wdown', function() on_wheel(1) end)
+bind('LEFT', 'pt_left', k_left, { repeatable = true })
+bind('RIGHT', 'pt_right', k_right, { repeatable = true })
+bind('UP', 'pt_up', k_up, { repeatable = true })
+bind('DOWN', 'pt_down', k_down, { repeatable = true })
+bind('ENTER', 'pt_enter', k_enter)
+bind('KP_ENTER', 'pt_kpenter', k_enter)
+bind('ESC', 'pt_esc', k_back)
+bind('BS', 'pt_bs', k_back)
+bind('Shift+LEFT', 'pt_sleft', function() if not S.menu then seek_rel(-60) end end, { repeatable = true })
+bind('Shift+RIGHT', 'pt_sright', function() if not S.menu then seek_rel(60) end end, { repeatable = true })
+bind('a', 'pt_audio', function() open_audio(nil) end)
+bind('s', 'pt_subs', function() open_subs(nil) end)
+bind('MENU', 'pt_menukey', toggle_menu)
+
+-- ---------- propriétés et événements ----------
+local function watch(name, kind, fn) mp.observe_property(name, kind, function(_, v) fn(v); redraw() end) end
+watch('pause', 'bool', function(v)
+  if v ~= nil and v ~= S.pause and S.loaded then S.flash = { icon = v and 'pause' or 'play', at = now() } end
+  S.pause = v or false
+  activity()
+end)
+watch('volume', 'number', function(v) S.vol = v or 100 end)
+watch('mute', 'bool', function(v) S.mute = v or false end)
+watch('fullscreen', 'bool', function(v) S.fs = v or false end)
+watch('speed', 'number', function(v) S.speed = v or 1 end)
+watch('paused-for-cache', 'bool', function(v) S.cache_pause = v or false end)
+watch('core-idle', 'bool', function(v) S.core_idle = v or false end)
+watch('sid', 'string', function(v) S.sid = v end)
+watch('aid', 'string', function(v) S.aid = v end)
+watch('force-media-title', 'string', function(v) S.title = v or '' end)
+watch('osd-width', 'number', function() end)
+watch('osd-height', 'number', function() end)
+mp.observe_property('panscan', 'number', function(_, v) if v and v > 0 and S.aspect == 1 then S.aspect = 2 end end)
+
+mp.register_event('start-file', function() S.loading = true; S.loaded = false; activity(); redraw() end)
+mp.register_event('file-loaded', function()
+  S.loading = false; S.loaded = true; activity()
+  if not S.hinted then
+    S.hinted = true
+    hud('text', 'Clic droit : réglages  ·  A audio  ·  S sous-titres  ·  Échap : quitter', 0.5, 4.5)
+  end
+  redraw()
+end)
+mp.register_event('end-file', function() S.loading = false; S.loaded = false; redraw() end)
+-- L'application indique la position dans la liste (chaînes, épisodes) : boutons précédent / suivant.
+mp.register_script_message('flux-index', function(i, n) S.idx, S.count = tonumber(i) or 0, tonumber(n) or 1; redraw() end)
+
+redraw()

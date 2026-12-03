@@ -173,6 +173,14 @@ function shell() {
   </header><main class="view scroll-y" id="main"></main>`;
   app.querySelectorAll('.tab').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
   app.querySelector('.logo').onclick = goHome;
+  // La barre du haut devient opaque dès qu'on défile (sans coût : une classe, au plus une fois par image).
+  const main = app.querySelector('#main'), bar = app.querySelector('.topbar');
+  let ticking = false;
+  main.addEventListener('scroll', () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => { ticking = false; bar.classList.toggle('solid', main.scrollTop > 40); });
+  }, { passive: true });
 }
 // Le logo ramène à l'accueil depuis n'importe où (fiche, lecteur, liste de catégories).
 function goHome() {
@@ -613,6 +621,9 @@ function setHeroBg(hero, css) {
 function updateHero(it, root) {
   const hero = root || $('#hero'); if (!hero || !it) return;
   $('#hplay', hero).onclick = () => open(it);
+  // Changement de titre à la une : le texte réapparaît en fondu au lieu de changer d'un coup.
+  const tx = $('.hero-txt', hero);
+  if (tx && hero._fi && hero._fi !== it) { tx.classList.remove('swap'); void tx.offsetWidth; tx.classList.add('swap'); }
   hero._fi = it;
   $('#hfav', hero).onclick = () => toggleFav(it);
   setHeroFav(hero);
@@ -676,7 +687,8 @@ async function fillDetails(m, it, infoP) {
   if (d && d.tagline) $('.tag', m).textContent = d.tagline;
   const poster = (d && d.poster) || i.movie_image || i.cover || it.tmdbPoster || it.poster;
   const pic = $('.d-poster', m);
-  if (poster && pic) getImage(poster, (u) => { pic.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; pic.classList.add('on'); });
+  if (poster && pic) { pic.classList.remove('none'); getImage(poster, (u) => { pic.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; pic.classList.add('on'); }); }
+  else if (pic) pic.classList.add('none');
   const bd = (d && d.backdrop) || [].concat(i.backdrop_path || [])[0];
   if (bd && !(it.tmdb && it.tmdb.backdrop)) $('.d-bg', m).style.backgroundImage = `url("${bd}")`;
   const director = (d && d.director && d.director.length ? d.director.join(', ') : i.director) || '';
@@ -712,6 +724,7 @@ async function open(it) {
     <div class="actions"></div></div></div>
     <div id="eps"></div><div class="d-extra"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
   app.appendChild(m);
+  if (!(it.tmdbPoster || it.poster)) $('.d-poster', m).classList.add('none');
   const bg = (it.tmdb && it.tmdb.backdrop) || it.backdrop;
   const dhue = it.hue != null ? it.hue : hash(it.name) % 360;
   $('.d-bg', m).style.backgroundImage = bg ? `url("${bg}")` : `radial-gradient(120% 120% at 70% 20%, hsl(${dhue}, 50%, 30%), hsl(${dhue}, 40%, 8%))`;
@@ -944,26 +957,46 @@ function searchView(main) {
 }
 
 // ---------- réglages ----------
-const opts = [
-  ['buffer', 'Tampon (avance de lecture)', [0, 10, 20, 30, 60, 90], (v) => (v ? v + ' s' : 'Auto')],
-  ['maxQuality', 'Qualité maximale', [0, 480, 720, 1080, 2160], (v) => (v ? v + 'p' : 'Auto')],
-  ['liveFormat', 'Format du direct', ['auto', 'm3u8', 'ts'], (v) => ({ auto: 'Auto (HLS puis MPEG-TS)', ts: 'MPEG-TS (rapide)', m3u8: 'HLS (stable)' }[v])],
-  ['aspect', 'Affichage vidéo', ['contain', 'cover', 'fill'], (v) => ({ contain: 'Ajusté', cover: 'Remplir', fill: 'Étiré' }[v])],
-  ['audioMode', 'Langue et sous-titres', ['auto', 'vf', 'vo', 'vostfr'], (v) => ({ auto: 'Auto : VO, sous-titrée si étrangère', vf: 'Toujours en français (VF)', vo: 'Version originale, sans sous-titres', vostfr: 'VO + sous-titres français' }[v])],
-  ['intro', 'Animation de démarrage', [true, false], (v) => (v ? 'Oui' : 'Non')],
-  ['introSound', 'Son de démarrage', [true, false], (v) => (v ? 'Oui' : 'Non')],
-  ['autoNext', 'Épisode suivant auto', [true, false], (v) => (v ? 'Oui' : 'Non')],
-  ['lowPower', 'Mode économie (vieilles TV)', [false, true], (v) => (v ? 'Activé' : 'Désactivé')],
-];
-function controls(host, onChange) {
-  opts.forEach(([key, label, vals, f]) => {
-    const b = h(`<button data-f class="opt"><span>${label}</span><b></b></button>`);
-    const draw = () => ($('b', b).textContent = f(st[key]));
+// Chaque réglage : libellé, explication courte, valeurs possibles (cliquer fait défiler), affichage.
+const yesNo = (v) => (v ? 'Oui' : 'Non');
+const OPT = {
+  audioMode: { label: 'Langue et sous-titres', hint: 'Choisie automatiquement pour chaque film', vals: ['auto', 'vf', 'vo', 'vostfr'], fmt: (v) => ({ auto: 'Auto (VO sous-titrée si étrangère)', vf: 'Toujours en français', vo: 'Version originale', vostfr: 'VO + sous-titres français' }[v]) },
+  autoNext: { label: 'Épisode suivant automatique', vals: [true, false], fmt: yesNo },
+  maxQuality: { label: 'Qualité maximale', hint: 'Limite la résolution pour économiser la connexion', vals: [0, 480, 720, 1080, 2160], fmt: (v) => (v ? v + 'p' : 'Auto') },
+  // Une seule option pour l'animation de démarrage et son son.
+  intro: {
+    label: 'Animation de démarrage', vals: ['sound', 'silent', 'off'], fmt: (v) => ({ sound: 'Avec le son', silent: 'Sans le son', off: 'Désactivée' }[v]),
+    get: () => (st.intro === false ? 'off' : st.introSound === false ? 'silent' : 'sound'),
+    set: (v) => { st.intro = v !== 'off'; st.introSound = v === 'sound'; },
+  },
+  lowPower: { label: 'Animations réduites', hint: 'Pour les anciennes TV et appareils lents', vals: [false, true], fmt: yesNo },
+  buffer: { label: 'Mémoire tampon', hint: 'Plus elle est grande, moins la vidéo saccade (démarrage plus lent)', vals: [0, 10, 20, 30, 60, 90], fmt: (v) => (v ? v + ' s' : 'Auto') },
+  liveFormat: { label: 'Format du direct', hint: 'Auto : HLS, puis MPEG-TS en cas de problème', vals: ['auto', 'm3u8', 'ts'], fmt: (v) => ({ auto: 'Auto', ts: 'MPEG-TS (rapide)', m3u8: 'HLS (stable)' }[v]) },
+  aspect: { label: 'Format de l’image', vals: ['contain', 'cover', 'fill'], fmt: (v) => ({ contain: 'Ajusté', cover: 'Remplir', fill: 'Étiré' }[v]) },
+};
+function optButton(key, onChange) {
+  const o = OPT[key];
+  const get = o.get || (() => st[key]);
+  const b = h(`<button data-f class="opt"><span>${o.label}${o.hint ? '<small>' + o.hint + '</small>' : ''}</span><b></b></button>`);
+  const draw = () => ($('b', b).textContent = o.fmt(get()));
+  draw();
+  b.onclick = () => {
+    const next = o.vals[(o.vals.indexOf(get()) + 1) % o.vals.length];
+    if (o.set) o.set(next); else st[key] = next;
+    settings.set(st);
+    document.documentElement.classList.toggle('low', st.lowPower);
     draw();
-    b.onclick = () => { st[key] = vals[(vals.indexOf(st[key]) + 1) % vals.length]; settings.set(st); document.documentElement.classList.toggle('low', st.lowPower); draw(); onChange && onChange(key); };
-    host.appendChild(b);
-  });
+    onChange && onChange(key);
+  };
+  return b;
 }
+// Ligne d'action (ouvre un écran ou lance une opération) : même allure que les réglages.
+function actionRow(label, value, fn, cls) {
+  const b = h(`<button data-f class="opt ${cls || ''}"><span>${label}</span><b>${value || ''}</b></button>`);
+  b.onclick = () => fn(b);
+  return b;
+}
+const buildLabel = () => (Number(import.meta.env.VITE_BUILD) ? '0.1.' + Number(import.meta.env.VITE_BUILD) : 'locale');
 function aboutView() {
   const m = h(`<div class="modal about scroll-y"><div class="ab-in">
     <h1>Potimarron TV</h1>
@@ -981,29 +1014,48 @@ function aboutView() {
   focus($('.d-close', m));
 }
 function settingsView(main) {
-  const v = h('<section class="settings"><h1>Réglages</h1><div class="opts"></div></section>');
-  controls($('.opts', v));
-  const k = h(`<input data-f placeholder="Clé API TMDB (laisser vide : clé par défaut)" value="${esc(tmdbKey.custom())}">`);
+  const v = h('<section class="settings"><h1>Réglages</h1></section>');
+  const section = (title) => { const d = h(`<div class="sec-box"><h2 class="sec">${title}</h2></div>`); v.appendChild(d); return d; };
+  const lect = section('Lecture');
+  ['audioMode', 'maxQuality', 'autoNext'].forEach((k) => lect.appendChild(optButton(k)));
+  const aff = section('Affichage');
+  ['intro', 'lowPower'].forEach((k) => aff.appendChild(optButton(k)));
+  const cpt = section('Compte');
+  const host = acct && acct.server ? String(acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
+  cpt.appendChild(h(`<div class="opt info"><span>Serveur IPTV</span><b>${esc(acct && acct.demo ? 'Mode démonstration' : host || '—')}</b></div>`));
+  cpt.appendChild(actionRow('Se déconnecter', '', () => { idbSet(ckey(), null); account.clear(); acct = null; loginView(); }, 'danger'));
+  const app_ = section('Application');
+  app_.appendChild(h(`<div class="opt info"><span>Version</span><b>${buildLabel()}</b></div>`));
+  app_.appendChild(actionRow('Rechercher une mise à jour', '', async (b) => {
+    b.querySelector('b').textContent = 'Recherche…';
+    await checkUpdate();
+    b.querySelector('b').textContent = '';
+    toast(updInfo || (desk && desk.state && desk.state !== 'idle') ? 'Une mise à jour est disponible' : 'Tu as la dernière version');
+  }));
+  app_.appendChild(actionRow('Vider le cache', 'Catalogue et affiches', (b) => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); b.querySelector('b').textContent = 'Cache vidé'; }));
+  app_.appendChild(actionRow('À propos et licences', '›', aboutView));
+  // Réglages techniques : repliés par défaut pour garder l'écran net.
+  const adv = section('');
+  const advBody = h('<div class="adv hidden"></div>');
+  ['buffer', 'liveFormat'].forEach((k) => advBody.appendChild(optButton(k)));
+  const k = h(`<input data-f class="input" placeholder="Clé API TMDB (vide : clé par défaut)" value="${esc(tmdbKey.custom())}" autocapitalize="off" autocorrect="off" spellcheck="false">`);
   k.onchange = () => tmdbKey.set(k.value.trim());
-  const out = h('<button data-f class="btn">Se déconnecter</button>');
-  out.onclick = () => { idbSet(ckey(), null); account.clear(); acct = null; loginView(); };
-  const clr = h('<button data-f class="btn">Vider le cache (catalogue et affiches)</button>');
-  clr.onclick = () => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); clr.textContent = 'Cache vidé'; };
-  const about = h('<button data-f class="btn">À propos et licences</button>');
-  about.onclick = aboutView;
-  $('.opts', v).append(k, clr, about, out);
+  advBody.appendChild(h('<p class="field-hint">Clé TMDB personnelle, pour les affiches et fiches</p>'));
+  advBody.appendChild(k);
+  const toggle = actionRow('Réglages avancés', '▾', (b) => { const open = advBody.classList.toggle('hidden') === false; b.querySelector('b').textContent = open ? '▴' : '▾'; if (open) focus($('.opt', advBody), true); }, 'adv-toggle');
+  adv.appendChild(toggle);
+  adv.appendChild(advBody);
   main.appendChild(v);
   focus($('.opt', v), false);
 }
 function panel() {
   const p = h('<div class="modal panel"><h2>Réglages du lecteur</h2><div class="opts"></div></div>');
   const host = $('.opts', p);
-  controls(host, (key) => {
+  ['maxQuality', 'aspect'].forEach((key) => host.appendChild(optButton(key, (k) => {
     const v = $('video', pv);
-    if (key === 'aspect') v.style.objectFit = st.aspect;
-    if (key === 'maxQuality') P.setQuality(st.maxQuality);
-    if (key === 'buffer' || key === 'liveFormat') { const t = v.currentTime; startItem(queue[qi].type === 'live' ? 0 : t); }
-  });
+    if (k === 'aspect') v.style.objectFit = st.aspect;
+    if (k === 'maxQuality') P.setQuality(st.maxQuality);
+  })));
   const tr = P.audioTracks();
   if (tr.length > 1) { const a = h('<button data-f class="opt"><span>Piste audio</span><b></b></button>'); let i = 0; $('b', a).textContent = tr[0].name; a.onclick = () => { i = (i + 1) % tr.length; P.setAudio(i); $('b', a).textContent = tr[i].name; }; host.appendChild(a); }
   pv.appendChild(p); focus($('.opt', p), false);

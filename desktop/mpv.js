@@ -29,17 +29,19 @@ function languages(o) {
 
 function args(o, pipe) {
   const buffer = Math.max(10, Number(o.buffer) || 30);
-  // Interface uosc si son dossier est présent ; sinon l'interface de base de mpv.
-  const ui = !!(o.config && fs.existsSync(path.join(o.config, 'scripts', 'uosc', 'main.lua')));
+  // Interface maison (mpv-ui/potimarron.lua) si le script est présent ; sinon l'interface de base de mpv.
+  const ui = !!(o.ui && fs.existsSync(o.ui));
   const list = [
-    (ui ? '--config-dir=' + o.config : '--no-config'), '--no-terminal', '--ytdl=no', '--idle=yes', '--force-window=immediate', '--fs',
+    '--no-config', '--no-terminal', '--ytdl=no', '--idle=yes', '--force-window=immediate', '--fs',
     '--input-ipc-server=' + pipe, '--user-agent=' + o.userAgent, 
     '--cache=yes', '--cache-secs=' + buffer, '--demuxer-readahead-secs=' + buffer, '--hwdec=auto-safe',
-    '--keep-open=no', '--osc=' + (ui ? 'no' : 'yes'), '--osd-bar=' + (ui ? 'no' : 'yes'), '--border=' + (ui ? 'no' : 'yes'), '--osd-level=1', '--osd-duration=1800', '--osd-font-size=34', '--osd-bar-w=70',
-    '--osd-color=#FFFFFF', '--osd-border-size=2', '--cursor-autohide=1800', '--volume-max=130', '--volume=100',
+    '--keep-open=no', '--osc=' + (ui ? 'no' : 'yes'), '--osd-bar=' + (ui ? 'no' : 'yes'), '--border=yes', '--osd-level=1', '--osd-duration=1800', '--osd-font-size=34', '--osd-bar-w=70',
+    '--osd-color=#FFFFFF', '--osd-border-size=2', '--cursor-autohide=3000', '--volume-max=130', '--volume=100',
     '--save-position-on-quit=no', '--audio-display=no', '--sub-font-size=44', '--sub-border-size=2.4',
-    '--title=${force-media-title} - Potimarron TV', '--osd-playing-msg=${force-media-title}',
+    '--title=${force-media-title} - Potimarron TV',
   ];
+  if (ui) list.push('--script=' + o.ui, '--script-opts=potimarron-live=' + (o.live ? 'yes' : 'no'));
+  else list.push('--osd-playing-msg=${force-media-title}');
   list.push(...languages(o));
   if (o.aspect === 'cover') list.push('--panscan=1.0');
   if (o.aspect === 'fill') list.push('--keepaspect=no');
@@ -104,6 +106,7 @@ function play(bin, o, launch = spawn) {
         loaded = false;
         if (i !== state.index) { state.index = i; state.position = 0; state.duration = 0; resume = 0; retries = 0; }
         send('set_property', 'force-media-title', String(titles[i] || 'Flux'));
+        send('script-message-to', 'potimarron', 'flux-index', String(i), String(urls.length));
         send('set_property', 'pause', false);
         send('loadfile', urls[i], 'replace');
         // Direct : rien de lisible après 15 s → adresse de secours (une fois).
@@ -124,7 +127,8 @@ function play(bin, o, launch = spawn) {
           loaded = true; clearTimeout(loadT);
           // La reprise ne vaut que pour le premier titre ouvert.
           if (resume) { send('seek', resume, 'absolute'); resume = 0; }
-          if (!hinted) { hinted = true; send('show-text', 'Clic droit : menu  ·  A audio  ·  S sous-titres  ·  R format  ·  Z remplir  ·  Échap quitter', 5000); }
+          send('script-message-to', 'potimarron', 'flux-index', String(state.index), String(urls.length));
+          if (!hinted) { hinted = true; if (!o.ui) send('show-text', 'A audio  ·  S sous-titres  ·  R format  ·  Z remplir  ·  Échap quitter', 5000); }
         } else if (msg.event === 'end-file') {
           if (msg.reason === 'error' && o.live && /^https?:\/\//i.test(alts[state.index] || '') && !tried.has(state.index)) {
             // Format rapide (MPEG-TS) en échec : même chaîne en HLS, une seule fois.
@@ -161,7 +165,7 @@ function play(bin, o, launch = spawn) {
       send('keybind', 'Shift+RIGHT', 'seek 60');
       send('keybind', 'WHEEL_UP', 'add volume 5');
       send('keybind', 'WHEEL_DOWN', 'add volume -5');
-      // Interface uosc (dossier mpv-config) : A = audio, S = sous-titres, clic droit = menu. Ici : R = format de l'image, Z = remplir l'écran, I = infos.
+      // Interface maison : A = audio, S = sous-titres, clic droit = réglages. Ici : R = format de l'image, Z = remplir l'écran, I = infos.
       send('keybind', 'r', 'osd-auto cycle-values video-aspect-override -1 16:9 4:3 2.35:1');
       send('keybind', 'z', 'osd-auto cycle-values panscan 0 1');
       send('keybind', 'i', 'script-binding stats/display-stats-toggle');

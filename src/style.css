@@ -399,3 +399,62 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 /* Bannière assez haute pour que le bouton de catégories ne passe plus sur le texte ; ligne d'infos sur une seule ligne */
 @media (min-width:641px){.hero{min-height:34rem}.catbar.on-hero{top:5rem}}
 .hero .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== Réglages : sections, explications, lignes d'information ===== */
+.settings{max-width:52rem;padding-bottom:5rem}
+.settings h1{font-size:2.2rem;margin-bottom:.4rem}
+.sec{margin:2rem 0 .75rem;padding:0 .2rem;font-size:.82rem;letter-spacing:.16em;text-transform:uppercase;color:var(--mut);font-weight:700}
+.sec:empty{display:none}
+.sec-box:first-of-type .sec{margin-top:1.2rem}
+.opt{min-height:3.6rem;margin-bottom:.55rem;font-size:1.08rem;transition:background .15s,color .15s,transform .12s}
+.opt > span{display:flex;flex-direction:column;min-width:0}
+.opt small{margin-top:.2rem;font-size:.85rem;font-weight:400;color:var(--mut)}
+.opt.focus small{color:#4a4d5a}
+.opt b{flex:0 0 auto;max-width:55%;font-size:1rem}
+.opt.info{cursor:default;background:rgba(255,255,255,.04)}
+.opt.danger{color:#ff8d88}
+.opt.danger.focus{background:#ff5a52;color:#fff}
+.opt:active{-webkit-transform:scale(.985);transform:scale(.985)}
+.adv-toggle{margin-top:.4rem;background:transparent;border:1px dashed rgba(255,255,255,.2)}
+.adv{margin-top:.55rem}
+.field-hint{margin:1rem .2rem .4rem;color:var(--mut);font-size:.85rem}
+.input{display:block;width:100%;min-height:3.4rem;padding:.9rem 1.1rem;border-radius:.6rem;background:rgba(255,255,255,.07);font-size:1rem}
+.input:focus,.input.focus{background:#fff;color:#000;outline:0}
+
+/* ===== Lisibilité : textes plus grands ===== */
+.row h2{font-size:1.4rem;letter-spacing:.005em}
+.card .cap{font-size:.98rem}
+.card .cap.now{font-size:.86rem}
+.meta{font-size:1.02rem}
+.hero p{font-size:1.1rem;line-height:1.5}
+.d-body p{font-size:1.06rem;line-height:1.55}
+.ep .pl{font-size:.92rem}
+.btn{min-height:2.9rem}
+.tab{font-size:1.04rem}
+@media (max-width:640px){.row h2{font-size:1.22rem}.tab{font-size:.74rem}.card .cap{font-size:.92rem}.hero p{font-size:1rem}.opt{min-height:3.8rem}.opt b{max-width:50%}}
+
+/* ===== Cohérence et ergonomie ===== */
+.catbar.solo{padding-bottom:.5rem}
+.catbar.solo + .rows{margin-top:.5rem}
+.d-poster.none{display:none}
+.topbar{transition:background .3s,box-shadow .3s}
+@media (min-width:641px){.topbar.solid{background:rgba(11,12,17,.94);box-shadow:0 10px 28px rgba(0,0,0,.55)}}
+.btn,.tab,.logo{transition:background .15s,color .15s,transform .12s,box-shadow .15s}
+.btn:active,.tab:active{-webkit-transform:scale(.97);transform:scale(.97)}
+
+/* ===== Animations (opacité et déplacement seulement : fluides, sans coût de mise en page) ===== */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes rowIn{from{opacity:0;-webkit-transform:translateY(1.1rem);transform:translateY(1.1rem)}to{opacity:1;-webkit-transform:none;transform:none}}
+@keyframes modalIn{from{opacity:0;-webkit-transform:translateY(.8rem);transform:translateY(.8rem)}to{opacity:1;-webkit-transform:none;transform:none}}
+@keyframes panelIn{from{opacity:0;-webkit-transform:translateX(2.5rem);transform:translateX(2.5rem)}to{opacity:1;-webkit-transform:none;transform:none}}
+@keyframes heroSwap{from{opacity:0;-webkit-transform:translateY(.7rem);transform:translateY(.7rem)}to{opacity:1;-webkit-transform:none;transform:none}}
+#main > .pane > .hero{animation:fadeIn .5s ease-out both}
+#main .rows > .row:nth-child(-n+3){animation:rowIn .5s cubic-bezier(.2,.8,.2,1) both}
+#main .rows > .row:nth-child(2){animation-delay:.07s}
+#main .rows > .row:nth-child(3){animation-delay:.14s}
+.settings,.search{animation:fadeIn .35s ease-out both}
+.modal.detail,.modal.about,.modal.catpick{animation:modalIn .32s cubic-bezier(.2,.8,.2,1) both}
+.modal.panel{animation:panelIn .28s cubic-bezier(.2,.8,.2,1) both}
+.hero-txt.swap{animation:heroSwap .45s ease-out both}
+.low *,.low *::before,.low *::after{animation:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}

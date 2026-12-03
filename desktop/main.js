@@ -130,7 +130,7 @@ ipcMain.handle('flux:play', async (event, options) => {
   playing = true;
   try {
     const bin = path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, 'vendor'), 'mpv', 'mpv.exe');
-    return await mpv.play(bin, { ...options, userAgent, config: app.isPackaged ? path.join(process.resourcesPath, 'mpv-config') : path.join(__dirname, 'mpv-config') });
+    return await mpv.play(bin, { ...options, userAgent, ui: app.isPackaged ? path.join(process.resourcesPath, 'mpv-ui', 'potimarron.lua') : path.join(__dirname, 'mpv-ui', 'potimarron.lua') });
   } finally {
     playing = false;
     if (win) win.focus();
