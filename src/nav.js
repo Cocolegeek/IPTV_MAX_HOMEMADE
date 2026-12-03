@@ -25,6 +25,13 @@ export function focus(el, smooth = true) {
   document.documentElement.classList.toggle('railopen', !!(el.closest && el.closest('.topbar')));
   // Défilement horizontal seulement si la carte sort de la rangée visible (pas de saccade à chaque pas).
   const row = el.closest('.row-scroll');
+  const bar = !row && el.closest('.gbar');
+  if (bar) {
+    // Pastilles de catégories : la barre défile pour garder la sélectionnée visible.
+    const br = bar.getBoundingClientRect(), er = el.getBoundingClientRect(), m = Math.max(16, innerWidth * 0.04);
+    if (er.left - m < br.left) scrollAxis(bar, 'x', Math.max(0, bar.scrollLeft + er.left - br.left - m), smooth);
+    else if (er.right + m > br.right) scrollAxis(bar, 'x', bar.scrollLeft + er.right - br.right + m, smooth);
+  }
   if (row) {
     const m = Math.max(16, innerWidth * 0.04), l = el.offsetLeft, r = l + el.offsetWidth, vl = row.scrollLeft, vr = vl + row.clientWidth;
     if (l - m < vl) scrollAxis(row, 'x', Math.max(0, l - m), smooth);
@@ -48,6 +55,8 @@ export function focus(el, smooth = true) {
   el.dispatchEvent(new CustomEvent('focusitem', { bubbles: true }));
 }
 export const current = () => cur;
+// Outil de test (jamais utilisé en usage normal) : ?navdebug expose le focus pour les audits automatiques.
+if (/[?&]navdebug/.test(location.search)) window.__nav = { focus, current: () => cur, reset: () => { trail = []; } };
 
 const sibling = (e, dir) => (dir === 'up' || dir === 'left' ? e.previousElementSibling : e.nextElementSibling);
 const centerX = (e) => { const b = e.getBoundingClientRect(); return b.left + b.width / 2; };
@@ -66,6 +75,8 @@ function rowMove(dir) {
     // Grille (liste de chaînes) : à gauche d'une ligne, on retrouve le menu au lieu de remonter à la fin de la ligne du dessus.
     if (grid && dir === 'left' && railTab() && cur.offsetLeft <= row.firstElementChild.offsetLeft + 2) { focus(railTab()); return true; }
     const n = sibling(cur, dir);
+    // Grille : à droite d'une ligne on reste là (pas de saut au début de la ligne suivante, ce qui rend gauche / droite symétriques).
+    if (grid && n && n.offsetTop > cur.offsetTop + 4 && dir === 'right') return true;
     if (n && n.hasAttribute('data-f')) focus(n);
     else if (dir === 'left' && railTab()) focus(railTab());
     return true;
@@ -86,9 +97,12 @@ function rowMove(dir) {
       if (best) { focus(best); return true; }
     }
   }
-  let o = sibling(row.parentElement, dir);
-  while (o && !(o.querySelector && o.querySelector(sel))) o = sibling(o, dir);
+  // Rangée voisine : on part du bloc `.row` (la rangée peut être enveloppée, ex. « similaires »).
+  const holder = row.closest('.row') || row.parentElement;
+  let o = sibling(holder, dir);
+  while (o && !(o.querySelector && o.querySelector(sel)) && !(o.hasAttribute && o.hasAttribute('data-f'))) o = sibling(o, dir);
   if (!o) return false;
+  if (o.hasAttribute('data-f')) { focus(o); return true; }
   const best = closestX(o.querySelectorAll(sel), centerX(cur));
   if (best) focus(best);
   return true;
@@ -116,6 +130,21 @@ function railMove(dir) {
     if (t) focus(t);
   }
 }
+// Historique des déplacements aux flèches : la flèche opposée annule le dernier pas (haut puis bas = retour exactement au même endroit, même après plusieurs pas).
+let trail = [];
+const OPP = { left: 'right', right: 'left', up: 'down', down: 'up' };
+const inRail = (e) => !!(e && e.closest && e.closest('.topbar'));
+function goBackTrail(dir) {
+  const t = trail[trail.length - 1];
+  if (!t) return false;
+  if (cur !== t.to || !t.from.isConnected || t.from.offsetParent === null) { trail = []; return false; }
+  if (dir !== OPP[t.dir]) return false;
+  const lo = document.querySelectorAll('.modal:not(.hidden)'), top = lo.length ? lo[lo.length - 1] : null;
+  if (top ? !top.contains(t.from) : !!document.querySelector('.modal')) { trail = []; return false; }
+  trail.pop();
+  focus(t.from);
+  return true;
+}
 function move(dir) {
   if (cur && cur.isConnected && document.documentElement.classList.contains('side') && cur.closest && cur.closest('.topbar') && !document.querySelector('.modal')) return railMove(dir);
   const open = document.querySelectorAll('.modal:not(.hidden)'); // fenêtres superposées (fiche, acteur…) : celle du dessus, la dernière, répond
@@ -127,14 +156,20 @@ function move(dir) {
     const best = first && closestX(first.querySelectorAll(sel), centerX(cur));
     if (best) return focus(best);
   }
+  // Croix de fermeture d'une fiche : « bas » mène au premier bouton (Lecture…), et on n'y arrive que depuis le haut de la fiche.
+  if (cur && cur.classList.contains('d-close') && dir === 'down') {
+    const f = [...scope.querySelectorAll(sel)].find((e) => e !== cur && e.offsetParent !== null);
+    if (f) return focus(f);
+  }
   // Cas général : seules les affiches de la première rangée comptent (les autres sont inaccessibles directement).
   const firstRow = scope.querySelector('.row');
   const side = document.documentElement.classList.contains('side');
   const list = [...scope.querySelectorAll(sel)].filter((e) => {
     // Menu latéral : on y entre seulement par « gauche » (jamais par « haut » ou « bas » depuis la page).
     if (side && scope === document && e.closest('.topbar')) return false;
+    if (e.classList.contains('d-close') && cur !== e && scope.classList && scope.classList.contains('detail') && !(cur && cur.closest && cur.closest('.d-head'))) return false;
     const p = e.parentElement;
-    if (p && p.classList.contains('row-scroll') && p.parentElement !== firstRow) return false;
+    if (p && p.classList.contains('row-scroll') && p.closest('.row') !== firstRow) return false;
     return e.offsetParent !== null;
   });
   if (!list.length) return;
@@ -149,8 +184,8 @@ function move(dir) {
     const dx = c.x - ac.x, dy = c.y - ac.y;
     const ok = dir === 'left' ? dx < -4 : dir === 'right' ? dx > 4 : dir === 'up' ? dy < -4 : dy > 4;
     if (!ok) continue;
-    // Gauche / droite restent sur la même ligne : jamais de saut vers un bouton très haut ou très bas (ex. de l'épisode à la croix de fermeture).
-    if ((dir === 'left' || dir === 'right') && Math.abs(dy) > Math.max(a.height, 90)) continue;
+    // Gauche / droite restent sur la même ligne (les deux éléments se chevauchent en hauteur) : jamais de saut vers une autre ligne.
+    if ((dir === 'left' || dir === 'right') && (b.bottom < a.top + 2 || b.top > a.bottom - 2)) continue;
     const primary = dir === 'left' || dir === 'right' ? Math.abs(dx) : Math.abs(dy);
     const side = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
     const s = primary + side * 3;
@@ -168,7 +203,10 @@ addEventListener('keydown', (e) => {
   const k = map[e.keyCode];
   if (!k) return;
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && (k === 'left' || k === 'right' || k === 'back' || k === 'ok')) {
-    if (k === 'back' && e.keyCode !== 8) { /* échap sort du champ */ } else if (k !== 'down' && k !== 'up') return;
+    // Dans un champ, gauche / droite déplacent le curseur… sauf au bord du texte : on sort alors du champ (sinon la télécommande y reste coincée).
+    const t = e.target, ss = t.selectionStart, se = t.selectionEnd;
+    const edge = (k === 'left' && (ss == null || (ss === 0 && se === 0))) || (k === 'right' && (ss == null || (ss === t.value.length && se === t.value.length)));
+    if (k === 'back' && e.keyCode !== 8) { /* échap sort du champ */ } else if (!edge) return;
   }
   // Touche maintenue : au plus un déplacement toutes les ~55 ms, pour ne jamais accumuler de retard.
   if (e.repeat && (k === 'left' || k === 'right' || k === 'up' || k === 'down')) {
@@ -191,7 +229,16 @@ addEventListener('keydown', (e) => {
     }
     cur && cur.click();
   }
-  else if (['left', 'right', 'up', 'down'].includes(k)) { keyNav = true; try { move(k); } finally { keyNav = false; } }
+  else if (['left', 'right', 'up', 'down'].includes(k)) {
+    keyNav = true;
+    const before = cur;
+    let undone = false;
+    try { undone = goBackTrail(k); if (!undone) move(k); } finally { keyNav = false; }
+    if (!undone && cur && before && cur !== before) {
+      if (inRail(cur) || inRail(before)) trail = [];
+      else { trail.push({ from: before, to: cur, dir: k }); if (trail.length > 40) trail.shift(); }
+    }
+  }
 });
 addEventListener('keyup', (e) => {
   if ((e.keyCode === 13 || e.keyCode === 10) && lpT) { clearTimeout(lpT); lpT = 0; const c = lpCur; lpCur = null; if (c && c.isConnected) c.click(); }
