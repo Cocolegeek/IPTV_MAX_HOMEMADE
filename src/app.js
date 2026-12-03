@@ -1151,15 +1151,23 @@ function play(it, q, i, resume) {
       <div class="nextup hidden"><small>ÉPISODE SUIVANT</small><b></b><span></span><button data-f class="btn primary np-go">▶ Lire maintenant</button><button data-f class="btn np-skip">Ignorer</button></div>
       <button data-f class="btn p-eps" aria-label="Épisodes">☰ Épisodes</button>
       <button data-f class="btn p-qual hidden" aria-label="Qualité de la chaîne">Qualité</button>
-      <button class="btn p-close" aria-label="Fermer">✕</button></div>`);
+      <button class="btn p-close" aria-label="Fermer">✕</button>
+      <div class="tch"><div class="tch-top"><button class="tch-back" aria-label="Retour">${TI.back}</button><div class="tch-title"></div></div>
+        <div class="tch-mid"><button class="tch-sk b" aria-label="Reculer de 10 secondes">${TI.rw}</button><button class="tch-pp" aria-label="Lecture ou pause"></button><button class="tch-sk f" aria-label="Avancer de 10 secondes">${TI.fw}</button></div>
+        <div class="tch-seek"><div class="tch-track"><div class="tch-fill"></div><i class="tch-dot"></i></div><span class="tch-rem"></span></div>
+        <div class="tch-tools"></div><button class="tch-unlock" aria-label="Déverrouiller l'écran">${TI.lock}<span>Déverrouiller</span></button></div></div>`);
     P = createPlayer($('video', pv));
+    tchInit();
     $('.np-go', pv).onclick = () => go(1);
     $('.np-skip', pv).onclick = () => { npHidden = qi; $('.nextup', pv).classList.add('hidden'); };
     $('.p-eps', pv).onclick = episodesPanel;
     $('.p-qual', pv).onclick = qualityPanel;
     $('.p-close', pv).onclick = closePlayer;
-    $('video', pv).addEventListener('click', () => { const v = $('video', pv), shown = $('.osd', pv).classList.contains('on'); showOsd(); if (shown) v.paused ? v.play() : v.pause(); });
-    pv.addEventListener('mousemove', showOsd);
+    $('video', pv).addEventListener('click', (e) => {
+      if (touchUi()) return tchTap(e);
+      const v = $('video', pv), shown = $('.osd', pv).classList.contains('on'); showOsd(); if (shown) v.paused ? v.play() : v.pause();
+    });
+    pv.addEventListener('mousemove', () => { if (!touchUi()) showOsd(); }); // le « mousemove » compat d'un appui tactile rallumerait les commandes juste avant le clic
     $('.p-err', pv).onclick = () => startItem();
     P.onError = (m) => { const e = $('.p-err', pv); e.textContent = m + ' — OK pour réessayer'; e.classList.remove('hidden'); };
     $('video', pv).addEventListener('timeupdate', onTime);
@@ -1228,6 +1236,7 @@ async function startItem(resume) {
   $('.osd-sub', pv).textContent = '';
   if (it.type === 'live') api.shortEpg(acct, it.id).then((e) => { if (e && queue[qi] === it) $('.osd-sub', pv).textContent = 'En cours : ' + e.title; });
   showOsd();
+  tchTools();
   $('.p-eps', pv).classList.toggle('hidden', !(it.type === 'ep' && queue.length > 1));
   { const v = chosen(it); const b = $('.p-qual', pv); b.classList.toggle('hidden', !v); if (v) b.textContent = '⚙ ' + v.label; }
   const web = { ...st, buffer: st.buffer || (it.type === 'live' ? 15 : 45), liveFormat: st.liveFormat === 'auto' ? 'm3u8' : st.liveFormat };
@@ -1236,6 +1245,127 @@ async function startItem(resume) {
   if (resume) video.currentTime = resume;
 }
 function go(d) { qi = (qi + d + queue.length) % queue.length; $('.nextup', pv).classList.add('hidden'); startItem(); }
+// ---------- lecteur web au toucher : commandes façon Netflix mobile ----------
+const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const TI = {
+  back: svg('<path d="M15.5 4.5 8 12l7.5 7.5"/>'),
+  rw: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 9.5a15 15 0 1 1-13.4 8.3"/><path d="m27 3.5-6.5 6 6.5 6"/><text x="24" y="30.5" text-anchor="middle" font-size="15" font-weight="700" stroke="none">10</text></svg>',
+  fw: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 9.5a15 15 0 1 0 13.4 8.3"/><path d="m21 3.5 6.5 6-6.5 6"/><text x="24" y="30.5" text-anchor="middle" font-size="15" font-weight="700" stroke="none">10</text></svg>',
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="fl" d="M7.5 4.6v14.8L19.6 12z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="fl" d="M6.8 4.8h3.6v14.4H6.8zM13.6 4.8h3.6v14.4h-3.6z"/></svg>',
+  lock: svg('<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
+  eps: svg('<rect x="7.5" y="9.5" width="12" height="8.5" rx="1.4"/><path d="M5 7.5V6.6A1.4 1.4 0 0 1 6.4 5.2h9.2M3 5.4"/><path d="M9.5 6.8h8"/>'),
+  cc: svg('<rect x="3.5" y="5.5" width="17" height="12" rx="2"/><path d="M7.5 10.5h4M13.5 10.5h3M7.5 13.8h2.5M12 13.8h4.5M9 17.5l-2.4 2.6V17.5"/>'),
+  next: svg('<path class="fl" d="M6 5.2v13.6l9.6-6.8z"/><path d="M18 5.2v13.6"/>'),
+  gear: svg('<path d="M4 7h8M17 7h3M4 17h3M12 17h8M4 12h3M12 12h8"/><circle cx="14.5" cy="7" r="2.2"/><circle cx="9.5" cy="17" r="2.2"/><circle cx="9.5" cy="12" r="2.2"/>'),
+};
+const touchUi = () => document.documentElement.classList.contains('touch');
+let lastTap = 0, tapT = 0, tchLocked = false;
+function tchSync() {
+  const t = pv && $('.tch', pv), v = pv && $('video', pv);
+  if (!t || !v) return;
+  const live = queue[qi] && queue[qi].type === 'live';
+  const pp = $('.tch-pp', t), want = v.paused ? 'play' : 'pause';
+  if (pp.getAttribute('data-s') !== want) { pp.setAttribute('data-s', want); pp.innerHTML = TI[want]; }
+  const ti = $('.tch-title', t), tt = $('.osd-title', pv).textContent, sub = $('.osd-sub', pv).textContent;
+  const label = tt + (sub ? ' · ' + sub : '');
+  if (ti.textContent !== label) ti.textContent = label;
+  t.classList.toggle('live', !!live);
+  if (live) { $('.tch-rem', t).textContent = 'EN DIRECT'; return; }
+  const d = v.duration;
+  if (!d || !isFinite(d)) return;
+  const f = Math.max(0, Math.min(1, v.currentTime / d));
+  if (!t._drag) { $('.tch-fill', t).style.width = f * 100 + '%'; $('.tch-dot', t).style.left = f * 100 + '%'; }
+  $('.tch-rem', t).textContent = fmt(d - v.currentTime);
+}
+function tchSeek(sec) {
+  const v = $('video', pv);
+  v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + sec));
+  showOsd();
+}
+function tchRipple(left) {
+  const r = h(`<div class="tch-rip ${left ? 'l' : 'r'}"><span>${left ? '−10 s' : '+10 s'}</span></div>`);
+  pv.appendChild(r);
+  setTimeout(() => r.remove(), 600);
+}
+// Un appui sur la vidéo affiche ou masque les commandes ; deux appuis sur le côté gauche / droit avancent de 10 s.
+function tchTap(e) {
+  const t = $('.tch', pv), live = queue[qi] && queue[qi].type === 'live';
+  const now = Date.now();
+  const x = e.clientX / innerWidth;
+  if (now - lastTap < 320 && !live && !tchLocked && (x < 0.4 || x > 0.6)) {
+    clearTimeout(tapT); lastTap = 0;
+    tchSeek(x < 0.5 ? -10 : 10); tchRipple(x < 0.5);
+    return;
+  }
+  lastTap = now;
+  clearTimeout(tapT);
+  tapT = setTimeout(() => {
+    if (t.classList.contains('on') && !tchLocked) { t.classList.remove('on'); $('.osd', pv).classList.remove('on'); $('.p-close', pv).classList.remove('on'); } else showOsd();
+  }, 260);
+}
+function tchLock(on) {
+  tchLocked = on;
+  const t = $('.tch', pv);
+  t.classList.toggle('locked', on);
+  if (on) { t.classList.add('on'); clearTimeout(osdT); osdT = setTimeout(() => t.classList.remove('on'), 2500); } else showOsd();
+}
+// Boutons du bas : Verrouiller l'écran · Épisodes · Audio et sous-titres · Épisode suivant (ou Qualité pour une chaîne).
+function tchTools() {
+  const t = $('.tch', pv), box = $('.tch-tools', t), it = queue[qi];
+  if (!it) return;
+  box.innerHTML = '';
+  const add = (icon, label, fn) => { const b = h(`<button class="tch-tool">${icon}<span>${label}</span></button>`); b.onclick = (e) => { e.stopPropagation(); fn(); }; box.appendChild(b); };
+  add(TI.lock, 'Verrouiller l’écran', () => tchLock(true));
+  if (it.type === 'ep' && queue.length > 1) add(TI.eps, 'Épisodes', () => { clearTimeout(osdT); episodesPanel(); });
+  if (it.type === 'live' && chosen(it)) add(TI.gear, 'Qualité', () => { clearTimeout(osdT); qualityPanel(); });
+  else add(TI.cc, 'Audio et sous-titres', () => { clearTimeout(osdT); langDialog(); });
+  if (it.type !== 'live' && qi < queue.length - 1) add(TI.next, 'Épisode suivant', () => go(1));
+}
+function tchInit() {
+  const t = $('.tch', pv), v = $('video', pv);
+  const btn = (sel, fn) => { $(sel, t).onclick = (e) => { e.stopPropagation(); fn(); }; };
+  btn('.tch-back', closePlayer);
+  btn('.tch-pp', () => { v.paused ? v.play() : v.pause(); showOsd(); });
+  btn('.tch-sk.b', () => tchSeek(-10));
+  btn('.tch-sk.f', () => tchSeek(10));
+  btn('.tch-unlock', () => tchLock(false));
+  v.addEventListener('play', tchSync); v.addEventListener('pause', tchSync);
+  // Barre de progression : on fait glisser le point rouge ; la lecture se place au relâchement.
+  const seek = $('.tch-seek', t), track = $('.tch-track', t);
+  const at = (e) => { const r = track.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.touches[0].clientX - r.left) / Math.max(1, r.width))); };
+  const show = (f) => { $('.tch-fill', t).style.width = f * 100 + '%'; $('.tch-dot', t).style.left = f * 100 + '%'; };
+  seek.addEventListener('touchstart', (e) => { if (!v.duration || !isFinite(v.duration)) return; t._drag = true; clearTimeout(osdT); show(at(e)); }, { passive: true });
+  seek.addEventListener('touchmove', (e) => { if (t._drag) show(at(e)); }, { passive: true });
+  seek.addEventListener('touchend', () => {
+    if (!t._drag) return;
+    const f = parseFloat($('.tch-fill', t).style.width) / 100;
+    t._drag = false; v.currentTime = f * v.duration; showOsd();
+  }, { passive: true });
+  seek.addEventListener('touchcancel', () => { t._drag = false; showOsd(); }, { passive: true });
+}
+// Audio et sous-titres : deux colonnes, le choix ne s'applique qu'avec « Appliquer » (comme sur Netflix mobile).
+function langDialog() {
+  if ($('.modal.langs', pv)) return;
+  const tr = P.tracks();
+  let a = tr.audio.map((x) => x.on).indexOf(true), s = tr.subs.map((x) => x.on).indexOf(true);
+  if (a < 0 && tr.audio.length) a = 0;
+  const m = h('<div class="modal langs"><div class="lg-cols"><div class="lg-col"><h3>Audio</h3><div class="lg-list a"></div></div><div class="lg-col"><h3>Sous-titres</h3><div class="lg-list s"></div></div></div><div class="lg-btns"><button class="lg-cancel">Annuler</button><button class="lg-ok">Appliquer</button></div></div>');
+  const la = $('.lg-list.a', m), ls = $('.lg-list.s', m);
+  const draw = () => {
+    la.innerHTML = ''; ls.innerHTML = '';
+    if (!tr.audio.length) la.appendChild(h('<p class="lg-none">Une seule piste audio sur ce flux.</p>'));
+    tr.audio.forEach((x, i) => { const b = h(`<button class="lg-it${a === i ? ' on' : ''}"><i></i><span>${esc(x.name)}</span></button>`); b.onclick = () => { a = i; draw(); }; la.appendChild(b); });
+    const off = h(`<button class="lg-it${s < 0 ? ' on' : ''}"><i></i><span>Désactivé</span></button>`); off.onclick = () => { s = -1; draw(); }; ls.appendChild(off);
+    if (!tr.subs.length) ls.appendChild(h('<p class="lg-none">Aucun sous-titre sur ce flux.</p>'));
+    tr.subs.forEach((x, i) => { const b = h(`<button class="lg-it${s === i ? ' on' : ''}"><i></i><span>${esc(x.name)}</span></button>`); b.onclick = () => { s = i; draw(); }; ls.appendChild(b); });
+  };
+  draw();
+  const close = () => { m.remove(); showOsd(); };
+  $('.lg-cancel', m).onclick = close;
+  $('.lg-ok', m).onclick = () => { P.setTracks(a >= 0 ? a : null, s); close(); };
+  pv.appendChild(m);
+}
 // Série : liste des épisodes de la saison pour en choisir un pendant la lecture.
 let npHidden = -1;
 function episodesPanel() {
@@ -1273,13 +1403,20 @@ function updateNextUp(v, it) {
   $('span', c).textContent = st.autoNext ? 'Lecture dans ' + Math.ceil(v.duration - v.currentTime) + ' s' : 'Choisis « Lire maintenant »';
   if (c.classList.contains('hidden')) { c.classList.remove('hidden'); }
 }
-function showOsd() { const o = $('.osd', pv), x = $('.p-close', pv); o.classList.add('on'); x.classList.add('on'); clearTimeout(osdT); osdT = setTimeout(() => { o.classList.remove('on'); x.classList.remove('on'); }, 4000); }
+function showOsd() {
+  const o = $('.osd', pv), x = $('.p-close', pv), t = $('.tch', pv);
+  o.classList.add('on'); x.classList.add('on'); t.classList.add('on');
+  tchSync();
+  clearTimeout(osdT);
+  osdT = setTimeout(() => { const v = $('video', pv); if (touchUi() && v && v.paused && !t.classList.contains('locked')) return; o.classList.remove('on'); x.classList.remove('on'); t.classList.remove('on'); }, 4000);
+}
 const fmt = (s) => { s = Math.max(0, s | 0); const m = (s / 60) | 0; return `${(m / 60) | 0 ? ((m / 60) | 0) + ':' : ''}${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 function onTime() {
   const v = $('video', pv), it = queue[qi];
   if (it.type === 'live' || !v.duration) return;
   $('.bar-fill', pv).style.width = (v.currentTime / v.duration) * 100 + '%';
   $('.osd-time', pv).textContent = `${fmt(v.currentTime)} / ${fmt(v.duration)}`;
+  tchSync();
   updateNextUp(v, it);
   const now = Date.now();
   if (now - saveT > 10000) {
@@ -1313,7 +1450,7 @@ onKey((k) => {
 });
 onMenu(() => { if (playerOpen() && !$('.modal.panel')) panel(); });
 const goBack = () => {
-  const pan = $('.modal.panel'); if (pan) return pan.remove();
+  const pan = $('.modal.panel, .modal.langs'); if (pan) return pan.remove();
   if (playerOpen()) return closePlayer();
   const u = $('.modal.update'); if (u) return u._close();
   const ab = $('.modal.about'); if (ab) return ab._close();

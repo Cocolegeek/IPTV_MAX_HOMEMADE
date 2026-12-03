@@ -67,6 +67,32 @@ export function createPlayer(video) {
   };
   api.audioTracks = () => (hls ? hls.audioTracks.map((t, i) => ({ i, name: t.name || t.lang || 'Piste ' + (i + 1) })) : []);
   api.setAudio = (i) => { if (hls) hls.audioTrack = i; };
+  // Pistes proposées par le flux : { audio: [{ i, name, on }], subs: [...] } (HLS via hls.js, sinon pistes natives du navigateur).
+  api.tracks = () => {
+    const audio = [], subs = [];
+    const nm = (t, i) => t.name || t.label || t.lang || t.language || 'Piste ' + (i + 1);
+    if (hls) {
+      (hls.audioTracks || []).forEach((t, i) => audio.push({ i, name: nm(t, i), on: i === hls.audioTrack }));
+      (hls.subtitleTracks || []).forEach((t, i) => subs.push({ i, name: nm(t, i), on: !!hls.subtitleDisplay && i === hls.subtitleTrack }));
+    } else {
+      const A = video.audioTracks, T = video.textTracks;
+      if (A) for (let i = 0; i < A.length; i++) audio.push({ i, name: nm(A[i], i), on: !!A[i].enabled });
+      if (T) for (let i = 0; i < T.length; i++) if (T[i].kind === 'subtitles' || T[i].kind === 'captions') subs.push({ i, name: nm(T[i], i), on: T[i].mode === 'showing' });
+    }
+    return { audio, subs };
+  };
+  // a : indice de la piste audio (ou null : inchangée) ; s : indice des sous-titres (ou -1 : désactivés).
+  api.setTracks = (a, s) => {
+    if (hls) {
+      if (a != null && hls.audioTrack !== a) hls.audioTrack = a;
+      hls.subtitleDisplay = s >= 0;
+      if (s >= 0) hls.subtitleTrack = s;
+      return;
+    }
+    const A = video.audioTracks, T = video.textTracks;
+    if (A && a != null) for (let i = 0; i < A.length; i++) A[i].enabled = i === a;
+    if (T) for (let i = 0; i < T.length; i++) if (T[i].kind === 'subtitles' || T[i].kind === 'captions') T[i].mode = i === s ? 'showing' : 'disabled';
+  };
   api.stop = destroy;
   return api;
 }

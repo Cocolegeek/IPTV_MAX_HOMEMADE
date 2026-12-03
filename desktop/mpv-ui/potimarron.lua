@@ -246,7 +246,16 @@ local function open_menu(title, items, parent, sel)
   S.menu = { title = title, items = items, parent = parent, sel = sel or 1, scroll = 0 }
   activity(); redraw()
 end
--- Panneau « Audio et sous-titres » : les deux listes côte à côte, un choix s'applique tout de suite et le panneau reste ouvert.
+-- Panneau « Audio et sous-titres » façon télévision Netflix : un panneau à droite, « Sous-titres » puis « Audio » dans une seule liste,
+-- coche blanche sur le choix actuel, contour blanc sur la ligne sélectionnée. Un choix s'applique tout de suite et le panneau reste ouvert.
+local function langs_rows(m)
+  local rows = { { head = 'Sous-titres', icon = 'cc' } }
+  for i, it in ipairs(m.s) do rows[#rows + 1] = { c = 2, i = i, it = it } end
+  rows[#rows + 1] = { head = 'Audio', icon = 'globe' }
+  if #m.a == 0 then rows[#rows + 1] = { none = 'Aucune piste audio' } end
+  for i, it in ipairs(m.a) do rows[#rows + 1] = { c = 1, i = i, it = it } end
+  m.rows = rows
+end
 local function open_langs(col, parent)
   local au, su = {}, { { label = 'Désactivés', detail = '', check = true } }
   for i, t in ipairs(tracks('audio')) do au[#au + 1] = { label = lang_name(t, i), detail = track_detail(t), check = t.selected, id = t.id } end
@@ -256,9 +265,12 @@ local function open_langs(col, parent)
     if on then su[1].check = false end
     su[#su + 1] = { label = lang_name(t, i), detail = track_detail(t), check = on, id = t.id }
   end
-  local m = { kind = 'langs', title = 'Audio et sous-titres', parent = parent, col = col or 1, a = au, s = su, sel = { 1, 1 }, scroll = { 0, 0 }, subs = #su > 1 }
-  if m.col == 2 and not m.subs then m.col = 1 end
-  for c, list in ipairs({ au, su }) do for i, it in ipairs(list) do if it.check then m.sel[c] = i end end end
+  local m = { kind = 'langs', title = 'Audio et sous-titres', parent = parent, a = au, s = su, subs = #su > 1, top = 1, cur = 1, follow = true }
+  langs_rows(m)
+  -- curseur sur le choix actuel de la liste demandée (sous-titres si on vient de « S », sinon audio)
+  local want = (col == 2 and m.subs) and 2 or 1
+  for r, row in ipairs(m.rows) do if row.it and row.c == want and row.it.check then m.cur = r end end
+  if not m.rows[m.cur].it then for r, row in ipairs(m.rows) do if row.it then m.cur = r; break end end end
   S.menu = m
   activity(); redraw()
 end
@@ -274,7 +286,14 @@ local function langs_pick(m, c, i)
     mp.set_property('sid', 'no')
   end
   for _, x in ipairs(list) do x.check = (x == it) end
-  m.col, m.sel[c] = c, i
+  for r, row in ipairs(m.rows) do if row.c == c and row.i == i then m.cur = r end end
+end
+-- Ligne sélectionnable suivante ou précédente (les titres de section et « aucune piste » sont sautés).
+local function langs_step(m, d)
+  local r = m.cur
+  repeat r = r + d until r < 1 or r > #m.rows or m.rows[r].it
+  if m.rows[r] and m.rows[r].it then m.cur = r; m.follow = true end
+  redraw()
 end
 local function round1(v) return math.floor(v * 10 + (v >= 0 and 0.5 or -0.5)) / 10 end
 local function sub_delay_label(v) return (string.format('%+.1f s', v):gsub('%.', ',')) end
@@ -628,111 +647,109 @@ local function draw_menu()
   end
 end
 
--- Panneau « Audio et sous-titres » : deux colonnes (audio | sous-titres), langue en gras, détail en dessous, coche rouge sur le choix actuel.
+-- Panneau « Audio et sous-titres » : à droite, pleine hauteur ; la vidéo reste visible, assombrie, à gauche.
 local function draw_langs()
   local s, W, H = S.s, S.W, S.H
   local m = S.menu
-  local w = clamp(680 * s, 360 * s, W - 56 * s)
-  local x2 = W - 28 * s
-  local x1 = x2 - w
-  local pad = 14 * s
-  local cw = (w - 3 * pad) / 2
-  local cols = { { x1 + pad, x1 + pad + cw }, { x1 + 2 * pad + cw, x2 - pad } }
-  local rowh, headh, colh = 56 * s, 54 * s, 40 * s
-  local foot = m.subs and 96 * s or 0
-  local longest = math.max(#m.a, #m.s)
-  local maxrows = clamp(math.floor((H - 112 * s - 28 * s - headh - colh - foot - 24 * s) / rowh), 3, 8)
-  local vis = math.min(longest, maxrows)
-  local y2 = H - 112 * s
-  local y1 = y2 - (headh + colh + vis * rowh + foot + 14 * s)
-  fill(rrect(x1, y1, x2, y2, 14 * s), DARK, 0.98)
-  stroke(rrect(x1, y1, x2, y2, 14 * s), WHITE, 0.12, 1.2 * s)
-  region(x1, y1, x2, y2, function() end, 'menu')
-  -- en-tête : retour éventuel, titre, bouton fermer
-  local hy = y1 + headh / 2
-  if m.parent then
-    if over(x1, y1, x2 - 64 * s, y1 + headh) then fill(rrect(x1 + 6 * s, y1 + 6 * s, x2 - 64 * s, y1 + headh - 6 * s, 10 * s), WHITE, 0.08) end
-    ICON.back(x1 + 28 * s, hy, 22 * s, WHITE, 1)
-    region(x1, y1, x2 - 64 * s, y1 + headh, menu_back, 'mback')
+  local pw = clamp(W * 0.40, 440 * s, 660 * s)
+  local x1, x2 = W - pw, W
+  fill(rect(0, 0, x1, H), '000000', 0.58)
+  region(0, 0, x1, H, close_menu, 'mclose')
+  -- bord adouci : quelques bandes de plus en plus sombres avant le panneau
+  for k = 1, 5 do fill(rect(x1 - k * 7 * s, 0, x1 - (k - 1) * 7 * s, H), '000000', 0.05 * (6 - k)) end
+  fill(rect(x1, 0, x2, H), '0C0D12', 0.97)
+  region(x1, 0, x2, H, function() end, 'menu')
+  -- en haut à gauche : retour, icône, intitulé (comme sur la télévision Netflix)
+  local bx, by = 52 * s, 56 * s
+  if over(bx - 26 * s, by - 26 * s, bx + 26 * s, by + 26 * s) then fill(circ(bx, by, 24 * s), WHITE, 0.14) end
+  ICON.back(bx, by, 26 * s, WHITE, 1)
+  region(bx - 26 * s, by - 26 * s, bx + 26 * s, by + 26 * s, menu_back, 'mback')
+  ICON.cc(bx + 66 * s, by, 26 * s, WHITE, 0.9)
+  text('AUDIO ET SOUS-TITRES', bx + 66 * s, by + 34 * s, 13 * s, 'B8BCC8', 1, 5, true)
+  -- liste : hauteurs de lignes, défilement par ligne entière
+  local pad = 30 * s
+  local headh, rowh = 50 * s, 56 * s
+  local foot = m.subs and 108 * s or 0
+  local ty, by2 = 44 * s, H - 36 * s - foot
+  local vh = by2 - ty
+  local rows = m.rows
+  local function hgt(r) return rows[r].head and headh or rowh end
+  -- le curseur doit rester visible : on cale la première ligne affichée
+  if m.follow then
+    if m.cur < m.top then m.top = m.cur; if m.top > 1 and rows[m.top - 1].head then m.top = m.top - 1 end end
+    local function fits(top) local acc = 0; for r = top, m.cur do acc = acc + hgt(r) end return acc <= vh end
+    while m.top < m.cur and not fits(m.top) do m.top = m.top + 1 end
+    m.follow = false
   end
-  text(m.title, x1 + (m.parent and 54 or 24) * s, hy, 19 * s, WHITE, 1, 4, true)
-  local cxx, d = x2 - 32 * s, 7 * s
-  if over(cxx - 22 * s, hy - 22 * s, cxx + 22 * s, hy + 22 * s) then fill(circ(cxx, hy, 20 * s), WHITE, 0.14) end
-  stroke(join({ 'm', cxx - d, hy - d, 'l', cxx + d, hy + d }), WHITE, 1, 2.2 * s)
-  stroke(join({ 'm', cxx - d, hy + d, 'l', cxx + d, hy - d }), WHITE, 1, 2.2 * s)
-  region(cxx - 22 * s, hy - 22 * s, cxx + 22 * s, hy + 22 * s, close_menu, 'mclose')
-  fill(rect(x1 + pad, y1 + headh, x2 - pad, y1 + headh + 1), WHITE, 0.12)
-  fill(rect(cols[2][1] - pad / 2, y1 + headh + 10 * s, cols[2][1] - pad / 2 + 1, y2 - 12 * s - foot), WHITE, 0.10)
-  -- colonnes
-  local lists = { m.a, m.s }
-  local names = { 'Audio', 'Sous-titres' }
-  local icons = { 'globe', 'cc' }
-  for c = 1, 2 do
-    local list, cx1, cx2 = lists[c], cols[c][1], cols[c][2]
-    local ty = y1 + headh + colh / 2 + 2 * s
-    local active = m.col == c
-    ICON[icons[c]](cx1 + 16 * s, ty, 22 * s, active and WHITE or 'B8BCC8', 1)
-    text(names[c], cx1 + 36 * s, ty, 16 * s, active and WHITE or 'B8BCC8', 1, 4, true)
-    if active then fill(rrect(cx1, y1 + headh + colh - 2 * s, cx1 + 64 * s, y1 + headh + colh, 1 * s), RED, 1) end
-    local ry0 = y1 + headh + colh + 4 * s
-    m.scroll[c] = clamp(m.scroll[c] or 0, 0, math.max(0, #list - vis))
-    if m.sel[c] < m.scroll[c] + 1 then m.scroll[c] = m.sel[c] - 1 elseif m.sel[c] > m.scroll[c] + vis then m.scroll[c] = m.sel[c] - vis end
-    if c == 1 and #list == 0 then text('Aucune piste audio', cx1 + 8 * s, ry0 + rowh / 2, 16 * s, 'B8BCC8', 1, 4) end
-    for r = 1, vis do
-      local i = m.scroll[c] + r
-      local it = list[i]
-      if not it then break end
-      local ry1 = ry0 + (r - 1) * rowh
-      local ry2 = ry1 + rowh
-      local mid = (ry1 + ry2) / 2
-      local hv = over(cx1, ry1, cx2, ry2)
-      if hv then m.col, m.sel[c] = c, i end
-      if m.sel[c] == i and (active or hv) then fill(rrect(cx1, ry1 + 2 * s, cx2, ry2 - 2 * s, 10 * s), WHITE, hv and 0.13 or 0.09) end
-      if it.check then ICON.check(cx1 + 20 * s, mid, 20 * s, RED, 1) end
-      local lx = cx1 + 42 * s
-      local clip = { cx1, ry1, cx2 - 6 * s, ry2 }
+  m.top = clamp(m.top, 1, #rows)
+  local y = ty
+  local last = m.top - 1
+  for r = m.top, #rows do
+    local row = rows[r]
+    local h = hgt(r)
+    if y + h > by2 + 1 then break end
+    last = r
+    local ry1, ry2 = y, y + h
+    local mid = (ry1 + ry2) / 2
+    if row.head then
+      ICON[row.icon](x1 + pad + 12 * s, mid + 4 * s, 20 * s, 'B8BCC8', 1)
+      text(row.head, x1 + pad + 36 * s, mid + 4 * s, 17 * s, WHITE, 1, 4, true)
+    elseif row.none then
+      text(row.none, x1 + pad + 36 * s, mid, 16 * s, 'B8BCC8', 1, 4)
+    else
+      local it = row.it
+      local hv = over(x1 + pad - 8 * s, ry1, x2 - pad + 8 * s, ry2)
+      if hv and m.cur ~= r then m.cur = r end
+      if m.cur == r then
+        fill(rrect(x1 + pad - 8 * s, ry1 + 3 * s, x2 - pad + 8 * s, ry2 - 3 * s, 6 * s), WHITE, 0.07)
+        stroke(rrect(x1 + pad - 8 * s, ry1 + 3 * s, x2 - pad + 8 * s, ry2 - 3 * s, 6 * s), WHITE, 1, 2.2 * s)
+      end
+      if it.check then ICON.check(x1 + pad + 16 * s, mid, 20 * s, WHITE, 1) end
+      local lx = x1 + pad + 44 * s
+      local clip = { lx, ry1, x2 - pad, ry2 }
       if it.detail and it.detail ~= '' then
         text(it.label, lx, mid - 10 * s, 17 * s, WHITE, 1, 4, it.check, clip)
         text(it.detail, lx, mid + 12 * s, 13 * s, 'B8BCC8', 1, 4, false, clip)
       else
         text(it.label, lx, mid, 17 * s, WHITE, 1, 4, it.check, clip)
       end
-      region(cx1, ry1, cx2, ry2, function() langs_pick(m, c, i) end, 'item')
+      region(x1 + pad - 8 * s, ry1, x2 - pad + 8 * s, ry2, function() langs_pick(m, row.c, row.i) end, 'item')
     end
-    if #list > vis then
-      local frac = m.scroll[c] / (#list - vis)
-      local th = vis * rowh - 8 * s
-      local bh = math.max(24 * s, th * vis / #list)
-      local sy = ry0 + 4 * s + (th - bh) * frac
-      fill(rrect(cx2 - 3 * s, sy, cx2, sy + bh, 1.5 * s), WHITE, 0.35)
-    end
+    y = y + h
+  end
+  m.last = last
+  if m.top > 1 or last < #rows then
+    local total, before = 0, 0
+    for r = 1, #rows do total = total + hgt(r); if r < m.top then before = before + hgt(r) end end
+    local bh = math.max(30 * s, vh * vh / total)
+    local sy = ty + (vh - bh) * (before / math.max(1, total - vh))
+    fill(rrect(x2 - 8 * s, sy, x2 - 5 * s, sy + bh, 1.5 * s), WHITE, 0.35)
   end
   -- réglages des sous-titres : décalage et taille (touches Z / X pour le décalage)
   if m.subs then
-    local fx1, fx2 = cols[2][1], cols[2][2]
-    local fy = y2 - 12 * s - foot
-    fill(rect(fx1, fy, fx2, fy + 1), WHITE, 0.10)
-    local function stepper(row, label, value, minus, plus, hint)
-      local cy = fy + 6 * s + (row - 0.5) * 42 * s
+    local fx1, fx2 = x1 + pad, x2 - pad
+    local fy = by2 + 8 * s
+    fill(rect(fx1, fy, fx2, fy + 1), WHITE, 0.12)
+    local function stepper(row, label, value, minus, plus)
+      local cy = fy + 6 * s + (row - 0.5) * 46 * s
       text(label, fx1 + 8 * s, cy, 15 * s, WHITE, 1, 4, false)
       local bx2 = fx2 - 8 * s
-      local bw = 34 * s
+      local bw = 36 * s
       local function btn(x1b, glyph, fn)
-        local hv = over(x1b, cy - 16 * s, x1b + bw, cy + 16 * s)
-        fill(rrect(x1b, cy - 16 * s, x1b + bw, cy + 16 * s, 9 * s), WHITE, hv and 0.22 or 0.10)
+        local hv = over(x1b, cy - 17 * s, x1b + bw, cy + 17 * s)
+        fill(rrect(x1b, cy - 17 * s, x1b + bw, cy + 17 * s, 9 * s), WHITE, hv and 0.22 or 0.10)
         text(glyph, x1b + bw / 2, cy - 1 * s, 20 * s, WHITE, 1, 5, true)
-        region(x1b, cy - 16 * s, x1b + bw, cy + 16 * s, fn, 'step')
+        region(x1b, cy - 17 * s, x1b + bw, cy + 17 * s, fn, 'step')
       end
       local px1 = bx2 - bw
       local vx2 = px1 - 6 * s
-      local vx1 = vx2 - 70 * s
+      local vx1 = vx2 - 76 * s
       btn(px1, '+', plus)
       text(value, (vx1 + vx2) / 2, cy, 15 * s, WHITE, 1, 5, true)
       btn(vx1 - 6 * s - bw, '−', minus)
-      if hint then text(hint, fx1 + 8 * s, cy + 14 * s, 11 * s, '8A8F9E', 1, 4) end
     end
-    stepper(1, 'Décalage', sub_delay_label(mp.get_property_number('sub-delay') or 0), function() sub_delay(-0.1, true) end, function() sub_delay(0.1, true) end, nil)
-    stepper(2, 'Taille', string.format('%d %%', math.floor((mp.get_property_number('sub-scale') or 1) * 100 + 0.5)), function() sub_scale(-0.1) end, function() sub_scale(0.1) end, nil)
+    stepper(1, 'Décalage', sub_delay_label(mp.get_property_number('sub-delay') or 0), function() sub_delay(-0.1, true) end, function() sub_delay(0.1, true) end)
+    stepper(2, 'Taille', string.format('%d %%', math.floor((mp.get_property_number('sub-scale') or 1) * 100 + 0.5)), function() sub_scale(-0.1) end, function() sub_scale(0.1) end)
   end
 end
 
@@ -746,7 +763,8 @@ function redraw()
   layout()
   out = {}
   S.regions = {}
-  if S.visible then draw_top(); draw_bottom() end
+  -- Panneau Audio et sous-titres ouvert : la vidéo seule derrière, sans barres (comme sur Netflix)
+  if S.visible and not (S.menu and S.menu.kind == 'langs') then draw_top(); draw_bottom() end
   draw_center()
   draw_next()
   if S.menu then if S.menu.kind == 'langs' then draw_langs() else draw_menu() end end
@@ -833,10 +851,7 @@ end
 local function on_wheel(d)
   local m = S.menu
   if m and m.kind == 'langs' then
-    S.mx, S.my = mp.get_mouse_pos()
-    local c = S.mx > S.W - 28 * S.s - 340 * S.s and 2 or 1
-    if m.col ~= c and c == 2 and not m.subs then c = 1 end
-    m.scroll[c] = clamp((m.scroll[c] or 0) + d, 0, math.max(0, #(c == 1 and m.a or m.s) - 3)); redraw(); return
+    m.top = clamp(m.top + d, 1, math.max(1, #m.rows)); redraw(); return
   end
   if m and over(S.W - 380 * S.s, 0, S.W, S.H) then
     m.scroll = clamp((m.scroll or 0) + d, 0, math.max(0, #m.items - 3)); redraw(); return
@@ -846,32 +861,28 @@ end
 
 local function k_left()
   local m = S.menu
-  if m and m.kind == 'langs' then if m.col == 2 then m.col = 1; redraw() else menu_back() end return end
+  if m and m.kind == 'langs' then menu_back() return end
   if m then menu_back() else seek_rel(-10) end
 end
 local function k_right()
   local m = S.menu
-  if m and m.kind == 'langs' then if m.col == 1 and m.subs then m.col = 2; redraw() end return end
+  if m and m.kind == 'langs' then return end
   if S.menu then local it = S.menu.items[S.menu.sel]; if it and it.arrow and it.fn then it.fn() end else seek_rel(10) end
 end
-local function langs_move(m, d)
-  local list = m.col == 1 and m.a or m.s
-  m.sel[m.col] = clamp(m.sel[m.col] + d, 1, math.max(1, #list)); redraw()
-end
 local function k_up()
-  if S.menu and S.menu.kind == 'langs' then langs_move(S.menu, -1)
+  if S.menu and S.menu.kind == 'langs' then langs_step(S.menu, -1)
   elseif S.menu then S.menu.sel = clamp(S.menu.sel - 1, 1, #S.menu.items); redraw()
   elseif o.live then channel(-1) else add_volume(5) end
 end
 local function k_down()
-  if S.menu and S.menu.kind == 'langs' then langs_move(S.menu, 1)
+  if S.menu and S.menu.kind == 'langs' then langs_step(S.menu, 1)
   elseif S.menu then S.menu.sel = clamp(S.menu.sel + 1, 1, #S.menu.items); redraw()
   elseif o.live then channel(1) else add_volume(-5) end
 end
 local function k_enter()
   if not S.menu and next_due() then next_play(); return end
   local m = S.menu
-  if m and m.kind == 'langs' then langs_pick(m, m.col, m.sel[m.col]); redraw(); return end
+  if m and m.kind == 'langs' then local row = m.rows[m.cur]; if row and row.it then langs_pick(m, row.c, row.i) end; redraw(); return end
   if S.menu then local it = S.menu.items[S.menu.sel]; if it and it.fn then it.fn(); redraw() end else toggle_pause() end
 end
 local function k_back()
