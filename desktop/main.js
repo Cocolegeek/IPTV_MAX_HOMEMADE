@@ -67,18 +67,51 @@ function createWindow() {
 }
 
 // Appels à l'API du serveur IPTV faits ici (pas depuis la page) : pas de CORS ni d'en-têtes bricolés, et la vraie cause d'un échec est rendue.
+// Même méthode que l'application Android (requête HTTP simple, sans en-têtes de navigateur) : certains serveurs IPTV
+// coupent la connexion aux requêtes qui ressemblent à un navigateur. Repli sur le moteur de Chromium si elle échoue.
+function plainGet(url, hops = 0) {
+  return new Promise((resolve, reject) => {
+    const target = new URL(url);
+    const lib = target.protocol === 'https:' ? require('https') : require('http');
+    const req = lib.get(target, { headers: { 'User-Agent': userAgent, Accept: '*/*', 'Accept-Encoding': 'gzip, deflate' }, timeout: 60000 }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 5) {
+        res.resume();
+        const next = new URL(res.headers.location, target).toString();
+        return resolve(/^https?:\/\//i.test(next) ? plainGet(next, hops + 1) : { error: 'redirection refusée' });
+      }
+      const zlib = require('zlib');
+      const enc = String(res.headers['content-encoding'] || '').toLowerCase();
+      const out = enc === 'gzip' ? res.pipe(zlib.createGunzip()) : enc === 'deflate' ? res.pipe(zlib.createInflate()) : res;
+      const chunks = [];
+      out.on('data', (c) => chunks.push(c));
+      out.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString('utf8') }));
+      out.on('error', reject);
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(Object.assign(new Error('délai'), { code: 'TIMEOUT' })));
+    req.on('error', reject);
+  });
+}
 ipcMain.handle('flux:http', async (event, url) => {
   if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
   if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return { error: 'adresse refusée' };
+  let first = null;
+  try {
+    const r = await plainGet(url);
+    if (!r.error) return r;
+    first = r.error;
+  } catch (e) {
+    first = e && e.code ? 'ERR_' + String(e.code) : 'inconnue';
+  }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 60000);
   try {
     const r = await net.fetch(url, { headers: { 'User-Agent': userAgent }, signal: ctrl.signal, bypassCustomProtocolHandlers: true });
     return { status: r.status, body: await r.text() };
   } catch (e) {
-    // Seul le code d'erreur réseau est renvoyé : le message complet pourrait contenir l'adresse et les identifiants.
+    // Seuls les codes d'erreur réseau sont renvoyés : le message complet pourrait contenir l'adresse et les identifiants.
     const code = String((e && e.message) || e).match(/ERR_[A-Z_]+/);
-    return { error: code ? code[0] : (e && e.name === 'AbortError' ? 'délai dépassé' : 'inconnue') };
+    return { error: (first || 'inconnue') + (code ? ' / ' + code[0] : '') };
   } finally { clearTimeout(timer); }
 });
 ipcMain.handle('flux:update-state', () => update);
