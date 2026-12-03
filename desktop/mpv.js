@@ -8,19 +8,39 @@ const path = require('path');
 
 let child = null;
 
+// Codes de langue acceptés par mpv pour chaque langue d'origine (code TMDB à deux lettres).
+const LANGS = {
+  fr: 'fr,fra,fre,french', en: 'en,eng,english', ko: 'ko,kor,korean', ja: 'ja,jpn,japanese', es: 'es,spa,spanish', de: 'de,deu,ger,german',
+  it: 'it,ita,italian', pt: 'pt,por,portuguese', ru: 'ru,rus,russian', zh: 'zh,zho,chi,chinese', cn: 'yue,zh,zho,chi', ar: 'ar,ara,arabic',
+  tr: 'tr,tur,turkish', hi: 'hi,hin,hindi', nl: 'nl,nld,dut,dutch', sv: 'sv,swe,swedish', pl: 'pl,pol,polish', da: 'da,dan,danish',
+  no: 'no,nor,norwegian', fi: 'fi,fin,finnish', th: 'th,tha,thai', cs: 'cs,ces,cze,czech', el: 'el,ell,gre,greek', he: 'he,heb,hebrew',
+  hu: 'hu,hun,hungarian', ro: 'ro,ron,rum,romanian', uk: 'uk,ukr,ukrainian', vi: 'vi,vie,vietnamese', id: 'id,ind,indonesian',
+};
+// Langue et sous-titres selon le réglage : auto = VO sous-titrée en français si le film est étranger, sinon VF.
+function languages(o) {
+  const foreign = !!o.origLang && o.origLang !== 'fr';
+  const mode = ['vf', 'vo', 'vostfr'].includes(o.audioMode) ? o.audioMode : (foreign ? 'vostfr' : 'vf');
+  const list = [];
+  const audio = mode === 'vf' || !LANGS[o.origLang] ? LANGS.fr : LANGS[o.origLang];
+  list.push('--alang=' + audio, '--slang=' + LANGS.fr + ',' + (LANGS.en));
+  list.push(mode === 'vostfr' ? '--sid=auto' : '--sid=no');
+  return list;
+}
+
 function args(o, pipe) {
   const buffer = Math.max(10, Number(o.buffer) || 30);
   // Interface uosc si son dossier est présent ; sinon l'interface de base de mpv.
   const ui = !!(o.config && fs.existsSync(path.join(o.config, 'scripts', 'uosc', 'main.lua')));
   const list = [
     (ui ? '--config-dir=' + o.config : '--no-config'), '--no-terminal', '--ytdl=no', '--idle=yes', '--force-window=immediate', '--fs',
-    '--input-ipc-server=' + pipe, '--user-agent=' + o.userAgent, '--alang=fr,fra,fre,French', '--slang=fr,fra,fre,French',
+    '--input-ipc-server=' + pipe, '--user-agent=' + o.userAgent, 
     '--cache=yes', '--cache-secs=' + buffer, '--demuxer-readahead-secs=' + buffer, '--hwdec=auto-safe',
     '--keep-open=no', '--osc=' + (ui ? 'no' : 'yes'), '--osd-bar=' + (ui ? 'no' : 'yes'), '--border=' + (ui ? 'no' : 'yes'), '--osd-level=1', '--osd-duration=1800', '--osd-font-size=34', '--osd-bar-w=70',
     '--osd-color=#FFFFFF', '--osd-border-size=2', '--cursor-autohide=1800', '--volume-max=130', '--volume=100',
     '--save-position-on-quit=no', '--audio-display=no', '--sub-font-size=44', '--sub-border-size=2.4',
     '--title=${force-media-title} - Potimarron TV', '--osd-playing-msg=${force-media-title}',
   ];
+  list.push(...languages(o));
   if (o.aspect === 'cover') list.push('--panscan=1.0');
   if (o.aspect === 'fill') list.push('--keepaspect=no');
   return list;

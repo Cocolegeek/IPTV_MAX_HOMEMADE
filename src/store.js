@@ -9,6 +9,7 @@ export const defaults = {
   aspect: 'contain',   // contain | cover | fill
   lowPower: false,     // coupe animations lourdes (vieilles TV)
   autoNext: true,
+  audioMode: 'auto',   // auto | vf | vo | vostfr (langue de l'audio et des sous-titres)
   intro: true,         // animation de démarrage
   introSound: true,    // son de démarrage (tudum)
 };

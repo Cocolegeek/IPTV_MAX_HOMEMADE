@@ -103,6 +103,9 @@ public class PlayerActivity extends AppCompatActivity {
     private ScrollView panel;
     private LinearLayout panelList;
     private String[] alts;
+    private String origLang = "";
+    private String audioMode = "auto";
+    private String modeChosen = "";
     private final java.util.Set<Integer> retried = new java.util.HashSet<>();
 
     private final Runnable tick = new Runnable() {
@@ -636,7 +639,45 @@ public class PlayerActivity extends AppCompatActivity {
         return out.isEmpty() ? "" : "  ·  " + out;
     }
 
+    /** Langue de l'audio et des sous-titres : selon le réglage (auto : VO sous-titrée en français si le film est étranger). */
+    private void applyLanguagePrefs() {
+        boolean foreign = !origLang.isEmpty() && !"fr".equals(origLang);
+        String mode = audioMode;
+        if (!"vf".equals(mode) && !"vo".equals(mode) && !"vostfr".equals(mode)) mode = foreign ? "vostfr" : "vf";
+        TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon();
+        if ("vf".equals(mode) || origLang.isEmpty()) b.setPreferredAudioLanguages("fr", "fra", "fre");
+        else b.setPreferredAudioLanguages(origLang);
+        if ("vostfr".equals(mode)) {
+            b.setPreferredTextLanguages("fr", "fra", "fre").setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
+        } else {
+            b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
+        }
+        player.setTrackSelectionParameters(b.build());
+    }
+
+    private boolean audioIsFrench() {
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_AUDIO) continue;
+            for (int i = 0; i < g.length; i++) {
+                String l = g.getTrackFormat(i).language;
+                if (g.isTrackSelected(i)) return l != null && l.startsWith("fr");
+            }
+        }
+        return true;
+    }
+
+    private boolean subtitlesOn() {
+        if (player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) return false;
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) if (g.getType() == C.TRACK_TYPE_TEXT && g.isSelected()) return true;
+        return false;
+    }
+
     private void choose(int type, Tracks.Group g, int track) {
+        // Le choix devient la préférence : langue française → VF ; autre langue → VO (avec ou sans sous-titres).
+        String lang = g.getTrackFormat(track).language;
+        boolean fr = lang != null && lang.startsWith("fr");
+        if (type == C.TRACK_TYPE_AUDIO) modeChosen = fr ? "vf" : (subtitlesOn() ? "vostfr" : "vo");
+        else if (!audioIsFrench()) modeChosen = "vostfr";
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                 .setTrackTypeDisabled(type, false)
                 .setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), track)).build());
@@ -672,8 +713,11 @@ public class PlayerActivity extends AppCompatActivity {
             if (g.getType() == C.TRACK_TYPE_TEXT && g.isSelected()) subsOn = true;
         }
         subsOn = subsOn && !params.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
-        TextView off = row("Désactivés", !subsOn, () -> player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()));
+        TextView off = row("Désactivés", !subsOn, () -> {
+            modeChosen = audioIsFrench() ? "vf" : "vo";
+            player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
+        });
         if (first == null) first = off;
         for (Tracks.Group g : tracks.getGroups()) {
             if (g.getType() != C.TRACK_TYPE_TEXT) continue;
@@ -681,7 +725,9 @@ public class PlayerActivity extends AppCompatActivity {
                 s++;
                 final Tracks.Group gg = g;
                 final int ti = i;
-                row(language(g.getTrackFormat(i), s), subsOn && g.isTrackSelected(i), () -> choose(C.TRACK_TYPE_TEXT, gg, ti));
+                Format tf = g.getTrackFormat(i);
+                String extra = (tf.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 ? "  ·  forcés" : (tf.roleFlags & C.ROLE_FLAG_CAPTION) != 0 ? "  ·  sourds et malentendants" : "";
+                row(language(tf, s) + extra, subsOn && g.isTrackSelected(i), () -> choose(C.TRACK_TYPE_TEXT, gg, ti));
             }
         }
 
@@ -871,14 +917,17 @@ public class PlayerActivity extends AppCompatActivity {
         String[] urls = getIntent().getStringArrayExtra("urls");
         String[] titles = getIntent().getStringArrayExtra("titles");
         alts = getIntent().getStringArrayExtra("alts");
+        String ol = getIntent().getStringExtra("origLang");
+        origLang = ol == null ? "" : ol;
+        String am = getIntent().getStringExtra("audioMode");
+        audioMode = am == null ? "auto" : am;
         List<MediaItem> items = new ArrayList<>();
         for (int i = 0; i < urls.length; i++) {
             String title = titles != null && i < titles.length ? titles[i] : "";
             items.add(new MediaItem.Builder().setUri(urls[i])
                     .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build()).build());
         }
-        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
-                .setPreferredAudioLanguages("fr", "fra", "fre").build());
+        applyLanguagePrefs();
         player.setPauseAtEndOfMediaItems(!getIntent().getBooleanExtra("autoNext", true));
         player.addListener(new Player.Listener() {
             @Override
@@ -1046,6 +1095,7 @@ public class PlayerActivity extends AppCompatActivity {
         remember();
         long duration = player == null ? C.TIME_UNSET : player.getDuration();
         setResult(RESULT_OK, new Intent()
+                .putExtra("mode", modeChosen)
                 .putExtra("index", index)
                 .putExtra("position", position / 1000.0)
                 .putExtra("duration", duration == C.TIME_UNSET ? 0 : duration / 1000.0));

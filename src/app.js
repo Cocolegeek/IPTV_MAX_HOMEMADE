@@ -1,6 +1,6 @@
 import { account, settings, tmdbKey, kv, m3u } from './store.js';
 import * as api from './api.js';
-import { enrich, programArt, cleanTitle, altTitles } from './tmdb.js';
+import { enrich, details, programArt, cleanTitle, altTitles } from './tmdb.js';
 import { createIndex, norm } from './search.js';
 import { isNative, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
@@ -168,10 +168,19 @@ const tabIcon = (k) => `<svg class="ti" viewBox="0 0 24 24" aria-hidden="true">$
 
 function shell() {
   app.innerHTML = `<header class="topbar">
-    <div class="logo">${logoMark()}<span>POTIMARRON TV</span></div>
+    <div class="logo" data-f>${logoMark()}<span>POTIMARRON TV</span></div>
     <nav>${tabs.map(([k, l]) => `<button data-f data-tab="${k}" class="tab">${tabIcon(k)}<span>${l}</span></button>`).join('')}</nav>
   </header><main class="view scroll-y" id="main"></main>`;
   app.querySelectorAll('.tab').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+  app.querySelector('.logo').onclick = goHome;
+}
+// Le logo ramène à l'accueil depuis n'importe où (fiche, lecteur, liste de catégories).
+function goHome() {
+  const c = $('.modal.catpick'); if (c) c.remove();
+  const d = $('.modal.detail'); if (d && d._close) d._close();
+  if (playerOpen()) closePlayer();
+  showTab('home');
+  const main = $('#main'); if (main) main.scrollTop = 0;
 }
 
 function showTab(t) {
@@ -215,6 +224,11 @@ function buildCatalogPane(t, pane) {
   let n = 0;
   const more = () => { rows.slice(n, n + 3).forEach((r) => host.appendChild(rowEl(r))); n += 3; };
   more();
+  if (t !== 'home') {
+    const bar = catBar(t);
+    const hero = $('#hero', pane);
+    if (hero) { bar.className += ' on-hero'; hero.appendChild(bar); } else { bar.className += ' solo'; pane.insertBefore(bar, host); }
+  }
   host.addEventListener('focusitem', () => {
     const row = current() && current().closest('.row');
     if (!row || n >= rows.length) return;
@@ -231,14 +245,7 @@ async function featureHero(t, pane) {
   if (!recent.length) return;
   const found = [];
   for (const it of recent) {
-    let e = await enrich(it);
-    if (!(e && e.backdrop)) {
-      // Sans TMDB (ou titre introuvable) : le serveur fournit souvent lui-même un visuel large dans la fiche du film ou de la série.
-      let info = {};
-      try { info = it.type === 'series' ? (await api.seriesInfo(acct, it.id)).info : await api.vodInfo(acct, it.id); } catch { /* sans fiche */ }
-      const bd = [].concat((info && info.backdrop_path) || [])[0];
-      if (bd && /^https?:\/\//i.test(bd)) e = { ...(e || {}), backdrop: bd, poster: (e && e.poster) || info.movie_image || info.cover, plot: (e && e.plot) || info.plot || info.description, rating: (e && e.rating) || +info.rating || 0, year: (e && e.year) || String(info.releasedate || info.releaseDate || '').slice(0, 4) };
-    }
+    const e = await fullInfo(it);
     if (e && e.backdrop) { it.tmdb = e; it.tmdbPoster = it.tmdbPoster || e.poster; found.push(it); if (found.length >= 4 && found.some((x) => +x.tmdb.rating >= 6.5)) break; }
   }
   if (!found.length) { found.push(recent.filter((x) => x.poster)[0]); if (!found[0]) return; found[0].tmdb = found[0].tmdb || {}; }
@@ -252,11 +259,51 @@ async function featureHero(t, pane) {
   updateHero(pick, hero);
 }
 
+// ---------- catégories ----------
+function catBar(t) {
+  const b = h(`<div class="catbar"><button data-f class="btn chip">${esc(catSel[t] || 'Toutes les catégories')} ▾</button>${catSel[t] ? '<button data-f class="btn chip">✕ Effacer</button>' : ''}</div>`);
+  b.firstChild.onclick = () => pickCat(t);
+  if (b.children[1]) b.children[1].onclick = () => setCat(t, null);
+  return b;
+}
+function setCat(t, name) { catSel[t] = name; delete panes[t]; showTab(t); }
+function pickCat(t) {
+  const groups = byCat(cat[t]).sort((a, b) => a[0].localeCompare(b[0], 'fr'));
+  const m = h('<div class="modal catpick scroll-y"><div class="cp-in"><h2>Catégories</h2><input data-f class="cp-q" placeholder="Rechercher une catégorie" autocomplete="off"><div class="cp-list"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>');
+  app.appendChild(m);
+  const list = $('.cp-list', m);
+  const draw = (q) => {
+    list.innerHTML = '';
+    const n = norm(q);
+    const add = (label, count, name) => {
+      const b = h(`<button data-f class="btn cp-item${catSel[t] === name ? ' primary' : ''}">${esc(label)}<small>${count}</small></button>`);
+      b.onclick = () => { m.remove(); setCat(t, name); };
+      list.appendChild(b);
+    };
+    if (!n) add('Toutes les catégories', cat[t].length, null);
+    groups.forEach(([k, v]) => { if (!n || norm(k).indexOf(n) >= 0) add(k, v.length, k); });
+  };
+  draw('');
+  $('.cp-q', m).oninput = (e) => draw(e.target.value);
+  const last = current();
+  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
+  $('.d-close', m).onclick = m._close;
+  focus($('.cp-item', m));
+}
+
 // ---------- rangées ----------
 const byCat = (list) => { const m = new Map(); list.forEach((i) => { const k = i.catName || 'Autres'; if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); return [...m]; };
 const prog = () => kv.get('prog', {});
+const catSel = { movies: null, series: null, live: null };
 function buildRows(t) {
   const rows = [];
+  if (catSel[t]) {
+    // Une seule catégorie : toutes ses entrées, en rangées successives.
+    const found = byCat(cat[t]).find(([k]) => k === catSel[t]);
+    const items = found ? found[1].slice(0, 360) : [];
+    for (let i = 0; i < items.length; i += 12) rows.push({ title: i ? '' : catSel[t], items: items.slice(i, i + 12), wide: t === 'live' });
+    return rows;
+  }
   const add = (title, items, wide) => items.length && rows.push({ title, items: items.slice(0, 40), wide });
   if (t === 'home') {
     const resume = Object.values(prog()).sort((a, b) => b.at - a.at).map((p) => p.item).slice(0, 20);
@@ -381,10 +428,34 @@ function loadArt(art, it) {
 }
 const hash = (s) => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return Math.abs(x); };
 
+// Informations d'un titre : TMDB d'abord, complétées par la fiche du serveur (visuel large, synopsis, note) quand il manque quelque chose.
+const piMem = new Map();
+function providerInfo(it) {
+  const k = it.type + it.id;
+  if (piMem.has(k)) return piMem.get(k);
+  const p = (async () => {
+    try {
+      const i = (it.type === 'series' ? (await api.seriesInfo(acct, it.id)).info : await api.vodInfo(acct, it.id)) || {};
+      const bd = [].concat(i.backdrop_path || [])[0];
+      return { backdrop: /^https?:\/\//i.test(bd || '') ? bd : null, poster: i.movie_image || i.cover, plot: i.plot || i.description, rating: +i.rating || 0, year: String(i.releasedate || i.releaseDate || '').slice(0, 4) };
+    } catch { return null; }
+  })();
+  piMem.set(k, p);
+  return p;
+}
+async function fullInfo(it) {
+  let e = await enrich(it);
+  if (!(e && e.backdrop && e.plot)) {
+    const pi = await providerInfo(it);
+    if (pi) e = { ...(e || {}), backdrop: (e && e.backdrop) || pi.backdrop, poster: (e && e.poster) || pi.poster, plot: (e && e.plot) || pi.plot, rating: (e && e.rating) || pi.rating, year: (e && e.year) || pi.year };
+  }
+  return e;
+}
+
 // ---------- hero ----------
 let heroT = 0, heroItem = null;
 function heroEl() {
-  return h(`<section class="hero" id="hero"><div class="hero-bgs"></div><div class="hero-fade"></div>
+  return h(`<section class="hero" id="hero"><div class="hero-bgs"></div><div class="hero-fade"></div><div class="hero-pic"></div>
     <div class="hero-txt"><div class="badge" id="hbadge"></div><h1 id="htitle"></h1><div class="meta" id="hmeta"></div><p id="hplot"></p>
     <div class="hero-actions"><button data-f class="btn primary" id="hplay">▶ Regarder</button></div></div></section>`);
 }
@@ -392,7 +463,7 @@ function hover(c, it) {
   clearTimeout(heroT);
   heroT = setTimeout(async () => {
     heroItem = it; updateHero(it);
-    const e = await enrich(it);
+    const e = await fullInfo(it);
     // L'affiche de la carte ne change pas au survol : seule la bannière se met à jour.
     if (e && heroItem === it) { it.tmdbPoster = it.tmdbPoster || e.poster; it.tmdb = e; updateHero(it); }
   }, 250);
@@ -417,28 +488,102 @@ function updateHero(it, root) {
   const hd = (u) => (u && !st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
   const bg = hd(e.backdrop) || it.backdrop;
   $('.hero-bgs', hero).classList.remove('soft');
+  const pic = $('.hero-pic', hero);
+  if (pic) pic.classList.remove('on');
   if (bg) getImage(bg, (src) => { if (root || heroItem === it || !heroItem) setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); }, null, true);
-  else if (it.poster || it.tmdbPoster) { $('.hero-bgs', hero).classList.add('soft'); getImage(it.tmdbPoster || it.poster, (src) => { if (root || heroItem === it || !heroItem) setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); }, null, true); }
+  else if (it.tmdbPoster || e.poster || it.poster) {
+    // Pas de visuel large : affiche nette à droite, sur un fond flou de la même affiche.
+    $('.hero-bgs', hero).classList.add('soft');
+    getImage(it.tmdbPoster || e.poster || it.poster, (src) => {
+      if (!(root || heroItem === it || !heroItem)) return;
+      const u = `url("${src.replace(/"/g, '%22')}")`;
+      setHeroBg(hero, u);
+      if (pic) { pic.style.backgroundImage = u; pic.classList.add('on'); }
+    }, null, true);
+  }
   else { const hue = it.hue != null ? it.hue : hash(it.name) % 360; setHeroBg(hero, `radial-gradient(120% 120% at 70% 20%, hsl(${hue}, 50%, 30%), hsl(${hue}, 40%, 8%))`); }
   $('#hbadge', hero).textContent = it.type === 'movie' ? 'FILM' : it.type === 'series' ? 'SÉRIE' : 'DIRECT';
   $('#htitle', hero).textContent = e.title || cleanTitle(it.name).title || it.name;
-  const r = e.rating || it.rating;
-  $('#hmeta', hero).textContent = [e.year, r ? '★ ' + (+r).toFixed(1) : '', it.catName].filter(Boolean).join('  ·  ');
+  const r = +(e.rating || it.rating) || 0;
+  $('#hmeta', hero).textContent = [e.year, r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', it.catName].filter(Boolean).join('  ·  ');
   $('#hplot', hero).textContent = e.plot || it.plot || '';
 }
 
 // ---------- ouverture d'un élément ----------
+// Titres proches : ceux que TMDB suggère et que ton catalogue contient ; à défaut, les mieux notés de la même catégorie.
+let nearIdx = null;
+function nearInCatalog(it, d) {
+  const list = it.type === 'series' ? cat.series : cat.movies;
+  if (!nearIdx || nearIdx.list !== list) {
+    const map = new Map();
+    list.forEach((x) => { const k = norm(cleanTitle(x.name).title); if (k && !map.has(k)) map.set(k, x); });
+    nearIdx = { list, map };
+  }
+  const out = [], seen = new Set([it]);
+  ((d && d.near) || []).forEach((n) => [n.title, n.original].forEach((t) => {
+    const x = t && nearIdx.map.get(norm(t));
+    if (x && !seen.has(x)) { seen.add(x); out.push(x); }
+  }));
+  if (out.length < 8) list.filter((x) => x.catName === it.catName && !seen.has(x)).sort((a, b) => b.rating - a.rating).slice(0, 14 - out.length).forEach((x) => out.push(x));
+  return out.slice(0, 20);
+}
+const hours = (min) => (min ? (min >= 60 ? Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') : min + ' min') : '');
+
+// Fiche complète : synopsis, genres, durée, réalisation, distribution avec photos, avis, titres proches.
+async function fillDetails(m, it, infoP) {
+  const [d, pi] = await Promise.all([details(it), infoP]);
+  if (!m.parentNode) return;
+  const i = (it.type === 'series' ? (pi && pi.info) : pi) || {};
+  const x = $('.d-extra', m);
+  const plot = (d && d.plot) || i.plot || i.description || it.plot || '';
+  if (plot) $('.plot', m).textContent = plot;
+  const r = +((d && d.rating) || i.rating || it.rating) || 0;
+  const meta = [(d && d.year) || String(i.releasedate || i.releaseDate || '').slice(0, 4), r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', hours(d && d.runtime) || i.duration || '', ((d && d.genres) || String(i.genre || '').split(',').map((g) => g.trim()).filter(Boolean)).slice(0, 3).join(', ') || it.catName].filter(Boolean).join('  ·  ');
+  $('.meta', m).textContent = meta;
+  if (d && d.tagline) $('.tag', m).textContent = d.tagline;
+  const poster = (d && d.poster) || i.movie_image || i.cover || it.tmdbPoster || it.poster;
+  const pic = $('.d-poster', m);
+  if (poster && pic) getImage(poster, (u) => { pic.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; pic.classList.add('on'); });
+  const bd = (d && d.backdrop) || [].concat(i.backdrop_path || [])[0];
+  if (bd && !(it.tmdb && it.tmdb.backdrop)) $('.d-bg', m).style.backgroundImage = `url("${bd}")`;
+  const director = (d && d.director && d.director.length ? d.director.join(', ') : i.director) || '';
+  let html = '';
+  const acts = $('.actions', m);
+  const credit = (label, v) => { const c = h(`<p class="credit"><b>${label}</b> ${esc(v)}</p>`); acts.parentNode.insertBefore(c, acts); };
+  if (director) credit(it.type === 'series' ? 'Création' : 'Réalisation', director);
+  if (!(d && d.cast && d.cast.length) && i.cast) credit('Avec', String(i.cast).split(',').slice(0, 8).join(', '));
+  if (d && d.cast && d.cast.length) {
+    html += '<h3>Distribution</h3><div class="cast">' + d.cast.map((c) => `<div class="c"><div class="ph"${c.photo ? ` style="background-image:url('${c.photo}')"` : ''}></div><b>${esc(c.name)}</b><small>${esc(c.role || '')}</small></div>`).join('') + '</div>';
+  }
+  if (d && d.reviews && d.reviews.length) {
+    html += '<h3>Avis</h3>' + d.reviews.map((v) => `<div class="rev"><b>${esc(v.author || 'Anonyme')}</b>${v.rating ? `<span>★ ${esc(v.rating)}/10</span>` : ''}<p>${esc(v.text)}${v.text.length >= 420 ? '…' : ''}</p></div>`).join('');
+  }
+  x.innerHTML = html;
+  const near = nearInCatalog(it, d);
+  if (near.length) {
+    const row = rowEl({ title: it.type === 'series' ? 'Séries similaires' : 'Films similaires', items: near });
+    row.classList.add('near');
+    row.addEventListener('click', (e) => { const c = e.target.closest ? e.target.closest('.card') : null; if (c && c._item) { m.remove(); open(c._item); } });
+    x.appendChild(row);
+  }
+}
+
 async function open(it) {
   if (it.type === 'live') return play(it, cat.live, cat.live.indexOf(it));
   const m = h(`<div class="modal detail scroll-y"><div class="d-bg"></div><div class="d-fade"></div><div class="d-body">
+    <div class="d-head"><div class="d-poster"></div><div class="d-main">
     <h1>${esc((it.tmdb && it.tmdb.title) || cleanTitle(it.name).title)}</h1>
-    <div class="meta">${esc([(it.tmdb && it.tmdb.year) || '', (it.tmdb && it.tmdb.rating) || it.rating ? '★ ' + (+((it.tmdb && it.tmdb.rating) || it.rating)).toFixed(1) : '', it.catName].filter(Boolean).join('  ·  '))}</div>
-    <p>${esc((it.tmdb && it.tmdb.plot) || it.plot || '')}</p>
-    <div class="actions"></div><div id="eps"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
+    <div class="meta">${esc([(it.tmdb && it.tmdb.year) || '', ((it.tmdb && it.tmdb.rating) || it.rating) > 0 && ((it.tmdb && it.tmdb.rating) || it.rating) < 10 ? '★ ' + (+((it.tmdb && it.tmdb.rating) || it.rating)).toFixed(1) : '', it.catName].filter(Boolean).join('  ·  '))}</div>
+    <p class="tag"></p>
+    <p class="plot">${esc((it.tmdb && it.tmdb.plot) || it.plot || '')}</p>
+    <div class="actions"></div></div></div>
+    <div id="eps"></div><div class="d-extra"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
   app.appendChild(m);
   const bg = (it.tmdb && it.tmdb.backdrop) || it.backdrop;
   const dhue = it.hue != null ? it.hue : hash(it.name) % 360;
   $('.d-bg', m).style.backgroundImage = bg ? `url("${bg}")` : `radial-gradient(120% 120% at 70% 20%, hsl(${dhue}, 50%, 30%), hsl(${dhue}, 40%, 8%))`;
+  const infoP = it.type === 'series' ? api.seriesInfo(acct, it.id).catch(() => ({ seasons: {}, info: {} })) : api.vodInfo(acct, it.id);
+  fillDetails(m, it, infoP);
   const close = () => { m.remove(); focus(lastFocus); };
   const lastFocus = current();
   m._close = close;
@@ -450,11 +595,11 @@ async function open(it) {
     b.onclick = () => { m.remove(); play(it, [it], 0, pr && pr.t); };
     act.appendChild(b); focus(b);
   } else {
-    const info = await api.seriesInfo(acct, it.id);
+    const info = await infoP;
     if (!m.parentNode) return; // fiche fermée pendant le chargement
     const seasons = Object.keys(info.seasons);
     const eps = $('#eps', m);
-    if (info.info && info.info.plot && !it.plot) $('p', m).textContent = info.info.plot;
+    if (info.info && info.info.plot && !it.plot) $('.plot', m).textContent = info.info.plot;
     const showSeason = (s) => {
       eps.innerHTML = '';
       info.seasons[s].forEach((e) => {
@@ -499,14 +644,20 @@ async function playOnDevice(q, i, resume) {
   // Fenêtre autour du titre choisi : une liste de chaînes complète serait trop lourde à transmettre.
   const from = Math.max(0, i - 100), list = q.slice(from, i + 100);
   const auto = st.liveFormat === 'auto', isLive = q[i].type === 'live';
+  // Langue d'origine (TMDB) : sert à choisir VO / VF et les sous-titres selon le réglage.
+  const base = q[i].type === 'ep' ? q[i].parent : q[i];
+  let origLang = '';
+  if (!isLive && base) { try { const e = (base.tmdb && base.tmdb.lang) ? base.tmdb : await enrich(base); origLang = (e && e.lang) || ''; if (!origLang) { const d = await details(base); origLang = (d && d.lang) || ''; } } catch { /* langue inconnue */ } }
   try {
     const r = await playNative({
       urls: list.map((x) => api.streamUrl(acct, x.type === 'ep' ? { ...x, type: 'series' } : x, auto ? { ...st, liveFormat: 'm3u8' } : st)),
       alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(acct, x, { ...st, liveFormat: 'ts' }) : '')),
       titles: list.map(titleOf),
       index: i - from, position: resume || 0, live: q[i].type === 'live', autoNext: !!st.autoNext,
-      buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality, aspect: st.aspect,
+      origLang, audioMode: st.audioMode || 'auto', buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality, aspect: st.aspect,
     });
+    // Un choix fait dans le lecteur (audio ou sous-titres) devient le réglage par défaut.
+    if (r.mode && r.mode !== st.audioMode) { st.audioMode = r.mode; settings.set(st); }
     const it = list[r.index];
     if (it && it.type !== 'live' && r.duration && r.position > 5) saveProgress(it, r.position, r.duration);
   } catch (e) {
@@ -572,6 +723,7 @@ const goBack = () => {
   const pan = $('.modal.panel'); if (pan) return pan.remove();
   if (playerOpen()) return closePlayer();
   const u = $('.modal.update'); if (u) return u._close();
+  const cp = $('.modal.catpick'); if (cp) return cp._close();
   const m = $('.modal.detail'); if (m) return m._close();
   const t = document.querySelector('.tab.focus'); if (!t && $('.topbar')) focus($('.tab.active') || $('.tab'));
 };
@@ -636,6 +788,7 @@ const opts = [
   ['maxQuality', 'Qualité maximale', [0, 480, 720, 1080, 2160], (v) => (v ? v + 'p' : 'Auto')],
   ['liveFormat', 'Format du direct', ['auto', 'm3u8', 'ts'], (v) => ({ auto: 'Auto (HLS puis MPEG-TS)', ts: 'MPEG-TS (rapide)', m3u8: 'HLS (stable)' }[v])],
   ['aspect', 'Affichage vidéo', ['contain', 'cover', 'fill'], (v) => ({ contain: 'Ajusté', cover: 'Remplir', fill: 'Étiré' }[v])],
+  ['audioMode', 'Langue et sous-titres', ['auto', 'vf', 'vo', 'vostfr'], (v) => ({ auto: 'Auto : VO, sous-titrée si étrangère', vf: 'Toujours en français (VF)', vo: 'Version originale, sans sous-titres', vostfr: 'VO + sous-titres français' }[v])],
   ['intro', 'Animation de démarrage', [true, false], (v) => (v ? 'Oui' : 'Non')],
   ['introSound', 'Son de démarrage', [true, false], (v) => (v ? 'Oui' : 'Non')],
   ['autoNext', 'Épisode suivant auto', [true, false], (v) => (v ? 'Oui' : 'Non')],

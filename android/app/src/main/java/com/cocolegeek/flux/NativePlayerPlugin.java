@@ -36,6 +36,8 @@ public class NativePlayerPlugin extends Plugin {
             intent.putExtra("maxQuality", call.getInt("maxQuality", 0));
             intent.putExtra("aspect", call.getString("aspect", "contain"));
             intent.putExtra("userAgent", call.getString("userAgent"));
+            intent.putExtra("origLang", call.getString("origLang", ""));
+            intent.putExtra("audioMode", call.getString("audioMode", "auto"));
             startActivityForResult(call, intent, "closed");
         } catch (JSONException e) {
             call.reject("Liste de lecture invalide");
@@ -51,6 +53,8 @@ public class NativePlayerPlugin extends Plugin {
             out.put("index", data.getIntExtra("index", 0));
             out.put("position", data.getDoubleExtra("position", 0));
             out.put("duration", data.getDoubleExtra("duration", 0));
+            String mode = data.getStringExtra("mode");
+            if (mode != null && !mode.isEmpty()) out.put("mode", mode);
         }
         call.resolve(out);
     }

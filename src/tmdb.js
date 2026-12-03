@@ -51,7 +51,7 @@ async function lookup(item, title, year, ck) {
     const r = await fetch(`https://api.themoviedb.org/3/search/${kind}?api_key=${encodeURIComponent(key)}&language=fr-FR&query=${encodeURIComponent(title)}${yp}`);
     const j = await r.json();
     const m = (j.results || [])[0];
-    const out = m ? { poster: img(m.poster_path, 'w342'), backdrop: img(m.backdrop_path, 'w1280'), plot: m.overview, rating: m.vote_average, year: (m.release_date || m.first_air_date || '').slice(0, 4), title: m.title || m.name } : null;
+    const out = m ? { id: m.id, kind, lang: m.original_language, poster: img(m.poster_path, 'w342'), backdrop: img(m.backdrop_path, 'w1280'), plot: m.overview, rating: m.vote_average, year: (m.release_date || m.first_air_date || '').slice(0, 4), title: m.title || m.name } : null;
     cache[ck] = out; save();
     return out;
   } catch { return null; } finally { free(); }
@@ -101,4 +101,54 @@ export async function altTitles(query, signal) {
     });
   }));
   return titles.map((t) => ({ type: t.startsWith('movie:') ? 'movie' : 'series', title: t.slice(t.indexOf(':') + 1) }));
+}
+
+// Fiche détaillée : distribution (avec photos), réalisation, avis, titres proches. Gardée en mémoire pour la session.
+const detailMem = new Map();
+const tmdbGet = async (path, key, lang) => {
+  const r = await fetch(`https://api.themoviedb.org/3/${path}${path.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(key)}${lang ? '&language=' + lang : ''}`);
+  return r.json();
+};
+export async function details(item) {
+  const key = tmdbKey.get();
+  if (!key || item.type === 'live') return null;
+  let e = item.tmdb && item.tmdb.id ? item.tmdb : await enrich(item);
+  const kind = (e && e.kind) || (item.type === 'movie' ? 'movie' : 'tv');
+  let id = e && e.id;
+  if (!id) {
+    // Ancienne entrée du cache sans identifiant : nouvelle recherche.
+    const { title, year } = cleanTitle(item.name);
+    if (!title) return null;
+    try {
+      const j = await tmdbGet(`search/${kind}?query=${encodeURIComponent(title)}${year ? '&' + (kind === 'movie' ? 'year' : 'first_air_date_year') + '=' + year : ''}`, key, 'fr-FR');
+      id = j.results && j.results[0] && j.results[0].id;
+    } catch { return null; }
+    if (!id) return null;
+  }
+  const mk = kind + ':' + id;
+  if (detailMem.has(mk)) return detailMem.get(mk);
+  const p = (async () => {
+    await slot();
+    try {
+      const j = await tmdbGet(`${kind}/${id}?append_to_response=credits,reviews,recommendations,similar`, key, 'fr-FR');
+      let reviews = (j.reviews && j.reviews.results) || [];
+      if (!reviews.length) { try { reviews = (await tmdbGet(`${kind}/${id}/reviews`, key)).results || []; } catch { /* sans avis */ } }
+      const crew = (j.credits && j.credits.crew) || [];
+      const director = kind === 'movie' ? crew.filter((c) => c.job === 'Director').map((c) => c.name) : (j.created_by || []).map((c) => c.name);
+      const near = [...((j.recommendations && j.recommendations.results) || []), ...((j.similar && j.similar.results) || [])];
+      return {
+        id, kind, lang: j.original_language, tagline: j.tagline || '', genres: (j.genres || []).map((g) => g.name),
+        runtime: j.runtime || (j.episode_run_time && j.episode_run_time[0]) || 0, rating: j.vote_average, votes: j.vote_count,
+        year: String(j.release_date || j.first_air_date || '').slice(0, 4), plot: j.overview || '',
+        poster: img(j.poster_path, 'w500'), backdrop: img(j.backdrop_path, 'w1280'),
+        director: director.slice(0, 3),
+        cast: ((j.credits && j.credits.cast) || []).slice(0, 12).map((c) => ({ name: c.name, role: c.character, photo: img(c.profile_path, 'w185') })),
+        reviews: reviews.slice(0, 3).map((r) => ({ author: r.author, rating: r.author_details && r.author_details.rating, text: String(r.content || '').replace(/\s+/g, ' ').slice(0, 420) })),
+        near: near.map((m) => ({ title: m.title || m.name, original: m.original_title || m.original_name, year: String(m.release_date || m.first_air_date || '').slice(0, 4) })),
+      };
+    } catch { return null; } finally { free(); }
+  })();
+  detailMem.set(mk, p);
+  p.then((v) => { if (!v) detailMem.delete(mk); });
+  return p;
 }
