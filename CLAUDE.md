@@ -17,3 +17,5 @@ Lecteur IPTV (Xtream) personnel, nommé Kokoon (ancien nom : Flux ; identifiants
 
 ## Vérifier
 `npm ci && npm run build`. Java/Gradle et electron-builder ne sont vérifiés que par GitHub Actions.
+`release.yml` ne se lance sur push que si un fichier de ses `paths` change ; sinon, *Run workflow*.
+Un push réussi ne prouve pas une construction réussie : vérifier le résultat de l'exécution.

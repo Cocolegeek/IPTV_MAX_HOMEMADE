@@ -14,18 +14,14 @@
 - Un push sur `main` redéploie le site ; si les deux constructions réussissent, il publie aussi une version
   que les applications installées récupèrent. La signature Android réparée publiera donc la première version.
 
-## Dernière construction (commit b08a57d, run 46982819930)
-- Windows : réussie (artefact `flux-windows`). Jamais installée ni testée.
-- Android : ÉCHEC à `:app:packageDebug` :
-  `KeytoolException: Failed to read key flux from store ".../flux.p12": null`.
-- Cause non établie. La clé d'origine de l'utilisateur contient bien l'alias `flux` (PKCS12, AES-256).
-  Piste : secrets `ANDROID_KEYSTORE_B64` / `ANDROID_KEYSTORE_PASSWORD` mal collés ou tronqués.
-- DIAGNOSTIC (3 déc.) : `ANDROID_KEYSTORE_B64` est maintenant bon (2588 octets). Reste : `keytool error: keystore password was
-  incorrect` => `ANDROID_KEYSTORE_PASSWORD` (8 caractères) ne correspond pas. L'utilisateur le retape à la main, puis on relance.
-- Étape « Contrôler la clé de signature » et `cache: gradle` sont en place dans `release.yml`.
-- (Ancien plan) ajouter dans `release.yml`, après le décodage, la taille du fichier et
-  `keytool -list -keystore "$KEYSTORE_FILE" -storetype pkcs12 -storepass:env KEYSTORE_PASSWORD` ;
-  selon le résultat, demander à l'utilisateur de recoller les secrets (lui seul le fait).
+## Dernière construction des applications (3 déc., commit d47afe1, run 47060880144)
+- Android : ÉCHEC à l'étape « Contrôler la clé de signature ». Aucune version publiée par cette exécution.
+- `ANDROID_KEYSTORE_B64` est bon (2588 octets). Dernier diagnostic : `keystore password was incorrect` =>
+  `ANDROID_KEYSTORE_PASSWORD` ne correspond pas. L'utilisateur le retape à la main (lui seul), puis relance
+  « Applications (Android et Windows) » avec *Run workflow* sur `main`.
+- Un commit vide ne relance pas cette construction : `release.yml` filtre les chemins sur push.
+- Windows : dernière réussite connue au commit b08a57d (artefact `flux-windows`). Jamais installée ni testée.
+- Étape de contrôle `keytool` et `cache: gradle` en place dans `release.yml`.
 
 ## À faire ensuite
 1. Réparer la signature Android.
