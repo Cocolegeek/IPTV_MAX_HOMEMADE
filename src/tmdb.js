@@ -58,27 +58,43 @@ async function lookup(item, title, year, ck) {
 }
 
 // Affiche ou visuel d'un programme en cours (film ou série) d'après son titre dans le guide ; null si rien de fiable.
+// Titres à essayer pour un programme du guide : le titre nettoyé (numéro d'épisode, saison, année, « direct »…),
+// puis la partie avant « - » ou « : » (ex. « Les Simpson - Le retour » → « Les Simpson »).
+function programTitles(title) {
+  const t = String(title || '').replace(/\s*[\[(].*?[\])]\s*/g, ' ')
+    .replace(/\bS\d{1,2}\s*[ée.]?\s*E\d{1,3}\b/gi, ' ').replace(/\b(saison|season|épisode|episode|ép\.?|ep\.?)\s*\d+\b/gi, ' ')
+    .replace(/^\s*(en\s+)?direct\s*[:\-–]\s*/i, '').replace(/\s+(19|20)\d{2}\s*$/, '')
+    .replace(/\s+/g, ' ').trim();
+  const out = [t];
+  const head = t.split(/\s+[-–—]\s+|\s*:\s+/)[0].trim();
+  if (head && head !== t) out.push(head);
+  return out.filter((x, i) => x.length >= 3 && out.indexOf(x) === i);
+}
 export async function programArt(title) {
   const key = tmdbKey.get();
-  const t = (title || '').replace(/\s*[\[(].*?[\])]\s*/g, ' ').trim();
-  if (t.length < 3) return null;
-  const ck = 'prog2:' + t.toLowerCase();
+  const cands = programTitles(title);
+  if (!cands.length) return null;
+  const ck = 'prog3:' + cands[0].toLowerCase();
   if (cache[ck] !== undefined) return cache[ck];
   if (inflight.has(ck)) return inflight.get(ck);
   const p = (async () => {
     let out = null;
-    if (key) {
+    for (const t of cands) {
+      if (out || !key) break;
       await slot();
       try {
         const r = await fetch(`https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(key)}&language=fr-FR&query=${encodeURIComponent(t)}`);
         const j = await r.json();
-        const m = (j.results || []).find((x) => (x.media_type === 'movie' || x.media_type === 'tv') && (x.backdrop_path || x.poster_path) && ((x.title || x.name || '').toLowerCase() === t.toLowerCase()));
+        const want = tvNorm(t);
+        const m = (j.results || []).find((x) => (x.media_type === 'movie' || x.media_type === 'tv') && (x.backdrop_path || x.poster_path)
+          && [x.title, x.name, x.original_title, x.original_name].some((n) => n && tvNorm(n) === want));
         if (m) out = { poster: img(m.poster_path, 'w342'), backdrop: img(m.backdrop_path, 'w780') };
       } catch { return null; } finally { free(); }
     }
     // Sans clé TMDB ou sans résultat : TVmaze (gratuit, sans clé), seulement si le titre correspond exactement.
-    if (!out) {
-      const v = await tvmazeShow(t);
+    for (const t of cands) {
+      if (out) break;
+      const v = await tvmazeShow(t).catch(() => null);
       if (v && v.image) out = { poster: v.image.medium || v.image.original, backdrop: null };
     }
     cache[ck] = out; save();

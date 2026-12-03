@@ -545,7 +545,7 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 
 /* ===== Direct : étiquette, vignettes de programme, pastille de chaîne, puces de groupes ===== */
 .card .live-tag{position:absolute;top:.45rem;left:.45rem;z-index:2;padding:.12rem .4rem;border-radius:.3rem;background:var(--acc);color:#fff;font-size:.62rem;font-weight:800;letter-spacing:.09em;box-shadow:0 2px 8px rgba(0,0,0,.45)}
-.card.wide .art:not(.prog):not(.poster) .pic{top:16%;right:16%;bottom:16%;left:16%}
+.card.wide .art:not(.prog):not(.poster) .pic{top:9%;right:9%;bottom:9%;left:9%}
 .card.wide .art.prog{background-size:cover;background-repeat:no-repeat}
 .card.wide .art.prog .pic{background-size:cover}
 .card.wide .art.poster .pic{top:3%;bottom:3%}
@@ -590,14 +590,14 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 
 /* ===== Épisodes avec vignette ===== */
 .ep{align-items:center;padding:.7rem .9rem}
-.ep .eth{position:relative;flex:0 0 12.5rem;width:12.5rem;height:0;padding-top:7.03rem;margin-right:1.1rem;border-radius:.5rem;background:#1b1d27 center/cover no-repeat;overflow:hidden}
+.ep .eth{position:relative;flex:0 0 15rem;width:15rem;height:0;padding-top:8.44rem;margin-right:1.1rem;border-radius:.5rem;background:#1b1d27 center/cover no-repeat;overflow:hidden}
 .ep .eth .n{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;flex:none;font-size:1.8rem;font-weight:700;color:rgba(255,255,255,.35)}
 .ep .eth.on .n{top:auto;right:auto;left:.4rem;bottom:.35rem;width:auto;height:auto;padding:.05rem .5rem;border-radius:.3rem;background:rgba(0,0,0,.72);font-size:.9rem;color:#fff}
 .ep .et{min-width:0;flex:1}
 .ep .et b{display:block;font-size:1.08rem}
 .ep .et small{margin-left:0}
 .ep .pl{max-height:3.4rem;line-height:1.4}
-@media (max-width:640px){.ep .eth{flex-basis:8.5rem;width:8.5rem;padding-top:4.78rem;margin-right:.8rem}.ep .pl{max-height:2.4rem;-webkit-line-clamp:2}}
+@media (max-width:640px){.ep{padding:.5rem}.ep .eth{flex-basis:11.5rem;width:11.5rem;padding-top:6.47rem;margin-right:.7rem}.ep .pl{max-height:2.4rem;-webkit-line-clamp:2}}
 
 /* ===== Films / séries similaires : rangée jusqu'au bord de l'écran, 6 affiches, flèches et fondus ===== */
 .near-wrap{position:relative}
