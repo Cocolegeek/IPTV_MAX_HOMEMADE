@@ -128,6 +128,14 @@ public class PlayerActivity extends AppCompatActivity {
     private boolean framesOff;
     private long frameAt;
     private String frameUri, frameAgent;
+    // Aperçu en direct : pendant un déplacement (doigt ou flèches) la vidéo elle-même suit la position visée (lecture en pause,
+    // saut à l'image-clé la plus proche, un saut à la fois dès que l'image précédente est affichée) : aucune 2e connexion, aucun chargement d'aperçu.
+    private boolean liveScrub, liveBusy, liveWasPlaying;
+    private long liveTarget = -1, liveOrigin;
+    private final Runnable liveFree = () -> {
+        liveBusy = false;
+        pumpLive();
+    };
     private final Runnable scrubCommit = () -> endScrub(true);
     private final Runnable frameGo = this::fetchFrame;
     private final Runnable frameRelease = this::releaseFrames;
@@ -844,6 +852,7 @@ public class PlayerActivity extends AppCompatActivity {
                         if (live) return true;
                         mode = 1;
                         seekFrom = player.getCurrentPosition();
+                        scrubLiveStart();
                     } else if (e1.getX() > w / 2) {
                         mode = 2;
                         startVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC) / (float) audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
@@ -861,6 +870,7 @@ public class PlayerActivity extends AppCompatActivity {
                     seekTo = Math.max(0, seekTo);
                     long delta = (seekTo - seekFrom) / 1000;
                     say((delta >= 0 ? "+" : "−") + Math.abs(delta) + " s   ·   " + clock(seekTo));
+                    scrubLiveTo(seekTo);
                 } else if (mode == 2) {
                     float v = Math.max(0, Math.min(1, startVolume - ty / (h * 0.8f)));
                     int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
@@ -913,6 +923,7 @@ public class PlayerActivity extends AppCompatActivity {
                 } else if (controls && !live && overBar(e) && player != null && player.getDuration() != C.TIME_UNSET) {
                     mode = 4;
                     bar.big = true;
+                    scrubLiveStart();
                 }
             }
             if (mode == 5) {
@@ -932,8 +943,9 @@ public class PlayerActivity extends AppCompatActivity {
                 bar.frac = f;
                 bar.invalidate();
                 timeView.setText(timeText(seekTo, player.getDuration()));
-                if (action == MotionEvent.ACTION_UP) player.seekTo(seekTo);
+                scrubLiveTo(seekTo);
                 if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    scrubLiveEnd(action == MotionEvent.ACTION_UP, seekTo);
                     mode = 0;
                     bar.big = false;
                     showControls(true);
@@ -943,7 +955,7 @@ public class PlayerActivity extends AppCompatActivity {
             pinch.onTouchEvent(e);
             taps.onTouchEvent(e);
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                if (mode == 1 && player != null && action == MotionEvent.ACTION_UP) player.seekTo(seekTo);
+                if (mode == 1 && player != null) scrubLiveEnd(action == MotionEvent.ACTION_UP, seekTo);
                 if (fast && player != null) player.setPlaybackParameters(PlaybackParameters.DEFAULT);
                 fast = false;
                 mode = 0;
@@ -1590,6 +1602,46 @@ public class PlayerActivity extends AppCompatActivity {
         refresh();
     }
 
+    private void scrubLiveStart() {
+        if (liveScrub || player == null || live) return;
+        liveScrub = true;
+        liveBusy = false;
+        liveTarget = -1;
+        liveOrigin = player.getCurrentPosition();
+        liveWasPlaying = player.getPlayWhenReady();
+        player.setPlayWhenReady(false);
+        player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC);
+    }
+
+    private void scrubLiveTo(long pos) {
+        if (!liveScrub || player == null) return;
+        liveTarget = pos;
+        if (!liveBusy) pumpLive();
+    }
+
+    private void pumpLive() {
+        if (!liveScrub || player == null || liveTarget < 0) return;
+        long t = liveTarget;
+        liveTarget = -1;
+        liveBusy = true;
+        player.seekTo(t);
+        handler.removeCallbacks(liveFree);
+        handler.postDelayed(liveFree, 260); // filet de sécurité : l'image affichée relance aussitôt (onRenderedFirstFrame)
+    }
+
+    /** Fin du déplacement : position exacte validée (commit) ou retour au point de départ, puis la lecture reprend comme avant. */
+    private void scrubLiveEnd(boolean commit, long pos) {
+        if (!liveScrub) return;
+        liveScrub = false;
+        liveBusy = false;
+        liveTarget = -1;
+        handler.removeCallbacks(liveFree);
+        if (player == null) return;
+        player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT);
+        player.seekTo(commit ? pos : liveOrigin);
+        player.setPlayWhenReady(liveWasPlaying);
+    }
+
     /** Télécommande : gauche / droite déplacent la position visée (de plus en plus vite en maintenant) ; elle est validée après 1 s ou par OK. */
     private void tvScrubBy(int dir, int repeat) {
         if (player == null || live) return;
@@ -1600,6 +1652,7 @@ public class PlayerActivity extends AppCompatActivity {
             scrubPos = player.getCurrentPosition();
             bar.big = true;
             handler.removeCallbacks(frameRelease);
+            scrubLiveStart();
         }
         int[] mult = {1, 1, 2, 3, 6, 12, 30};
         long step = 10000L * mult[Math.min(repeat / 3, mult.length - 1)];
@@ -1614,9 +1667,10 @@ public class PlayerActivity extends AppCompatActivity {
         bar.invalidate();
         long d = scrubPos - player.getCurrentPosition();
         timeView.setText(timeText(scrubPos, dur) + "   (" + (d < 0 ? "−" : "+") + clock(Math.abs(d)) + ")");
+        scrubLiveTo(scrubPos);
         if (previewBox != null) {
             previewTime.setText(clock(scrubPos));
-            previewImg.setVisibility(framesOff ? View.GONE : View.VISIBLE);
+            previewImg.setVisibility(View.GONE);
             int w = root.getWidth();
             int bw = bar.getWidth() > 0 ? bar.getWidth() : w - dp(56);
             int bl = bar.getWidth() > 0 ? dp(28) : dp(28);
@@ -1625,7 +1679,6 @@ public class PlayerActivity extends AppCompatActivity {
             lp.leftMargin = Math.max(dp(16), Math.min(w - dp(232), x));
             previewBox.setLayoutParams(lp);
             previewBox.setVisibility(View.VISIBLE);
-            requestFrame();
         }
     }
 
@@ -1635,9 +1688,10 @@ public class PlayerActivity extends AppCompatActivity {
         handler.removeCallbacks(frameGo);
         frameToken++;
         tvScrub = false;
+        scrubLiveEnd(false, 0);
         bar.big = bar.isFocused();
         if (previewBox != null) previewBox.setVisibility(View.GONE);
-        if (commit && player != null) player.seekTo(scrubPos);
+        scrubLiveEnd(commit, scrubPos);
         handler.removeCallbacks(frameRelease);
         handler.postDelayed(frameRelease, 4000);
         showControls(true);
@@ -1749,7 +1803,7 @@ public class PlayerActivity extends AppCompatActivity {
         playIcon.set(playing ? Icon.PAUSE : Icon.PLAY);
         prevIcon.setAlpha(player.hasPreviousMediaItem() ? 1f : 0.35f);
         nextIcon.setAlpha(player.hasNextMediaItem() ? 1f : 0.35f);
-        boolean loading = player.getPlaybackState() == Player.STATE_BUFFERING;
+        boolean loading = player.getPlaybackState() == Player.STATE_BUFFERING && !liveScrub;
         spinner.setVisibility(loading ? View.VISIBLE : View.GONE);
         CharSequence title = player.getMediaMetadata().title;
         if (title != null) titleView.setText(title);
@@ -1795,7 +1849,8 @@ public class PlayerActivity extends AppCompatActivity {
         player = new ExoPlayer.Builder(this, renderers)
                 .setAudioAttributes(AudioAttributes.DEFAULT, true)
                 .setHandleAudioBecomingNoisy(true)
-                .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(buffer, buffer * 2, 2500, 5000).build())
+                .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(buffer, buffer * 2, 2500, 5000)
+                        .setBackBuffer(live ? 0 : 20000, !live).build()) // films : 20 s déjà vues gardées en mémoire, un petit retour en arrière est instantané
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(this, new DefaultExtractorsFactory()
                         // Flux MPEG-TS des fournisseurs IPTV : démarrage et reprise plus tolérants.
                         .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS))
@@ -1853,6 +1908,19 @@ public class PlayerActivity extends AppCompatActivity {
             @Override
             public void onPlaybackStateChanged(int state) {
                 refresh();
+                if (liveScrub && state == Player.STATE_READY) {
+                    liveBusy = false;
+                    pumpLive();
+                }
+            }
+
+            @Override
+            public void onRenderedFirstFrame() {
+                if (liveScrub) {
+                    handler.removeCallbacks(liveFree);
+                    liveBusy = false;
+                    pumpLive();
+                }
             }
 
             @Override

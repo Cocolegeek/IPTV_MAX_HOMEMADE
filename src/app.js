@@ -1575,15 +1575,23 @@ function tchInit() {
   // Barre de progression : on fait glisser le point rouge ; la lecture se place au relâchement.
   const seek = $('.tch-seek', t), track = $('.tch-track', t);
   const at = (e) => { const r = track.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.touches[0].clientX - r.left) / Math.max(1, r.width))); };
-  const show = (f) => { $('.tch-fill', t).style.width = f * 100 + '%'; $('.tch-dot', t).style.left = f * 100 + '%'; };
-  seek.addEventListener('touchstart', (e) => { if (!v.duration || !isFinite(v.duration)) return; t._drag = true; clearTimeout(osdT); show(at(e)); }, { passive: true });
-  seek.addEventListener('touchmove', (e) => { if (t._drag) show(at(e)); }, { passive: true });
+  const tip = h('<div class="tch-tip"></div>'); track.appendChild(tip);
+  let lsT = 0, lsPlay = false;
+  // Aperçu en direct : pendant le glissement la vidéo elle-même suit le doigt (en pause, un saut toutes les 110 ms, image-clé la plus proche si possible).
+  const show = (f, live) => {
+    $('.tch-fill', t).style.width = f * 100 + '%'; $('.tch-dot', t).style.left = f * 100 + '%';
+    tip.textContent = fmt(f * v.duration); tip.style.left = f * 100 + '%'; tip.classList.add('on');
+    const now = performance.now();
+    if (live && now - lsT > 110) { lsT = now; const x = f * v.duration; if (v.fastSeek) v.fastSeek(x); else v.currentTime = x; }
+  };
+  seek.addEventListener('touchstart', (e) => { if (!v.duration || !isFinite(v.duration)) return; t._drag = true; clearTimeout(osdT); lsPlay = !v.paused; v.pause(); show(at(e), true); }, { passive: true });
+  seek.addEventListener('touchmove', (e) => { if (t._drag) show(at(e), true); }, { passive: true });
   seek.addEventListener('touchend', () => {
     if (!t._drag) return;
     const f = parseFloat($('.tch-fill', t).style.width) / 100;
-    t._drag = false; v.currentTime = f * v.duration; showOsd();
+    t._drag = false; tip.classList.remove('on'); v.currentTime = f * v.duration; if (lsPlay) v.play(); showOsd();
   }, { passive: true });
-  seek.addEventListener('touchcancel', () => { t._drag = false; showOsd(); }, { passive: true });
+  seek.addEventListener('touchcancel', () => { t._drag = false; tip.classList.remove('on'); if (lsPlay) v.play(); showOsd(); }, { passive: true });
 }
 // Audio et sous-titres : deux colonnes, le choix ne s'applique qu'avec « Appliquer » (comme sur Netflix mobile).
 function langDialog() {
