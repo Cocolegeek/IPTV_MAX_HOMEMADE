@@ -631,3 +631,9 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .nextup span{display:block;margin-bottom:.7rem;font-size:.85rem;color:#ff8a85}
 .nextup .btn{display:block;width:100%;margin:0 0 .4rem;text-align:center}
 @media (max-width:640px){.nextup{right:.8rem;left:.8rem;width:auto;bottom:5.5rem}}
+
+/* Barre de catégories : la recherche a exactement la taille du bouton « Toutes les catégories » */
+@media (min-width:641px){.catbar .cat-pick,.catbar .catq{flex:0 0 16rem;width:16rem;max-width:16rem;box-sizing:border-box}}
+@media (max-width:640px){.catbar .cat-pick,.catbar .catq{flex:1 1 0;min-width:0;width:auto;max-width:none;box-sizing:border-box}}
+.catbar .cat-pick,.catbar .catq{height:2.9rem;padding-top:0;padding-bottom:0}
+@media (max-width:640px){.catbar .cat-pick,.catbar .catq{height:44px;min-height:44px}}

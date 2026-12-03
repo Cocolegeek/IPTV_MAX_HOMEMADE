@@ -1,4 +1,4 @@
--- Interface du lecteur Potimarron TV (mpv) : barre façon YouTube, menus audio / sous-titres / vitesse / format de l'image.
+-- Interface du lecteur Potimarron TV (mpv) : barre façon YouTube, panneau « Audio et sous-titres », vitesse, format de l'image.
 -- Script maison, sans aucune dépendance : il remplace l'interface de base de mpv (--osc=no).
 -- Options : --script-opts=potimarron-live=yes|no (direct : pas de barre de progression ni de saut dans le temps),
 --           potimarron-autonext=yes|no (série : enchaîne seul l'épisode suivant ; sinon la carte « Épisode suivant » attend un clic).
@@ -189,22 +189,32 @@ local function tracks(kind)
   for _, t in ipairs(list) do if t.type == kind then r[#r + 1] = t end end
   return r
 end
-local function track_label(t, i)
-  local parts = {}
-  parts[1] = LANG[(t.lang or ''):lower()] or (t.lang and t.lang ~= '' and t.lang) or ('Piste ' .. i)
-  if t.title and t.title ~= '' and t.title:lower() ~= (t.lang or ''):lower() and not (LANG[t.title:lower()]) then parts[#parts + 1] = t.title end
+local function lang_name(t, i)
+  return LANG[(t.lang or ''):lower()] or (t.lang and t.lang ~= '' and t.lang) or ('Piste ' .. i)
+end
+local CODEC = { subrip = 'SRT', srt = 'SRT', ass = 'ASS', ssa = 'SSA', webvtt = 'WebVTT', mov_text = 'Texte', hdmv_pgs_subtitle = 'PGS', dvd_subtitle = 'DVD', dvb_subtitle = 'DVB',
+  ac3 = 'Dolby Digital', eac3 = 'Dolby Digital+', truehd = 'Dolby TrueHD', dts = 'DTS', aac = 'AAC', mp3 = 'MP3', opus = 'Opus', flac = 'FLAC', vorbis = 'Vorbis' }
+-- Seconde ligne d'une piste : titre éventuel, format, canaux (audio) ou « forcés », « malentendants » (sous-titres).
+local function track_detail(t)
+  local p = {}
+  if t.title and t.title ~= '' and t.title:lower() ~= (t.lang or ''):lower() and not LANG[t.title:lower()] then p[#p + 1] = t.title end
   if t.type == 'audio' then
     local ch = t['demux-channel-count']
-    local extra = {}
-    if t.codec and t.codec ~= '' then extra[#extra + 1] = t.codec:upper() end
-    if ch == 6 then extra[#extra + 1] = '5.1' elseif ch == 8 then extra[#extra + 1] = '7.1' elseif ch == 2 then extra[#extra + 1] = 'Stéréo' elseif ch == 1 then extra[#extra + 1] = 'Mono' end
-    if #extra > 0 then parts[#parts + 1] = table.concat(extra, ' ') end
-  elseif t.forced then parts[#parts + 1] = 'forcés' end
-  return table.concat(parts, ' · ')
+    if ch == 6 then p[#p + 1] = '5.1' elseif ch == 8 then p[#p + 1] = '7.1' elseif ch == 2 then p[#p + 1] = 'Stéréo' elseif ch == 1 then p[#p + 1] = 'Mono' end
+  else
+    if t.forced then p[#p + 1] = 'Forcés' end
+    if t['hearing-impaired'] then p[#p + 1] = 'Pour malentendants' end
+    if t.external then p[#p + 1] = 'Fichier externe' end
+  end
+  if t.codec and t.codec ~= '' then p[#p + 1] = CODEC[t.codec:lower()] or t.codec:upper() end
+  return table.concat(p, ' · ')
 end
 local function current_track(kind)
   for i, t in ipairs(tracks(kind)) do
-    if t.selected then return LANG[(t.lang or ''):lower()] or (t.lang and t.lang ~= '' and t.lang) or ('Piste ' .. i) end
+    if t.selected then
+      if kind == 'sub' and mp.get_property_bool('sub-visibility') == false then break end
+      return lang_name(t, i)
+    end
   end
   return kind == 'sub' and 'Désactivés' or 'Automatique'
 end
@@ -235,24 +245,48 @@ local function open_menu(title, items, parent, sel)
   S.menu = { title = title, items = items, parent = parent, sel = sel or 1, scroll = 0 }
   activity(); redraw()
 end
-local function open_audio(parent)
-  local items = {}
-  for i, t in ipairs(tracks('audio')) do
-    items[#items + 1] = { label = track_label(t, i), check = t.selected, fn = function() mp.set_property('aid', t.id); hud('text', 'Audio : ' .. track_label(t, i), 0.5, 1.6); close_menu() end }
-  end
-  if #items == 0 then items[1] = { label = 'Une seule piste audio', fn = close_menu } end
-  open_menu('Audio', items, parent)
-  for i, it in ipairs(items) do if it.check then S.menu.sel = i end end
-end
-local function open_subs(parent)
-  local items = { { label = 'Désactivés', check = true, fn = function() mp.set_property('sid', 'no'); hud('text', 'Sous-titres désactivés', 0.5, 1.4); close_menu() end } }
+-- Panneau « Audio et sous-titres » : les deux listes côte à côte, un choix s'applique tout de suite et le panneau reste ouvert.
+local function open_langs(col, parent)
+  local au, su = {}, { { label = 'Désactivés', detail = '', check = true } }
+  for i, t in ipairs(tracks('audio')) do au[#au + 1] = { label = lang_name(t, i), detail = track_detail(t), check = t.selected, id = t.id } end
+  local visible = mp.get_property_bool('sub-visibility') ~= false
   for i, t in ipairs(tracks('sub')) do
-    if t.selected then items[1].check = false end
-    items[#items + 1] = { label = track_label(t, i), check = t.selected, fn = function() mp.set_property('sid', t.id); mp.set_property('sub-visibility', 'yes'); hud('text', 'Sous-titres : ' .. track_label(t, i), 0.5, 1.6); close_menu() end }
+    local on = t.selected and visible
+    if on then su[1].check = false end
+    su[#su + 1] = { label = lang_name(t, i), detail = track_detail(t), check = on, id = t.id }
   end
-  if #items == 1 then items[1].label = 'Aucun sous-titre dans ce flux' end
-  open_menu('Sous-titres', items, parent)
-  for i, it in ipairs(items) do if it.check then S.menu.sel = i end end
+  local m = { kind = 'langs', title = 'Audio et sous-titres', parent = parent, col = col or 1, a = au, s = su, sel = { 1, 1 }, scroll = { 0, 0 }, subs = #su > 1 }
+  if m.col == 2 and not m.subs then m.col = 1 end
+  for c, list in ipairs({ au, su }) do for i, it in ipairs(list) do if it.check then m.sel[c] = i end end end
+  S.menu = m
+  activity(); redraw()
+end
+local function langs_pick(m, c, i)
+  local list = c == 1 and m.a or m.s
+  local it = list[i]
+  if not it then return end
+  if c == 1 then
+    if it.id then mp.set_property('aid', tostring(it.id)) end
+  elseif it.id then
+    mp.set_property('sid', tostring(it.id)); mp.set_property('sub-visibility', 'yes')
+  else
+    mp.set_property('sid', 'no')
+  end
+  for _, x in ipairs(list) do x.check = (x == it) end
+  m.col, m.sel[c] = c, i
+end
+local function round1(v) return math.floor(v * 10 + (v >= 0 and 0.5 or -0.5)) / 10 end
+local function sub_delay_label(v) return (string.format('%+.1f s', v):gsub('%.', ',')) end
+local function sub_delay(d, quiet)
+  local v = round1((mp.get_property_number('sub-delay') or 0) + d)
+  mp.set_property_number('sub-delay', v)
+  if not quiet and not (S.menu and S.menu.kind == 'langs') then hud('text', 'Décalage des sous-titres : ' .. sub_delay_label(v), 0.5, 1.4) end
+  redraw()
+end
+local function sub_scale(d)
+  local v = clamp(round1((mp.get_property_number('sub-scale') or 1) + d), 0.5, 2.5)
+  mp.set_property_number('sub-scale', v)
+  redraw()
 end
 local function open_speed(parent)
   local items = {}
@@ -279,8 +313,8 @@ function open_main()
   local main
   main = { title = 'Réglages', items = {} }
   local function sub(label, value, opener) return { label = label, value = value, arrow = true, fn = function() opener(S.menu) end } end
-  main.items[#main.items + 1] = sub('Audio', current_track('audio'), open_audio)
-  main.items[#main.items + 1] = sub('Sous-titres', current_track('sub'), open_subs)
+  main.items[#main.items + 1] = sub('Audio', current_track('audio'), function(parent) open_langs(1, parent) end)
+  main.items[#main.items + 1] = sub('Sous-titres', current_track('sub'), function(parent) open_langs(2, parent) end)
   if S.count > 1 and not o.live then main.items[#main.items + 1] = sub('Épisodes', '', open_episodes) end
   if not o.live then main.items[#main.items + 1] = sub('Vitesse', speed_label(S.speed), open_speed) end
   main.items[#main.items + 1] = sub('Format de l’image', ASPECTS[S.aspect][1], open_aspect)
@@ -406,9 +440,9 @@ local function draw_bottom()
   local rx = W - 32 * s - size / 2
   button(rx, cy, size, 'fullscreen', toggle_fs, 'fs', nil, S.fs); rx = rx - size
   button(rx, cy, size, 'gear', toggle_menu, 'gear'); rx = rx - size
-  button(rx, cy, size, 'globe', function() open_audio(nil) end, 'audio'); rx = rx - size
+  button(rx, cy, size, 'globe', function() open_langs(1, nil) end, 'audio'); rx = rx - size
   if S.count > 1 and not o.live then button(rx, cy, size, 'list', function() open_episodes(nil) end, 'eps'); rx = rx - size end
-  button(rx, cy, size, 'cc', function() open_subs(nil) end, 'subs', S.sid ~= 'no' and S.sid ~= nil and tracks('sub')[1] ~= nil and S.sid ~= false)
+  button(rx, cy, size, 'cc', function() open_langs(2, nil) end, 'subs', S.sid ~= 'no' and S.sid ~= nil and tracks('sub')[1] ~= nil and S.sid ~= false)
 end
 
 local function draw_center()
@@ -534,6 +568,114 @@ local function draw_menu()
   end
 end
 
+-- Panneau « Audio et sous-titres » : deux colonnes (audio | sous-titres), langue en gras, détail en dessous, coche rouge sur le choix actuel.
+local function draw_langs()
+  local s, W, H = S.s, S.W, S.H
+  local m = S.menu
+  local w = clamp(680 * s, 360 * s, W - 56 * s)
+  local x2 = W - 28 * s
+  local x1 = x2 - w
+  local pad = 14 * s
+  local cw = (w - 3 * pad) / 2
+  local cols = { { x1 + pad, x1 + pad + cw }, { x1 + 2 * pad + cw, x2 - pad } }
+  local rowh, headh, colh = 56 * s, 54 * s, 40 * s
+  local foot = m.subs and 96 * s or 0
+  local longest = math.max(#m.a, #m.s)
+  local maxrows = clamp(math.floor((H - 112 * s - 28 * s - headh - colh - foot - 24 * s) / rowh), 3, 8)
+  local vis = math.min(longest, maxrows)
+  local y2 = H - 112 * s
+  local y1 = y2 - (headh + colh + vis * rowh + foot + 14 * s)
+  fill(rrect(x1, y1, x2, y2, 14 * s), DARK, 0.98)
+  stroke(rrect(x1, y1, x2, y2, 14 * s), WHITE, 0.12, 1.2 * s)
+  region(x1, y1, x2, y2, function() end, 'menu')
+  -- en-tête : retour éventuel, titre, bouton fermer
+  local hy = y1 + headh / 2
+  if m.parent then
+    if over(x1, y1, x2 - 64 * s, y1 + headh) then fill(rrect(x1 + 6 * s, y1 + 6 * s, x2 - 64 * s, y1 + headh - 6 * s, 10 * s), WHITE, 0.08) end
+    ICON.back(x1 + 28 * s, hy, 22 * s, WHITE, 1)
+    region(x1, y1, x2 - 64 * s, y1 + headh, menu_back, 'mback')
+  end
+  text(m.title, x1 + (m.parent and 54 or 24) * s, hy, 19 * s, WHITE, 1, 4, true)
+  local cxx, d = x2 - 32 * s, 7 * s
+  if over(cxx - 22 * s, hy - 22 * s, cxx + 22 * s, hy + 22 * s) then fill(circ(cxx, hy, 20 * s), WHITE, 0.14) end
+  stroke(join({ 'm', cxx - d, hy - d, 'l', cxx + d, hy + d }), WHITE, 1, 2.2 * s)
+  stroke(join({ 'm', cxx - d, hy + d, 'l', cxx + d, hy - d }), WHITE, 1, 2.2 * s)
+  region(cxx - 22 * s, hy - 22 * s, cxx + 22 * s, hy + 22 * s, close_menu, 'mclose')
+  fill(rect(x1 + pad, y1 + headh, x2 - pad, y1 + headh + 1), WHITE, 0.12)
+  fill(rect(cols[2][1] - pad / 2, y1 + headh + 10 * s, cols[2][1] - pad / 2 + 1, y2 - 12 * s - foot), WHITE, 0.10)
+  -- colonnes
+  local lists = { m.a, m.s }
+  local names = { 'Audio', 'Sous-titres' }
+  local icons = { 'globe', 'cc' }
+  for c = 1, 2 do
+    local list, cx1, cx2 = lists[c], cols[c][1], cols[c][2]
+    local ty = y1 + headh + colh / 2 + 2 * s
+    local active = m.col == c
+    ICON[icons[c]](cx1 + 16 * s, ty, 22 * s, active and WHITE or 'B8BCC8', 1)
+    text(names[c], cx1 + 36 * s, ty, 16 * s, active and WHITE or 'B8BCC8', 1, 4, true)
+    if active then fill(rrect(cx1, y1 + headh + colh - 2 * s, cx1 + 64 * s, y1 + headh + colh, 1 * s), RED, 1) end
+    local ry0 = y1 + headh + colh + 4 * s
+    m.scroll[c] = clamp(m.scroll[c] or 0, 0, math.max(0, #list - vis))
+    if m.sel[c] < m.scroll[c] + 1 then m.scroll[c] = m.sel[c] - 1 elseif m.sel[c] > m.scroll[c] + vis then m.scroll[c] = m.sel[c] - vis end
+    if c == 1 and #list == 0 then text('Aucune piste audio', cx1 + 8 * s, ry0 + rowh / 2, 16 * s, 'B8BCC8', 1, 4) end
+    for r = 1, vis do
+      local i = m.scroll[c] + r
+      local it = list[i]
+      if not it then break end
+      local ry1 = ry0 + (r - 1) * rowh
+      local ry2 = ry1 + rowh
+      local mid = (ry1 + ry2) / 2
+      local hv = over(cx1, ry1, cx2, ry2)
+      if hv then m.col, m.sel[c] = c, i end
+      if m.sel[c] == i and (active or hv) then fill(rrect(cx1, ry1 + 2 * s, cx2, ry2 - 2 * s, 10 * s), WHITE, hv and 0.13 or 0.09) end
+      if it.check then ICON.check(cx1 + 20 * s, mid, 20 * s, RED, 1) end
+      local lx = cx1 + 42 * s
+      local clip = { cx1, ry1, cx2 - 6 * s, ry2 }
+      if it.detail and it.detail ~= '' then
+        text(it.label, lx, mid - 10 * s, 17 * s, WHITE, 1, 4, it.check, clip)
+        text(it.detail, lx, mid + 12 * s, 13 * s, 'B8BCC8', 1, 4, false, clip)
+      else
+        text(it.label, lx, mid, 17 * s, WHITE, 1, 4, it.check, clip)
+      end
+      region(cx1, ry1, cx2, ry2, function() langs_pick(m, c, i) end, 'item')
+    end
+    if #list > vis then
+      local frac = m.scroll[c] / (#list - vis)
+      local th = vis * rowh - 8 * s
+      local bh = math.max(24 * s, th * vis / #list)
+      local sy = ry0 + 4 * s + (th - bh) * frac
+      fill(rrect(cx2 - 3 * s, sy, cx2, sy + bh, 1.5 * s), WHITE, 0.35)
+    end
+  end
+  -- réglages des sous-titres : décalage et taille (touches Z / X pour le décalage)
+  if m.subs then
+    local fx1, fx2 = cols[2][1], cols[2][2]
+    local fy = y2 - 12 * s - foot
+    fill(rect(fx1, fy, fx2, fy + 1), WHITE, 0.10)
+    local function stepper(row, label, value, minus, plus, hint)
+      local cy = fy + 6 * s + (row - 0.5) * 42 * s
+      text(label, fx1 + 8 * s, cy, 15 * s, WHITE, 1, 4, false)
+      local bx2 = fx2 - 8 * s
+      local bw = 34 * s
+      local function btn(x1b, glyph, fn)
+        local hv = over(x1b, cy - 16 * s, x1b + bw, cy + 16 * s)
+        fill(rrect(x1b, cy - 16 * s, x1b + bw, cy + 16 * s, 9 * s), WHITE, hv and 0.22 or 0.10)
+        text(glyph, x1b + bw / 2, cy - 1 * s, 20 * s, WHITE, 1, 5, true)
+        region(x1b, cy - 16 * s, x1b + bw, cy + 16 * s, fn, 'step')
+      end
+      local px1 = bx2 - bw
+      local vx2 = px1 - 6 * s
+      local vx1 = vx2 - 70 * s
+      btn(px1, '+', plus)
+      text(value, (vx1 + vx2) / 2, cy, 15 * s, WHITE, 1, 5, true)
+      btn(vx1 - 6 * s - bw, '−', minus)
+      if hint then text(hint, fx1 + 8 * s, cy + 14 * s, 11 * s, '8A8F9E', 1, 4) end
+    end
+    stepper(1, 'Décalage', sub_delay_label(mp.get_property_number('sub-delay') or 0), function() sub_delay(-0.1, true) end, function() sub_delay(0.1, true) end, nil)
+    stepper(2, 'Taille', string.format('%d %%', math.floor((mp.get_property_number('sub-scale') or 1) * 100 + 0.5)), function() sub_scale(-0.1) end, function() sub_scale(0.1) end, nil)
+  end
+end
+
 local function layout()
   local W, H = mp.get_osd_size()
   if not W or W <= 0 then W, H = 1280, 720 end
@@ -547,7 +689,7 @@ function redraw()
   if S.visible then draw_top(); draw_bottom() end
   draw_center()
   draw_next()
-  if S.menu then draw_menu() end
+  if S.menu then if S.menu.kind == 'langs' then draw_langs() else draw_menu() end end
   if #out == 0 then
     if S.shown then ov:remove(); S.shown = false end
   else
@@ -630,26 +772,46 @@ local function on_dbl()
 end
 local function on_wheel(d)
   local m = S.menu
+  if m and m.kind == 'langs' then
+    S.mx, S.my = mp.get_mouse_pos()
+    local c = S.mx > S.W - 28 * S.s - 340 * S.s and 2 or 1
+    if m.col ~= c and c == 2 and not m.subs then c = 1 end
+    m.scroll[c] = clamp((m.scroll[c] or 0) + d, 0, math.max(0, #(c == 1 and m.a or m.s) - 3)); redraw(); return
+  end
   if m and over(S.W - 380 * S.s, 0, S.W, S.H) then
     m.scroll = clamp((m.scroll or 0) + d, 0, math.max(0, #m.items - 3)); redraw(); return
   end
   add_volume(d > 0 and -5 or 5)
 end
 
-local function k_left() if S.menu then menu_back() else seek_rel(-10) end end
+local function k_left()
+  local m = S.menu
+  if m and m.kind == 'langs' then if m.col == 2 then m.col = 1; redraw() else menu_back() end return end
+  if m then menu_back() else seek_rel(-10) end
+end
 local function k_right()
+  local m = S.menu
+  if m and m.kind == 'langs' then if m.col == 1 and m.subs then m.col = 2; redraw() end return end
   if S.menu then local it = S.menu.items[S.menu.sel]; if it and it.arrow and it.fn then it.fn() end else seek_rel(10) end
 end
+local function langs_move(m, d)
+  local list = m.col == 1 and m.a or m.s
+  m.sel[m.col] = clamp(m.sel[m.col] + d, 1, math.max(1, #list)); redraw()
+end
 local function k_up()
-  if S.menu then S.menu.sel = clamp(S.menu.sel - 1, 1, #S.menu.items); redraw()
+  if S.menu and S.menu.kind == 'langs' then langs_move(S.menu, -1)
+  elseif S.menu then S.menu.sel = clamp(S.menu.sel - 1, 1, #S.menu.items); redraw()
   elseif o.live then channel(-1) else add_volume(5) end
 end
 local function k_down()
-  if S.menu then S.menu.sel = clamp(S.menu.sel + 1, 1, #S.menu.items); redraw()
+  if S.menu and S.menu.kind == 'langs' then langs_move(S.menu, 1)
+  elseif S.menu then S.menu.sel = clamp(S.menu.sel + 1, 1, #S.menu.items); redraw()
   elseif o.live then channel(1) else add_volume(-5) end
 end
 local function k_enter()
   if not S.menu and next_due() then next_play(); return end
+  local m = S.menu
+  if m and m.kind == 'langs' then langs_pick(m, m.col, m.sel[m.col]); redraw(); return end
   if S.menu then local it = S.menu.items[S.menu.sel]; if it and it.fn then it.fn(); redraw() end else toggle_pause() end
 end
 local function k_back()
@@ -676,8 +838,10 @@ bind('ESC', 'pt_esc', k_back)
 bind('BS', 'pt_bs', k_back)
 bind('Shift+LEFT', 'pt_sleft', function() if not S.menu then seek_rel(-60) end end, { repeatable = true })
 bind('Shift+RIGHT', 'pt_sright', function() if not S.menu then seek_rel(60) end end, { repeatable = true })
-bind('a', 'pt_audio', function() open_audio(nil) end)
-bind('s', 'pt_subs', function() open_subs(nil) end)
+bind('a', 'pt_audio', function() open_langs(1, nil) end)
+bind('s', 'pt_subs', function() open_langs(2, nil) end)
+bind('z', 'pt_sub_early', function() sub_delay(-0.1) end, { repeatable = true })
+bind('x', 'pt_sub_late', function() sub_delay(0.1) end, { repeatable = true })
 bind('MENU', 'pt_menukey', toggle_menu)
 
 -- ---------- propriétés et événements ----------
