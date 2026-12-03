@@ -44,14 +44,10 @@
 - Un push sur `main` redéploie le site ; si les deux constructions réussissent, il publie aussi une version
   que les applications installées récupèrent. La signature Android réparée publiera donc la première version.
 
-## Dernière construction des applications (3 déc., commit d47afe1, run 47060880144)
-- Android : ÉCHEC à l'étape « Contrôler la clé de signature ». Aucune version publiée par cette exécution.
-- `ANDROID_KEYSTORE_B64` est bon (2588 octets). Dernier diagnostic : `keystore password was incorrect` =>
-  `ANDROID_KEYSTORE_PASSWORD` ne correspond pas. L'utilisateur le retape à la main (lui seul), puis relance
-  « Applications (Android et Windows) » avec *Run workflow* sur `main`.
-- Un commit vide ne relance pas cette construction : `release.yml` filtre les chemins sur push.
-- Windows : dernière réussite connue au commit b08a57d (artefact `flux-windows`). Jamais installée ni testée.
-- Étape de contrôle `keytool` et `cache: gradle` en place dans `release.yml`.
+## Dernière construction des applications (3 déc., commit 838fc04, run 47127509826)
+- Tout est vert : version, Android, Windows, publication (tag v0.1.140), site GitHub Pages. La signature Android est réparée (voir plus haut).
+- Installation sur Android TV / Mi Box : `flux.apk` des Releases (application « Downloader » ou clé USB) ; l'app apparaît dans le lanceur TV (`LEANBACK_LAUNCHER`) et se met à jour d'elle-même.
+- `release.yml` ne se lance sur push que si un fichier de ses `paths` change ; sinon *Run workflow*. Windows : jamais installée ni testée sur un vrai PC.
 
 ## À faire ensuite
 1. Réparer la signature Android.
