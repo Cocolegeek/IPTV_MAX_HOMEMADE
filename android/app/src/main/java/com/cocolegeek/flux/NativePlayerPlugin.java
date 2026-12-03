@@ -23,7 +23,7 @@ public class NativePlayerPlugin extends Plugin {
             return;
         }
         try {
-            Intent intent = new Intent(getContext(), PlayerActivity.class);
+            Intent intent = new Intent(getContext(), "vlc".equals(call.getString("engine", "exo")) ? VlcPlayerActivity.class : PlayerActivity.class);
             intent.putExtra("urls", urls.<String>toList().toArray(new String[0]));
             JSArray alts = call.getArray("alts");
             if (alts != null) intent.putExtra("alts", alts.<String>toList().toArray(new String[0]));

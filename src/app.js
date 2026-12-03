@@ -964,7 +964,7 @@ async function playOnDevice(q, i, resume) {
       alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(acct, x, { ...st, liveFormat: 'ts' }) : '')),
       titles: list.map(titleOf),
       index: i - from, position: resume || 0, live: q[i].type === 'live', autoNext: !!st.autoNext,
-      origLang, audioMode: st.audioMode || 'auto', buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality, aspect: st.aspect,
+      engine: st.engine || 'exo', origLang, audioMode: st.audioMode || 'auto', buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality, aspect: st.aspect,
     });
     // Un choix fait dans le lecteur (audio ou sous-titres) devient le réglage par défaut.
     if (r.mode && r.mode !== st.audioMode) { st.audioMode = r.mode; settings.set(st); }
@@ -1146,6 +1146,7 @@ const OPT = {
   lowPower: { kind: 'switch', label: 'Animations réduites', hint: 'Pour les anciennes TV et appareils lents' },
   buffer: { kind: 'seg', label: 'Mémoire tampon', hint: 'Plus elle est grande, moins la vidéo saccade (démarrage plus lent)', vals: [0, 10, 20, 30, 60, 90], fmt: (v) => (v ? v + ' s' : 'Auto') },
   liveFormat: { kind: 'seg', label: 'Format du direct', hint: 'Auto : HLS, puis MPEG-TS en cas de problème', vals: ['auto', 'm3u8', 'ts'], fmt: (v) => ({ auto: 'Auto', ts: 'MPEG-TS', m3u8: 'HLS' }[v]) },
+  engine: { kind: 'seg', label: 'Moteur vidéo', hint: 'ExoPlayer par défaut ; VLC lit certains flux difficiles (réservé à Android)', vals: ['exo', 'vlc'], fmt: (v) => ({ exo: 'ExoPlayer', vlc: 'VLC' }[v]) },
   aspect: { kind: 'seg', label: 'Format de l’image', vals: ['contain', 'cover', 'fill'], fmt: (v) => ({ contain: 'Ajusté', cover: 'Remplir', fill: 'Étiré' }[v]) },
 };
 // Enregistre une valeur de réglage et prévient l'appelant.
@@ -1252,7 +1253,7 @@ function settingsView(main) {
   // Réglages techniques : repliés par défaut pour garder l'écran net.
   const adv = section('');
   const advBody = h('<div class="adv hidden"></div>');
-  ['buffer', 'liveFormat'].forEach((k) => advBody.appendChild(optButton(k)));
+  ['buffer', 'liveFormat'].concat(isNative && !window.fluxDesktop ? ['engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
   const k = h(`<input data-f class="input" placeholder="Clé API TMDB (vide : clé par défaut)" value="${esc(tmdbKey.custom())}" autocapitalize="off" autocorrect="off" spellcheck="false">`);
   k.onchange = () => tmdbKey.set(k.value.trim());
   advBody.appendChild(h('<p class="field-hint">Clé TMDB personnelle, pour les affiches et fiches</p>'));
