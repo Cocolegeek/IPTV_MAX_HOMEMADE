@@ -27,6 +27,8 @@ public class NativePlayerPlugin extends Plugin {
             intent.putExtra("urls", urls.<String>toList().toArray(new String[0]));
             JSArray alts = call.getArray("alts");
             if (alts != null) intent.putExtra("alts", alts.<String>toList().toArray(new String[0]));
+            JSArray variants = call.getArray("variants");
+            if (variants != null) intent.putExtra("variants", variants.<String>toList().toArray(new String[0]));
             intent.putExtra("titles", titles.<String>toList().toArray(new String[0]));
             intent.putExtra("index", call.getInt("index", 0));
             intent.putExtra("position", call.getDouble("position", 0.0));
@@ -55,6 +57,8 @@ public class NativePlayerPlugin extends Plugin {
             out.put("duration", data.getDoubleExtra("duration", 0));
             String mode = data.getStringExtra("mode");
             if (mode != null && !mode.isEmpty()) out.put("mode", mode);
+            String picks = data.getStringExtra("picks");
+            if (picks != null && !picks.isEmpty()) out.put("picks", picks);
         }
         call.resolve(out);
     }

@@ -1,6 +1,7 @@
 // Client API Xtream Codes + données de démo.
 import { account } from './store.js';
 import { isNative } from './native.js';
+import { groupLive } from './quality.js';
 
 // Proxy : URL du Worker Cloudflare (version hébergée en https) ou proxy de dev (npm run dev).
 let proxyUrl = '';
@@ -74,7 +75,7 @@ const group = (cats, items) => {
 };
 
 export async function loadCatalog(a, onProgress = () => {}) {
-  if (a.demo) return demoCatalog();
+  if (a.demo) { const d = demoCatalog(); return { ...d, live: groupLive(d.live), q: 1 }; }
   // Deux vagues : les trois petites listes de catégories, puis les trois grosses listes en parallèle (ni 6 d'un coup, ni 3 à la suite).
   // onProgress(message, fraction 0-1, étape) alimente l'écran d'installation.
   onProgress('Connexion au serveur…', 0.04, 0);
@@ -87,7 +88,8 @@ export async function loadCatalog(a, onProgress = () => {}) {
   const movies = (vs || []).map((x) => ({ type: 'movie', id: x.stream_id, name: x.name, poster: x.stream_icon, cat: x.category_id, rating: +x.rating || 0, added: +x.added || 0, ext: x.container_extension || 'mp4' }));
   const series = (ss || []).map((x) => ({ type: 'series', id: x.series_id, name: x.name, poster: x.cover, backdrop: (x.backdrop_path || [])[0], plot: x.plot, cat: x.category_id, rating: +x.rating || 0, added: +x.last_modified || 0 }));
   group(lc, live); group(vc, movies); group(sc, series);
-  return { live, movies, series };
+  // Une chaîne en plusieurs qualités (HD, FHD, 4K…) n'occupe qu'une case ; le lecteur propose les qualités.
+  return { live: groupLive(live), movies, series, q: 1 };
 }
 
 // Appels d'arrière-plan (programme en cours, fiches pour les bannières) : un seul à la fois, espacés, et suspendus 10 minutes
@@ -153,9 +155,15 @@ const mk = (type, n, cats) => Array.from({ length: n }, (_, i) => ({
   rating: 5 + ((i * 13) % 50) / 10, added: 1700000000 - i * 5000, ext: 'mp4', plot: 'Un synopsis de démonstration pour tester la mise en page et la navigation.',
   hue: (i * 47) % 360,
 }));
+// Démo : certaines chaînes existent en HD, Full HD et 4K en plus de la version standard.
+function withQualities(live) {
+  const extra = [];
+  [0, 3, 7, 12, 20].forEach((i, n) => ['HD', 'FHD', '4K'].forEach((t, k) => extra.push({ ...live[i], id: 1000 + n * 10 + k, name: live[i].name + ' ' + t })));
+  return live.concat(extra);
+}
 function demoCatalog() {
   return {
-    live: mk('live', 60, ['Cinéma', 'Sport', 'Actualités', 'Enfants', 'Musique']),
+    live: withQualities(mk('live', 60, ['Cinéma', 'Sport', 'Actualités', 'Enfants', 'Musique'])),
     movies: mk('movie', 80, ['Action', 'Science-fiction', 'Comédie', 'Drame', 'Thriller']),
     series: mk('series', 50, ['Séries SF', 'Policier', 'Fantastique']),
   };

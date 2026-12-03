@@ -60,6 +60,17 @@ function connect(pipe, proc, tries = 100) {
   });
 }
 
+// Qualités d'une chaîne (HD, Full HD, 4K…) : { cur, list: [{ l: libellé, u: adresse, a: adresse de secours }] }, ou null s'il n'y en a pas.
+function parseVariants(raw) {
+  try {
+    const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!v || !Array.isArray(v.list) || v.list.length < 2) return null;
+    const list = v.list.map((x) => ({ l: String((x && x.l) || 'Flux').slice(0, 40), u: x && x.u, a: x && /^https?:\/\//i.test(x.a || '') ? x.a : '' }));
+    if (!list.every((x) => typeof x.u === 'string' && /^https?:\/\//i.test(x.u))) return null;
+    return { cur: Math.min(Math.max(0, v.cur | 0), list.length - 1), list };
+  } catch { return null; }
+}
+
 function play(bin, o, launch = spawn) {
   const urls = Array.isArray(o.urls) ? o.urls : [];
   // Uniquement des flux réseau : jamais de fichiers locaux ni de protocoles spéciaux de mpv.
@@ -67,12 +78,16 @@ function play(bin, o, launch = spawn) {
   const titles = Array.isArray(o.titles) ? o.titles : [];
   const alts = Array.isArray(o.alts) ? o.alts : [];
   const start = Math.min(Math.max(0, o.index | 0), urls.length - 1);
+  // Chaînes en plusieurs qualités : le menu du lecteur permet de changer de flux sans quitter la chaîne.
+  const variants = urls.map((_, i) => (o.live && Array.isArray(o.variants) ? parseVariants(o.variants[i]) : null));
+  const vcur = variants.map((v) => (v ? v.cur : 0));
+  const unit = (i) => (variants[i] ? variants[i].list[vcur[i]] : { u: urls[i], a: alts[i] });
   const pipe = '\\\\.\\pipe\\flux-' + crypto.randomBytes(12).toString('hex');
 
   return new Promise((resolve, reject) => {
     const proc = launch(bin, args(o, pipe), { stdio: 'ignore' });
     child = proc;
-    const state = { index: start, position: 0, duration: 0 };
+    const state = { index: start, position: 0, duration: 0, picks: {} };
     let socket = null;
     let done = false;
     let retry = null;
@@ -95,6 +110,11 @@ function play(bin, o, launch = spawn) {
       // Titres de la liste (épisodes) pour le menu « Épisodes » et la carte « Épisode suivant ».
       const sendTitles = () => { if (o.ui) send('script-message-to', 'potimarron', 'flux-titles', JSON.stringify(urls.map((_, i) => String(titles[i] || '')))); };
       sendTitles();
+      // Qualités de la chaîne en cours, pour le bouton et le menu « Qualité » du lecteur.
+      const sendVariants = () => {
+        const v = variants[state.index];
+        if (o.ui) send('script-message-to', 'potimarron', 'flux-variants', v ? JSON.stringify({ labels: v.list.map((x) => x.l), cur: vcur[state.index] }) : '');
+      };
       // Un seul titre chargé à la fois : mpv n'enchaîne jamais de lui-même (erreur, coupure du direct).
       let resume = o.live ? 0 : Number(o.position) || 0;
       let buffer = '';
@@ -110,12 +130,13 @@ function play(bin, o, launch = spawn) {
         if (i !== state.index) { state.index = i; state.position = 0; state.duration = 0; resume = 0; retries = 0; }
         send('set_property', 'force-media-title', String(titles[i] || 'Flux'));
         send('script-message-to', 'potimarron', 'flux-index', String(i), String(urls.length));
+        sendVariants();
         send('set_property', 'pause', false);
-        send('loadfile', urls[i], 'replace');
+        send('loadfile', unit(i).u, 'replace');
         // Direct : rien de lisible après 15 s → adresse de secours (une fois).
         if (o.live) {
           loadT = setTimeout(() => {
-            if (state.index === i && !loaded && /^https?:\/\//i.test(alts[i] || '') && !tried.has(i)) { tried.add(i); send('loadfile', alts[i], 'replace'); }
+            if (state.index === i && !loaded && /^https?:\/\//i.test(unit(i).a || '') && !tried.has(i)) { tried.add(i); send('loadfile', unit(i).a, 'replace'); }
           }, 15000);
         }
       };
@@ -127,19 +148,24 @@ function play(bin, o, launch = spawn) {
           const name = msg.args && msg.args[0];
           const step = { 'flux-prev': -1, 'flux-next': 1 }[name];
           if (step) open((state.index + step + urls.length) % urls.length);
+          else if (name === 'flux-quality') {
+            const v = variants[state.index], j = Number(msg.args[1]);
+            if (v && Number.isInteger(j) && j >= 0 && j < v.list.length && j !== vcur[state.index]) { vcur[state.index] = j; state.picks[state.index] = j; tried.delete(state.index); open(state.index); }
+          }
           else if (name === 'flux-goto') { const i = Number(msg.args[1]); if (Number.isInteger(i) && i >= 0 && i < urls.length) open(i); }
         } else if (msg.event === 'file-loaded') {
           loaded = true; clearTimeout(loadT);
           // La reprise ne vaut que pour le premier titre ouvert.
           if (resume) { send('seek', resume, 'absolute'); resume = 0; }
           send('script-message-to', 'potimarron', 'flux-index', String(state.index), String(urls.length));
+          sendVariants();
           sendTitles();
           if (!hinted) { hinted = true; if (!o.ui) send('show-text', 'A audio  ·  S sous-titres  ·  R format  ·  Z remplir  ·  Échap quitter', 5000); }
         } else if (msg.event === 'end-file') {
-          if (msg.reason === 'error' && o.live && /^https?:\/\//i.test(alts[state.index] || '') && !tried.has(state.index)) {
+          if (msg.reason === 'error' && o.live && /^https?:\/\//i.test(unit(state.index).a || '') && !tried.has(state.index)) {
             // Format rapide (MPEG-TS) en échec : même chaîne en HLS, une seule fois.
             tried.add(state.index);
-            send('loadfile', alts[state.index], 'replace');
+            send('loadfile', unit(state.index).a, 'replace');
           } else if (msg.reason === 'error') { resume = 0; send('show-text', 'Flux indisponible. Échap pour revenir.', 600000); }
           else if (msg.reason !== 'eof') return;
           else if (o.live) {

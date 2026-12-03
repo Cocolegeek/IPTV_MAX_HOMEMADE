@@ -1,6 +1,7 @@
 import { account, settings, tmdbKey, kv, m3u } from './store.js';
 import * as api from './api.js';
 import { enrich, details, programArt, cleanTitle, altTitles, episodeStills } from './tmdb.js';
+import { pickVariant, groupLive } from './quality.js';
 import { createIndex, norm } from './search.js';
 import { isNative, isTv, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
@@ -123,6 +124,7 @@ async function boot() {
     // Lancement habituel : l'animation joue pendant que l'accueil se construit et que les images arrivent.
     const intro = quickIntro() ? null : startIntro({ sound: st.introSound !== false });
     app.innerHTML = '';
+    if (cached.q !== 1) { cached.live = groupLive(cached.live); cached.q = 1; } // ancien cache : regrouper les qualités
     cat = cached; shell(); showTab('home'); refreshCatalog(); warmUp();
     if (intro) await intro.finish(idleImages(3500));
     return;
@@ -371,11 +373,13 @@ const prog = () => kv.get('prog', {});
 let favMap = null;
 const favs = () => favMap || (favMap = kv.get('favs', {}));
 const favKey = (it) => it.type + it.id;
-const isFav = (it) => !!favs()[favKey(it)];
+// Une chaîne en plusieurs qualités : un favori mémorisé sous n'importe laquelle compte.
+const favKeys = (it) => [favKey(it)].concat((it.vars || []).map((v) => 'live' + v.id));
+const isFav = (it) => favKeys(it).some((k) => !!favs()[k]);
 // Version à jour de l'élément dans le catalogue (les copies mémorisées peuvent dater).
 let lk = null;
 const fresh = (it) => {
-  if (!lk || lk.cat !== cat) { const m = new Map(); ['live', 'movies', 'series'].forEach((t) => cat[t].forEach((x) => m.set(x.type + x.id, x))); lk = { cat, m }; }
+  if (!lk || lk.cat !== cat) { const m = new Map(); ['live', 'movies', 'series'].forEach((t) => cat[t].forEach((x) => { m.set(x.type + x.id, x); if (x.vars) x.vars.forEach((v) => m.set('live' + v.id, x)); })); lk = { cat, m }; }
   return lk.m.get(it.type + it.id) || it;
 };
 let toastT = 0;
@@ -390,7 +394,7 @@ function toast(msg) {
 const favLabel = (it) => (isFav(it) ? '★ Dans mes favoris' : '☆ Ajouter aux favoris');
 function toggleFav(it) {
   const f = favs(), k = favKey(it);
-  if (f[k]) delete f[k]; else f[k] = { at: Date.now(), item: strip(it) };
+  if (isFav(it)) favKeys(it).forEach((x) => { delete f[x]; }); else f[k] = { at: Date.now(), item: strip(it) };
   kv.set('favs', f);
   const on = !!f[k];
   const cur = current(), curItem = cur && cur._item;
@@ -425,7 +429,7 @@ function pinRows(t) {
   const rows = [];
   const resume = t === 'live' ? [] : Object.values(prog()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).slice(0, 20).map((p) => fresh(p.item));
   if (resume.length) rows.push({ id: 'resume', title: 'POURSUIVRE LA LECTURE', items: resume, resume: true });
-  const fav = Object.values(favs()).filter((f) => f.item && types.includes(f.item.type)).sort((a, b) => b.at - a.at).map((f) => fresh(f.item));
+  const fav = Object.values(favs()).filter((f) => f.item && types.includes(f.item.type)).sort((a, b) => b.at - a.at).map((f) => fresh(f.item)).filter((x, i, a) => a.indexOf(x) === i);
   if (fav.length) rows.push({ id: 'favs', title: 'Favoris', items: fav, wide: t === 'live' });
   if (t === 'live') { const rec = liveRecent(); if (rec.length) rows.push({ id: 'recent', title: 'Regardées récemment', items: rec, wide: true }); }
   return rows;
@@ -456,13 +460,13 @@ function liveGroups() {
   return list;
 }
 // Dernières chaînes regardées.
-const liveRecent = () => kv.get('liveRecent', []).map((x) => fresh(x));
+const liveRecent = () => kv.get('liveRecent', []).map((x) => fresh(x)).filter((x, i, a) => a.indexOf(x) === i);
 function pushRecent(it) {
   const slim = (x) => ({ type: 'live', id: x.id, name: x.name, icon: x.icon, cat: x.cat, catName: x.catName });
-  const l = kv.get('liveRecent', []).filter((x) => x.id !== it.id);
+  const l = kv.get('liveRecent', []).filter((x) => fresh(x).id !== it.id);
   l.unshift(slim(it));
   kv.set('liveRecent', l.slice(0, 16));
-  const pn = panes.live; if (pn && pn._pin) pn._pin();
+  const pn = panes.live; if (pn && pn.el && pn.el._pin) pn.el._pin();
 }
 const tabQ = { movies: '', series: '', live: '' };
 const tabIdx = {};
@@ -940,11 +944,13 @@ function play(it, q, i, resume) {
       <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div><div class="osd-hint">◀ ▶ avancer · ▲ ▼ chaîne · OK pause · M réglages</div></div><div class="p-err hidden"></div>
       <div class="nextup hidden"><small>ÉPISODE SUIVANT</small><b></b><span></span><button data-f class="btn primary np-go">▶ Lire maintenant</button><button data-f class="btn np-skip">Ignorer</button></div>
       <button data-f class="btn p-eps" aria-label="Épisodes">☰ Épisodes</button>
+      <button data-f class="btn p-qual hidden" aria-label="Qualité de la chaîne">Qualité</button>
       <button class="btn p-close" aria-label="Fermer">✕</button></div>`);
     P = createPlayer($('video', pv));
     $('.np-go', pv).onclick = () => go(1);
     $('.np-skip', pv).onclick = () => { npHidden = qi; $('.nextup', pv).classList.add('hidden'); };
     $('.p-eps', pv).onclick = episodesPanel;
+    $('.p-qual', pv).onclick = qualityPanel;
     $('.p-close', pv).onclick = closePlayer;
     $('video', pv).addEventListener('click', () => { const v = $('video', pv), shown = $('.osd', pv).classList.contains('on'); showOsd(); if (shown) v.paused ? v.play() : v.pause(); });
     pv.addEventListener('mousemove', showOsd);
@@ -960,6 +966,11 @@ function play(it, q, i, resume) {
 // Application installée : lecteur natif, puis mémorisation de la reprise à la fermeture.
 let playing = false;
 const titleOf = (it) => (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name;
+// Chaîne en plusieurs qualités : flux choisi (celui retenu dans le lecteur, sinon la meilleure qualité qui ne dépasse pas le réglage).
+const liveQ = () => kv.get('liveQ', {});
+const rememberQ = (it, variantId) => { const m = liveQ(); m[it.id] = variantId; kv.set('liveQ', m); };
+const chosen = (x) => (x.type === 'live' && x.vars ? pickVariant(x, st.maxQuality, liveQ()[x.id]) : null);
+const src = (x) => { const v = chosen(x); return v ? { ...x, id: v.id } : x; };
 async function playOnDevice(q, i, resume) {
   if (playing) return;
   playing = true;
@@ -972,14 +983,18 @@ async function playOnDevice(q, i, resume) {
   if (!isLive && base) { try { const e = (base.tmdb && base.tmdb.lang) ? base.tmdb : await enrich(base); origLang = (e && e.lang) || ''; if (!origLang) { const d = await details(base); origLang = (d && d.lang) || ''; } } catch { /* langue inconnue */ } }
   try {
     const r = await playNative({
-      urls: list.map((x) => api.streamUrl(acct, x.type === 'ep' ? { ...x, type: 'series' } : x, auto ? { ...st, liveFormat: 'm3u8' } : st)),
-      alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(acct, x, { ...st, liveFormat: 'ts' }) : '')),
+      urls: list.map((x) => api.streamUrl(acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...st, liveFormat: 'm3u8' } : st)),
+      alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(acct, src(x), { ...st, liveFormat: 'ts' }) : '')),
+      // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
+      variants: list.map((x) => (x.type === 'live' && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(acct, { type: 'live', id: v.id }, auto ? { ...st, liveFormat: 'm3u8' } : st), a: auto ? api.streamUrl(acct, { type: 'live', id: v.id }, { ...st, liveFormat: 'ts' }) : '' })) }) : '')),
       titles: list.map(titleOf),
       index: i - from, position: resume || 0, live: q[i].type === 'live', autoNext: !!st.autoNext,
       engine: st.engine || 'exo', origLang, audioMode: st.audioMode || 'auto', buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality, aspect: st.aspect,
     });
     // Un choix fait dans le lecteur (audio ou sous-titres) devient le réglage par défaut.
     if (r.mode && r.mode !== st.audioMode) { st.audioMode = r.mode; settings.set(st); }
+    // Qualités choisies dans le lecteur (index de la chaîne dans la liste → index de la qualité) : retenues pour la prochaine fois.
+    if (r.picks) { try { const pk = typeof r.picks === 'string' ? JSON.parse(r.picks) : r.picks; Object.keys(pk).forEach((n) => { const x = list[+n]; if (x && x.vars && x.vars[pk[n]]) rememberQ(x, x.vars[pk[n]].id); }); } catch { /* ignoré */ } }
     const it = list[r.index];
     if (it && it.type !== 'live' && r.duration && r.position > 5) saveProgress(it, r.position, r.duration, list[r.index + 1]);
   } catch (e) {
@@ -1008,8 +1023,9 @@ async function startItem(resume) {
   if (it.type === 'live') api.shortEpg(acct, it.id).then((e) => { if (e && queue[qi] === it) $('.osd-sub', pv).textContent = 'En cours : ' + e.title; });
   showOsd();
   $('.p-eps', pv).classList.toggle('hidden', !(it.type === 'ep' && queue.length > 1));
+  { const v = chosen(it); const b = $('.p-qual', pv); b.classList.toggle('hidden', !v); if (v) b.textContent = '⚙ ' + v.label; }
   const web = { ...st, buffer: st.buffer || (it.type === 'live' ? 15 : 45), liveFormat: st.liveFormat === 'auto' ? 'm3u8' : st.liveFormat };
-  const url = api.streamUrl(acct, it.type === 'ep' ? { ...it, type: 'series' } : it, web);
+  const url = api.streamUrl(acct, it.type === 'ep' ? { ...it, type: 'series' } : src(it), web);
   await P.load(url, web, it.type === 'live');
   if (resume) video.currentTime = resume;
 }
@@ -1023,6 +1039,20 @@ function episodesPanel() {
   queue.forEach((e, n) => {
     const b = h(`<button data-f class="opt choice${n === qi ? ' on' : ''}" role="radio"><span>${esc(titleOf(e))}</span><i class="tick"></i></button>`);
     b.onclick = () => { p.remove(); qi = n; startItem(); };
+    box.appendChild(b);
+  });
+  pv.appendChild(p);
+  focus($('.choice.on', p) || $('.opt', p), false);
+}
+// Qualités d'une chaîne : changer de qualité = changer de flux, la chaîne reste la même.
+function qualityPanel() {
+  const it = queue[qi], cur = chosen(it);
+  if (!cur || $('.modal.panel', pv)) return;
+  const p = h('<div class="modal panel"><h2>Qualité de la chaîne</h2><div class="opts"></div></div>');
+  const box = $('.opts', p);
+  it.vars.forEach((v) => {
+    const b = h(`<button data-f class="opt choice${v.id === cur.id ? ' on' : ''}" role="radio"><span>${esc(v.label)}<small>${v.h >= 2160 ? '2160p' : v.h + 'p'}</small></span><i class="tick"></i></button>`);
+    b.onclick = () => { p.remove(); if (v.id !== cur.id) { rememberQ(it, v.id); startItem(); } };
     box.appendChild(b);
   });
   pv.appendChild(p);

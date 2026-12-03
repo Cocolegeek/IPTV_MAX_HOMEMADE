@@ -640,3 +640,9 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 
 /* Barre de menu : le dégradé couvre aussi la bordure de 1 px (sinon il s'y répète et trace une ligne sombre sur l'image) */
 .topbar,.topbar.solid{background-origin:border-box}
+
+/* Lecteur web : bouton « Qualité » d'une chaîne en plusieurs qualités (même place que « Épisodes ») */
+.p-qual{position:absolute;top:1rem;right:5.2rem;z-index:6;opacity:0;pointer-events:none;transition:opacity .25s}
+.osd.on ~ .p-qual,.p-qual.focus{opacity:1;pointer-events:auto}
+.p-qual.hidden{display:none}
+.opt.choice small{display:block;color:var(--mut);font-size:.8rem;margin-top:.1rem}

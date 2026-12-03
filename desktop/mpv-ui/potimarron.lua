@@ -24,6 +24,7 @@ local S = {
   aid = 'auto', sid = 'auto', title = '', aspect = 1, hinted = false,
   regions = {}, seek_sent = 0, click = nil, dbl = 0,
   titles = {}, next_hidden = -1,
+  vlabels = nil, vcur = 0, -- qualités de la chaîne en cours (HD, Full HD, 4K…)
 }
 
 local function now() return mp.get_time() end
@@ -304,6 +305,16 @@ local function open_episodes(parent)
   end
   open_menu('Épisodes', items, parent, S.idx + 1)
 end
+-- Chaîne en plusieurs qualités : on change seulement de flux, la chaîne reste la même (l'application recharge l'adresse).
+local function has_qualities() return o.live and S.vlabels and #S.vlabels > 1 end
+local function open_quality(parent)
+  local items = {}
+  for i, label in ipairs(S.vlabels or {}) do
+    local at = i - 1
+    items[#items + 1] = { label = label, check = at == S.vcur, fn = function() close_menu(); if at ~= S.vcur then mp.commandv('script-message', 'flux-quality', tostring(at)) end end }
+  end
+  open_menu('Qualité de la chaîne', items, parent, S.vcur + 1)
+end
 local function open_aspect(parent)
   local items = {}
   for i, a in ipairs(ASPECTS) do items[#items + 1] = { label = a[1], check = S.aspect == i, fn = function() S.aspect = i; a[2](); close_menu() end } end
@@ -313,6 +324,7 @@ function open_main()
   local main
   main = { title = 'Réglages', items = {} }
   local function sub(label, value, opener) return { label = label, value = value, arrow = true, fn = function() opener(S.menu) end } end
+  if has_qualities() then main.items[#main.items + 1] = sub('Qualité', S.vlabels[S.vcur + 1] or '', open_quality) end
   main.items[#main.items + 1] = sub('Audio', current_track('audio'), function(parent) open_langs(1, parent) end)
   main.items[#main.items + 1] = sub('Sous-titres', current_track('sub'), function(parent) open_langs(2, parent) end)
   if S.count > 1 and not o.live then main.items[#main.items + 1] = sub('Épisodes', '', open_episodes) end
@@ -443,6 +455,17 @@ local function draw_bottom()
   button(rx, cy, size, 'globe', function() open_langs(1, nil) end, 'audio'); rx = rx - size
   if S.count > 1 and not o.live then button(rx, cy, size, 'list', function() open_episodes(nil) end, 'eps'); rx = rx - size end
   button(rx, cy, size, 'cc', function() open_langs(2, nil) end, 'subs', S.sid ~= 'no' and S.sid ~= nil and tracks('sub')[1] ~= nil and S.sid ~= false)
+  if has_qualities() then
+    rx = rx - size
+    local label = S.vlabels[S.vcur + 1] or ''
+    local pw, ph = (34 + #label * 8) * s, 34 * s
+    local xr = rx + size / 2 - 4 * s
+    local xl = xr - pw
+    local hv = over(xl, cy - ph / 2, xr, cy + ph / 2)
+    fill(rrect(xl, cy - ph / 2, xr, cy + ph / 2, ph / 2), WHITE, hv and 0.26 or 0.14)
+    text(label, (xl + xr) / 2, cy, 14 * s, WHITE, 1, 5, true)
+    region(xl, cy - ph / 2, xr, cy + ph / 2, function() open_quality(nil) end, 'qual')
+  end
 end
 
 local function draw_center()
@@ -878,6 +901,11 @@ mp.register_event('end-file', function() S.loading = false; S.loaded = false; re
 mp.register_script_message('flux-titles', function(json)
   local t = utils.parse_json(json)
   if type(t) == 'table' then S.titles = t end
+end)
+mp.register_script_message('flux-variants', function(json)
+  local t = (json and json ~= '') and utils.parse_json(json) or nil
+  if type(t) == 'table' and type(t.labels) == 'table' then S.vlabels, S.vcur = t.labels, tonumber(t.cur) or 0 else S.vlabels, S.vcur = nil, 0 end
+  redraw()
 end)
 mp.register_script_message('flux-index', function(i, n) S.idx, S.count = tonumber(i) or 0, tonumber(n) or 1; redraw() end)
 

@@ -32,6 +32,9 @@ import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory;
 import java.util.Locale;
 import java.util.TreeSet;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.WindowManager;
@@ -109,6 +112,11 @@ public class PlayerActivity extends AppCompatActivity {
     private boolean autoNextOn = true;
     private LinearLayout panelList;
     private String[] alts;
+    // Chaînes en plusieurs qualités : une description JSON par élément de la liste ("" si une seule qualité).
+    private String[] variantData;
+    private JSONObject[] variantObj;
+    private int[] variantCur;
+    private final JSONObject picks = new JSONObject();
     private String origLang = "";
     private String audioMode = "auto";
     private String modeChosen = "";
@@ -770,6 +778,22 @@ public class PlayerActivity extends AppCompatActivity {
                 panel.scrollTo(0, 0);
             });
         }
+        if (live) {
+            final int at = player.getCurrentMediaItemIndex();
+            JSONObject vo = variantsAt(at);
+            if (vo != null) {
+                JSONArray list = vo.optJSONArray("list");
+                if (list != null && list.length() > 1) {
+                    header("Qualité de la chaîne");
+                    for (int j = 0; j < list.length(); j++) {
+                        final int vj = j;
+                        JSONObject v = list.optJSONObject(j);
+                        TextView r = row(v == null ? "Flux " + (j + 1) : v.optString("l", "Flux " + (j + 1)), variantCur[at] == j, () -> switchVariant(at, vj));
+                        if (first == null) first = r;
+                    }
+                }
+            }
+        }
         header("Audio");
         int n = 0;
         for (Tracks.Group g : tracks.getGroups()) {
@@ -845,6 +869,46 @@ public class PlayerActivity extends AppCompatActivity {
             }
         }
         if (first != null) first.requestFocus();
+    }
+
+    /** Description JSON des qualités de la chaîne n° i de la liste, ou null (une seule qualité). */
+    private JSONObject variantsAt(int i) {
+        if (variantData == null || variantObj == null || i < 0 || i >= variantData.length || i >= variantObj.length) return null;
+        String raw = variantData[i];
+        if (raw == null || raw.isEmpty()) return null;
+        if (variantObj[i] == null) {
+            try {
+                variantObj[i] = new JSONObject(raw);
+            } catch (JSONException e) {
+                variantData[i] = "";
+                return null;
+            }
+        }
+        return variantObj[i];
+    }
+
+    /** Même chaîne, autre qualité : on change seulement l'adresse du flux, le reste de la liste ne bouge pas. */
+    private void switchVariant(int at, int j) {
+        JSONObject vo = variantsAt(at);
+        if (vo == null || player == null || at < 0 || at >= variantCur.length || variantCur[at] == j) return;
+        JSONArray list = vo.optJSONArray("list");
+        JSONObject v = list == null ? null : list.optJSONObject(j);
+        if (v == null || v.optString("u", "").isEmpty()) return;
+        variantCur[at] = j;
+        try {
+            picks.put(String.valueOf(at), j);
+        } catch (JSONException ignored) {
+            // le choix ne sera simplement pas mémorisé
+        }
+        if (alts != null && at < alts.length) alts[at] = v.optString("a", "");
+        retried.remove(at);
+        MediaItem old = player.getMediaItemAt(at);
+        player.replaceMediaItem(at, new MediaItem.Builder().setUri(v.optString("u")).setMediaMetadata(old.mediaMetadata).build());
+        player.seekToDefaultPosition(at);
+        player.prepare();
+        player.play();
+        say(v.optString("l", ""));
+        buildPanel();
     }
 
     private String titleAt(int i) {
@@ -1065,6 +1129,13 @@ public class PlayerActivity extends AppCompatActivity {
         String[] urls = getIntent().getStringArrayExtra("urls");
         String[] titles = getIntent().getStringArrayExtra("titles");
         alts = getIntent().getStringArrayExtra("alts");
+        variantData = getIntent().getStringArrayExtra("variants");
+        variantObj = new JSONObject[urls.length];
+        variantCur = new int[urls.length];
+        for (int i = 0; i < urls.length; i++) {
+            JSONObject vo = variantsAt(i);
+            if (vo != null) variantCur[i] = vo.optInt("cur", 0);
+        }
         String ol = getIntent().getStringExtra("origLang");
         origLang = ol == null ? "" : ol;
         String am = getIntent().getStringExtra("audioMode");
@@ -1257,6 +1328,7 @@ public class PlayerActivity extends AppCompatActivity {
         long duration = player == null ? C.TIME_UNSET : player.getDuration();
         setResult(RESULT_OK, new Intent()
                 .putExtra("mode", modeChosen)
+                .putExtra("picks", picks.toString())
                 .putExtra("index", index)
                 .putExtra("position", position / 1000.0)
                 .putExtra("duration", duration == C.TIME_UNSET ? 0 : duration / 1000.0));
