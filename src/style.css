@@ -895,3 +895,12 @@ html.touch .osd,html.touch .p-close,html.touch .p-eps,html.touch .p-qual,html.to
 .lg-btns{display:flex;justify-content:flex-end;margin-top:1.2rem;padding:0 1.2rem}
 .lg-btns button{margin-left:.8rem;padding:.8rem 1.8rem;border:0;border-radius:.3rem;font-family:inherit;font-size:1.05rem;font-weight:700;background:#3a3a3d;color:#fff}
 .lg-btns .lg-ok{background:#fff;color:#000}
+
+/* Fiche : boutons au-dessus du résumé, résumé court avec « Voir plus » */
+.d-main .actions{margin:1.1rem 0 .2rem}
+.d-body p.plot{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:.8rem 0 .2rem}
+.d-body p.plot.open{display:block;overflow:visible}
+.d-main .more{display:block;margin:0 0 1rem;padding:.3rem 0;background:none;border:0;color:#fff;font:inherit;font-weight:700;font-size:.95rem;cursor:pointer;opacity:.85;border-radius:.3rem}
+.d-main .more.hidden{display:none}
+.d-main .more.focus,.d-main .more:hover{opacity:1;text-decoration:underline}
+.d-main .more.focus{outline:2px solid #fff;outline-offset:3px}

@@ -1061,6 +1061,16 @@ async function actorView(a) {
 }
 
 // Fiche complète : synopsis, genres, durée, réalisation, distribution avec photos, avis, titres proches.
+// Résumé court (3 lignes) avec « Voir plus » seulement s'il est tronqué.
+function plotMore(m) {
+  const p = $('.plot', m), b = $('.more', m); if (!p || !b) return;
+  requestAnimationFrame(() => {
+    if (!m.parentNode) return;
+    const open = p.classList.contains('open');
+    b.classList.toggle('hidden', !open && p.scrollHeight <= p.clientHeight + 1);
+    if (!b._w) { b._w = 1; b.onclick = () => { const o = p.classList.toggle('open'); b.textContent = o ? 'Voir moins' : 'Voir plus'; }; }
+  });
+}
 async function fillDetails(m, it, infoP) {
   const [d, pi] = await Promise.all([details(it), infoP]);
   if (!m.parentNode) return;
@@ -1068,6 +1078,7 @@ async function fillDetails(m, it, infoP) {
   const x = $('.d-extra', m);
   const plot = (d && d.plot) || i.plot || i.description || it.plot || '';
   if (plot) $('.plot', m).textContent = plot;
+  plotMore(m);
   const r = +((d && d.rating) || i.rating || it.rating) || 0;
   const meta = [(d && d.year) || String(i.releasedate || i.releaseDate || '').slice(0, 4), r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', hours(d && d.runtime) || i.duration || '', ((d && d.genres) || String(i.genre || '').split(',').map((g) => g.trim()).filter(Boolean)).slice(0, 3).join(', ') || cleanCat(it.catName)].filter(Boolean).join('  ·  ');
   $('.meta', m).textContent = meta;
@@ -1110,8 +1121,8 @@ async function open(it) {
     <h1>${esc((it.tmdb && it.tmdb.title) || cleanTitle(it.name).title)}</h1>
     <div class="meta">${esc([(it.tmdb && it.tmdb.year) || '', ((it.tmdb && it.tmdb.rating) || it.rating) > 0 && ((it.tmdb && it.tmdb.rating) || it.rating) < 10 ? '★ ' + (+((it.tmdb && it.tmdb.rating) || it.rating)).toFixed(1) : '', cleanCat(it.catName)].filter(Boolean).join('  ·  '))}</div>
     <p class="tag"></p>
-    <p class="plot">${esc((it.tmdb && it.tmdb.plot) || it.plot || '')}</p>
-    <div class="actions"></div></div></div>
+    <div class="actions"></div>
+    <p class="plot">${esc((it.tmdb && it.tmdb.plot) || it.plot || '')}</p><button data-f class="more hidden">Voir plus</button></div></div>
     <div id="eps"></div><div class="d-extra"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
   app.appendChild(m);
   if (!(it.tmdbPoster || it.poster)) $('.d-poster', m).classList.add('none');
@@ -1119,6 +1130,7 @@ async function open(it) {
   const dhue = it.hue != null ? it.hue : hash(it.name) % 360;
   $('.d-bg', m).style.backgroundImage = bg ? `url("${bg}")` : `radial-gradient(120% 120% at 70% 20%, hsl(${dhue}, 50%, 30%), hsl(${dhue}, 40%, 8%))`;
   const infoP = it.type === 'series' ? api.seriesInfo(acct, it.id).catch(() => ({ seasons: {}, info: {} })) : api.vodInfo(acct, it.id);
+  plotMore(m);
   fillDetails(m, it, infoP);
   const close = () => { m.remove(); focus(lastFocus); };
   const lastFocus = current();
@@ -1136,7 +1148,7 @@ async function open(it) {
     if (!m.parentNode) return; // fiche fermée pendant le chargement
     const seasons = Object.keys(info.seasons);
     const eps = $('#eps', m);
-    if (info.info && info.info.plot && !it.plot) $('.plot', m).textContent = info.info.plot;
+    if (info.info && info.info.plot && !it.plot) { $('.plot', m).textContent = info.info.plot; plotMore(m); }
     const queueOf = (s) => info.seasons[s].map((x) => ({ type: 'ep', id: x.id, ext: x.ext, name: `${it.name} · S${s}E${x.num}`, key: 'ep' + x.id, parent: it, season: s, num: x.num }));
     const showSeason = (s) => {
       eps.innerHTML = '';
