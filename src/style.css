@@ -255,7 +255,8 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 @keyframes strIn{0%{opacity:0;-webkit-transform:scaleY(.05);transform:scaleY(.05)}16%{opacity:.9;-webkit-transform:scaleY(1);transform:scaleY(1)}100%{opacity:0;-webkit-transform:scaleY(1);transform:scaleY(1)}}
 @keyframes streakGo{0%{opacity:0;-webkit-transform:scaleX(.05);transform:scaleX(.05)}14%{opacity:1}100%{opacity:0;-webkit-transform:scaleX(1);transform:scaleX(1)}}
 /* Signature discrète, tout à la fin */
-.intro .by{margin-top:3.38em;font-size:2.1em;font-weight:500;letter-spacing:.34em;text-indent:.34em;color:rgba(255,255,255,.6);opacity:0;-webkit-transform:translateY(1.04em);transform:translateY(1.04em);animation:byIn 1s 2.75s ease-out forwards}
+.intro .by{margin-top:2.6em;font-size:4em;font-weight:800;letter-spacing:.04em;color:#fff;white-space:nowrap;line-height:1;-webkit-transform:rotate(-4deg);transform:rotate(-4deg);text-shadow:0 .06em .5em rgba(238,28,37,.55)}
+.intro .by span{display:inline-block;opacity:0;-webkit-transform-origin:50% 100%;transform-origin:50% 100%;animation:byHop .8s cubic-bezier(.3,1.4,.5,1) forwards}
 /* Flash plein écran au second temps du son */
 .intro .flash{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;opacity:0;background:radial-gradient(circle 80vmin at 50% 44%,rgba(255,196,180,.4),rgba(238,28,37,.34) 34%,rgba(238,28,37,0) 72%);animation:flashGo .9s 1.05s ease-out forwards}
 /* Les nervures se lèvent l'une après l'autre (sombres, comme avant le coup), puis s'allument au second temps ; tige, reflet et lecture suivent */
@@ -271,7 +272,7 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 @keyframes punch{0%{-webkit-transform:scale(1);transform:scale(1)}30%{-webkit-transform:scale(1.07);transform:scale(1.07)}100%{-webkit-transform:scale(1);transform:scale(1)}}
 @keyframes flashGo{0%{opacity:0}12%{opacity:.95}100%{opacity:0}}
 @keyframes sweepGo{0%{opacity:1;-webkit-transform:translateX(0);transform:translateX(0)}80%{opacity:1}100%{opacity:0;-webkit-transform:translateX(190px);transform:translateX(190px)}}
-@keyframes byIn{to{opacity:.75;-webkit-transform:none;transform:none}}
+@keyframes byHop{0%{opacity:0;-webkit-transform:translateY(1.6em) scale(.3) rotate(-25deg);transform:translateY(1.6em) scale(.3) rotate(-25deg)}45%{opacity:1;-webkit-transform:translateY(-.55em) scale(1.3) rotate(10deg);transform:translateY(-.55em) scale(1.3) rotate(10deg)}70%{-webkit-transform:translateY(.1em) scale(.92) rotate(-4deg);transform:translateY(.1em) scale(.92) rotate(-4deg)}100%{opacity:1;-webkit-transform:none;transform:none}}
 @keyframes glIn{to{opacity:.2}}
 @keyframes playIn{to{opacity:1;-webkit-transform:none;transform:none}}
 @keyframes glowIn{to{opacity:1;-webkit-transform:scale(1);transform:scale(1)}}
@@ -314,7 +315,7 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .upd{padding:0;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 .hidden.pbar,.hidden.pct{display:none}
 @media (max-height:500px){.inst .mark,.upd .mark{width:3.5rem;height:3.5rem}.steps{display:none}.inst-sub{margin-bottom:.8rem}}
-.low .intro .intro-in,.low .intro .strands,.low .intro .strands i,.low .intro .streak,.low .intro .mark,.low .intro .mark *,.low .intro .glow,.low .intro .flash,.low .intro .rule,.low .intro .by,.low .intro .word em,.low .intro .word .tv{animation-duration:.01s;animation-delay:0s}
+.low .intro .intro-in,.low .intro .strands,.low .intro .strands i,.low .intro .streak,.low .intro .mark,.low .intro .mark *,.low .intro .glow,.low .intro .flash,.low .intro .rule,.low .intro .by span,.low .intro .word em,.low .intro .word .tv{animation-duration:.01s;animation-delay:0s}
 .low .inst .mark,.low .upd .mark{animation:none}
 
 .intro.film .vig{background:radial-gradient(120% 95% at 50% 44%,rgba(0,0,0,0) 50%,rgba(0,0,0,.7))}

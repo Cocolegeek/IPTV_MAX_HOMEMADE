@@ -92,7 +92,7 @@ const letters = (from, step) => [...WORD].map((c, i) => `<span class="lt"><em st
 // Façon Netflix : écran noir, les trois nervures du potimarron se lèvent l'une après l'autre (premier temps du son, 0,5 s),
 // puis flash, reflet de lumière et bouton lecture au second temps (1,05 s) ; le nom se lève lettre par lettre,
 // « By Coco » apparaît très discrètement, et la caméra « entre » dans la marque à la sortie.
-const INTRO_MS = 3800;
+const INTRO_MS = 4400;
 // Traînées de lumière verticales qui s'écartent du potimarron au second temps (comme les rubans de l'intro Netflix) : valeurs fixes, pas de hasard.
 // Toutes les tailles de l'intro sont en `em` : l'échelle (1,1 % de la plus petite dimension de l'écran, 1,2 % en portrait) se règle dans `.intro-in`.
 const strands = (n) => Array.from({ length: n }, (_, i) => {
@@ -105,7 +105,7 @@ const strands = (n) => Array.from({ length: n }, (_, i) => {
 }).join('');
 export function startIntro({ sound }) {
   const el = mount(node('intro film', `<div class="vig"></div><div class="flash"></div>
-    <div class="intro-in"><div class="glow"></div><div class="strands">${strands(34)}</div><div class="streak"></div>${logoMark(true)}<div class="word">${letters(1.55, 0.05)}</div><div class="rule"></div><div class="by">By Coco</div><div class="wait"><i></i><i></i><i></i></div></div>`));
+    <div class="intro-in"><div class="glow"></div><div class="strands">${strands(34)}</div><div class="streak"></div>${logoMark(true)}<div class="word">${letters(1.55, 0.05)}</div><div class="rule"></div><div class="by">${Array.from('By Coco').map((c, i) => `<span style="animation-delay:${(2.55 + i * 0.1).toFixed(2)}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</div><div class="wait"><i></i><i></i><i></i></div></div>`));
   const t0 = Date.now();
   let skip; const skipped = new Promise((ok) => (skip = ok));
   el.onclick = () => skip();
