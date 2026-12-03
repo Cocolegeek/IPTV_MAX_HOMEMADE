@@ -20,7 +20,17 @@ import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import androidx.media3.common.PlaybackParameters;
+import android.graphics.drawable.StateListDrawable;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.Format;
+import androidx.media3.extractor.DefaultExtractorsFactory;
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory;
 import java.util.Locale;
+import java.util.TreeSet;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.WindowManager;
@@ -84,6 +94,8 @@ public class PlayerActivity extends AppCompatActivity {
     private long seekTo;
     private boolean scaling;
     private boolean fast;
+    private ScrollView panel;
+    private LinearLayout panelList;
     private String[] alts;
     private final java.util.Set<Integer> retried = new java.util.HashSet<>();
 
@@ -178,8 +190,16 @@ public class PlayerActivity extends AppCompatActivity {
         titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL);
         tp.leftMargin = dp(56);
-        tp.rightMargin = dp(56);
+        tp.rightMargin = dp(120);
         t.addView(titleView, tp);
+        TextView opts = text(14, Color.WHITE, true);
+        opts.setText("Réglages");
+        opts.setGravity(Gravity.CENTER);
+        opts.setPadding(dp(16), dp(8), dp(16), dp(8));
+        opts.setBackground(focusable(0x55000000, 0x33FFFFFF, dp(20)));
+        opts.setFocusable(true);
+        opts.setOnClickListener(v -> openPanel());
+        t.addView(opts, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL));
         top = t;
         root.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
@@ -236,6 +256,15 @@ public class PlayerActivity extends AppCompatActivity {
         } else {
             liveBadge.setVisibility(View.GONE);
         }
+
+        panel = new ScrollView(this);
+        panel.setBackgroundColor(0xF0101018);
+        panel.setVisibility(View.GONE);
+        panelList = new LinearLayout(this);
+        panelList.setOrientation(LinearLayout.VERTICAL);
+        panelList.setPadding(dp(8), dp(20), dp(8), dp(20));
+        panel.addView(panelList, new FrameLayout.LayoutParams(-1, -2));
+        root.addView(panel, new FrameLayout.LayoutParams(dp(340), -1, Gravity.END));
 
         taps = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override
@@ -330,6 +359,10 @@ public class PlayerActivity extends AppCompatActivity {
         });
         root.setOnTouchListener((v, e) -> {
             int action = e.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN && panel.getVisibility() == View.VISIBLE) {
+                closePanel();
+                return true;
+            }
             if (action == MotionEvent.ACTION_DOWN) {
                 scaling = false;
                 mode = 0;
@@ -366,6 +399,161 @@ public class PlayerActivity extends AppCompatActivity {
             return true;
         });
         setContentView(root);
+    }
+
+    private StateListDrawable focusable(int normal, int focused, int radius) {
+        GradientDrawable n = new GradientDrawable();
+        n.setColor(normal);
+        n.setCornerRadius(radius);
+        GradientDrawable f = new GradientDrawable();
+        f.setColor(focused);
+        f.setCornerRadius(radius);
+        f.setStroke(dp(2), Color.WHITE);
+        StateListDrawable d = new StateListDrawable();
+        d.addState(new int[] {android.R.attr.state_focused}, f);
+        d.addState(new int[] {}, n);
+        return d;
+    }
+
+    private void header(String label) {
+        TextView h = text(12, 0xAAFFFFFF, true);
+        h.setText(label.toUpperCase(Locale.FRENCH));
+        h.setPadding(dp(14), dp(16), dp(14), dp(6));
+        panelList.addView(h);
+    }
+
+    private TextView row(String label, boolean selected, Runnable action) {
+        TextView r = text(16, selected ? RED : Color.WHITE, selected);
+        r.setText((selected ? "✓  " : "     ") + label);
+        r.setPadding(dp(14), dp(12), dp(14), dp(12));
+        r.setBackground(focusable(0x00000000, 0x33FFFFFF, dp(10)));
+        r.setFocusable(true);
+        r.setClickable(true);
+        r.setOnClickListener(v -> action.run());
+        panelList.addView(r);
+        return r;
+    }
+
+    private static String language(Format f, int n) {
+        String lang = f.language;
+        if (lang != null && !"und".equals(lang)) {
+            String name = Locale.forLanguageTag(lang).getDisplayLanguage(Locale.FRENCH);
+            if (name != null && !name.isEmpty() && !name.equalsIgnoreCase(lang)) return Character.toUpperCase(name.charAt(0)) + name.substring(1);
+            return lang.toUpperCase(Locale.ROOT);
+        }
+        return f.label != null ? f.label : "Piste " + n;
+    }
+
+    private static String detail(Format f) {
+        String mime = f.sampleMimeType == null ? "" : f.sampleMimeType;
+        String codec = mime.contains("eac3") ? "E-AC3" : mime.contains("ac3") ? "AC3" : mime.contains("dts") ? "DTS" : mime.contains("mp4a") || mime.contains("aac") ? "AAC" : mime.contains("opus") ? "Opus" : mime.contains("mpeg") ? "MP3" : "";
+        String ch = f.channelCount > 6 ? "7.1" : f.channelCount > 2 ? "5.1" : f.channelCount == 2 ? "stéréo" : f.channelCount == 1 ? "mono" : "";
+        String out = (codec + " " + ch).trim();
+        return out.isEmpty() ? "" : "  ·  " + out;
+    }
+
+    private void choose(int type, Tracks.Group g, int track) {
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(type, false)
+                .setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), track)).build());
+    }
+
+    private void buildPanel() {
+        if (player == null) return;
+        panelList.removeAllViews();
+        Tracks tracks = player.getCurrentTracks();
+        TrackSelectionParameters params = player.getTrackSelectionParameters();
+        TextView first = null;
+
+        header("Audio");
+        int n = 0;
+        for (Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_AUDIO) continue;
+            for (int i = 0; i < g.length; i++) {
+                if (!g.isTrackSupported(i)) continue;
+                n++;
+                final Tracks.Group gg = g;
+                final int ti = i;
+                Format f = g.getTrackFormat(i);
+                TextView r = row(language(f, n) + detail(f), g.isTrackSelected(i), () -> choose(C.TRACK_TYPE_AUDIO, gg, ti));
+                if (first == null) first = r;
+            }
+        }
+        if (n == 0) header("   Une seule piste");
+
+        header("Sous-titres");
+        boolean subsOn = false;
+        int s = 0;
+        for (Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() == C.TRACK_TYPE_TEXT && g.isSelected()) subsOn = true;
+        }
+        subsOn = subsOn && !params.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
+        TextView off = row("Désactivés", !subsOn, () -> player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()));
+        if (first == null) first = off;
+        for (Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_TEXT) continue;
+            for (int i = 0; i < g.length; i++) {
+                s++;
+                final Tracks.Group gg = g;
+                final int ti = i;
+                row(language(g.getTrackFormat(i), s), subsOn && g.isTrackSelected(i), () -> choose(C.TRACK_TYPE_TEXT, gg, ti));
+            }
+        }
+
+        TreeSet<Integer> heights = new TreeSet<>();
+        for (Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_VIDEO) continue;
+            for (int i = 0; i < g.length; i++) if (g.getTrackFormat(i).height > 0) heights.add(g.getTrackFormat(i).height);
+        }
+        if (heights.size() > 1) {
+            header("Qualité");
+            row("Auto", params.maxVideoHeight == Integer.MAX_VALUE, () -> player.setTrackSelectionParameters(
+                    player.getTrackSelectionParameters().buildUpon().setMaxVideoSize(Integer.MAX_VALUE, Integer.MAX_VALUE).build()));
+            for (Integer hgt : heights.descendingSet()) {
+                final int cap = hgt;
+                row(hgt + "p", params.maxVideoHeight == hgt, () -> player.setTrackSelectionParameters(
+                        player.getTrackSelectionParameters().buildUpon().setMaxVideoSize(Integer.MAX_VALUE, cap).build()));
+            }
+        }
+
+        header("Affichage");
+        int mode = view.getResizeMode();
+        row("Ajusté (image entière)", mode == AspectRatioFrameLayout.RESIZE_MODE_FIT, () -> setAspect(AspectRatioFrameLayout.RESIZE_MODE_FIT));
+        row("Remplir l'écran (recadré)", mode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM, () -> setAspect(AspectRatioFrameLayout.RESIZE_MODE_ZOOM));
+        row("Étiré", mode == AspectRatioFrameLayout.RESIZE_MODE_FILL, () -> setAspect(AspectRatioFrameLayout.RESIZE_MODE_FILL));
+
+        if (!live) {
+            header("Vitesse");
+            float speed = player.getPlaybackParameters().speed;
+            for (float v : new float[] {0.75f, 1f, 1.25f, 1.5f, 2f}) {
+                final float sp = v;
+                row(v == 1f ? "Normale" : "×" + v, Math.abs(speed - v) < 0.01f, () -> {
+                    player.setPlaybackParameters(new PlaybackParameters(sp));
+                    buildPanel();
+                });
+            }
+        }
+        if (first != null) first.requestFocus();
+    }
+
+    private void setAspect(int mode) {
+        view.setResizeMode(mode);
+        zoomed = mode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM;
+        buildPanel();
+    }
+
+    private void openPanel() {
+        if (player == null) return;
+        showControls(false);
+        buildPanel();
+        panel.setVisibility(View.VISIBLE);
+        panel.scrollTo(0, 0);
+    }
+
+    private void closePanel() {
+        panel.setVisibility(View.GONE);
+        root.requestFocus();
     }
 
     private void zoom(boolean on) {
@@ -467,7 +655,10 @@ public class PlayerActivity extends AppCompatActivity {
                 .setAudioAttributes(AudioAttributes.DEFAULT, true)
                 .setHandleAudioBecomingNoisy(true)
                 .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(buffer, buffer * 2, 2500, 5000).build())
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(http))
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(this, new DefaultExtractorsFactory()
+                        // Flux MPEG-TS des fournisseurs IPTV : démarrage et reprise plus tolérants.
+                        .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS))
+                        .setDataSourceFactory(http))
                 .setSeekBackIncrementMs(10000)
                 .setSeekForwardIncrementMs(10000)
                 .build();
@@ -525,6 +716,11 @@ public class PlayerActivity extends AppCompatActivity {
             }
 
             @Override
+            public void onTracksChanged(Tracks tracks) {
+                if (panel.getVisibility() == View.VISIBLE) buildPanel();
+            }
+
+            @Override
             public void onMediaItemTransition(MediaItem item, int reason) {
                 refresh();
                 if (live) showControls(true);
@@ -550,6 +746,13 @@ public class PlayerActivity extends AppCompatActivity {
         int code = event.getKeyCode();
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         if (player == null) return super.dispatchKeyEvent(event);
+        if (panel.getVisibility() == View.VISIBLE) {
+            if (code == KeyEvent.KEYCODE_BACK) {
+                if (!down) closePanel();
+                return true;
+            }
+            return super.dispatchKeyEvent(event);
+        }
         if (code == KeyEvent.KEYCODE_BACK) {
             // Un premier Retour masque les contrôles, le suivant quitte la vidéo.
             if (controls) {
@@ -562,6 +765,15 @@ public class PlayerActivity extends AppCompatActivity {
         if (live) {
             if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_MEDIA_PREVIOUS) return channel(true, down);
             if (code == KeyEvent.KEYCODE_CHANNEL_DOWN || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_MEDIA_NEXT) return channel(false, down);
+        }
+        boolean menuKey = code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_INFO || code == KeyEvent.KEYCODE_SETTINGS
+                || code == KeyEvent.KEYCODE_CAPTIONS || code == KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK;
+        // Direct : OK ouvre les réglages (mettre un direct en pause n'a pas de sens) ; film : haut/bas les ouvrent.
+        boolean openKey = menuKey || (live && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER))
+                || (!live && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN));
+        if (openKey) {
+            if (down && event.getRepeatCount() == 0) openPanel();
+            return true;
         }
         if (!down) {
             return code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_LEFT

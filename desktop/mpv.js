@@ -10,7 +10,7 @@ function args(o, pipe) {
   const buffer = Math.max(10, Number(o.buffer) || 30);
   const list = [
     '--no-config', '--no-terminal', '--ytdl=no', '--idle=yes', '--force-window=immediate', '--fs',
-    '--input-ipc-server=' + pipe, '--user-agent=' + o.userAgent, '--alang=fr,fra,fre,French',
+    '--input-ipc-server=' + pipe, '--user-agent=' + o.userAgent, '--alang=fr,fra,fre,French', '--slang=fr,fra,fre,French',
     '--cache=yes', '--cache-secs=' + buffer, '--demuxer-readahead-secs=' + buffer, '--hwdec=auto-safe',
     '--keep-open=no', '--osc=yes', '--osd-level=1', '--osd-duration=1800', '--osd-font-size=34', '--osd-bar-w=70',
     '--osd-color=#FFFFFF', '--osd-border-size=2', '--cursor-autohide=1800', '--volume-max=130', '--volume=100',
@@ -71,6 +71,7 @@ function play(bin, o, launch = spawn) {
       let buffer = '';
       let retries = 0;
       const tried = new Set();
+      let hinted = false;
       const open = (i) => {
         clearTimeout(retry);
         if (i !== state.index) { state.index = i; state.position = 0; state.duration = 0; resume = 0; retries = 0; }
@@ -88,6 +89,7 @@ function play(bin, o, launch = spawn) {
         } else if (msg.event === 'file-loaded') {
           // La reprise ne vaut que pour le premier titre ouvert.
           if (resume) { send('seek', resume, 'absolute'); resume = 0; }
+          if (!hinted) { hinted = true; send('show-text', 'A audio  ·  S sous-titres  ·  R format  ·  Z remplir  ·  I infos  ·  Échap quitter', 5000); }
         } else if (msg.event === 'end-file') {
           if (msg.reason === 'error' && o.live && /^https?:\/\//i.test(alts[state.index] || '') && !tried.has(state.index)) {
             // Format rapide (MPEG-TS) en échec : même chaîne en HLS, une seule fois.
@@ -124,6 +126,12 @@ function play(bin, o, launch = spawn) {
       send('keybind', 'Shift+RIGHT', 'seek 60');
       send('keybind', 'WHEEL_UP', 'add volume 5');
       send('keybind', 'WHEEL_DOWN', 'add volume -5');
+      // Langues et image : A = piste audio, S = sous-titres, R = format de l'image, Z = remplir l'écran, I = infos techniques.
+      send('keybind', 'a', 'osd-auto cycle audio');
+      send('keybind', 's', 'osd-auto cycle sub');
+      send('keybind', 'r', 'osd-auto cycle-values video-aspect-override -1 16:9 4:3 2.35:1');
+      send('keybind', 'z', 'osd-auto cycle-values panscan 0 1');
+      send('keybind', 'i', 'script-binding stats/display-stats-toggle');
       send('keybind', 'm', 'cycle mute');
       send('keybind', 'f', 'cycle fullscreen');
       send('keybind', 'MBTN_LEFT_DBL', 'cycle fullscreen');
