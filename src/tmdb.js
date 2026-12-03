@@ -57,6 +57,31 @@ async function lookup(item, title, year, ck) {
   } catch { return null; } finally { free(); }
 }
 
+// Affiche d'un programme en cours (film ou série) d'après son titre dans le guide ; null si rien de fiable.
+export async function programArt(title) {
+  const key = tmdbKey.get();
+  const t = (title || '').replace(/\s*[\[(].*?[\])]\s*/g, ' ').trim();
+  if (!key || t.length < 3) return null;
+  const ck = 'prog:' + t.toLowerCase();
+  if (cache[ck] !== undefined) return cache[ck];
+  if (inflight.has(ck)) return inflight.get(ck);
+  const p = (async () => {
+    await slot();
+    try {
+      const r = await fetch(`https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(key)}&language=fr-FR&query=${encodeURIComponent(t)}`);
+      const j = await r.json();
+      const m = (j.results || []).find((x) => (x.media_type === 'movie' || x.media_type === 'tv') && x.poster_path && ((x.title || x.name || '').toLowerCase() === t.toLowerCase()));
+      const out = m ? { poster: img(m.poster_path, 'w342') } : null;
+      cache[ck] = out; save();
+      return out;
+    } catch { return null; } finally { free(); }
+  })();
+  const clear = () => inflight.delete(ck);
+  p.then(clear, clear);
+  inflight.set(ck, p);
+  return p;
+}
+
 // Autres titres d'une recherche (français, anglais, original) pour retrouver un film quelle que soit la langue.
 export async function altTitles(query, signal) {
   const key = tmdbKey.get();

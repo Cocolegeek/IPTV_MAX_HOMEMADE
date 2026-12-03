@@ -77,3 +77,5 @@ recherche français/anglais (variable de dépôt `TMDB_KEY` non définie).
 - TV : OK = pause, ←/→ = ±10 s (accélère en maintenant), ↑/↓ = chaîne en direct, touches média gérées, Retour masque puis quitte.
 - Windows (mpv) : OSD épuré, titre dans la fenêtre, espace/entrée = pause, ←/→ ±10 s, molette = volume, double-clic = plein écran.
 - Non vérifié sur appareil : seule la construction GitHub Actions compile le Java.
+- Réglages : tampon « Auto » (15 s direct / 45 s film) et format du direct « Auto » (MPEG-TS sur l'appli, repli HLS si échec, Android et mpv). Web : Auto = HLS.
+- Direct : les cartes de chaînes affichent le programme en cours (get_short_epg) et son affiche via TMDB (`programArt`) si le titre correspond exactement.

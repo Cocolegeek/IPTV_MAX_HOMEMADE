@@ -1,6 +1,6 @@
 import { account, settings, tmdbKey, kv, m3u } from './store.js';
 import * as api from './api.js';
-import { enrich, cleanTitle, altTitles } from './tmdb.js';
+import { enrich, programArt, cleanTitle, altTitles } from './tmdb.js';
 import { createIndex, norm } from './search.js';
 import { isNative, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
@@ -316,10 +316,37 @@ function setPic(art, src) {
   if (!p.classList.contains('on')) requestAnimationFrame(() => p.classList.add('on'));
 }
 // Sans image du serveur (ou image cassée), on prend l'affiche TMDB si une clé est disponible.
+// Programme en cours d'une chaîne : titre sous le nom, et affiche du film ou de la série si elle est trouvée.
+const epgMem = new Map(); let epgBusy = 0; const epgWait = [];
+function epgNow(it) {
+  const hit = epgMem.get(it.id);
+  if (hit && Date.now() - hit.at < 600000) return Promise.resolve(hit.v);
+  return new Promise((resolve) => {
+    const go = async () => {
+      epgBusy++;
+      const v = await api.shortEpg(acct, it.id);
+      epgMem.set(it.id, { v, at: Date.now() });
+      epgBusy--; resolve(v);
+      const n = epgWait.shift(); if (n) n();
+    };
+    if (epgBusy < 2) go(); else epgWait.push(go);
+  });
+}
+async function liveNow(c, it) {
+  const e = await epgNow(it);
+  if (!e || !c.isConnected) return;
+  const now = document.createElement('div');
+  now.className = 'cap now';
+  now.textContent = '▶ ' + e.title;
+  c.appendChild(now);
+  const p = await programArt(e.title);
+  if (p && p.poster) getImage(p.poster, (src) => { c._art._prog = true; setPic(c._art, src); });
+}
 function loadArt(art, it) {
+  if (it.type === 'live' && art.parentNode) { const c = art.parentNode; if (!c._now) { c._now = true; liveNow(c, it); } }
   const fallback = async () => { const e = await enrich(it); if (e && e.poster) { it.tmdbPoster = e.poster; getImage(e.poster, (src) => setPic(art, src)); } };
   const src = it.tmdbPoster || it.poster || it.icon;
-  if (src) getImage(src, (u) => setPic(art, u), fallback); else fallback();
+  if (src) getImage(src, (u) => { if (!art._prog) setPic(art, u); }, fallback); else fallback();
 }
 const hash = (s) => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return Math.abs(x); };
 

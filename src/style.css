@@ -57,6 +57,7 @@ nav{display:flex}
 .card .art::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.22),rgba(255,255,255,0));-webkit-transform:translateX(-150%) skewX(-18deg);transform:translateX(-150%) skewX(-18deg);opacity:0}
 .card.focus .art::after{opacity:1;-webkit-transform:translateX(350%) skewX(-18deg);transform:translateX(350%) skewX(-18deg);transition:transform .7s ease-out}
 @media (hover:hover){.card:hover .art::after{opacity:1;-webkit-transform:translateX(350%) skewX(-18deg);transform:translateX(350%) skewX(-18deg);transition:transform .7s ease-out}}
+.card .cap.now{margin-top:.1rem;font-size:.75rem;color:#ff8a85}
 .card .cap{margin-top:.5rem;font-size:.85rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card.focus{transform:scale(1.08);z-index:2}
 .card.focus .art{box-shadow:0 0 0 3px #fff,0 0 28px rgba(238,28,37,.55),0 14px 34px rgba(0,0,0,.65)}
