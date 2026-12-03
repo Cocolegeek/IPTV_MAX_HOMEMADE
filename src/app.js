@@ -152,10 +152,21 @@ async function refreshCatalog() {
   } catch { /* hors ligne ou serveur occupé : on garde le catalogue en cache */ }
 }
 
+// Icônes des onglets (visibles sur téléphone, comme la barre du bas de Netflix) : traits fins, pleines quand l'onglet est actif (.f).
+const ICONS = {
+  home: '<path class="f" d="M3.5 11.2 12 4l8.5 7.2V19a1.5 1.5 0 0 1-1.5 1.5h-4.2v-5.6H9.2v5.6H5A1.5 1.5 0 0 1 3.5 19z"/>',
+  live: '<circle class="f" cx="12" cy="12" r="1.7"/><path d="M8 8.2a5.4 5.4 0 0 0 0 7.6M16 8.2a5.4 5.4 0 0 1 0 7.6M5 5.2a9.6 9.6 0 0 0 0 13.6M19 5.2a9.6 9.6 0 0 1 0 13.6"/>',
+  movies: '<path class="f" d="M4 10.2h16V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="m3.8 6.6 15.6-2.9.8 3.9L4.6 10.5zM8.6 5.7l2 3.4M13.4 4.8l2 3.4"/>',
+  series: '<path d="M8.5 3.5h7M6.5 6.5h11"/><rect class="f" x="4" y="9" width="16" height="11.5" rx="1.8"/><path class="k" d="M10.6 12.2v5.2l4.4-2.6z"/>',
+  search: '<circle class="f" cx="10.6" cy="10.6" r="6.2"/><path d="m15.4 15.4 5 5"/>',
+  settings: '<path d="M4 7h8M17 7h3M4 17h3M12 17h8M4 12h3M12 12h8"/><circle class="f" cx="14.5" cy="7" r="2.4"/><circle class="f" cx="9.5" cy="17" r="2.4"/><circle class="f" cx="9.5" cy="12" r="2.4"/>',
+};
+const tabIcon = (k) => `<svg class="ti" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
+
 function shell() {
   app.innerHTML = `<header class="topbar">
     <div class="logo">${logoMark()}<span>POTIMARRON TV</span></div>
-    <nav>${tabs.map(([k, l]) => `<button data-f data-tab="${k}" class="tab">${l}</button>`).join('')}</nav>
+    <nav>${tabs.map(([k, l]) => `<button data-f data-tab="${k}" class="tab">${tabIcon(k)}<span>${l}</span></button>`).join('')}</nav>
   </header><main class="view scroll-y" id="main"></main>`;
   app.querySelectorAll('.tab').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
 }
