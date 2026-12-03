@@ -35,8 +35,21 @@ async function call(a, action, extra = '') {
   // Délai maximal : un serveur muet ne doit pas laisser le chargement tourner sans fin.
   let timer;
   const late = new Promise((_, no) => (timer = setTimeout(() => no(new Error('délai')), 60000)));
-  try { r = await Promise.race([fetch(px(url)), late]); clearTimeout(timer); } catch {
-    clearTimeout(timer); throw new Error('Serveur injoignable, vérifie l’adresse et ta connexion'); }
+  const desktop = window.fluxDesktop;
+  try {
+    if (desktop && desktop.http) {
+      // Logiciel Windows : l'appel part du cœur du logiciel ; en cas d'échec on donne la vraie cause (ERR_...).
+      const res = await Promise.race([desktop.http(url), late]);
+      clearTimeout(timer);
+      if (res.error) throw new Error('Serveur injoignable (' + res.error + '), vérifie l’adresse et ta connexion');
+      r = { ok: res.status >= 200 && res.status < 300, status: res.status, text: async () => res.body, json: async () => JSON.parse(res.body) };
+    } else r = await Promise.race([fetch(px(url)), late]);
+    clearTimeout(timer);
+  } catch (e) {
+    clearTimeout(timer);
+    if (/^Serveur injoignable \(/.test(e.message)) throw e;
+    throw new Error('Serveur injoignable, vérifie l’adresse et ta connexion');
+  }
   if (!r.ok) {
     const body = await r.text().catch(() => '');
     // Les messages du proxy sont courts et en texte brut : on les affiche tels quels.
@@ -62,10 +75,13 @@ const group = (cats, items) => {
 export async function loadCatalog(a, onProgress = () => {}) {
   if (a.demo) return demoCatalog();
   // Deux vagues : les trois petites listes de catégories, puis les trois grosses listes en parallèle (ni 6 d'un coup, ni 3 à la suite).
-  onProgress('Catégories…');
+  // onProgress(message, fraction 0-1, étape) alimente l'écran d'installation.
+  onProgress('Connexion au serveur…', 0.04, 0);
   const [lc, vc, sc] = await Promise.all([call(a, 'get_live_categories'), call(a, 'get_vod_categories'), call(a, 'get_series_categories')]);
-  onProgress('Chaînes, films et séries…');
-  const [ls, vs, ss] = await Promise.all([call(a, 'get_live_streams'), call(a, 'get_vod_streams'), call(a, 'get_series')]);
+  onProgress('Chaînes, films et séries…', 0.15, 2);
+  let done = 0;
+  const track = (p) => p.then((v) => { onProgress('Chaînes, films et séries…', 0.15 + ++done * 0.25, 2); return v; });
+  const [ls, vs, ss] = await Promise.all([track(call(a, 'get_live_streams')), track(call(a, 'get_vod_streams')), track(call(a, 'get_series'))]);
   const live = (ls || []).map((x) => ({ type: 'live', id: x.stream_id, name: x.name, icon: x.stream_icon, cat: x.category_id, epg: x.epg_channel_id }));
   const movies = (vs || []).map((x) => ({ type: 'movie', id: x.stream_id, name: x.name, poster: x.stream_icon, cat: x.category_id, rating: +x.rating || 0, added: +x.added || 0, ext: x.container_extension || 'mp4' }));
   const series = (ss || []).map((x) => ({ type: 'series', id: x.series_id, name: x.name, poster: x.cover, backdrop: (x.backdrop_path || [])[0], plot: x.plot, cat: x.category_id, rating: +x.rating || 0, added: +x.last_modified || 0 }));

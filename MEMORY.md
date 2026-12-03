@@ -6,6 +6,17 @@
 - Les journaux de l'exécution « Créer la clé Android » (#1) contiennent la clé chiffrée : à supprimer dans Actions si voulu.
 - À faire côté utilisateur : désinstaller l'ancienne app Android UNE fois, installer `flux.apk`, autoriser « installer des applications ».
 
+## Écrans de démarrage, installation, mise à jour (3 déc.)
+- `src/screens.js` : animation de démarrage (~2,4 s, logo + faisceau rouge + lettres) avec « tudum » **synthétisé** (WebAudio, aucun fichier audio, original),
+  écran d'installation (première fois / cache vidé : barre de progression et étapes, puis tudum), écran de mise à jour.
+- Pendant l'animation : accueil construit, images préchargées, TMDB réchauffé pour 10 titres, onglets Films/Séries/Direct préconstruits.
+- OK / Retour (ou un toucher) passent l'animation. Réglages : « Animation de démarrage » et « Son de démarrage » ; mode économie = pas d'animation. `?nointro` pour la couper.
+- Son sans geste préalable : Android `setMediaPlaybackRequiresUserGesture(false)`, Windows `autoplay-policy`. Non vérifié sur appareil.
+- Mise à jour : Android = progression du téléchargement (`UpdatePlugin` notifie `progress`) ; Windows = `electron-updater` → événements `flux:update` affichés dans l'app (plus de fenêtre système), bouton « Redémarrer et installer » (`flux:install`).
+- Windows : les appels à l'API du serveur IPTV passent par le processus principal (`flux:http`, `net.fetch`) et l'erreur affiche le vrai code réseau (ex. `ERR_CONNECTION_REFUSED`).
+  Constat utilisateur (3 déc.) : « Serveur injoignable » sur la version PC avant ce changement ; cause exacte non établie, à relire avec le code affiché.
+- Aperçus : `?demo=1&demoupdate=1` (écran de mise à jour simulé).
+
 ## Plugins Claude (3 déc.)
 - Déclarés dans `.claude/settings.json` : `frontend-design@claude-plugins-official` (design d'interface) et `streaming-skills-plugin@confluent-agent-skills` (skills Kafka/Flink de Confluent, sans rapport direct avec l'app).
 - `frontend-design` suit la branche par défaut de la marketplace officielle (elle refuse qu'on fige un commit précis).

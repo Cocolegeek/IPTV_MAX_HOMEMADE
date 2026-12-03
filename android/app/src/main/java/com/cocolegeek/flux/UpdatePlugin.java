@@ -38,7 +38,7 @@ public class UpdatePlugin extends Plugin {
                         Uri.parse("package:" + getContext().getPackageName())));
                 call.resolve(new JSObject().put("needPermission", true));
             } catch (ActivityNotFoundException e) {
-                call.reject("Autorise Flux à installer des applications dans les réglages de l'appareil");
+                call.reject("Autorise Potimarron TV à installer des applications dans les réglages de l'appareil");
             }
             return;
         }
@@ -74,11 +74,23 @@ public class UpdatePlugin extends Plugin {
             if (connection.getResponseCode() != 200) throw new IOException("HTTP " + connection.getResponseCode());
             File folder = Build.VERSION.SDK_INT < Build.VERSION_CODES.N ? getContext().getExternalCacheDir() : getContext().getCacheDir();
             File apk = new File(folder, "flux-update.apk");
+            long total = connection.getContentLength();
+            long loaded = 0, last = 0;
             try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(apk)) {
                 byte[] buffer = new byte[65536];
                 int read;
-                while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+                while ((read = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, read);
+                    loaded += read;
+                    // Progression envoyée à l'écran de mise à jour (au plus ~6 fois par seconde).
+                    long now = System.currentTimeMillis();
+                    if (now - last > 160) {
+                        last = now;
+                        notifyListeners("progress", new JSObject().put("loaded", loaded).put("total", total));
+                    }
+                }
             }
+            notifyListeners("progress", new JSObject().put("loaded", loaded).put("total", total));
             return apk;
         } finally {
             connection.disconnect();

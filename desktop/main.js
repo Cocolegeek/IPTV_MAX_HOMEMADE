@@ -11,6 +11,10 @@ const root = path.join(__dirname, 'app');
 const home = 'flux://app/index.html';
 let win = null;
 let playing = false;
+let update = { state: 'idle' };
+
+// Le son de l'animation de démarrage doit jouer sans clic préalable.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'flux', privileges: { standard: true, secure: false, supportFetchAPI: true, corsEnabled: true } }]);
 
@@ -33,12 +37,13 @@ function openNetwork() {
   });
   session.defaultSession.webRequest.onHeadersReceived(filter, (d, done) => {
     const headers = {};
-    const type = String((d.responseHeaders['content-type'] || d.responseHeaders['Content-Type'] || [''])[0]);
+    const src = d.responseHeaders || {};
+    const type = String((src['content-type'] || src['Content-Type'] || [''])[0]);
     const image = /^image\//i.test(type);
-    Object.keys(d.responseHeaders || {}).forEach((k) => {
+    Object.keys(src).forEach((k) => {
       if (/^access-control-/i.test(k)) return;
       if (image && /^(cache-control|expires|pragma)$/i.test(k)) return; // les affiches changent rarement : on les garde
-      headers[k] = d.responseHeaders[k];
+      headers[k] = src[k];
     });
     if (image) headers['cache-control'] = ['public, max-age=2592000'];
     headers['access-control-allow-origin'] = ['*'];
@@ -61,6 +66,27 @@ function createWindow() {
   win.loadURL(home);
 }
 
+// Appels à l'API du serveur IPTV faits ici (pas depuis la page) : pas de CORS ni d'en-têtes bricolés, et la vraie cause d'un échec est rendue.
+ipcMain.handle('flux:http', async (event, url) => {
+  if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return { error: 'adresse refusée' };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 60000);
+  try {
+    const r = await net.fetch(url, { headers: { 'User-Agent': userAgent }, signal: ctrl.signal, bypassCustomProtocolHandlers: true });
+    return { status: r.status, body: await r.text() };
+  } catch (e) {
+    // Seul le code d'erreur réseau est renvoyé : le message complet pourrait contenir l'adresse et les identifiants.
+    const code = String((e && e.message) || e).match(/ERR_[A-Z_]+/);
+    return { error: code ? code[0] : (e && e.name === 'AbortError' ? 'délai dépassé' : 'inconnue') };
+  } finally { clearTimeout(timer); }
+});
+ipcMain.handle('flux:update-state', () => update);
+ipcMain.handle('flux:install', (event) => {
+  if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
+  if (update.state === 'ready') autoUpdater.quitAndInstall(true, true);
+});
+
 ipcMain.handle('flux:play', async (event, options) => {
   if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
   if (playing) throw new Error('Une lecture est déjà en cours');
@@ -78,13 +104,11 @@ ipcMain.handle('flux:play', async (event, options) => {
 function watchUpdates() {
   if (!app.isPackaged) return;
   autoUpdater.on('error', () => {});
-  autoUpdater.once('update-downloaded', async () => {
-    if (!win || playing) return;
-    const { response } = await dialog.showMessageBox(win, {
-      type: 'info', message: 'Une mise à jour de Potimarron TV est prête.', buttons: ['Redémarrer maintenant', 'Plus tard'], defaultId: 0, cancelId: 1,
-    });
-    if (response === 0) autoUpdater.quitAndInstall(true, true);
-  });
+  // L'état est envoyé à l'application, qui l'affiche sur son propre écran de mise à jour.
+  const send = (data) => { update = data; if (win && !win.isDestroyed()) win.webContents.send('flux:update', data); };
+  autoUpdater.on('update-available', (info) => send({ state: 'downloading', version: info.version, percent: 0 }));
+  autoUpdater.on('download-progress', (p) => send({ state: 'downloading', version: update.version, percent: Math.round(p.percent), loaded: p.transferred, total: p.total }));
+  autoUpdater.on('update-downloaded', (info) => send({ state: 'ready', version: info.version, percent: 100 }));
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
   check();
   setInterval(check, 6 * 3600 * 1000);

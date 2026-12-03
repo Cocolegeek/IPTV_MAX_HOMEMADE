@@ -4,7 +4,8 @@ import { enrich, cleanTitle, altTitles } from './tmdb.js';
 import { createIndex, norm } from './search.js';
 import { isNative, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
-import { findUpdate, installUpdate } from './update.js';
+import { findUpdate, installUpdate, watchDesktopUpdate, installDesktop } from './update.js';
+import { logoMark, startIntro, startInstall, startUpdate, prepareAudio } from './screens.js';
 import { focus, current, onBack, onMenu, onKey } from './nav.js';
 import { idbGet, idbSet } from './cache.js';
 
@@ -23,9 +24,6 @@ document.documentElement.classList.toggle('low', st.lowPower);
 // ---------- écran de connexion ----------
 const isLink = (s) => /\/(get|player_api)\.php\?/i.test(s);
 let pasted = ''; // lien saisi, enregistré seulement si la connexion réussit
-// Logo Potimarron TV : potimarron blanc minimaliste, bouton lecture en creux (SVG en ligne).
-const logoMark = () => `<svg class="mark" viewBox="0 8 100 100" aria-hidden="true"><g fill="#fff"><ellipse cx="30" cy="64" rx="21" ry="24"/><ellipse cx="70" cy="64" rx="21" ry="24"/><ellipse cx="50" cy="64" rx="19" ry="28"/><path d="M45 40h10l-2-16h-6z"/></g><ellipse cx="50" cy="64" rx="19" ry="28" fill="none" stroke="#ee1c25" stroke-width="1.8"/><path d="M44 54v20l16.5-10z" fill="#ee1c25" stroke="#ee1c25" stroke-width="4.8" stroke-linejoin="round"/></svg>`;
-
 function loginView(err, typed) {
   app.innerHTML = '';
   const val = typed || acct || (m3u.get() ? api.parseAccount(m3u.get()) : {});
@@ -90,19 +88,60 @@ const catSig = (c) => [c.live.length, c.movies.length, c.series.length, maxOf(c.
 let pending = null;
 const panes = {}; // onglets déjà construits, gardés pour y revenir sans rien reconstruire
 
+// Attend que les images en cours soient chargées (au plus `max` ms) : l'accueil est complet quand l'animation se termine.
+const idleImages = (max) => new Promise((ok) => {
+  const t0 = Date.now();
+  const tick = () => (Date.now() - t0 > 350 && !imgActive && !imgQ.length) || Date.now() - t0 > max ? ok() : setTimeout(tick, 80);
+  setTimeout(tick, 120);
+});
+// Pendant l'animation : titres de l'accueil enrichis (TMDB) et autres onglets préconstruits, pour que tout soit prêt ensuite.
+function warmUp() {
+  const first = (panes.home && panes.home.el.querySelectorAll('.card')) || [];
+  [...first].slice(0, 10).forEach((c) => enrich(c._item));
+  ['movies', 'series', 'live'].forEach((t) => later(() => prebuild(t)));
+}
+function prebuild(t) {
+  if (panes[t] || !cat) return;
+  const p = { el: h('<div class="pane"></div>'), scroll: 0, rows: null, focusEl: null };
+  panes[t] = p;
+  const first = buildCatalogPane(t, p.el);
+  if (first) updateHero(first._item, $('#hero', p.el));
+}
+const quickIntro = () => new URLSearchParams(location.search).has('nointro') || st.lowPower || st.intro === false;
+
 async function boot() {
-  app.innerHTML = '<div class="view splash"><div class="spin"></div><p id="msg">Chargement…</p></div>';
   pending = null; for (const k in panes) delete panes[k];
+  prepareAudio();
   const cached = acct.demo ? null : await idbGet(ckey());
   if (cached && cached.live && cached.movies && cached.series) {
-    cat = cached; shell(); showTab('home'); refreshCatalog();
+    // Lancement habituel : l'animation joue pendant que l'accueil se construit et que les images arrivent.
+    const intro = quickIntro() ? null : startIntro({ sound: st.introSound !== false });
+    app.innerHTML = '';
+    cat = cached; shell(); showTab('home'); refreshCatalog(); warmUp();
+    if (intro) await intro.finish(idleImages(3500));
     return;
   }
+  if (acct.demo) {
+    const intro = quickIntro() ? null : startIntro({ sound: st.introSound !== false });
+    app.innerHTML = '';
+    cat = await api.loadCatalog(acct); shell(); showTab('home'); warmUp();
+    if (intro) await intro.finish(idleImages(2500));
+    return;
+  }
+  // Première fois (ou cache vidé) : écran d'installation avec progression, puis l'animation de démarrage.
+  const inst = startInstall();
+  app.innerHTML = '';
   try {
-    cat = await api.loadCatalog(acct, (m) => { const e = $('#msg'); if (e) e.textContent = m; });
-  } catch (e) { return loginView('Impossible de charger : ' + e.message); }
-  if (!acct.demo) idbSet(ckey(), cat);
-  shell(); showTab('home');
+    cat = await api.loadCatalog(acct, (m, frac, step) => inst.progress(frac, step));
+  } catch (e) { inst.close(); return loginView('Impossible de charger : ' + e.message); }
+  idbSet(ckey(), cat);
+  inst.progress(0.93, 3);
+  shell(); showTab('home'); warmUp();
+  await idleImages(3500);
+  inst.progress(1, 4);
+  await new Promise((ok) => setTimeout(ok, 450));
+  inst.close();
+  if (!quickIntro()) { const intro = startIntro({ sound: st.introSound !== false }); await intro.finish(Promise.resolve()); }
 }
 async function refreshCatalog() {
   const a = acct;
@@ -141,7 +180,7 @@ function showTab(t) {
     main.scrollTop = p.scroll || 0;
     if (p.rows) [...p.el.querySelectorAll('.row-scroll')].forEach((r, n) => { r.scrollLeft = p.rows[n] || 0; });
     const f = p.focusEl && p.focusEl.isConnected ? p.focusEl : p.el.querySelector('.card');
-    if (f) focus(f, false);
+    if (f) { focus(f, false); if (f._item && !p.focusEl) { heroItem = f._item; updateHero(f._item); } }
     return;
   }
   p = { el: h('<div class="pane"></div>'), scroll: 0, rows: null, focusEl: null };
@@ -301,8 +340,8 @@ function setHeroBg(hero, css) {
   requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('img')));
   setTimeout(() => { while (box.firstChild && box.firstChild !== d) box.removeChild(box.firstChild); }, 700);
 }
-function updateHero(it) {
-  const hero = $('#hero'); if (!hero || !it) return;
+function updateHero(it, root) {
+  const hero = root || $('#hero'); if (!hero || !it) return;
   $('#hplay', hero).onclick = () => open(it);
   const e = it.tmdb || {};
   const bg = e.backdrop || it.backdrop;
@@ -439,6 +478,8 @@ function closePlayer() { const pan = $('.modal.panel', pv); if (pan) pan.remove(
 function playerOpen() { return pv && pv.isConnected; }
 
 onKey((k) => {
+  const anim = document.querySelector('.intro:not(.upd):not(.out)');
+  if (anim) { if (k === 'ok' || k === 'back') anim.click(); return true; }
   if (!playerOpen() || $('.modal.panel')) return false;
   const v = $('video', pv), it = queue[qi], live = it.type === 'live';
   if (!$('.p-err', pv).classList.contains('hidden') && k === 'ok') { startItem(); return true; }
@@ -519,6 +560,8 @@ const opts = [
   ['maxQuality', 'Qualité maximale', [0, 480, 720, 1080, 2160], (v) => (v ? v + 'p' : 'Auto')],
   ['liveFormat', 'Format du direct', ['m3u8', 'ts'], (v) => (v === 'ts' ? 'MPEG-TS (rapide)' : 'HLS (stable)')],
   ['aspect', 'Affichage vidéo', ['contain', 'cover', 'fill'], (v) => ({ contain: 'Ajusté', cover: 'Remplir', fill: 'Étiré' }[v])],
+  ['intro', 'Animation de démarrage', [true, false], (v) => (v ? 'Oui' : 'Non')],
+  ['introSound', 'Son de démarrage', [true, false], (v) => (v ? 'Oui' : 'Non')],
   ['autoNext', 'Épisode suivant auto', [true, false], (v) => (v ? 'Oui' : 'Non')],
   ['lowPower', 'Mode économie (vieilles TV)', [false, true], (v) => (v ? 'Activé' : 'Désactivé')],
 ];
@@ -558,33 +601,74 @@ function panel() {
   pv.appendChild(p); focus($('.opt', p), false);
 }
 
-// ---------- mise à jour (Android) ----------
+// ---------- mise à jour ----------
+// Écran de mise à jour intégré. Android : télécharge l'APK avec progression puis ouvre l'installateur.
+// Windows : le logiciel télécharge seul en arrière-plan ; l'écran suit la progression puis propose de redémarrer.
+const mb = (n) => (n / 1048576).toFixed(1).replace('.', ',');
+let updScreen = null;
+function whenIdle(fn) { if (playing || $('.modal:not(.update), .splash, .intro:not(.upd)')) return setTimeout(() => whenIdle(fn), 3000); fn(); }
 function offerUpdate({ version, url }) {
-  if (playing || $('.modal, .splash')) return setTimeout(() => offerUpdate({ version, url }), 3000);
-  const previous = current();
-  const m = h(`<div class="modal update"><h2>Mise à jour disponible</h2><p>Potimarron TV ${esc(version)}</p>
-    <button data-f class="btn primary" id="up">Mettre à jour</button><button data-f class="btn" id="later">Plus tard</button></div>`);
-  m._close = () => { m.remove(); if (previous && previous.isConnected) focus(previous, false); };
-  $('#later', m).onclick = m._close;
-  const go = $('#up', m), info = $('p', m);
-  go.onclick = async () => {
-    if (go.disabled) return;
-    go.disabled = true;
-    info.textContent = 'Téléchargement…';
-    try {
-      const r = await installUpdate(url);
-      if (!m.isConnected) return;
-      info.textContent = r && r.needPermission ? 'Autorise Potimarron TV à installer des applications, reviens ici puis relance.' : 'Confirme l’installation sur l’écran d’Android.';
-    } catch (e) { info.textContent = e.message; }
-    if (!m.isConnected) return;
-    go.disabled = false;
-    focus(go, false);
-  };
-  app.appendChild(m);
-  focus(go, false);
+  if (updScreen) return;
+  whenIdle(() => {
+    const previous = current();
+    const u = (updScreen = startUpdate({ version }));
+    const close = () => { u.close(); updScreen = null; if (previous && previous.isConnected) focus(previous, false); };
+    u.el._close = close;
+    let go;
+    const buttons = (busy) => {
+      go = u.setButtons(busy ? [] : [{ label: 'Mettre à jour', primary: true, onClick: start }, { label: 'Plus tard', onClick: close }]);
+      if (go) focus(go, false);
+    };
+    const start = async () => {
+      buttons(true);
+      u.setStatus('Téléchargement…'); u.setProgress(0, '0 %');
+      try {
+        const r = await installUpdate(url, (e) => { if (e && e.total > 0) u.setProgress(e.loaded / e.total, `${Math.round((e.loaded / e.total) * 100)} %  ·  ${mb(e.loaded)} / ${mb(e.total)} Mo`); });
+        if (!u.el.isConnected) return;
+        if (r && r.needPermission) { u.setProgress(null); u.setStatus('Autorise Potimarron TV à installer des applications, reviens ici puis relance.'); }
+        else { u.setProgress(1, '100 %'); u.setStatus('Confirme l’installation sur l’écran d’Android.'); }
+      } catch (e) { u.setProgress(null); u.setStatus(e.message); }
+      if (!u.el.isConnected) return;
+      u.el.querySelector('.upd-actions').innerHTML = '';
+      buttons(false);
+    };
+    buttons(false);
+  });
+}
+let updDismissed = false, updReadyShown = false;
+function desktopUpdate(d) {
+  if (!updScreen || !d) return;
+  if (d.state === 'downloading') {
+    updScreen.setStatus('Téléchargement en arrière-plan…');
+    updScreen.setProgress((d.percent || 0) / 100, `${d.percent || 0} %` + (d.total ? `  ·  ${mb(d.loaded)} / ${mb(d.total)} Mo` : ''));
+  } else if (d.state === 'ready') {
+    updReadyShown = true;
+    updScreen.setProgress(1, '100 %'); updScreen.setStatus('Prête : un redémarrage de quelques secondes suffit.');
+    const go = updScreen.setButtons([{ label: 'Redémarrer et installer', primary: true, onClick: () => installDesktop() }, { label: 'Plus tard', onClick: () => updScreen.el._close() }]);
+    if (go) focus(go, false);
+  }
+}
+// Windows : l'écran s'ouvre dès que le téléchargement démarre, suit la progression, puis propose le redémarrage.
+// « Plus tard » le masque jusqu'à ce que la mise à jour soit prête (une seule réapparition).
+function openDesktopUpdate(d) {
+  if (!d || d.state === 'idle') return;
+  if (updScreen) return desktopUpdate(d);
+  if (updDismissed && !(d.state === 'ready' && !updReadyShown)) return;
+  whenIdle(() => {
+    if (updScreen) return desktopUpdate(d);
+    const previous = current();
+    const u = (updScreen = startUpdate({ version: 'v0.1.' + String(d.version || '').split('.').pop() }));
+    u.el._close = () => { u.close(); updScreen = null; updDismissed = true; if (previous && previous.isConnected) focus(previous, false); };
+    const go = u.setButtons([{ label: 'Plus tard', onClick: u.el._close }]);
+    if (go) focus(go, false);
+    desktopUpdate(d);
+  });
 }
 
 // ---------- démarrage ----------
 if (acct) boot(); else loginView();
 if (new URLSearchParams(location.search).has('demo')) { acct = { demo: true }; boot(); }
 findUpdate().then((u) => u && setTimeout(() => offerUpdate(u), 3000));
+watchDesktopUpdate((d) => openDesktopUpdate(d));
+// Aperçu de l'écran de mise à jour (mode démo seulement) : ?demo=1&demoupdate=1
+if (new URLSearchParams(location.search).has('demoupdate')) setTimeout(() => { const f = (n) => openDesktopUpdate({ state: n < 100 ? 'downloading' : 'ready', version: '0.1.200', percent: n, loaded: n * 300000, total: 30000000 }); let n = 5; const t = setInterval(() => { f(n); n += 19; if (n > 100) { f(100); clearInterval(t); } }, 500); }, 1500);

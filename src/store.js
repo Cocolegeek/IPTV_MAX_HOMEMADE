@@ -9,6 +9,8 @@ export const defaults = {
   aspect: 'contain',   // contain | cover | fill
   lowPower: false,     // coupe animations lourdes (vieilles TV)
   autoNext: true,
+  intro: true,         // animation de démarrage
+  introSound: true,    // son de démarrage (tudum)
 };
 export const account = { get: () => get('acct', null), set: (v) => set('acct', v), clear: () => localStorage.removeItem('acct') };
 // Dernier lien M3U utilisé : conservé après déconnexion pour préremplir la connexion.
