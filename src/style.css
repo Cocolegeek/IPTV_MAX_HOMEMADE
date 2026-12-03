@@ -302,3 +302,5 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 /* Plein écran Android : encoche et coins arrondis (ignoré par les navigateurs sans env()). */
 @media (min-width:641px){.topbar{padding-left:calc(4vw + env(safe-area-inset-left));padding-right:calc(4vw + env(safe-area-inset-right))}}
 .hero-txt{padding-left:env(safe-area-inset-left)}
+
+.hero-bgs.soft .hero-bg{-webkit-filter:blur(26px) saturate(1.2);filter:blur(26px) saturate(1.2);-webkit-transform:scale(1.25);transform:scale(1.25)}

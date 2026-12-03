@@ -231,11 +231,18 @@ async function featureHero(t, pane) {
   if (!recent.length) return;
   const found = [];
   for (const it of recent) {
-    const e = await enrich(it);
+    let e = await enrich(it);
+    if (!(e && e.backdrop)) {
+      // Sans TMDB (ou titre introuvable) : le serveur fournit souvent lui-même un visuel large dans la fiche du film ou de la série.
+      let info = {};
+      try { info = it.type === 'series' ? (await api.seriesInfo(acct, it.id)).info : await api.vodInfo(acct, it.id); } catch { /* sans fiche */ }
+      const bd = [].concat((info && info.backdrop_path) || [])[0];
+      if (bd && /^https?:\/\//i.test(bd)) e = { ...(e || {}), backdrop: bd, poster: (e && e.poster) || info.movie_image || info.cover, plot: (e && e.plot) || info.plot || info.description, rating: (e && e.rating) || +info.rating || 0, year: (e && e.year) || String(info.releasedate || info.releaseDate || '').slice(0, 4) };
+    }
     if (e && e.backdrop) { it.tmdb = e; it.tmdbPoster = it.tmdbPoster || e.poster; found.push(it); if (found.length >= 4 && found.some((x) => +x.tmdb.rating >= 6.5)) break; }
   }
-  if (!found.length) return;
-  found.sort((a, b) => (+b.tmdb.rating || 0) - (+a.tmdb.rating || 0));
+  if (!found.length) { found.push(recent.filter((x) => x.poster)[0]); if (!found[0]) return; found[0].tmdb = found[0].tmdb || {}; }
+  found.sort((a, b) => ((b.tmdb && +b.tmdb.rating) || 0) - ((a.tmdb && +a.tmdb.rating) || 0));
   const pick = found[0];
   pane._feat = pick;
   const hero = $('#hero', pane);
@@ -409,7 +416,9 @@ function updateHero(it, root) {
   // Visuel en haute définition (TMDB « original ») sauf en mode économie.
   const hd = (u) => (u && !st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
   const bg = hd(e.backdrop) || it.backdrop;
+  $('.hero-bgs', hero).classList.remove('soft');
   if (bg) getImage(bg, (src) => { if (root || heroItem === it || !heroItem) setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); }, null, true);
+  else if (it.poster || it.tmdbPoster) { $('.hero-bgs', hero).classList.add('soft'); getImage(it.tmdbPoster || it.poster, (src) => { if (root || heroItem === it || !heroItem) setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); }, null, true); }
   else { const hue = it.hue != null ? it.hue : hash(it.name) % 360; setHeroBg(hero, `radial-gradient(120% 120% at 70% 20%, hsl(${hue}, 50%, 30%), hsl(${hue}, 40%, 8%))`); }
   $('#hbadge', hero).textContent = it.type === 'movie' ? 'FILM' : it.type === 'series' ? 'SÉRIE' : 'DIRECT';
   $('#htitle', hero).textContent = e.title || cleanTitle(it.name).title || it.name;
