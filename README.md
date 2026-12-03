@@ -2,6 +2,7 @@
 
 ## Télécharger
 - Page simple : https://cocolegeek.github.io/IPTV_MAX_HOMEMADE/telecharger.html
+- Lien court Android TV (Downloader) : https://cocolegeek.github.io/IPTV_MAX_HOMEMADE/apk (redirige vers la dernière APK)
 - Android / Google TV : https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/flux.apk
 - Windows : https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/FluxSetup.exe
 
