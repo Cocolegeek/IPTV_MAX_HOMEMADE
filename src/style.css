@@ -904,3 +904,19 @@ html.touch .osd,html.touch .p-close,html.touch .p-eps,html.touch .p-qual,html.to
 .d-main .more.hidden{display:none}
 .d-main .more.focus,.d-main .more:hover{opacity:1;text-decoration:underline}
 .d-main .more.focus{outline:2px solid #fff;outline-offset:3px}
+
+/* ===== Fiche façon Disney+ : grand visuel, titre large, filets fins, boutons en pastille ===== */
+.detail .d-bg{height:88vh;opacity:1;background-position:center 15%}
+.detail .d-fade{height:88vh;background:linear-gradient(90deg,rgba(11,12,17,.96) 8%,rgba(11,12,17,.7) 38%,rgba(11,12,17,0) 72%),linear-gradient(0deg,#0b0c11 2%,rgba(11,12,17,0) 55%)}
+.detail.has-bd .d-poster{display:none}
+.d-body{padding-top:9vh;max-width:none}
+.d-main{max-width:40rem}
+.d-body h1{font-size:3.6rem;line-height:1.04;font-weight:800;letter-spacing:-.01em;text-shadow:0 2px 22px rgba(0,0,0,.6);margin-bottom:.9rem}
+.d-main .meta{display:block;padding:.75rem 0;border-top:1px solid rgba(255,255,255,.28);border-bottom:1px solid rgba(255,255,255,.28);color:#e3e5ec;font-size:1rem;letter-spacing:.02em}
+.d-main .tag{margin:.8rem 0 0}
+.d-main .actions .btn{padding:.8rem 1.9rem;border-radius:3rem;border:2px solid rgba(255,255,255,.85);background:rgba(8,9,13,.45);color:#fff;box-shadow:none}
+.d-main .actions .btn.primary{background:#fff;color:#0b0c11;border-color:#fff}
+.d-main .actions .btn.focus{background:#fff;color:#000;border-color:#fff;box-shadow:0 0 0 3px var(--acc),0 0 24px rgba(238,28,37,.5)}
+@media (hover:hover){.d-main .actions .btn:hover{background:rgba(255,255,255,.9);color:#0b0c11}}
+.d-extra h3{text-transform:uppercase;letter-spacing:.12em;font-size:.9rem;color:#dfe1e8}
+@media (max-width:640px){.d-body h1{font-size:2.3rem}.detail .d-bg,.detail .d-fade{height:70vh}.d-body{padding-top:11rem}.d-main .actions .btn{padding:.7rem 1.3rem}}

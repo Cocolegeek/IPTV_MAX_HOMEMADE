@@ -1088,7 +1088,7 @@ async function fillDetails(m, it, infoP) {
   if (poster && pic) { pic.classList.remove('none'); getImage(poster, (u) => { pic.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; pic.classList.add('on'); }); }
   else if (pic) pic.classList.add('none');
   const bd = (d && d.backdrop) || [].concat(i.backdrop_path || [])[0];
-  if (bd && !(it.tmdb && it.tmdb.backdrop)) $('.d-bg', m).style.backgroundImage = `url("${bd}")`;
+  if (bd && !(it.tmdb && it.tmdb.backdrop)) { $('.d-bg', m).style.backgroundImage = `url("${bd}")`; m.classList.add('has-bd'); }
   const director = (d && d.director && d.director.length ? d.director.join(', ') : i.director) || '';
   let html = '';
   const acts = $('.actions', m);
@@ -1128,6 +1128,7 @@ async function open(it) {
   if (!(it.tmdbPoster || it.poster)) $('.d-poster', m).classList.add('none');
   const bg = (it.tmdb && it.tmdb.backdrop) || it.backdrop;
   const dhue = it.hue != null ? it.hue : hash(it.name) % 360;
+  m.classList.toggle('has-bd', !!bg);
   $('.d-bg', m).style.backgroundImage = bg ? `url("${bg}")` : `radial-gradient(120% 120% at 70% 20%, hsl(${dhue}, 50%, 30%), hsl(${dhue}, 40%, 8%))`;
   const infoP = it.type === 'series' ? api.seriesInfo(acct, it.id).catch(() => ({ seasons: {}, info: {} })) : api.vodInfo(acct, it.id);
   plotMore(m);
