@@ -1,10 +1,10 @@
 # État du projet (au 3 décembre 2026)
 
-## Nouvelle clé Android (3 déc.)
-- Ancien mot de passe oublié : nouvelle clé. Workflow `cle-android.yml` (à lancer à la main) la génère dans le cloud et affiche le base64 chiffré.
-- Étapes utilisateur : (1) secret `ANDROID_KEYSTORE_PASSWORD` = nouveau mot de passe de choisi par l'utilisateur (app perso, aucune donnée sensible) ; (2) lancer « Créer la clé Android » ;
-  (3) copier le texte entre DEBUT/FIN dans le secret `ANDROID_KEYSTORE_B64` ; (4) dire « relance ». Ensuite désinstaller l'ancienne app Android une fois.
-- Après réussite : supprimer `cle-android.yml` et les journaux de cette exécution.
+## Signature Android réparée (3 déc.)
+- Nouvelle clé créée dans le cloud (mot de passe choisi par l'utilisateur, dans les secrets GitHub). Construction du commit d40ed20 :
+  Android et Windows réussis, première version publiée (Releases). Workflow `cle-android.yml` supprimé.
+- Les journaux de l'exécution « Créer la clé Android » (#1) contiennent la clé chiffrée : à supprimer dans Actions si voulu.
+- À faire côté utilisateur : désinstaller l'ancienne app Android UNE fois, installer `flux.apk`, autoriser « installer des applications ».
 
 ## Nom et design (3 déc.)
 - L'app s'appelle désormais **Kokoon** (« Coco » + cocoon). Ancien nom : Flux. Seul l'affichage a changé ; les identifiants techniques
