@@ -11,13 +11,16 @@ const player = desktop || registerPlugin('NativePlayer');
 const userAgent = 'VLC/3.0.20 LibVLC/3.0.20';
 export const playNative = (options) => player.play({ ...options, userAgent });
 
+// Quitter = passer l'app en arrière-plan (moveTaskToBack) : elle reste en mémoire et reprend là où elle était, sans redémarrer.
+const leave = () => player.minimize().catch(() => App.exitApp());
+
 // Bouton Retour d'Android : même effet que Retour sur la télécommande ; quitte depuis l'accueil.
 export function onNativeBack(back) {
   if (!Capacitor.isNativePlatform()) return;
   App.addListener('backButton', () => {
     const overlay = document.querySelector('.modal');
     // Télévision : Retour depuis le menu quitte. Téléphone : `back()` répond « exit » quand il n'y a plus rien à fermer (accueil).
-    if (!overlay && document.querySelector(isTv ? '.login, .splash, .tab.focus' : '.login, .splash')) App.exitApp();
-    else if (back() === 'exit') App.exitApp();
+    if (!overlay && document.querySelector(isTv ? '.login, .splash, .tab.focus' : '.login, .splash')) leave();
+    else if (back() === 'exit') leave();
   });
 }

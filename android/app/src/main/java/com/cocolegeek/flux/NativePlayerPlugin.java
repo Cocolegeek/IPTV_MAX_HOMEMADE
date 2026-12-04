@@ -14,6 +14,13 @@ import org.json.JSONException;
 /** Ouvre le lecteur vidéo natif et renvoie la position à sa fermeture. */
 @CapacitorPlugin(name = "NativePlayer")
 public class NativePlayerPlugin extends Plugin {
+    /** Retour depuis l'accueil : l'application passe en arrière-plan sans être détruite (reprise instantanée, comme les autres applications). */
+    @PluginMethod
+    public void minimize(PluginCall call) {
+        getActivity().moveTaskToBack(true);
+        call.resolve();
+    }
+
     @PluginMethod
     public void play(PluginCall call) {
         JSArray urls = call.getArray("urls");

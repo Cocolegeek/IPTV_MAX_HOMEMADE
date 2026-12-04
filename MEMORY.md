@@ -1,4 +1,7 @@
-# État du projet (au 3 décembre 2026)
+# État du projet (au 4 décembre 2026)
+
+## Reprise instantanée Android (4 déc.)
+- Demande utilisateur : fermer l'app (Retour) sans la purger des applications récentes → elle redémarrait à chaque fois. Cause : `App.exitApp()` de Capacitor appelle `finish()` (activité détruite). Désormais `NativePlayer.minimize()` (`moveTaskToBack(true)`, `NativePlayerPlugin.java`) via `leave()` dans `src/native.js` : l'app reste en mémoire, reprise là où elle était (repli `exitApp` si l'appel échoue). Limite : Android peut quand même tuer l'app en arrière-plan si le téléphone manque de mémoire. Non testé sur appareil (Java vérifié seulement par Actions).
 
 ## Signature Android réparée (3 déc.)
 - Nouvelle clé créée dans le cloud (mot de passe choisi par l'utilisateur, dans les secrets GitHub). Construction du commit d40ed20 :
