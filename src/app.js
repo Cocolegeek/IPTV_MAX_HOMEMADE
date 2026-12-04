@@ -1301,7 +1301,20 @@ async function open(it) {
       act.appendChild(b);
     }
     const startS = at >= 0 ? pr.ep.season : seasons[0];
-    if (seasons.length > 3) {
+    const side = document.documentElement.classList.contains('side');
+    if (side) {
+      // Télévision : une rangée de pastilles « Saison N » entre les boutons et les épisodes. Gauche / droite change de saison (après une courte
+      // pause, ou tout de suite avec OK), sans fenêtre à ouvrir ; bas mène aux épisodes de la saison affichée.
+      if (seasons.length > 1) {
+        const bar = h('<div class="gbar sn-bar"></div>');
+        let curS = startS, dw = 0;
+        seasons.forEach((x) => { const b = h(`<button data-f class="btn chip g sn${String(x) === String(curS) ? ' sel' : ''}">Saison ${esc(x)}</button>`); b._s = x; bar.appendChild(b); });
+        const go = (b) => { if (String(b._s) === String(curS)) return; curS = b._s; bar.querySelectorAll('.g').forEach((y) => y.classList.toggle('sel', y === b)); showSeason(curS); };
+        bar.addEventListener('click', (e) => { const b = e.target.closest ? e.target.closest('.g') : null; if (b) { clearTimeout(dw); go(b); } });
+        bar.addEventListener('focusitem', (e) => { const b = e.target.closest ? e.target.closest('.g') : null; if (!b) return; clearTimeout(dw); dw = setTimeout(() => { if (b.classList.contains('focus')) go(b); }, 220); });
+        eps.parentNode.insertBefore(bar, eps);
+      }
+    } else if (seasons.length > 3) {
       // Beaucoup de saisons : un seul bouton « Saison N ▾ » qui ouvre la liste, au lieu d'une rangée de boutons qui déborde.
       const sb = h('<button data-f class="btn season-pick"></button>');
       let curS = startS;
@@ -1311,7 +1324,8 @@ async function open(it) {
       act.appendChild(sb);
     } else seasons.forEach((s, i) => { const b = h(`<button data-f class="btn ${i || at >= 0 ? '' : 'primary'}">Saison ${esc(s)}</button>`); b.onclick = () => { act.querySelectorAll('.btn').forEach((x) => x.classList.remove('primary')); b.classList.add('primary'); showSeason(s); }; act.appendChild(b); });
     if (seasons.length) showSeason(startS);
-    focus(act.firstChild);
+    // Télévision sans épisode à reprendre : la zone des boutons est vide, le focus va directement au premier épisode.
+    if (!act.firstChild) { act.style.display = 'none'; focus($('.ep', eps) || $('.sn.sel', m)); } else focus(act.firstChild);
   }
 }
 

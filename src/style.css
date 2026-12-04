@@ -1001,3 +1001,11 @@ html.side input.focus,html.side input:focus{box-shadow:none}
   .seasons.out .sn-sheet{-webkit-transform:translateY(100%);transform:translateY(100%)}
 }
 @media (prefers-reduced-motion:reduce){.sn-bg,.sn-sheet{-webkit-transition-duration:.01s;transition-duration:.01s}}
+
+/* ===== Télévision : pastilles de saison (rangée sous les boutons de la fiche) ===== */
+.sn-bar{margin-left:-.5rem;padding:1.1rem .5rem 1rem}
+.sn-bar .g{padding:.6rem 1.4rem;font-size:1rem;color:#c9ccd8;background:rgba(255,255,255,.1);border:0;-webkit-transition:background .15s,color .15s,-webkit-transform .15s;transition:background .15s,color .15s,transform .15s}
+.sn-bar .g.sel{background:rgba(255,255,255,.26);color:#fff}
+.sn-bar .g.focus,.sn-bar .g.sel.focus{background:#fff;color:#000;-webkit-transform:scale(1.07);transform:scale(1.07);box-shadow:0 6px 20px rgba(0,0,0,.5)}
+html.side .sn-bar .g{padding:.75rem 1.7rem;font-size:1.2rem}
+@media (prefers-reduced-motion:reduce){.sn-bar .g{-webkit-transition:none;transition:none}}

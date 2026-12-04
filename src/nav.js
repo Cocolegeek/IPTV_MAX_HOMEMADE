@@ -156,6 +156,15 @@ function move(dir) {
     const best = first && closestX(first.querySelectorAll(sel), centerX(cur));
     if (best) return focus(best);
   }
+  // Fiche d'une série (télévision) : entre les boutons, la rangée de saisons et les épisodes, haut / bas mènent à la saison affichée ou au premier épisode.
+  if (cur && (dir === 'down' || dir === 'up') && scope.querySelector) {
+    const bar = scope.querySelector('.sn-bar'), firstEp = scope.querySelector('#eps .ep'), shown = bar && bar.querySelector('.sel');
+    if (bar && shown) {
+      if (bar.contains(cur) && dir === 'down' && firstEp) return focus(firstEp);
+      if (dir === 'down' && cur.closest && cur.closest('.actions')) return focus(shown);
+      if (dir === 'up' && cur === firstEp) return focus(shown);
+    }
+  }
   // Croix de fermeture d'une fiche : « bas » mène au premier bouton (Lecture…), et on n'y arrive que depuis le haut de la fiche.
   if (cur && cur.classList.contains('d-close') && dir === 'down') {
     const f = [...scope.querySelectorAll(sel)].find((e) => e !== cur && e.offsetParent !== null);
@@ -167,7 +176,7 @@ function move(dir) {
   const list = [...scope.querySelectorAll(sel)].filter((e) => {
     // Menu latéral : on y entre seulement par « gauche » (jamais par « haut » ou « bas » depuis la page).
     if (side && scope === document && e.closest('.topbar')) return false;
-    if (e.classList.contains('d-close') && cur !== e && scope.classList && scope.classList.contains('detail') && !(cur && cur.closest && cur.closest('.d-head'))) return false;
+    if (e.classList.contains('d-close') && cur !== e && scope.classList && scope.classList.contains('detail') && !(cur && cur.closest && (cur.closest('.d-head, .sn-bar') || (cur.classList.contains('ep') && cur === scope.querySelector('#eps .ep'))))) return false;
     const p = e.parentElement;
     if (p && p.classList.contains('row-scroll') && p.closest('.row') !== firstRow) return false;
     return e.offsetParent !== null;
