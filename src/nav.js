@@ -16,12 +16,14 @@ function scrollAxis(box, axis, v, smooth) {
 
 // Vrai pendant un déplacement aux flèches : seul ce cas ramène la page en haut quand on remonte sur la première rangée.
 let keyNav = false;
-export function focus(el, smooth = true) {
+// `still` : sélection par la souris (survol) — même apparence que le clavier, mais sans défilement ni prise du focus du navigateur (un champ de recherche en cours de saisie le garde).
+export function focus(el, smooth = true, still = false) {
   if (!el) return;
   const prev = cur;
   if (cur) cur.classList.remove('focus');
   cur = el; el.classList.add('focus');
-  el.focus({ preventScroll: true });
+  if (!still) el.focus({ preventScroll: true });
+  else { el.dispatchEvent(new CustomEvent('focusitem', { bubbles: true })); return; }
   document.documentElement.classList.toggle('railopen', !!(el.closest && el.closest('.topbar')));
   // Défilement horizontal seulement si la carte sort de la rangée visible (pas de saccade à chaque pas).
   const row = el.closest('.row-scroll');
@@ -59,6 +61,15 @@ export function focus(el, smooth = true) {
   el.dispatchEvent(new CustomEvent('focusitem', { bubbles: true }));
 }
 export const current = () => cur;
+// Souris : survoler une affiche la sélectionne (zoom comme au clavier) ; les flèches repartent ensuite de là, pas de l'ancienne sélection.
+let mx = -1, my = -1;
+addEventListener('mousemove', (e) => {
+  if (Math.abs(e.clientX - mx) + Math.abs(e.clientY - my) < 3) return; // un défilement sous une souris immobile ne compte pas
+  mx = e.clientX; my = e.clientY;
+  const t = e.target && e.target.closest ? e.target.closest('.card, .cast .c') : null;
+  if (!t || t === cur || !t.hasAttribute('data-f') || t.offsetParent === null || !matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+  focus(t, false, true);
+}, { passive: true });
 // Outil de test (jamais utilisé en usage normal) : ?navdebug expose le focus pour les audits automatiques.
 if (/[?&]navdebug/.test(location.search)) window.__nav = { focus, current: () => cur, reset: () => { trail = []; } };
 

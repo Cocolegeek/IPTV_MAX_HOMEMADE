@@ -72,7 +72,7 @@ nav{display:flex}
 .card.focus{transform:scale(1.08);z-index:2}
 .card.focus .art{box-shadow:0 14px 34px rgba(0,0,0,.65)}
 .card.focus .cap{color:#fff}
-@media (hover:hover){.card:hover{transform:scale(1.06);z-index:2}.card:hover .art{box-shadow:0 0 22px rgba(238,28,37,.4),0 12px 28px rgba(0,0,0,.6)}.btn:hover{background:rgba(255,255,255,.3)}.btn.primary:hover{background:#d9dbe3}}
+@media (hover:hover){.btn:hover{background:rgba(255,255,255,.3)}.btn.primary:hover{background:#d9dbe3}} /* survol d'une affiche = sélection (nav.js) : mêmes zoom et ombre que .focus, plus d'effet propre au survol */
 
 /* Boutons et champs */
 .btn{display:inline-block;padding:.75rem 1.6rem;margin:0 .6rem .6rem 0;border-radius:.5rem;background:rgba(255,255,255,.16);font-weight:700;text-align:center;transition:background .12s,transform .12s}
@@ -222,7 +222,7 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 
 /* Mode économie : pas d'effets coûteux */
 .low .card,.low .hero-bg,.low .card .pic,.low .osd,.low .btn{transition:none}
-.low .card.focus,.low .card:hover{transform:none}
+.low .card.focus{transform:none}
 .low .card.focus{outline:3px solid #fff}
 .low .topbar,.low .btn,.low .opt,.low .ep,.low input,.low .panel,.low .login-card,.low .modal,.low .p-close{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .low .tab{transition:none}
