@@ -75,7 +75,7 @@ const group = (cats, items) => {
 };
 
 export async function loadCatalog(a, onProgress = () => {}) {
-  if (a.demo) { const d = demoCatalog(); return { ...d, live: groupLive(d.live), movies: groupMovies(d.movies), q: 3 }; }
+  if (a.demo) { const d = demoCatalog(); return { ...d, live: groupLive(d.live), movies: groupMovies(d.movies), q: 2 }; }
   // Deux vagues : les trois petites listes de catégories, puis les trois grosses listes en parallèle (ni 6 d'un coup, ni 3 à la suite).
   // onProgress(message, fraction 0-1, étape) alimente l'écran d'installation.
   onProgress('Connexion au serveur…', 0.04, 0);
@@ -90,7 +90,7 @@ export async function loadCatalog(a, onProgress = () => {}) {
   group(lc, live); group(vc, movies); group(sc, series);
   // Une chaîne en plusieurs qualités (HD, FHD, 4K…) n'occupe qu'une case ; le lecteur propose les qualités.
   // Un film en plusieurs versions (4K, Full HD, multi-pistes, VF…) n'occupe aussi qu'une affiche.
-  return { live: groupLive(live), movies: groupMovies(movies), series, q: 3 };
+  return { live: groupLive(live), movies: groupMovies(movies), series, q: 2 };
 }
 
 // Appels d'arrière-plan (programme en cours, fiches pour les bannières) : un seul à la fois, espacés, et suspendus 10 minutes
@@ -132,30 +132,6 @@ export async function serverTz(a) {
   return tzMem;
 }
 
-// Guide complet d'une chaîne (programmes passés compris) : [{ title, desc, start, end }] triés par heure de début.
-// Garde en mémoire 20 min ; `bg` = demande de fond (recherche), espacée des autres appels.
-const epgFullMem = new Map();
-export const epgFullCached = (id) => { const h = epgFullMem.get(id); return h ? h.list : null; };
-export async function epgFull(a, id, bg) {
-  const hit = epgFullMem.get(id);
-  if (hit && Date.now() - hit.at < 1200000) return hit.list;
-  let list = [];
-  if (a.demo) {
-    // Démonstration : 4 jours de programmes fictifs, à partir de minuit il y a 3 jours.
-    const T = ['Journal de 20h', 'Le grand match', 'Film du soir', 'Magazine de la santé', 'Concert en direct', 'Documentaire nature', 'Météo', 'Série policière', 'Jeu télévisé', 'Dessin animé'];
-    let t = Math.floor(Date.now() / 86400000) * 86400 - 3 * 86400, i = id;
-    const end = Math.floor(Date.now() / 1000) + 6 * 3600;
-    while (t < end) { const len = 1800 + ((i * 7) % 5) * 900; list.push({ title: T[i % T.length], desc: 'Description de démonstration du programme.', start: t, end: t + len }); t += len; i += 3; }
-  } else {
-    const j = await maybeQuiet(bg, () => call(a, 'get_simple_data_table', '&stream_id=' + id));
-    const dec = (s) => { try { return decodeURIComponent(escape(atob(s))); } catch { return s || ''; } };
-    list = (j.epg_listings || []).map((e) => ({ title: dec(e.title), desc: dec(e.description), start: +e.start_timestamp, end: +e.stop_timestamp }))
-      .filter((e) => e.title && e.end > e.start).sort((x, y) => x.start - y.start);
-  }
-  epgFullMem.set(id, { list, at: Date.now() });
-  return list;
-}
-
 export async function shortEpg(a, id) {
   if (a.demo) {
     // Démonstration : un programme fictif, pour voir l'affichage (titre, horaires, avancement).
@@ -173,7 +149,6 @@ export async function shortEpg(a, id) {
 }
 
 export function streamUrl(a, item, settings) {
-  if (item.type === 'replay') return item.url;
   if (a.demo) return 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
   const b = `${base(a)}`;
   const c = `${encodeURIComponent(a.user)}/${encodeURIComponent(a.pass)}`;

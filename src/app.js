@@ -96,7 +96,7 @@ function loginView(err, typed) {
 // en arrière-plan. Le nouveau catalogue n'est appliqué qu'au prochain changement d'onglet (jamais de bascule en plein écran).
 const ckey = () => 'catalog:' + hash(String(acct.server || '') + '|' + String(acct.user || ''));
 const maxOf = (l) => l.reduce((m, i) => (i.added > m ? i.added : m), 0);
-const catSig = (c) => [c.live.length, c.movies.length, c.series.length, maxOf(c.movies), maxOf(c.series), c.q || 0, c.live.filter((x) => x.arch > 0).length].join(':');
+const catSig = (c) => [c.live.length, c.movies.length, c.series.length, maxOf(c.movies), maxOf(c.series)].join(':');
 let pending = null;
 const panes = {}; // onglets déjà construits, gardés pour y revenir sans rien reconstruire
 
@@ -150,10 +150,8 @@ async function boot() {
     app.innerHTML = '';
     if (!(cached.q >= 1)) cached.live = groupLive(cached.live); // ancien cache : regrouper les qualités des chaînes…
     if (!(cached.q >= 2)) cached.movies = groupMovies(cached.movies); // …et les versions des films
-    // Cache d'avant le replay (q < 3) : le catalogue se remet à jour tout seul dès ce lancement (sans attendre les 3 h) pour connaître les chaînes à replay.
-    const old = !(cached.q >= 3);
-    cached.q = Math.max(cached.q || 0, 2);
-    cat = cached; shell(); showTab('home'); refreshCatalog(old); warmUp();
+    cached.q = 2;
+    cat = cached; shell(); showTab('home'); refreshCatalog(); warmUp();
     if (intro) await intro.finish(idleImages(3500));
     return;
   }
@@ -184,9 +182,9 @@ async function boot() {
 const CAT_TTL = 3 * 3600 * 1000;
 const catAt = () => (kv.get('catAt', {})[ckey()] || 0);
 const markCat = () => { const m = kv.get('catAt', {}); m[ckey()] = Date.now(); kv.set('catAt', m); };
-async function refreshCatalog(force) {
+async function refreshCatalog() {
   const a = acct;
-  if (!force && Date.now() - catAt() < CAT_TTL) return;
+  if (Date.now() - catAt() < CAT_TTL) return;
   try {
     const next = await api.loadCatalog(a);
     markCat();
@@ -533,7 +531,6 @@ function pinRows(t) {
 }
 const catSel = { movies: null, series: null, live: null };
 // Direct : groupes de chaînes (Sport, Cinéma…) reconnus d'après le nom de la catégorie ou de la chaîne, pour tout retrouver en un geste.
-const hasArch = (x) => x.arch > 0 || !!(x.vars && x.vars.some((v) => v.arch > 0));
 const LIVE_GROUPS = [
   ['Sport', /sport|foot|bein|dazn|nba|nfl|ufc|\bf1\b|rugby|tennis|golf|moto|racing|ligue|liga|calcio|champions|\bol\b|\bpsg\b|equipe|\bl'?equipe\b/i],
   ['Cinéma', /cin[eé]|film|movie|\bocs\b|paramount|action|thriller|polar/i],
@@ -542,8 +539,6 @@ const LIVE_GROUPS = [
   ['Enfants', /enfant|kid|jeunesse|disney|nick|cartoon|junior|gulli|tiji|boomerang|baby/i],
   ['Musique', /music|musique|mtv|clip|\bnrj\b|trace|radio|mezzo/i],
   ['Documentaires', /docu|discovery|nat ?geo|histoire|plan[eè]te|science|voyage|animaux|\bcstar\b|ushuaia/i],
-  // Replay : uniquement les chaînes dont le serveur garde les programmes passés (catch-up Xtream, `tv_archive`).
-  ['Replay', (x) => hasArch(x)], // seulement les chaînes dont le serveur annonce une archive (tv_archive) : jamais d'après le nom
 ];
 let liveGroup = null;
 let lg = null;
@@ -1379,8 +1374,6 @@ async function fillDetails(m, it, infoP) {
 }
 
 async function open(it) {
-  // Groupe Replay : la chaîne ouvre le guide de ses programmes passés (le direct reste proposé en haut).
-  if (it.type === 'live' && tab === 'live' && liveGroup === 'Replay' && hasArch(it)) return replayGuide(it);
   if (it.type === 'live') { pushRecent(it); return play(it, cat.live, cat.live.indexOf(it)); }
   const m = h(`<div class="modal detail"><div class="d-card scroll-y"><div class="d-bg"></div><div class="d-fade"></div><div class="d-body">
     <div class="d-head"><div class="d-poster"></div><div class="d-main">
@@ -1581,7 +1574,7 @@ async function playOnDevice(q, i, resume) {
   const base = q[i].type === 'ep' ? q[i].parent : q[i];
   let origLang = '';
   // Sans attendre le réseau : la langue connue sert tout de suite ; sinon on lui laisse au plus 0,45 s (le lecteur doit démarrer sans délai).
-  if (!isLive && base && base.type !== 'replay') {
+  if (!isLive && base) {
     if (base.tmdb && base.tmdb.lang) origLang = base.tmdb.lang;
     else {
       const look = (async () => { try { const e = await enrich(base); return (e && e.lang) || ''; } catch { return ''; } })();
@@ -1607,7 +1600,7 @@ async function playOnDevice(q, i, resume) {
     const it = list[r.index];
     // Durées apprises dans le lecteur (intro, générique de fin), retenues pour la série.
     if (it && (r.skipCr > 0)) learnSkip(it, { cr: r.skipCr > 0 ? r.skipCr : null });
-    if (it && it.type !== 'live' && it.type !== 'replay' && r.duration && r.position > 5) saveProgress(it, r.position, r.duration, list[r.index + 1]);
+    if (it && it.type !== 'live' && r.duration && r.position > 5) saveProgress(it, r.position, r.duration, list[r.index + 1]);
   } catch (e) {
     hideLoading();
     alert('Lecture impossible : ' + e.message);
@@ -2023,7 +2016,7 @@ function onTime() {
   tchSync();
   updateNextUp(v, it);
   const now = Date.now();
-  if (now - saveT > 10000 && it.type !== 'replay') {
+  if (now - saveT > 10000) {
     saveT = now;
     saveProgress(it, v.currentTime, v.duration, queue[qi + 1]);
   }
@@ -2087,145 +2080,6 @@ if (!isNative && !isTv && navigator.maxTouchPoints > 0 && window.history && hist
   });
 }
 
-// ---------- replay : guide des programmes passés d'une chaîne, et lecture d'un programme ----------
-const DAYS_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-const dayKey = (ts) => { const d = new Date(ts * 1000); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
-const dayName = (ts) => {
-  const k = dayKey(ts), n = Date.now() / 1000;
-  if (k === dayKey(n)) return 'Aujourd’hui';
-  if (k === dayKey(n - 86400)) return 'Hier';
-  return DAYS_FR[new Date(ts * 1000).getDay()].replace(/^./, (c) => c.toUpperCase()) + ' ' + new Date(ts * 1000).getDate();
-};
-const lenFr = (sec) => { const m = Math.round(sec / 60); return m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : '') : m + ' min'; };
-// Un programme du guide devient un élément de lecture (adresse de replay du serveur, lue comme un film : pas de reprise ni de « récent »).
-async function playProg(ch, e) {
-  const c = src(ch);
-  let url = '';
-  if (acct.demo) url = api.streamUrl(acct, c, st);
-  else {
-    const tz = await api.serverTz(acct);
-    url = replayUrl(api.streamUrl(acct, { type: 'live', id: c.id }, { ...st, liveFormat: 'ts' }), tz, e.start, Math.max(2, Math.ceil((e.end - e.start) / 60) + 3));
-  }
-  if (!url) { toast('Replay indisponible pour cette chaîne'); return; }
-  const it = { type: 'replay', id: 'r' + c.id + '_' + e.start, name: e.title, url, channel: ch.name };
-  play(it, [it], 0);
-}
-// Jours d'archive d'une chaîne (ceux de la qualité choisie, sinon de la meilleure qualité qui en a), entre 1 et 14.
-const archDays = (ch) => Math.max(1, Math.min(14, src(ch).arch || (ch.vars ? Math.max.apply(null, ch.vars.map((v) => v.arch || 0)) : 0) || 3));
-function replayGuide(ch) {
-  const m = h(`<div class="modal catpick pop rg"><div class="cp-in"><div class="cp-head"><h2></h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>
-    <button data-f class="btn rg-live">● Regarder le direct</button><div class="rg-days"></div><div class="cp-list rg-list scroll-y"></div></div></div>`);
-  $('h2', m).textContent = chBase(ch.name) || ch.name;
-  const last = current(), days = $('.rg-days', m), list = $('.rg-list', m);
-  app.appendChild(m);
-  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
-  $('.d-close', m).onclick = m._close;
-  outsideClose(m);
-  $('.rg-live', m).onclick = () => { m._close(); pushRecent(ch); play(ch, cat.live, cat.live.indexOf(ch)); };
-  focus($('.rg-live', m), false);
-  list.innerHTML = '<p class="meta">Chargement du guide…</p>';
-  const now = () => Date.now() / 1000;
-  api.epgFull(acct, src(ch).id).then((all) => {
-    if (!m.isConnected) return;
-    const from = now() - archDays(ch) * 86400;
-    const past = all.filter((e) => e.start < now() && e.end > from);
-    if (!past.length) { list.innerHTML = '<p class="meta">Aucun programme passé trouvé dans le guide de cette chaîne.</p>'; return; }
-    const byDay = new Map();
-    past.forEach((e) => { const k = dayKey(e.start); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(e); });
-    const keys = [...byDay.keys()].sort((a, b) => b - a);
-    const show = (k, b) => {
-      days.querySelectorAll('.chip').forEach((x) => x.classList.toggle('sel', x === b));
-      list.innerHTML = '';
-      let target = null;
-      byDay.get(k).forEach((e) => {
-        const ongoing = e.end > now();
-        const r = h(`<button data-f class="btn rg-item"><span class="rg-t">${hm(e.start)}</span><span class="rg-x"><b>${esc(e.title)}</b><small>${esc(lenFr(e.end - e.start))}${ongoing ? ' · en cours, depuis le début' : ''}${e.desc ? ' · ' + esc(e.desc.slice(0, 90)) : ''}</small></span></button>`);
-        r.onclick = () => { m._close(); playProg(ch, e); };
-        list.appendChild(r);
-        // Aujourd'hui : on arrive sur le dernier programme ; un jour passé : sur la soirée.
-        if (k === dayKey(now())) target = r; else if (!target && new Date(e.start * 1000).getHours() >= 20) target = r;
-      });
-      if (target) list.scrollTop = Math.max(0, target.offsetTop - list.offsetTop - 40);
-    };
-    keys.forEach((k, n) => {
-      const b = h(`<button data-f class="btn chip">${esc(dayName(byDay.get(k)[0].start))}</button>`);
-      b.onclick = () => show(k, b);
-      days.appendChild(b);
-      if (n === 0) show(k, b);
-    });
-  }).catch(() => { if (m.isConnected) list.innerHTML = '<p class="meta">Le guide de cette chaîne est indisponible pour le moment.</p>'; });
-}
-// Recherche de programmes passés : le guide complet des chaînes à replay est lu doucement (une chaîne à la fois, 80 au plus, gardé 20 min).
-let repScanId = 0;
-function replayCand() {
-  const out = [], seen = new Set();
-  const push = (x) => { if (x && !seen.has(x) && hasArch(x)) { seen.add(x); out.push(x); } };
-  liveRecent().forEach(push);
-  liveCand().forEach(push);
-  cat.live.forEach(push);
-  return out.slice(0, 80);
-}
-function replayHits(q) {
-  const n = ' ' + norm(q), now = Date.now() / 1000, out = [];
-  replayCand().forEach((ch) => {
-    const list = api.epgFullCached(src(ch).id);
-    if (!list) return;
-    const from = now - archDays(ch) * 86400;
-    list.forEach((e) => { if (e.end <= now && e.start > from && (' ' + norm(e.title)).indexOf(n) >= 0) out.push({ ch, e }); });
-  });
-  return out.sort((a, b) => b.e.start - a.e.start).slice(0, 40);
-}
-function replaySearch(isAlive, onMore) {
-  let timer = 0, busy = false;
-  return {
-    busy: () => busy,
-    hits: (q) => (q.length < 3 || !cat.live.length ? [] : replayHits(q)),
-    start(q) {
-      clearTimeout(timer); const id = ++repScanId; busy = false;
-      if (q.length < 3 || !cat.live.length) return;
-      timer = setTimeout(async () => {
-        if (!isAlive(q)) return;
-        const list = replayCand().filter((x) => !api.epgFullCached(src(x).id));
-        if (!list.length) { onMore(); return; }
-        busy = true;
-        let last = replayHits(q).length;
-        for (let i = 0; i < list.length && id === repScanId && isAlive(q); i++) {
-          try { await api.epgFull(acct, src(list[i]).id, true); } catch { /* chaîne sans guide ou serveur occupé : on passe */ }
-          if (id !== repScanId) return;
-          const c = replayHits(q).length;
-          if (c !== last || i % 10 === 9) { last = c; onMore(); }
-        }
-        if (id === repScanId) { busy = false; onMore(); }
-      }, 900);
-    },
-  };
-}
-// Sections des résultats (Films et séries / TV / Replay ; acteurs et réalisateurs viennent dessous) : la liste n'est refaite que si elle a changé.
-function fillGrid(grid, items, mk) {
-  const sh = grid._shown || [];
-  if (!(items.length === sh.length && items.every((it, i) => it === sh[i]))) {
-    grid._shown = items; grid.innerHTML = '';
-    const f = document.createDocumentFragment(); items.forEach((it) => f.appendChild(mk(it))); grid.appendChild(f);
-  }
-  const head = grid.previousElementSibling;
-  if (head && head.classList.contains('s-h')) head.classList.toggle('hidden', !items.length);
-  grid.classList.toggle('hidden', !items.length);
-}
-function fillReplay(box, hits) {
-  const key = hits.map((x) => x.ch.id + '_' + x.e.start).join(',');
-  if (box._key !== key) {
-    box._key = key; box.innerHTML = '';
-    hits.forEach(({ ch, e }) => {
-      const r = h(`<button data-f class="btn rg-item"><span class="rg-t">${esc(dayName(e.start).replace('Aujourd’hui', 'Auj.'))}<br>${hm(e.start)}</span><span class="rg-x"><b>${esc(e.title)}</b><small>${esc(chBase(ch.name) || ch.name)} · ${esc(lenFr(e.end - e.start))}</small></span></button>`);
-      r.onclick = () => playProg(ch, e);
-      box.appendChild(r);
-    });
-  }
-  const head = box.previousElementSibling;
-  if (head && head.classList.contains('s-h')) head.classList.toggle('hidden', !hits.length);
-  box.classList.toggle('hidden', !hits.length);
-}
-
 // ---------- recherche ----------
 let searchCat = null, searchIdx = null, lastQuery = '';
 const allItems = () => [...cat.movies, ...cat.series, ...cat.live];
@@ -2268,15 +2122,12 @@ function searchView(main) {
   prepareIndex();
   if (document.documentElement.classList.contains('side')) return searchViewTv(main);
   const v = h(`<section class="search"><h2 class="s-title">Rechercher</h2><input data-f type="search" placeholder="Film, série, chaîne ou match…" value="${esc(lastQuery)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
-    <h3 class="s-sub"></h3><p class="meta"></p>
-    <h3 class="s-h hidden">Films et séries</h3><div class="grid g-vod"></div><h3 class="s-h hidden">TV</h3><div class="grid g-live"></div>
-    <h3 class="s-h hidden">Replay</h3><div class="rp-list hidden"></div></section>`);
+    <h3 class="s-sub"></h3><p class="meta"></p><div class="grid"></div></section>`);
   main.appendChild(v);
-  const input = $('input', v), info = $('.meta', v), gVod = $('.g-vod', v), gLive = $('.g-live', v), gRep = $('.rp-list', v);
-  wireCards(gVod); wireCards(gLive);
-  let wait = 0, remote = 0, ctrl = null, base = [];
+  const input = $('input', v), info = $('.meta', v), grid = $('.grid', v);
+  wireCards(grid);
+  let wait = 0, remote = 0, ctrl = null, shown = [], base = [];
   const ps = progSearch((q) => q === lastQuery && v.isConnected, () => draw(base, true));
-  const rs = replaySearch((q) => q === lastQuery && v.isConnected, () => draw(base, true));
   // Sans recherche : « Séries et films suggérés » (derniers ajouts du catalogue), pour que la page ne soit jamais vide.
   const suggested = () => { const l = [].concat(cat.movies, cat.series), n = l.filter((x) => x.added).sort((a, b) => b.added - a.added); return (n.length >= 12 ? n : l).slice(0, 24); };
   const sub = $('.s-sub', v);
@@ -2284,22 +2135,21 @@ function searchView(main) {
     base = items0;
     const idle = lastQuery.length < 2;
     sub.textContent = idle ? 'Séries et films suggérés' : '';
-    // Hiérarchie : films et séries, puis TV (direct), puis replay ; les acteurs et réalisateurs viennent sous le tout (peopleSection).
-    const liveIn = items0.filter((x) => x.type === 'live');
-    const vod = idle ? suggested() : items0.filter((x) => x.type !== 'live');
-    const live = idle ? [] : liveIn.concat(ps.hits(lastQuery, liveIn));
-    const rep = idle ? [] : rs.hits(lastQuery);
-    done = done && !ps.busy() && !rs.busy();
-    // Rien à redessiner si une liste n'a pas changé (évite de perdre la sélection).
-    const mk = (it) => { const c = cardEl(it); if (it.type === 'live') c.classList.add('live'); textCol(c); return c; };
-    fillGrid(gVod, vod, mk); fillGrid(gLive, live, mk); fillReplay(gRep, rep);
-    if (idle) gVod.previousElementSibling.classList.add('hidden');
-    info.textContent = idle ? '' : vod.length + live.length + rep.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';
+    const items = idle ? suggested() : items0.concat(ps.hits(lastQuery, items0));
+    done = done && !ps.busy();
+    // Rien à redessiner si la liste n'a pas changé (évite de perdre la sélection).
+    if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
+      shown = items; grid.innerHTML = '';
+      const f = document.createDocumentFragment();
+      items.forEach((it) => { const c = cardEl(it); if (it.type === 'live') c.classList.add('live'); textCol(c); f.appendChild(c); });
+      grid.appendChild(f);
+    }
+    info.textContent = lastQuery.length < 2 ? '' : items.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';
   };
   const run = () => {
     clearTimeout(remote); if (ctrl) ctrl.abort();
     const q = (lastQuery = input.value.trim());
-    ps.start(q); rs.start(q);
+    ps.start(q);
     if (q.length < 2) { peopleSection(v, null); return draw([]); }
     const search = index();
     const local = search(q);
@@ -2329,34 +2179,31 @@ const TV_KEYS = ['AZERTYUIOP', 'QSDFGHJKLM', "WXCVBN'-.:", '1234567890'];
 function searchViewTv(main) {
   const v = h(`<section class="search tvs"><aside class="tvs-left"><div class="tvs-field"><span class="tvs-q"></span><i class="tvs-caret"></i></div>
     <div class="tvs-keys"></div><div class="tvs-sugg"></div></aside>
-    <div class="tvs-right"><h2 class="tvs-title"></h2><p class="meta"></p>
-    <h3 class="s-h hidden">Films et séries</h3><div class="grid g-vod"></div><h3 class="s-h hidden">TV</h3><div class="grid g-live"></div>
-    <h3 class="s-h hidden">Replay</h3><div class="rp-list hidden"></div></div></section>`);
+    <div class="tvs-right"><h2 class="tvs-title"></h2><p class="meta"></p><div class="grid"></div></div></section>`);
   main.appendChild(v);
-  const field = $('.tvs-q', v), keysBox = $('.tvs-keys', v), sugg = $('.tvs-sugg', v), info = $('.meta', v), gVod = $('.g-vod', v), gLive = $('.g-live', v), gRep = $('.rp-list', v), ttl = $('.tvs-title', v);
-  wireCards(gVod); wireCards(gLive);
-  let q = lastQuery || '', wait = 0, remote = 0, ctrl = null, base = [];
+  const field = $('.tvs-q', v), keysBox = $('.tvs-keys', v), sugg = $('.tvs-sugg', v), info = $('.meta', v), grid = $('.grid', v), ttl = $('.tvs-title', v);
+  wireCards(grid);
+  let q = lastQuery || '', wait = 0, remote = 0, ctrl = null, shown = [], base = [];
   const ps = progSearch((x) => x === lastQuery && v.isConnected, () => draw(base, true));
-  const rs = replaySearch((x) => x === lastQuery && v.isConnected, () => draw(base, true));
   const paint = () => { field.textContent = q || 'Film, série ou chaîne'; field.classList.toggle('ph', !q); };
   const recentQ = () => kv.get('recentQ', []);
   const keepQ = () => { const t = q.trim(); if (t.length < 2) return; kv.set('recentQ', [t].concat(recentQ().filter((x) => x !== t)).slice(0, 8)); };
-  [gVod, gLive].forEach((g) => g.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.card')) keepQ(); }));
+  grid.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.card')) keepQ(); });
   // Sans recherche : les derniers ajouts du catalogue, pour que la page ne soit jamais vide.
   const fresh = () => [].concat(cat.movies, cat.series).filter((x) => x.added).sort((a, b) => b.added - a.added).slice(0, 24);
   const draw = (items0, done) => {
     const idle = q.trim().length < 2;
     ttl.textContent = idle ? 'Ajoutés récemment' : 'Résultats';
     base = items0;
-    const liveIn = items0.filter((x) => x.type === 'live');
-    const vod = idle ? fresh() : items0.filter((x) => x.type !== 'live');
-    const live = idle ? [] : liveIn.concat(ps.hits(lastQuery, liveIn));
-    const rep = idle ? [] : rs.hits(lastQuery);
-    done = done && !ps.busy() && !rs.busy();
-    const mk = (it) => { const c = cardEl(it); if (it.type === 'live') c.classList.add('live'); return c; };
-    fillGrid(gVod, vod, mk); fillGrid(gLive, live, mk); fillReplay(gRep, rep);
-    if (idle) gVod.previousElementSibling.classList.add('hidden');
-    info.textContent = idle ? '' : vod.length + live.length + rep.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';
+    let items = idle ? fresh() : items0.concat(ps.hits(lastQuery, items0));
+    done = done && !ps.busy();
+    if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
+      shown = items; grid.innerHTML = '';
+      const f = document.createDocumentFragment();
+      items.forEach((it) => { const c = cardEl(it); if (it.type === 'live') c.classList.add('live'); f.appendChild(c); });
+      grid.appendChild(f);
+    }
+    info.textContent = idle ? '' : items.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';
   };
   const suggest = (items) => {
     const idle = q.trim().length < 2;
@@ -2368,7 +2215,7 @@ function searchViewTv(main) {
   const run = () => {
     clearTimeout(remote); if (ctrl) ctrl.abort();
     lastQuery = q.trim();
-    ps.start(lastQuery); rs.start(lastQuery);
+    ps.start(lastQuery);
     if (lastQuery.length < 2) { peopleSection($('.tvs-right', v), null); draw([]); return suggest([]); }
     const search = index();
     const local = search(lastQuery);
