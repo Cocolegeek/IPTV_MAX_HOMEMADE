@@ -140,12 +140,24 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
+      - name: Notes de version
+        run: |
+          # Les sujets des commits (une ligne, en français courant) deviennent les nouveautés affichées dans l'application.
+          PREV=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="HEAD~15..HEAD"; fi
+          git log "$RANGE" --no-merges --pretty='- %s' | grep -viE '^- (merge|ci|docs|chore|mémoire|memory)' | head -40 > notes.md || true
+          [ -s notes.md ] || echo '- Améliorations diverses' > notes.md
+          cat notes.md
       - name: Publier la version
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: v1.0.${{ needs.version.outputs.build }}
-        run: gh release create "$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Potimarron TV $VERSION" --notes "Application Android (flux.apk) et logiciel Windows (FluxSetup.exe)." --latest
+        run: gh release create "$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Potimarron TV $VERSION" --notes-file notes.md --latest

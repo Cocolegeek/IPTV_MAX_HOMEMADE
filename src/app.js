@@ -5,8 +5,8 @@ import { pickVariant, groupLive, baseName } from './quality.js';
 import { createIndex, indexBuilder, norm } from './search.js';
 import { isNative, isTv, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
-import { findUpdate, installUpdate, watchDesktopUpdate, installDesktop, downloadDesktop, checkDesktop } from './update.js';
-import { logoMark, wordmark, startIntro, startInstall, startUpdate, hideUpdateBanner, prepareAudio } from './screens.js';
+import { findUpdate, installUpdate, watchDesktopUpdate, installDesktop, downloadDesktop, checkDesktop, releaseNotes, installedBuild } from './update.js';
+import { logoMark, wordmark, startIntro, startInstall, startUpdate, hideUpdateBanner, prepareAudio, fillNotes } from './screens.js';
 import { focus, current, onBack, onMenu, onKey, onLongOk } from './nav.js';
 import { idbGet, idbSet } from './cache.js';
 
@@ -407,16 +407,20 @@ const ccMem = new Map(), ACRO = /^(tv|hd|fhd|uhd|vod|vf|vo|vostfr|hdr|hevc|uk|us
 const SMALL = /^(de|du|des|la|le|les|et|en|au|aux|à|un|une|sur|the|of|and)$/i;
 const LATIN = /[A-Za-zÀ-ÿ]/, OTHER = /[\u0370-\u1fff\u3040-\u9fff]/;
 // Un mot : majuscule initiale si le serveur l'a écrit tout en capitales ou tout en minuscules ; sigles et mots à chiffres inchangés ; « BrutX » (casse mixte) respecté.
+// Noms français que le serveur écrit sans accent (« L'equipe Cinema » → « L'Équipe Cinéma »).
+const FIX = { equipe: 'Équipe', cinema: 'Cinéma', series: 'Séries', decouverte: 'Découverte', cherie: 'Chérie' };
 const casing = (w, first) => {
   const letters = w.replace(/[^A-Za-zÀ-ÿ]/g, '');
   if (!letters) return w;
+  const fx = /^([dl]')?([a-z]+)$/i.exec(w), fw = fx && FIX[fx[2].toLowerCase()];
+  if (fw) return (fx[1] ? fx[1].charAt(0).toUpperCase() + "'" : '') + fw;
   if (ACRO.test(w.replace(/[^A-Za-z0-9]/g, ''))) return w.toUpperCase();
   if (/\d/.test(w)) return w.replace(/'S$/, "'s");
   const up = letters === letters.toUpperCase(), low = letters === letters.toLowerCase();
   if (!up && !low) return w;
   if (ACRO.test(letters)) return w.toUpperCase();
-  if (up && letters.length <= 2) return w;
   if (!first && (SMALL.test(letters) || /^[dl]'/i.test(w))) return w.toLowerCase();
+  if (up && letters.length <= 2) return w;
   return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
 };
 // Nom de catégorie présenté de la même façon partout : sans mentions entre parenthèses ou crochets, séparateurs du serveur ( | , - ) remplacés par une virgule,
@@ -583,10 +587,14 @@ const BRANDS = { 'canal+': 'Canal+', bein: 'beIN SPORTS', dazn: 'DAZN', ocs: 'OC
 const sentence = (v) => (v === v.toUpperCase() ? v.charAt(0) + v.slice(1).toLowerCase() : v);
 // Marques du sport, dans l'ordre voulu, toujours en haut : reconnues au nom de la chaîne (sinon à sa catégorie), tous pays confondus (chaînes françaises d'abord).
 const SPORT_BRANDS = [['beIN SPORTS', /bein/i], ['Canal+ Sport', /canal\s*\+?\s*sport/i], ['Canal+ Foot', /canal\s*\+?\s*foot/i], ['Ligue 1+', /ligue\s*1\s*\+?/i], ['NBA', /\bnba\b/i], ['RMC Sport', /rmc\s*sport/i]];
+// Faux « chaînes » du serveur qui servent d'intertitre (« ▼|bein|-bein.sports-fr-ar|bein|▼ », « ##### SPORT ##### ») : jamais montrées dans les rangées (restent trouvables par la recherche).
+const isSep = (n) => /[▼▲▽△◆◇■□═━─★☆►◄]|[#=~_*\-–—]{3,}|^\s*[|\[(][^|\])]{1,24}[|\])]\s*[-–]\s*\S+\s*[|\[(][^|\])]{1,24}[|\])]\s*$/.test(String(n || ''));
+// Une chaîne par nom affiché dans une rangée : les doublons (même chaîne servie deux fois) sont écartés, la première version (française d'abord) est gardée.
+const uniqRows = (items, key) => { const k = new Set(); return items.filter((x) => { const n = norm(key(x)); if (k.has(n)) return false; k.add(n); return true; }); };
 function brandRows(g) {
   const seen = new Set(), by = new Map(), top = SPORT_BRANDS.map(() => []);
   g.cats.forEach(([, v]) => v.forEach((x) => {
-    if (seen.has(x)) return; seen.add(x);
+    if (seen.has(x) || isSep(x.name)) return; seen.add(x);
     let b = SPORT_BRANDS.findIndex(([, re]) => re.test(x.name || ''));
     if (b < 0) b = SPORT_BRANDS.findIndex(([, re]) => re.test(x.catName || ''));
     if (b >= 0) { top[b].push(x); return; }
@@ -596,7 +604,8 @@ function brandRows(g) {
     by.get(k).push(x);
   }));
   const multi = [], single = [];
-  by.forEach((arr, key) => {
+  by.forEach((arr0, key) => {
+    let arr = uniqRows(arr0, (x) => capLive(x, ''));
     if (arr.length < 2) { single.push(arr[0]); return; }
     const nm = (x) => chBase(x.name).replace(CTRY, '');
     arr.sort((a, b) => nm(a).localeCompare(nm(b), 'fr', { numeric: true }));
@@ -617,7 +626,7 @@ function brandRows(g) {
     const label = SPORT_BRANDS[i][0], isFr = (x) => { const c = ccOf(x.name).cc; return c === 'FR' || c === ''; };
     const cap = new Map(items.map((x) => [x, capLive(x, label)]));
     items.sort((a, b) => isFr(b) - isFr(a) || cap.get(a).localeCompare(cap.get(b), 'fr', { numeric: true }));
-    head.push({ title: label, items, label });
+    head.push({ title: label, items: uniqRows(items, (x) => cap.get(x)), label });
   });
   return head.concat(multi);
 }
@@ -1835,6 +1844,7 @@ const goBack = () => {
   const u = $('.modal.update'); if (u) return u._close();
   const ab = $('.modal.about'); if (ab) return ab._close();
   const sn = $('.modal.seasons'); if (sn) return sn._close();
+  const wn = $('.modal.whatsnew'); if (wn) return wn._close();
   const po = $('.modal.pickopt'); if (po) return po._close();
   const cp = $('.modal.catpick'); if (cp) return cp._close();
   const dm = document.querySelectorAll('.modal.detail'), m = dm[dm.length - 1]; if (m) return m._close(); // la fiche ou l'acteur du dessus
@@ -2101,6 +2111,21 @@ function actionRow(label, value, fn, cls) {
   return b;
 }
 const buildLabel = () => (Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale');
+// Fenêtre « Nouveautés » : ce qui a changé dans les dernières versions (notes écrites à la publication).
+async function whatsNewView() {
+  const m = h('<div class="modal whatsnew pop"><div class="cp-in"><div class="cp-head"><h2>Nouveautés</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="upd-notes cp-list scroll-y"></div></div></div>');
+  const last = current();
+  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
+  app.appendChild(m);
+  $('.d-close', m).onclick = m._close;
+  outsideClose(m);
+  focus($('.d-close', m));
+  const box = $('.upd-notes', m);
+  box.classList.remove('hidden'); box.textContent = 'Chargement…';
+  const l = await releaseNotes(0, 10);
+  if (!m.parentNode) return;
+  if (l.length) fillNotes(box, l); else box.textContent = 'Aucune note de version pour l’instant.';
+}
 function aboutView() {
   const m = h(`<div class="modal about pop"><div class="ab-in"><div class="cp-head"><h1>Potimarron TV</h1><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>
     <p>Potimarron TV est un lecteur. Il ne fournit, n’héberge et ne recommande aucun contenu : tu dois disposer des droits sur les flux que tu lis.</p>
@@ -2134,9 +2159,7 @@ function settingsView(main) {
   app_.appendChild(optButton('intro'));
   const upRow = actionRow('Mise à jour', updLabel(), async (b) => {
     // Aucune fenêtre ne s'ouvre d'elle-même : une pastille rouge signale la nouveauté, ici on choisit quand la prendre.
-    if (desk && desk.state === 'ready') return installDesktop();
-    if (desk && desk.state === 'downloading') return toast('Téléchargement en cours…');
-    if (desk && desk.state === 'available') { downloadDesktop(); return toast('Téléchargement lancé'); }
+    if (desk && (desk.state === 'available' || desk.state === 'downloading' || desk.state === 'ready')) return offerDesktop();
     if (updInfo) return offerUpdate(updInfo);
     b.querySelector('b').textContent = 'Recherche…';
     checkDesktop();
@@ -2146,6 +2169,7 @@ function settingsView(main) {
     toast(updInfo || (desk && desk.state && desk.state !== 'idle') ? 'Une mise à jour est disponible' : 'Tu as la dernière version');
   });
   upRow.classList.add('up-row'); app_.appendChild(upRow);
+  app_.appendChild(actionRow('Nouveautés', '›', whatsNewView));
   app_.appendChild(actionRow('À propos et licences', '›', aboutView));
   const cpt = section('Compte');
   const host = acct && acct.server ? String(acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
@@ -2186,6 +2210,32 @@ function panel() {
 const mb = (n) => (n / 1048576).toFixed(1).replace('.', ',');
 let updScreen = null;
 function whenIdle(fn) { if (playing || $('.modal:not(.update), .splash, .intro:not(.upd)')) return setTimeout(() => whenIdle(fn), 3000); fn(); }
+// Windows : même écran, avec la liste des nouveautés ; « Télécharger » ne démarre rien avant ton accord, puis « Redémarrer et installer ».
+let updSync = null;
+function offerDesktop() {
+  if (updScreen) return;
+  const previous = current();
+  const u = (updScreen = startUpdate({ version: 'v1.0.' + String((desk && desk.version) || '').split('.').pop() }));
+  const close = () => { updSync = null; u.close(); updScreen = null; if (previous && previous.isConnected) focus(previous, false); };
+  u.el._close = close;
+  releaseNotes(installedBuild).then((l) => { if (u.el.isConnected) u.setNotes(l); });
+  let shown = '';
+  updSync = () => {
+    const d = desk || {};
+    if (d.state === 'ready') {
+      u.setProgress(1, '100 %'); u.setStatus('Prête : l’application redémarre en quelques secondes.');
+      if (shown !== 'ready') focus(u.setButtons([{ label: 'Redémarrer et installer', primary: true, onClick: () => installDesktop() }, { label: 'Plus tard', onClick: close }]), false);
+    } else if (d.state === 'downloading') {
+      u.setProgress((d.percent || 0) / 100, (d.percent || 0) + ' %' + (d.total ? '  ·  ' + mb(d.loaded) + ' / ' + mb(d.total) + ' Mo' : '')); u.setStatus('Téléchargement…');
+      if (shown !== 'downloading') u.setButtons([{ label: 'Continuer en arrière-plan', onClick: close }]);
+    } else if (d.state === 'available') {
+      u.setProgress(null); u.setStatus('');
+      if (shown !== 'available') focus(u.setButtons([{ label: 'Télécharger', primary: true, onClick: () => downloadDesktop() }, { label: 'Plus tard', onClick: close }]), false);
+    } else return close();
+    shown = d.state;
+  };
+  updSync();
+}
 function offerUpdate({ version, url }) {
   if (updScreen) return;
   hideUpdateBanner();
@@ -2193,6 +2243,7 @@ function offerUpdate({ version, url }) {
     if (updScreen) return;
     const previous = current();
     const u = (updScreen = startUpdate({ version }));
+    releaseNotes(installedBuild).then((l) => { if (u.el.isConnected) u.setNotes(l); });
     const close = () => { u.close(); updScreen = null; if (previous && previous.isConnected) focus(previous, false); };
     u.el._close = close;
     let go;
@@ -2237,7 +2288,7 @@ setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 15 * 60000);
 setInterval(renderUpdate, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
-watchDesktopUpdate((d) => { desk = d; renderUpdate(); });
+watchDesktopUpdate((d) => { desk = d; renderUpdate(); if (updSync) updSync(); });
 // Aperçu de l'écran de mise à jour (mode démo seulement) : ?demo=1&demoupdate=1
 const watchDemo = (d) => { desk = d; renderUpdate(); };
 if (new URLSearchParams(location.search).has('demoupdate')) setTimeout(() => { const f = (n) => watchDemo({ state: n < 100 ? 'downloading' : 'ready', version: '1.0.200', percent: n, loaded: n * 300000, total: 30000000 }); let n = 5; const t = setInterval(() => { f(n); n += 19; if (n > 100) { f(100); clearInterval(t); } }, 500); }, 1500);

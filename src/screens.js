@@ -169,14 +169,32 @@ export function startInstall() {
 }
 
 // ---------- mise à jour ----------
+// Liste visuelle des nouveautés (écran de mise à jour, fenêtre « Nouveautés » des Réglages).
+export function fillNotes(box, list) {
+  box.innerHTML = '';
+  box.classList.toggle('hidden', !(list && list.length));
+  (list || []).forEach((r) => {
+    if (list.length > 1) {
+      const h = document.createElement('h3');
+      const d = r.date ? new Date(r.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '';
+      h.textContent = 'Version 1.0.' + r.n + (d ? '  ·  ' + d : '');
+      box.appendChild(h);
+    }
+    const ul = document.createElement('ul');
+    r.items.forEach((t) => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+    box.appendChild(ul);
+  });
+}
 export function startUpdate({ version }) {
   const el = mount(node('intro upd modal update', `<div class="inst-in">${logoMark()}<h1>Mise à jour disponible</h1><p class="inst-sub"></p>
-    <div class="pbar hidden"><i></i></div><div class="pct hidden"></div><p class="upd-status"></p><div class="upd-actions"></div></div>`));
+    <div class="upd-notes hidden"></div><div class="pbar hidden"><i></i></div><div class="pct hidden"></div><p class="upd-status"></p><div class="upd-actions"></div></div>`));
   el.querySelector('.inst-sub').textContent = 'Potimarron TV ' + version;
   const bar = el.querySelector('.pbar'), fill = bar.querySelector('i'), pct = el.querySelector('.pct'), status = el.querySelector('.upd-status'), actions = el.querySelector('.upd-actions');
   const ctrl = {
     el,
     setStatus(t) { status.textContent = t || ''; },
+    // Nouveautés : [{ version, date, items: [texte] }] ; plusieurs versions → un titre par version.
+    setNotes(list) { fillNotes(el.querySelector('.upd-notes'), list); },
     setProgress(frac, label) {
       bar.classList.toggle('hidden', frac == null); pct.classList.toggle('hidden', frac == null);
       if (frac != null) { fill.style.width = Math.min(100, frac * 100) + '%'; pct.textContent = label || Math.round(frac * 100) + ' %'; }

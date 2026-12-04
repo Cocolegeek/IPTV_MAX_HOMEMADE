@@ -17,5 +17,6 @@ Lecteur IPTV (Xtream) personnel, nommé Potimarron TV (anciens noms : Flux, Koko
 
 ## Vérifier
 `npm ci && npm run build`. Java/Gradle et electron-builder ne sont vérifiés que par GitHub Actions.
+Notes de version : le sujet de chaque commit est repris tel quel dans les « Nouveautés » de l’app — une phrase française claire pour l’utilisateur.
 `release.yml` ne se lance sur push que si un fichier de ses `paths` change ; sinon, *Run workflow*.
 Un push réussi ne prouve pas une construction réussie : vérifier le résultat de l'exécution.

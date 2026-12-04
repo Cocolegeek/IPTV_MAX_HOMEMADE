@@ -578,8 +578,8 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
   .topbar .tab:hover{color:#fff;background:rgba(255,255,255,.1);border-color:transparent;box-shadow:none}
   .topbar .tab.active{color:#fff;font-weight:700;background:rgba(255,255,255,.18);border-color:transparent;box-shadow:none}
   .topbar .tab.focus{background:#fff;color:#000;border-color:#fff}
-  .topbar .tab[data-tab=search]{-webkit-box-ordinal-group:0;order:-1}
-  .topbar .tab[data-tab=settings]{position:absolute;right:4vw;top:50%;margin:-1.35rem 0 0}
+  .topbar .tab[data-tab=search],.topbar .tab[data-tab=settings]{position:absolute;right:4vw;top:50%;margin:-1.35rem 0 0}
+  .topbar .tab[data-tab=search]{right:calc(4vw + 3.5rem)}
   .topbar .tab[data-tab=search],.topbar .tab[data-tab=settings]{padding:.6rem .85rem}
   .topbar .tab[data-tab=search] > span,.topbar .tab[data-tab=settings] > span{display:none}
   .topbar .tab[data-tab=search] .ti,.topbar .tab[data-tab=settings] .ti{display:block;width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -1025,6 +1025,16 @@ html.side .sn-bar .g{padding:.75rem 1.7rem;font-size:1.2rem}
 
 
 /* Mise à jour disponible : simple pastille rouge sur les Réglages (plus de bandeau ni de fenêtre) */
-html.has-update .ph-set,html.has-update .tab[data-tab="settings"]{position:relative}
+html.has-update .ph-set{position:relative}
 html.has-update .ph-set::after,html.has-update .tab[data-tab="settings"]::after{content:"";position:absolute;top:.55rem;right:.55rem;width:.6rem;height:.6rem;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #0b0c11}
 html.has-update .up-row b{color:var(--acc)}
+
+/* Nouveautés : liste des changements (écran de mise à jour et fenêtre des Réglages) */
+.upd-notes{width:100%;max-height:36vh;margin:0 0 1.2rem;padding:.2rem .3rem;overflow-y:auto;text-align:left;scrollbar-width:none}
+.upd-notes::-webkit-scrollbar{display:none}
+.upd-notes h3{margin:.9rem 0 .35rem;font-size:.95rem;color:#fff}
+.upd-notes h3:first-child{margin-top:0}
+.upd-notes ul{list-style:none;margin:0;padding:0}
+.upd-notes li{position:relative;margin:.3rem 0;padding-left:1.1rem;color:#cfd1da;font-size:.95rem;line-height:1.35}
+.upd-notes li::before{content:"";position:absolute;left:.1rem;top:.55em;width:.4rem;height:.4rem;border-radius:50%;background:var(--acc)}
+.pop .upd-notes{max-height:none;margin:0}
