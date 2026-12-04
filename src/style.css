@@ -571,7 +571,7 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .pane.searching .hero-bgs,.pane.searching .hero-fade,.pane.searching .hero-pic,.pane.searching .hero-txt{display:none}
 .pane.searching .catbar.on-hero{position:static;top:auto}
 .pane.searching .hero + .rows{margin-top:0;padding-top:1rem}
-@media (max-width:640px){.pane.searching .hero{padding-top:1.4rem}}
+@media (max-width:640px){.pane.searching .hero{padding-top:calc(1.4rem + env(safe-area-inset-top,0px))}.d-close{top:calc(1rem + env(safe-area-inset-top,0px))}}
 
 /* ===== Barre principale sur PC / TV : logo à gauche, onglets centrés en pastilles, recherche et réglages en icônes (façon Netflix) ===== */
 @media (min-width:641px){
@@ -717,12 +717,13 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 @media (max-width:640px){
   .amb{display:block;position:fixed;top:0;left:0;right:0;height:36vh;z-index:0;pointer-events:none;background:linear-gradient(var(--amb,#2a0e13) 0,rgba(11,12,17,0) 100%);opacity:1;transition:background .6s}
   #main{z-index:1}
-  .phbar{display:flex;position:fixed;top:0;left:0;right:0;z-index:6;align-items:center;height:calc(3.6rem + env(safe-area-inset-top));padding:env(safe-area-inset-top) 4vw 0;transition:background .25s}
+  .phbar{display:flex;position:fixed;top:0;left:0;right:0;z-index:6;align-items:center;height:calc(3.9rem + env(safe-area-inset-top,0px));padding:calc(.9rem + env(safe-area-inset-top,0px)) 4vw 0;-webkit-box-align:start;align-items:flex-start;transition:background .25s}
   .phbar.solid{background:linear-gradient(rgba(11,12,17,.94) 35%,rgba(11,12,17,0))}
-  .ph-mark{display:flex;margin-right:.6rem}
+  .ph-mark{display:none}
   .phbar .mark{width:1.9rem;height:1.9rem;margin:0;filter:none}
+  .phbar{pointer-events:none;-webkit-box-pack:end;justify-content:flex-end}
   .phbar h1{flex:1;font-size:0;line-height:0;overflow:hidden}
-  .phbar .ph-set{display:flex;align-items:center;justify-content:center;width:2.7rem;height:2.7rem;margin-right:-.5rem;border-radius:50%;color:#fff}
+  .phbar .ph-set{pointer-events:auto;display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0;border-radius:50%;color:#fff;background:rgba(20,21,28,.55);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
   .phbar .ph-set .ti{display:block;width:1.55rem;height:1.55rem;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   /* barre du bas : 5 onglets, actif blanc, les autres gris */
   .topbar{background:rgba(11,12,17,.94);border-top:1px solid rgba(255,255,255,.07);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);padding:.35rem .3rem .45rem;padding-bottom:calc(.45rem + env(safe-area-inset-bottom))}
@@ -733,12 +734,13 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
   .tab.active .ti,.tab:active .ti{filter:none;-webkit-transform:none;transform:none}
   .tab .ti{width:1.6rem;height:1.6rem;margin-bottom:.25rem}
   /* chaque page commence sous l'en-tête */
-  .settings,.search{padding-top:4.8rem}
-  .pane > .rows:first-child,#main > .pane > .rows:first-child{padding-top:4.8rem}
-  .catbar.solo{padding-top:4.2rem}
+  .settings,.search{padding-top:calc(4.8rem + env(safe-area-inset-top,0px))}
+  .pane > .rows:first-child,#main > .pane > .rows:first-child{padding-top:calc(4.8rem + env(safe-area-inset-top,0px))}
+  .catbar.solo{padding-top:calc(.9rem + env(safe-area-inset-top,0px))}
+  .catbar.solo,.hero .catbar.on-hero{padding-right:calc(4vw + 44px + .6rem)}
   /* carte à la une : arrondie, portrait, texte centré en bas */
-  .hero{height:calc(7.4rem + 122vw);min-height:0;max-height:none}
-  .hero-bgs,.hero-fade{top:7.2rem;left:4vw;right:4vw;bottom:0;border-radius:1.15rem}
+  .hero{height:calc(7.4rem + 122vw + env(safe-area-inset-top,0px));min-height:0;max-height:none}
+  .hero-bgs,.hero-fade{top:calc(4.2rem + env(safe-area-inset-top,0px));left:4vw;right:4vw;bottom:0;border-radius:1.15rem}
   .hero-bgs{overflow:hidden;box-shadow:0 22px 50px rgba(0,0,0,.5)}
   .hero-bg{background-position:center top}
   .hero-fade{background:linear-gradient(0deg,rgba(11,12,17,.97) 3%,rgba(11,12,17,.72) 26%,rgba(11,12,17,0) 58%)}
@@ -758,9 +760,9 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
   .hero-dots i.on{width:1.15rem;background:#fff}
   .hero{touch-action:pan-y}
   /* pastilles sous l'en-tête : catégories + recherche (pages Direct, Films, Séries) ; l'accueil n'en a pas (la barre du bas suffit) */
-  .hero .catbar.on-hero{top:3.9rem;left:0;right:0;z-index:4;display:flex}
+  .hero .catbar.on-hero{top:calc(.9rem + env(safe-area-inset-top,0px));left:0;right:0;z-index:4;display:flex}
   .pane.p-home .hero{height:calc(4.4rem + 122vw)}
-  .pane.p-home .hero-bgs,.pane.p-home .hero-fade{top:4.2rem}
+  .pane.p-home .hero-bgs,.pane.p-home .hero-fade{top:calc(4.2rem + env(safe-area-inset-top,0px))}
   .hero + .rows{margin-top:.8rem}
   /* rangées : titres nets, affiches portrait propres, un bout de la suivante visible */
   .row h2{font-size:1.1rem;font-weight:700;letter-spacing:-.01em}
