@@ -6,4 +6,6 @@ contextBridge.exposeInMainWorld('fluxDesktop', {
   updateState: () => ipcRenderer.invoke('flux:update-state'),
   onUpdate: (cb) => ipcRenderer.on('flux:update', (_e, data) => cb(data)),
   installNow: () => ipcRenderer.invoke('flux:install'),
+  downloadNow: () => ipcRenderer.invoke('flux:download'),
+  checkNow: () => ipcRenderer.invoke('flux:check'),
 });

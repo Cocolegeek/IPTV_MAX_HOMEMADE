@@ -119,6 +119,14 @@ ipcMain.handle('flux:http', async (event, url) => {
   } finally { clearTimeout(timer); }
 });
 ipcMain.handle('flux:update-state', () => update);
+ipcMain.handle('flux:download', (event) => {
+  if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
+  if (update.state === 'available') autoUpdater.downloadUpdate().catch(() => {});
+});
+ipcMain.handle('flux:check', (event) => {
+  if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
+  if (app.isPackaged) autoUpdater.checkForUpdates().catch(() => {});
+});
 ipcMain.handle('flux:install', (event) => {
   if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
   if (update.state === 'ready') autoUpdater.quitAndInstall(true, true);
@@ -137,13 +145,16 @@ ipcMain.handle('flux:play', async (event, options) => {
   }
 });
 
-// Les nouvelles versions se téléchargent en arrière-plan et s'installent à la fermeture.
+// Les nouvelles versions sont signalées ; le téléchargement ne démarre que sur demande, l'installation a lieu au redémarrage.
 function watchUpdates() {
   if (!app.isPackaged) return;
+  // Rien ne se télécharge sans accord : la version disponible est seulement signalée (pastille sur les Réglages), l'utilisateur choisit quand la prendre.
+  autoUpdater.autoDownload = false;
   autoUpdater.on('error', () => {});
   // L'état est envoyé à l'application, qui l'affiche sur son propre écran de mise à jour.
   const send = (data) => { update = data; if (win && !win.isDestroyed()) win.webContents.send('flux:update', data); };
-  autoUpdater.on('update-available', (info) => send({ state: 'downloading', version: info.version, percent: 0 }));
+  autoUpdater.on('update-available', (info) => { if (update.state !== 'downloading' && update.state !== 'ready') send({ state: 'available', version: info.version, percent: 0 }); });
+  autoUpdater.on('update-not-available', () => { if (update.state === 'available') send({ state: 'idle' }); });
   autoUpdater.on('download-progress', (p) => send({ state: 'downloading', version: update.version, percent: Math.round(p.percent), loaded: p.transferred, total: p.total }));
   autoUpdater.on('update-downloaded', (info) => send({ state: 'ready', version: info.version, percent: 100 }));
   const check = () => autoUpdater.checkForUpdates().catch(() => {});

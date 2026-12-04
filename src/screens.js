@@ -131,10 +131,10 @@ export function startInstall() {
   const steps = ['Connexion au serveur', 'Catégories', 'Chaînes, films et séries', 'Préparation de l’accueil'];
   const phases = ['Connexion au serveur…', 'Lecture des catégories…', 'Chargement des chaînes, films et séries…', 'Préparation de ton accueil…', 'C’est prêt !'];
   const tips = [
-    'POURSUIVRE LA LECTURE te remet là où tu t’étais arrêté.',
+    '« Poursuivre la lecture » te remet là où tu t’étais arrêté.',
     'Le logo, en haut, te ramène toujours à l’accueil.',
     'Le lecteur retient ta langue : VO sous-titrée quand le film n’est pas en français.',
-    'Les mises à jour arrivent toutes seules : un bandeau te prévient.',
+    'Une pastille rouge sur les Réglages signale une mise à jour : tu choisis quand l’installer.',
   ];
   const el = mount(node('intro inst', `<div class="aurora"><i></i><i></i><i></i></div>
     <div class="inst-in"><div class="ringbox"><svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-bg" cx="60" cy="60" r="54"/><circle class="ring-fg" cx="60" cy="60" r="54"/></svg><div class="orbit"><i></i></div>${logoMark()}</div>

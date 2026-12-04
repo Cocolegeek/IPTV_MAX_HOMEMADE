@@ -5,8 +5,8 @@ import { pickVariant, groupLive, baseName } from './quality.js';
 import { createIndex, indexBuilder, norm } from './search.js';
 import { isNative, isTv, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
-import { findUpdate, installUpdate, watchDesktopUpdate, installDesktop } from './update.js';
-import { logoMark, wordmark, startIntro, startInstall, startUpdate, updateBanner, hideUpdateBanner, prepareAudio } from './screens.js';
+import { findUpdate, installUpdate, watchDesktopUpdate, installDesktop, downloadDesktop, checkDesktop } from './update.js';
+import { logoMark, wordmark, startIntro, startInstall, startUpdate, hideUpdateBanner, prepareAudio } from './screens.js';
 import { focus, current, onBack, onMenu, onKey, onLongOk } from './nav.js';
 import { idbGet, idbSet } from './cache.js';
 
@@ -372,9 +372,11 @@ function catBar(t) {
   return b;
 }
 function setCat(t, name) { catSel[t] = name; if (t === 'live') liveGroup = null; delete panes[t]; showTab(t); }
+// Un clic à côté d'une petite fenêtre (sur le fond assombri) la referme.
+const outsideClose = (m) => m.addEventListener('click', (e) => { if (e.target === m && m._close) m._close(); });
 function pickCat(t) {
   const groups = byCat(cat[t]).sort((a, b) => a[0].localeCompare(b[0], 'fr'));
-  const m = h('<div class="modal catpick"><div class="cp-in"><div class="cp-head"><h2>Catégories</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><input data-f class="cp-q" placeholder="Rechercher une catégorie" autocomplete="off"><div class="cp-list scroll-y"></div></div></div>');
+  const m = h('<div class="modal catpick pop"><div class="cp-in"><div class="cp-head"><h2>Catégories</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><input data-f class="cp-q" placeholder="Rechercher une catégorie" autocomplete="off"><div class="cp-list scroll-y"></div></div></div>');
   app.appendChild(m);
   const list = $('.cp-list', m);
   const draw = (q) => {
@@ -393,7 +395,7 @@ function pickCat(t) {
   const last = current();
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
   $('.d-close', m).onclick = m._close;
-  m.addEventListener('click', (e) => { if (e.target === m) m._close(); }); // un clic à côté de la fenêtre la referme
+  outsideClose(m);
   focus($('.cp-item', m));
 }
 
@@ -489,7 +491,7 @@ function removeRecent(it, c, refocus, all) {
 // Menu d'une affiche de « Poursuivre la lecture » (clic droit, appui long, touche Menu / Info) : retirer de la liste.
 function resumeMenu(c) {
   const it = c._item;
-  const m = h(`<div class="modal pickopt scroll-y"><div class="cp-in"><h2>${esc(titleOf2(it))}</h2><div class="cp-list"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
+  const m = h(`<div class="modal pickopt pop"><div class="cp-in"><div class="cp-head"><h2>${esc(titleOf2(it))}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"></div></div></div>`);
   const list = $('.cp-list', m), last = c;
   m._close = () => { m.remove(); if (last.isConnected) focus(last); };
   const add = (label, sub, fn) => { const b = h(`<button data-f class="opt"><span>${label}<small>${sub}</small></span></button>`); b.onclick = fn; list.appendChild(b); return b; };
@@ -500,18 +502,19 @@ function resumeMenu(c) {
   if (recent) add('Tout effacer', 'Vide la rangée « Regardées récemment »', () => { m.remove(); removeRecent(it, c, true, true); });
   app.appendChild(m);
   $('.d-close', m).onclick = m._close;
+  outsideClose(m);
   focus(first);
 }
 const progKey = (it) => (it.type === 'series' ? 'series' : 'movie') + it.id;
 const progPct = (it) => { const p = prog()[progKey(it)]; return p && p.d ? Math.min(100, Math.round((p.t / p.d) * 100)) : 0; };
 const progSub = (it) => { const p = it.type === 'series' ? prog()['series' + it.id] : null; return p && p.ep && p.ep.season != null ? 'S' + p.ep.season + ' · E' + p.ep.num : ''; };
-// Rangées épinglées en tête d'un onglet : POURSUIVRE LA LECTURE (absente pendant une recherche ou une catégorie).
+// Rangées épinglées en tête d'un onglet : Poursuivre la lecture (absente pendant une recherche ou une catégorie).
 function pinRows(t) {
   if ((tabQ[t] && tabQ[t].length >= 2) || catSel[t] || (t === 'live' && liveGroup)) return [];
   const types = t === 'movies' ? ['movie'] : t === 'series' ? ['series'] : t === 'live' ? ['live'] : ['movie', 'series'];
   const rows = [];
   const resume = t === 'live' ? [] : Object.values(prog()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).slice(0, 20).map((p) => fresh(p.item));
-  if (resume.length) rows.push({ id: 'resume', title: 'POURSUIVRE LA LECTURE', items: resume, resume: true });
+  if (resume.length) rows.push({ id: 'resume', title: 'Poursuivre la lecture', items: resume, resume: true });
   if (t === 'live') { const rec = liveRecent(); if (rec.length) rows.push({ id: 'recent', title: 'Regardées récemment', items: rec, wide: true, resume: 'recent' }); }
   return rows;
 }
@@ -1730,6 +1733,7 @@ function langDialog() {
   const close = () => { m.remove(); showOsd(); };
   $('.lg-cancel', m).onclick = close;
   $('.lg-ok', m).onclick = () => { P.setTracks(a >= 0 ? a : null, s); close(); };
+  m.addEventListener('click', (e) => { if (e.target === m || (e.target.classList && e.target.classList.contains('lg-cols'))) close(); }); // un clic à côté = annuler
   pv.appendChild(m);
 }
 // Série : liste des épisodes de la saison pour en choisir un pendant la lecture.
@@ -2072,7 +2076,7 @@ function optButton(key, onChange) {
 // Liste de choix en plein écran (réglages à valeurs longues) : coche sur la valeur actuelle, Retour pour fermer.
 function chooseOpt(key, done, from) {
   const o = OPT[key], get = o.get || (() => st[key]);
-  const m = h(`<div class="modal pickopt scroll-y"><div class="cp-in"><h2>${o.label}</h2><div class="cp-list"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
+  const m = h(`<div class="modal pickopt pop"><div class="cp-in"><div class="cp-head"><h2>${o.label}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"></div></div></div>`);
   const list = $('.cp-list', m);
   const last = from || current();
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
@@ -2083,6 +2087,7 @@ function chooseOpt(key, done, from) {
   });
   app.appendChild(m);
   $('.d-close', m).onclick = m._close;
+  outsideClose(m);
   focus($('.choice.on', m) || $('.choice', m));
 }
 // Ligne d'action (ouvre un écran ou lance une opération) : même allure que les réglages.
@@ -2093,8 +2098,7 @@ function actionRow(label, value, fn, cls) {
 }
 const buildLabel = () => (Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale');
 function aboutView() {
-  const m = h(`<div class="modal about scroll-y"><div class="ab-in">
-    <h1>Potimarron TV</h1>
+  const m = h(`<div class="modal about pop"><div class="ab-in"><div class="cp-head"><h1>Potimarron TV</h1><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>
     <p>Potimarron TV est un lecteur. Il ne fournit, n’héberge et ne recommande aucun contenu : tu dois disposer des droits sur les flux que tu lis.</p>
     <p>Version ${Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale'}. Logiciel libre sous licence GPL-3.0, code source sur GitHub (Cocolegeek/IPTV_MAX_HOMEMADE).</p>
     <h3>Données</h3>
@@ -2102,11 +2106,12 @@ function aboutView() {
     <p>Vignettes d’épisodes et de programmes : TVmaze (tvmaze.com, licence CC BY-SA).</p>
     <h3>Composants</h3>
     <p>ExoPlayer / Media3 (Apache-2.0), FFmpeg (GPL-3.0), VLC / libVLC (LGPL-2.1+), mpv (GPL-2.0+), Capacitor et Electron (MIT), hls.js et mpegts.js (Apache-2.0), polices Plus Jakarta Sans et Audiowide (SIL OFL 1.1). Détail dans NOTICE.md du dépôt.</p>
-    </div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
+    </div></div>`);
   app.appendChild(m);
   const last = current();
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
   $('.d-close', m).onclick = m._close;
+  outsideClose(m);
   focus($('.d-close', m));
 }
 function settingsView(main) {
@@ -2123,12 +2128,20 @@ function settingsView(main) {
   }
   const app_ = section('Application');
   app_.appendChild(optButton('intro'));
-  app_.appendChild(actionRow('Rechercher une mise à jour', buildLabel(), async (b) => {
+  const upRow = actionRow('Mise à jour', updLabel(), async (b) => {
+    // Aucune fenêtre ne s'ouvre d'elle-même : une pastille rouge signale la nouveauté, ici on choisit quand la prendre.
+    if (desk && desk.state === 'ready') return installDesktop();
+    if (desk && desk.state === 'downloading') return toast('Téléchargement en cours…');
+    if (desk && desk.state === 'available') { downloadDesktop(); return toast('Téléchargement lancé'); }
+    if (updInfo) return offerUpdate(updInfo);
     b.querySelector('b').textContent = 'Recherche…';
+    checkDesktop();
     await checkUpdate();
-    b.querySelector('b').textContent = buildLabel();
+    await new Promise((r) => setTimeout(r, desk ? 1500 : 0));
+    b.querySelector('b').textContent = updLabel();
     toast(updInfo || (desk && desk.state && desk.state !== 'idle') ? 'Une mise à jour est disponible' : 'Tu as la dernière version');
-  }));
+  });
+  upRow.classList.add('up-row'); app_.appendChild(upRow);
   app_.appendChild(actionRow('À propos et licences', '›', aboutView));
   const cpt = section('Compte');
   const host = acct && acct.server ? String(acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
@@ -2176,7 +2189,7 @@ function offerUpdate({ version, url }) {
     if (updScreen) return;
     const previous = current();
     const u = (updScreen = startUpdate({ version }));
-    const close = () => { u.close(); updScreen = null; hiddenUntil = Date.now() + LATER; if (previous && previous.isConnected) focus(previous, false); };
+    const close = () => { u.close(); updScreen = null; if (previous && previous.isConnected) focus(previous, false); };
     u.el._close = close;
     let go;
     const buttons = (busy) => {
@@ -2199,22 +2212,17 @@ function offerUpdate({ version, url }) {
     buttons(false);
   });
 }
-// Bandeau de mise à jour : visible à tout moment dans l'application (pas seulement au démarrage), masquable (« plus tard »),
-// il revient après 20 minutes tant que la mise à jour n'est pas installée. Jamais pendant une lecture ni sur l'animation d'ouverture.
-let updInfo = null, desk = null, hiddenUntil = 0;
-const LATER = 20 * 60000;
+// Plus de bandeau ni de fenêtre automatique : une pastille rouge sur les Réglages signale une mise à jour, et la ligne « Mise à jour » des Réglages
+// la propose (Android : écran de téléchargement avec « Mettre à jour » / « Plus tard » ; Windows : téléchargement puis redémarrage, à la demande).
+let updInfo = null, desk = null;
+const updLabel = () => (desk && desk.state === 'ready' ? 'Redémarrer pour installer' : desk && desk.state === 'downloading' ? 'Téléchargement ' + (desk.percent || 0) + ' %'
+  : (desk && desk.state === 'available') || updInfo ? 'Nouvelle version disponible' : buildLabel());
 function renderUpdate() {
-  const busy = playing || playerOpen() || $('.splash, .intro:not(.upd)');
-  if (updScreen || busy || Date.now() < hiddenUntil || (!updInfo && !(desk && desk.state && desk.state !== 'idle'))) return hideUpdateBanner();
-  const later = () => { hiddenUntil = Date.now() + LATER; hideUpdateBanner(); };
-  const v = (x) => 'Potimarron TV v1.0.' + String(x || '').split('.').pop();
-  if (desk && desk.state === 'ready') {
-    updateBanner({ text: ['Mise à jour prête', v(desk.version) + ' · redémarrage de quelques secondes'], actions: [{ label: 'Redémarrer', onClick: () => installDesktop() }], onHide: later });
-  } else if (desk && desk.state === 'downloading') {
-    updateBanner({ text: ['Mise à jour en cours de téléchargement', (desk.percent || 0) + ' %' + (desk.total ? ' · ' + mb(desk.loaded) + ' / ' + mb(desk.total) + ' Mo' : '')], percent: desk.percent || 0, onHide: later });
-  } else if (updInfo) {
-    updateBanner({ text: ['Nouvelle version disponible', 'Potimarron TV ' + updInfo.version], actions: [{ label: 'Mettre à jour', onClick: () => offerUpdate(updInfo) }], onHide: later });
-  }
+  hideUpdateBanner();
+  const has = !!(updInfo || (desk && desk.state && desk.state !== 'idle'));
+  document.documentElement.classList.toggle('has-update', has);
+  const b = document.querySelector('.up-row b');
+  if (b && b.textContent !== 'Recherche…') b.textContent = updLabel();
 }
 const checkUpdate = () => findUpdate().then((u) => { updInfo = u; renderUpdate(); });
 
@@ -2225,7 +2233,7 @@ setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 15 * 60000);
 setInterval(renderUpdate, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
-watchDesktopUpdate((d) => { if (d && d.state === 'ready' && !(desk && desk.state === 'ready')) hiddenUntil = 0; desk = d; renderUpdate(); });
+watchDesktopUpdate((d) => { desk = d; renderUpdate(); });
 // Aperçu de l'écran de mise à jour (mode démo seulement) : ?demo=1&demoupdate=1
 const watchDemo = (d) => { desk = d; renderUpdate(); };
 if (new URLSearchParams(location.search).has('demoupdate')) setTimeout(() => { const f = (n) => watchDemo({ state: n < 100 ? 'downloading' : 'ready', version: '1.0.200', percent: n, loaded: n * 300000, total: 30000000 }); let n = 5; const t = setInterval(() => { f(n); n += 19; if (n > 100) { f(100); clearInterval(t); } }, 500); }, 1500);

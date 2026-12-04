@@ -33,3 +33,5 @@ export function watchDesktopUpdate(cb) {
   return true;
 }
 export const installDesktop = () => desktop && desktop.installNow();
+export const downloadDesktop = () => desktop && desktop.downloadNow && desktop.downloadNow();
+export const checkDesktop = () => desktop && desktop.checkNow && desktop.checkNow();
