@@ -387,7 +387,7 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .card.isfav .fav{opacity:1;color:#ffc83d}
 .card.focus .fav{opacity:1}
 @media (hover:hover){.card:hover .fav{opacity:1}}
-@media (pointer:coarse){.card .fav{opacity:.85}}
+@media (pointer:coarse){.card .fav{display:none}.card.isfav .fav{display:block}}
 .card .pbar{position:absolute;left:0;right:0;bottom:0;z-index:2;height:.28rem;background:rgba(255,255,255,.28)}
 .card .pbar i{display:block;height:100%;background:#ee1c25}
 .row.resume h2{letter-spacing:.06em}
@@ -518,14 +518,12 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .seg{display:flex;flex-wrap:wrap;flex:0 1 auto;margin-left:1rem;padding:.25rem;border-radius:.8rem;background:rgba(0,0,0,.35);max-width:100%}
 .segb{min-width:3.6rem;padding:.55rem 1rem;margin:.1rem;border-radius:.6rem;font-size:.98rem;font-weight:600;color:var(--mut);text-align:center;transition:background .18s,color .18s,transform .12s}
 .segb.on{background:rgba(255,255,255,.16);color:#fff}
-.segb.on::before{content:"";display:inline-block;width:.45rem;height:.45rem;margin-right:.45rem;border-radius:50%;background:var(--acc);vertical-align:.08rem}
 .segb.focus{background:#fff;color:#000;box-shadow:0 4px 16px rgba(0,0,0,.45)}
 .segb:active{-webkit-transform:scale(.95);transform:scale(.95)}
 @media (max-width:640px){
   .opt.ctl{display:block}
   .opt.ctl .seg{display:flex;flex-wrap:nowrap;margin:.8rem 0 0;width:100%}
   .segb{-webkit-box-flex:1;flex:1 1 0;min-width:0;padding:.7rem .2rem;font-size:.95rem;white-space:nowrap}
-  .segb.on::before{display:none}
   .opt.pick{display:block;position:relative;padding-right:3rem}
   .opt.pick b{display:block;max-width:none;margin:.6rem 0 0;text-align:left;color:#fff}
   .opt.pick.focus b{color:#111}
@@ -588,6 +586,7 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 @media (min-width:641px) and (max-width:1000px){.logo span{display:none}.logo{margin-right:0}}
 
 /* ===== Direct : étiquette, vignettes de programme, pastille de chaîne, puces de groupes ===== */
+.pane.p-live .card .live-tag{display:none}
 .card .live-tag{position:absolute;top:.45rem;left:.45rem;z-index:2;padding:.12rem .4rem;border-radius:.3rem;background:var(--acc);color:#fff;font-size:.62rem;font-weight:800;letter-spacing:.09em;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .card.wide .art:not(.prog):not(.poster) .pic{top:9%;right:9%;bottom:9%;left:9%}
 .card.wide .art.prog{background-size:cover;background-repeat:no-repeat}
@@ -710,7 +709,6 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 /* ===== Téléphone façon Netflix mobile : en-tête de page, pastilles, carte à la une arrondie (qu'on fait glisser),
    voile teinté par l'affiche, barre du bas sobre. Rien de tout cela sur PC / TV. ===== */
 .phbar,.amb,.hero-dots{display:none}
-.homechips{display:none}
 @media (max-width:640px){
   .amb{display:block;position:fixed;top:0;left:0;right:0;height:36vh;z-index:0;pointer-events:none;background:linear-gradient(var(--amb,#2a0e13) 0,rgba(11,12,17,0) 100%);opacity:1;transition:background .6s}
   #main{z-index:1}
@@ -754,10 +752,10 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
   .hero-dots i{width:.4rem;height:.4rem;margin:0 .17rem;border-radius:.4rem;background:rgba(255,255,255,.35);-webkit-transition:width .25s,background .25s;transition:width .25s,background .25s}
   .hero-dots i.on{width:1.15rem;background:#fff}
   .hero{touch-action:pan-y}
-  /* pastilles sous l'en-tête : Direct / Films / Séries (accueil) ou catégories + recherche (autres pages) */
+  /* pastilles sous l'en-tête : catégories + recherche (pages Direct, Films, Séries) ; l'accueil n'en a pas (la barre du bas suffit) */
   .hero .catbar.on-hero{top:3.9rem;left:0;right:0;z-index:4;display:flex}
-  .homechips{display:flex}
-  .homechips .chip{display:inline-flex;align-items:center;height:2.75rem;margin:0 .5rem 0 0;padding:0 1.25rem;border-radius:1.4rem;font-size:.92rem;font-weight:600;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14)}
+  .pane.p-home .hero{height:calc(4.4rem + 122vw)}
+  .pane.p-home .hero-bgs,.pane.p-home .hero-fade{top:4.2rem}
   .hero + .rows{margin-top:.8rem}
   /* rangées : titres nets, affiches portrait propres, un bout de la suivante visible */
   .row h2{font-size:1.1rem;font-weight:700;letter-spacing:-.01em}
@@ -913,7 +911,7 @@ html.touch .osd,html.touch .p-close,html.touch .p-eps,html.touch .p-qual,html.to
 .d-body{padding-top:9vh;max-width:none}
 .d-main{max-width:40rem}
 .d-body h1{font-size:3.6rem;line-height:1.04;font-weight:800;letter-spacing:-.01em;text-shadow:0 2px 22px rgba(0,0,0,.6);margin-bottom:.9rem}
-.d-main .meta{display:block;padding:.75rem 0;border-top:1px solid rgba(255,255,255,.28);border-bottom:1px solid rgba(255,255,255,.28);color:#e3e5ec;font-size:1rem;letter-spacing:.02em}
+.d-main .meta{display:block;padding:.5rem 0;color:#e3e5ec;font-size:1rem;letter-spacing:.02em}
 .d-main .tag{margin:.8rem 0 0}
 .d-main .actions .btn{padding:.8rem 1.9rem;border-radius:3rem;border:2px solid rgba(255,255,255,.85);background:rgba(8,9,13,.45);color:#fff;box-shadow:none}
 .d-main .actions .btn.primary{background:#fff;color:#0b0c11;border-color:#fff}

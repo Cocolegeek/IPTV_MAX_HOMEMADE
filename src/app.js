@@ -131,7 +131,7 @@ function warmUp() {
 }
 function prebuild(t) {
   if (panes[t] || !cat) return;
-  const p = { el: h('<div class="pane"></div>'), scroll: 0, rows: null, focusEl: null };
+  const p = { el: h(`<div class="pane p-${t}"></div>`), scroll: 0, rows: null, focusEl: null };
   panes[t] = p;
   const first = buildCatalogPane(t, p.el);
   const hr = $('#hero', p.el);
@@ -258,7 +258,7 @@ function showTab(t) {
     if (f) { fcs(f, false); const fi = p.el._feat || f._item; if (fi) { heroItem = fi; updateHero(fi); } }
     return;
   }
-  p = { el: h('<div class="pane"></div>'), scroll: 0, rows: null, focusEl: null };
+  p = { el: h(`<div class="pane p-${t}"></div>`), scroll: 0, rows: null, focusEl: null };
   main.appendChild(p.el);
   main.scrollTop = 0;
   if (t === 'settings') return settingsView(p.el);
@@ -326,11 +326,6 @@ function buildCatalogPane(t, pane) {
       });
       pane._gbar = gb;
     }
-  }
-  if (t === 'home') {
-    const hb = h('<div class="catbar on-hero homechips"></div>');
-    [['live', 'Direct'], ['movies', 'Films'], ['series', 'Séries']].forEach(([k, l]) => { const b = h(`<button data-f class="btn chip">${l}</button>`); b.onclick = () => showTab(k); hb.appendChild(b); });
-    const hr = $('#hero', pane); if (hr) hr.appendChild(hb);
   }
   if (t !== 'home') {
     const bar = catBar(t, onQuery);
@@ -1835,7 +1830,7 @@ function searchView(main) {
       items.forEach((it) => { const c = cardEl(it); if (it.type === 'live') c.classList.add('live'); f.appendChild(c); });
       grid.appendChild(f);
     }
-    info.textContent = lastQuery.length < 2 ? 'Tape au moins 2 lettres, en français ou en anglais.' : items.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';
+    info.textContent = lastQuery.length < 2 ? '' : items.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';
   };
   const run = () => {
     clearTimeout(remote); if (ctrl) ctrl.abort();
