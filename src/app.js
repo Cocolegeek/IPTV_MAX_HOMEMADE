@@ -649,32 +649,53 @@ function liveCand() {
   lcd.list.forEach(push);
   return out.slice(0, 220);
 }
-function progHits(q) {
+function progHits(q, any) {
   const n = ' ' + norm(q), byId = liveById(), out = [];
   epgMem.forEach((e, id) => {
     const it = byId.get(id);
-    if (it && e.v && e.v.title && (' ' + norm(e.v.title)).indexOf(n) >= 0 && (!catSel.live || cleanCat(it.catName) === catSel.live)) out.push(it);
+    if (it && e.v && e.v.title && (' ' + norm(e.v.title)).indexOf(n) >= 0 && (any || !catSel.live || cleanCat(it.catName) === catSel.live)) out.push(it);
   });
   return out;
 }
 let scanId = 0, scanning = false;
-function startScan(q, refresh) {
+function startScan(q, refresh, any, alive) {
   const id = ++scanId;
   scanning = false;
   if (q.length < 3) return;
   const list = liveCand().filter((x) => { const e = epgMem.get(x.id); return !(e && Date.now() - e.at < 600000); });
   if (!list.length) return;
   scanning = true;
-  let i = 0, done = 0, last = progHits(q).length;
+  let i = 0, done = 0, last = progHits(q, any).length;
   const worker = async () => {
-    while (id === scanId && i < list.length) {
+    while (id === scanId && i < list.length && (!alive || alive())) {
       await epgNow(list[i++]);
       done++;
       if (id !== scanId) return;
-      if (done % 8 === 0) { const c = progHits(q).length; if (c !== last) { last = c; refresh(); } }
+      if (done % 8 === 0) { const c = progHits(q, any).length; if (c !== last) { last = c; refresh(); } }
     }
   };
   Promise.all([worker(), worker()]).then(() => { if (id === scanId) { scanning = false; refresh(); } });
+  return id;
+}
+// Onglet Recherche : aux résultats s'ajoutent les chaînes dont le programme en cours porte ce nom (match, émission…).
+// Économe : seulement dès 3 lettres, après une pause de frappe, sur les chaînes probables (220 au plus, 2 requêtes à la fois, résultats gardés 10 min),
+// et arrêtée dès que la requête change ou que la page est quittée.
+function progSearch(isAlive, onMore) {
+  let timer = 0, busy = false;
+  return {
+    busy: () => busy,
+    hits: (q, have) => { if (q.length < 3 || !cat.live.length) return []; const h0 = new Set(have); return progHits(q, true).filter((x) => !h0.has(x)).slice(0, 60); },
+    start(q) {
+      clearTimeout(timer); scanId++; scanning = false; busy = false;
+      if (q.length < 3 || !cat.live.length) return;
+      busy = true;
+      timer = setTimeout(() => {
+        if (!isAlive(q)) { busy = false; return; }
+        const id = startScan(q, () => { busy = scanning; if (isAlive(q)) onMore(); }, true, () => isAlive(q));
+        if (!id) { busy = false; onMore(); }
+      }, 600);
+    },
+  };
 }
 // Dernières chaînes regardées.
 const liveRecent = () => kv.get('liveRecent', []).map((x) => fresh(x)).filter((x, i, a) => a.indexOf(x) === i);
@@ -1910,8 +1931,12 @@ function searchView(main) {
   main.appendChild(v);
   const input = $('input', v), info = $('.meta', v), grid = $('.grid', v);
   wireCards(grid);
-  let wait = 0, remote = 0, ctrl = null, shown = [];
-  const draw = (items, done) => {
+  let wait = 0, remote = 0, ctrl = null, shown = [], base = [];
+  const ps = progSearch((q) => q === lastQuery && v.isConnected, () => draw(base, true));
+  const draw = (items0, done) => {
+    base = items0;
+    const items = items0.concat(ps.hits(lastQuery, items0));
+    done = done && !ps.busy();
     // Rien à redessiner si la liste n'a pas changé (évite de perdre la sélection).
     if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
       shown = items; grid.innerHTML = '';
@@ -1924,6 +1949,7 @@ function searchView(main) {
   const run = () => {
     clearTimeout(remote); if (ctrl) ctrl.abort();
     const q = (lastQuery = input.value.trim());
+    ps.start(q);
     if (q.length < 2) { peopleSection(v, null); return draw([]); }
     const search = index();
     const local = search(q);
@@ -1957,17 +1983,20 @@ function searchViewTv(main) {
   main.appendChild(v);
   const field = $('.tvs-q', v), keysBox = $('.tvs-keys', v), sugg = $('.tvs-sugg', v), info = $('.meta', v), grid = $('.grid', v), ttl = $('.tvs-title', v);
   wireCards(grid);
-  let q = lastQuery || '', wait = 0, remote = 0, ctrl = null, shown = [];
+  let q = lastQuery || '', wait = 0, remote = 0, ctrl = null, shown = [], base = [];
+  const ps = progSearch((x) => x === lastQuery && v.isConnected, () => draw(base, true));
   const paint = () => { field.textContent = q || 'Film, série ou chaîne'; field.classList.toggle('ph', !q); };
   const recentQ = () => kv.get('recentQ', []);
   const keepQ = () => { const t = q.trim(); if (t.length < 2) return; kv.set('recentQ', [t].concat(recentQ().filter((x) => x !== t)).slice(0, 8)); };
   grid.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.card')) keepQ(); });
   // Sans recherche : les derniers ajouts du catalogue, pour que la page ne soit jamais vide.
   const fresh = () => [].concat(cat.movies, cat.series).filter((x) => x.added).sort((a, b) => b.added - a.added).slice(0, 24);
-  const draw = (items, done) => {
+  const draw = (items0, done) => {
     const idle = q.trim().length < 2;
     ttl.textContent = idle ? 'Ajoutés récemment' : 'Résultats';
-    if (idle) items = fresh();
+    base = items0;
+    let items = idle ? fresh() : items0.concat(ps.hits(lastQuery, items0));
+    done = done && !ps.busy();
     if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
       shown = items; grid.innerHTML = '';
       const f = document.createDocumentFragment();
@@ -1986,6 +2015,7 @@ function searchViewTv(main) {
   const run = () => {
     clearTimeout(remote); if (ctrl) ctrl.abort();
     lastQuery = q.trim();
+    ps.start(lastQuery);
     if (lastQuery.length < 2) { peopleSection($('.tvs-right', v), null); draw([]); return suggest([]); }
     const search = index();
     const local = search(lastQuery);
