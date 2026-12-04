@@ -1,7 +1,7 @@
 import { account, settings, tmdbKey, kv, m3u } from './store.js';
 import * as api from './api.js';
 import { enrich, details, person, programArt, cleanTitle, altTitles, searchPeople, episodeStills } from './tmdb.js';
-import { pickVariant, groupLive, baseName } from './quality.js';
+import { pickVariant, groupLive, groupMovies, baseName } from './quality.js';
 import { createIndex, indexBuilder, norm } from './search.js';
 import { isNative, isTv, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
@@ -148,7 +148,9 @@ async function boot() {
     // Lancement habituel : l'animation joue pendant que l'accueil se construit et que les images arrivent.
     const intro = quickIntro() ? null : startIntro({ sound: st.introSound !== false });
     app.innerHTML = '';
-    if (cached.q !== 1) { cached.live = groupLive(cached.live); cached.q = 1; } // ancien cache : regrouper les qualités
+    if (!(cached.q >= 1)) cached.live = groupLive(cached.live); // ancien cache : regrouper les qualités des chaînes…
+    if (!(cached.q >= 2)) cached.movies = groupMovies(cached.movies); // …et les versions des films
+    cached.q = 2;
     cat = cached; shell(); showTab('home'); refreshCatalog(); warmUp();
     if (intro) await intro.finish(idleImages(3500));
     return;
@@ -444,7 +446,8 @@ const cleanCat = (n) => {
   ccMem.set(raw, v);
   return v;
 };
-const byCat = (list) => { const m = new Map(); list.forEach((i) => { const k = cleanCat(i.catName); if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); return [...m]; };
+// Un film en plusieurs versions apparaît dans la catégorie de chacune de ses versions (`cats`).
+const byCat = (list) => { const m = new Map(); list.forEach((i) => { (i.cats || [i.catName]).forEach((cn, n, all) => { const k = cleanCat(cn); if (all.slice(0, n).some((p) => cleanCat(p) === k)) return; if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); }); return [...m]; };
 const prog = () => kv.get('prog', {});
 // Version à jour de l'élément dans le catalogue (les copies mémorisées peuvent dater).
 // Table de correspondance construite seulement pour le type demandé (jamais les 70 000 éléments d'un coup au premier affichage).
@@ -455,7 +458,7 @@ const fresh = (it) => {
   if (!t || !cat) return it;
   if (!lk || lk.cat !== cat) lk = { cat, m: {} };
   let m = lk.m[t];
-  if (!m) { m = lk.m[t] = new Map(); cat[t].forEach((x) => { m.set(x.type + x.id, x); if (x.vars) x.vars.forEach((v) => m.set('live' + v.id, x)); }); }
+  if (!m) { m = lk.m[t] = new Map(); cat[t].forEach((x) => { m.set(x.type + x.id, x); if (x.vars) x.vars.forEach((v) => m.set(x.type + v.id, x)); }); }
   return m.get(it.type + it.id) || it;
 };
 let toastT = 0;
@@ -1546,9 +1549,11 @@ let playing = false;
 const titleOf = (it) => (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name;
 // Chaîne en plusieurs qualités : flux choisi (celui retenu dans le lecteur, sinon la meilleure qualité qui ne dépasse pas le réglage).
 const liveQ = () => kv.get('liveQ', {});
-const rememberQ = (it, variantId) => { const m = liveQ(); m[it.id] = variantId; kv.set('liveQ', m); };
-const chosen = (x) => (x.type === 'live' && x.vars ? pickVariant(x, st.maxQuality, liveQ()[x.id]) : null);
-const src = (x) => { const v = chosen(x); return v ? { ...x, id: v.id, arch: v.arch } : x; };
+// Chaîne en plusieurs qualités ou film en plusieurs versions : le choix mémorisé est rangé sous l'identifiant de la chaîne (ou « m » + film).
+const qk = (x) => (x.type === 'movie' ? 'm' : '') + x.id;
+const rememberQ = (it, variantId) => { const m = liveQ(); m[qk(it)] = variantId; kv.set('liveQ', m); };
+const chosen = (x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? pickVariant(x, st.maxQuality, liveQ()[qk(x)]) : null);
+const src = (x) => { const v = chosen(x); return v ? { ...x, id: v.id, arch: v.arch, ext: v.ext || x.ext } : x; };
 // Écran de chargement immédiat au clic : visible dès l'appui, avant même que le lecteur démarre.
 let ldg = null;
 function showLoading(title) {
@@ -1581,7 +1586,7 @@ async function playOnDevice(q, i, resume) {
       urls: list.map((x) => api.streamUrl(acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...st, liveFormat: 'm3u8' } : st)),
       alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(acct, src(x), { ...st, liveFormat: 'ts' }) : '')),
       // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
-      variants: list.map((x) => (x.type === 'live' && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(acct, { type: 'live', id: v.id }, auto ? { ...st, liveFormat: 'm3u8' } : st), a: auto ? api.streamUrl(acct, { type: 'live', id: v.id }, { ...st, liveFormat: 'ts' }) : '' })) }) : '')),
+      variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...st, liveFormat: 'm3u8' } : st), a: x.type === 'live' && auto ? api.streamUrl(acct, { type: 'live', id: v.id }, { ...st, liveFormat: 'ts' }) : '' })) }) : '')),
       titles: list.map(titleOf),
       // Replay (catch-up) : jours d'archive de chaque chaîne et fuseau du serveur, pour reculer au-delà de la mémoire du lecteur.
       arch: list.map((x) => (x.type === 'live' ? (src(x).arch || 0) : 0)), tz: list.some((x) => x.type === 'live' && src(x).arch > 0) ? await api.serverTz(acct) : '',
@@ -1822,7 +1827,7 @@ function tchTools() {
   if (it.type === 'ep' && queue.length > 1) add(TI.eps, 'Épisodes', () => { clearTimeout(osdT); episodesPanel(); });
   // Audio et sous-titres : pistes seulement. La roue : qualité de l'image (chaînes à plusieurs qualités) et sous-titres activés / désactivés.
   add(TI.cc, 'Audio et sous-titres', () => { clearTimeout(osdT); langDialog(); });  // (tactile uniquement : la télécommande passe par avPanel)
-  if ((it.type === 'live' && chosen(it)) || P.tracks().subs.length) add(TI.gear, 'Réglages', () => { clearTimeout(osdT); settingsPanel(); });
+  if (chosen(it) || P.tracks().subs.length) add(TI.gear, 'Réglages', () => { clearTimeout(osdT); settingsPanel(); });
   if (it.type !== 'live' && qi < queue.length - 1) add(TI.next, 'Épisode suivant', () => go(1));
 }
 function tchInit() {
@@ -1941,12 +1946,12 @@ function settingsPanel() {
   const p = h('<div class="modal panel"><h2>Réglages</h2><div class="opts"></div></div>');
   const box = $('.opts', p);
   const close = () => { p.remove(); showOsd(); };
-  const cur = it.type === 'live' ? chosen(it) : null;
+  const cur = chosen(it);
   if (cur && it.vars && it.vars.length > 1) {
-    box.appendChild(h('<h3 class="pn-h">Qualité de l’image</h3>'));
+    box.appendChild(h(`<h3 class="pn-h">${it.type === 'movie' ? 'Version du film' : 'Qualité de l’image'}</h3>`));
     it.vars.forEach((v) => {
-      const b = h(`<button data-f class="opt choice${v.id === cur.id ? ' on' : ''}" role="radio"><span>${esc(v.label)}<small>${v.h >= 2160 ? '2160p' : v.h + 'p'}</small></span><i class="tick"></i></button>`);
-      b.onclick = () => { p.remove(); if (v.id !== cur.id) { rememberQ(it, v.id); startItem(); } else showOsd(); };
+      const b = h(`<button data-f class="opt choice${v.id === cur.id ? ' on' : ''}" role="radio"><span>${esc(v.label)}${it.type === 'movie' ? '' : `<small>${v.h >= 2160 ? '2160p' : v.h + 'p'}</small>`}</span><i class="tick"></i></button>`);
+      b.onclick = () => { p.remove(); if (v.id !== cur.id) { const at = it.type === 'movie' ? $('video', pv).currentTime : 0; rememberQ(it, v.id); startItem(at); } else showOsd(); };
       box.appendChild(b);
     });
   }
@@ -1971,11 +1976,11 @@ function settingsPanel() {
 function qualityPanel() {
   const it = queue[qi], cur = chosen(it);
   if (!cur || $('.modal.panel', pv)) return;
-  const p = h('<div class="modal panel"><h2>Qualité de la chaîne</h2><div class="opts"></div></div>');
+  const p = h(`<div class="modal panel"><h2>${it.type === 'movie' ? 'Version du film' : 'Qualité de la chaîne'}</h2><div class="opts"></div></div>`);
   const box = $('.opts', p);
   it.vars.forEach((v) => {
-    const b = h(`<button data-f class="opt choice${v.id === cur.id ? ' on' : ''}" role="radio"><span>${esc(v.label)}<small>${v.h >= 2160 ? '2160p' : v.h + 'p'}</small></span><i class="tick"></i></button>`);
-    b.onclick = () => { p.remove(); if (v.id !== cur.id) { rememberQ(it, v.id); startItem(); } };
+    const b = h(`<button data-f class="opt choice${v.id === cur.id ? ' on' : ''}" role="radio"><span>${esc(v.label)}${it.type === 'movie' ? '' : `<small>${v.h >= 2160 ? '2160p' : v.h + 'p'}</small>`}</span><i class="tick"></i></button>`);
+    b.onclick = () => { p.remove(); if (v.id !== cur.id) { const at = it.type === 'movie' ? $('video', pv).currentTime : 0; rememberQ(it, v.id); startItem(at); } };
     box.appendChild(b);
   });
   pv.appendChild(p);

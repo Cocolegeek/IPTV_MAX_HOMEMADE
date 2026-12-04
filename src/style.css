@@ -67,9 +67,6 @@ nav{display:flex}
 .card .pic{position:absolute;top:0;right:0;bottom:0;left:0;background-size:inherit;background-position:center;background-repeat:inherit;opacity:0;transition:opacity .35s ease-out}
 .card .pic.on{opacity:1}
 /* Reflet qui balaie l'affiche au survol / focus (effet « Disney+ ») */
-.card .art::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.22),rgba(255,255,255,0));-webkit-transform:translateX(-150%) skewX(-18deg);transform:translateX(-150%) skewX(-18deg);opacity:0}
-.card.focus .art::after{opacity:1;-webkit-transform:translateX(350%) skewX(-18deg);transform:translateX(350%) skewX(-18deg);transition:transform .7s ease-out}
-@media (hover:hover){.card:hover .art::after{opacity:1;-webkit-transform:translateX(350%) skewX(-18deg);transform:translateX(350%) skewX(-18deg);transition:transform .7s ease-out}}
 .card .cap.now{margin-top:.1rem;font-size:.75rem;color:rgba(255,255,255,.78)}
 .card .cap{margin-top:.5rem;font-size:.85rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card.focus{transform:scale(1.08);z-index:2}
@@ -224,7 +221,6 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 
 /* Mode économie : pas d'effets coûteux */
 .low .card,.low .hero-bg,.low .card .pic,.low .osd,.low .btn{transition:none}
-.low .card .art::after{display:none}
 .low .card.focus,.low .card:hover{transform:none}
 .low .card.focus{outline:3px solid #fff}
 .low .topbar,.low .btn,.low .opt,.low .ep,.low input,.low .panel,.low .login-card,.low .modal,.low .p-close{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}

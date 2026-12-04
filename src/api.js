@@ -1,7 +1,7 @@
 // Client API Xtream Codes + données de démo.
 import { account } from './store.js';
 import { isNative } from './native.js';
-import { groupLive } from './quality.js';
+import { groupLive, groupMovies } from './quality.js';
 
 // Proxy : URL du Worker Cloudflare (version hébergée en https) ou proxy de dev (npm run dev).
 let proxyUrl = '';
@@ -75,7 +75,7 @@ const group = (cats, items) => {
 };
 
 export async function loadCatalog(a, onProgress = () => {}) {
-  if (a.demo) { const d = demoCatalog(); return { ...d, live: groupLive(d.live), q: 1 }; }
+  if (a.demo) { const d = demoCatalog(); return { ...d, live: groupLive(d.live), movies: groupMovies(d.movies), q: 2 }; }
   // Deux vagues : les trois petites listes de catégories, puis les trois grosses listes en parallèle (ni 6 d'un coup, ni 3 à la suite).
   // onProgress(message, fraction 0-1, étape) alimente l'écran d'installation.
   onProgress('Connexion au serveur…', 0.04, 0);
@@ -89,7 +89,8 @@ export async function loadCatalog(a, onProgress = () => {}) {
   const series = (ss || []).map((x) => ({ type: 'series', id: x.series_id, name: x.name, poster: x.cover, backdrop: (x.backdrop_path || [])[0], plot: x.plot, cat: x.category_id, rating: +x.rating || 0, added: +x.last_modified || 0 }));
   group(lc, live); group(vc, movies); group(sc, series);
   // Une chaîne en plusieurs qualités (HD, FHD, 4K…) n'occupe qu'une case ; le lecteur propose les qualités.
-  return { live: groupLive(live), movies, series, q: 1 };
+  // Un film en plusieurs versions (4K, Full HD, multi-pistes, VF…) n'occupe aussi qu'une affiche.
+  return { live: groupLive(live), movies: groupMovies(movies), series, q: 2 };
 }
 
 // Appels d'arrière-plan (programme en cours, fiches pour les bannières) : un seul à la fois, espacés, et suspendus 10 minutes
@@ -170,10 +171,16 @@ function withQualities(live) {
   [0, 3, 7, 12, 20].forEach((i, n) => ['HD', 'FHD', '4K'].concat(n === 0 ? ['HDR (Résolution Exclus)'] : []).forEach((t, k) => extra.push({ ...live[i], id: 1000 + n * 10 + k, name: live[i].name + ' ' + t })));
   return live.concat(extra);
 }
+// Démo : certains films existent aussi en 4K, en multi-pistes ou en version sous-titrée.
+function withVersions(movies) {
+  const extra = [];
+  [[0, ' 4K'], [0, ' MULTI'], [3, ' FHD'], [3, ' VOSTFR'], [7, ' 4K HDR']].forEach(([i, t], n) => extra.push({ ...movies[i], id: 2000 + n, name: movies[i].name + t }));
+  return movies.concat(extra);
+}
 function demoCatalog() {
   return {
     live: withQualities(mk('live', 60, ['Cinéma', 'Sport', 'Actualités', 'Enfants', 'Musique'])).map((x) => ({ ...x, arch: x.id % 3 === 0 ? 0 : 3 })),
-    movies: mk('movie', 80, ['Action', 'Science-fiction', 'Comédie', 'Drame', 'Thriller']),
+    movies: withVersions(mk('movie', 80, ['Action', 'Science-fiction', 'Comédie', 'Drame', 'Thriller'])),
     series: mk('series', 50, ['Séries SF', 'Policier', 'Fantastique']),
   };
 }

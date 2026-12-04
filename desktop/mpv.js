@@ -119,7 +119,7 @@ function play(bin, o, launch = spawn) {
   const alts = Array.isArray(o.alts) ? o.alts : [];
   const start = Math.min(Math.max(0, o.index | 0), urls.length - 1);
   // Chaînes en plusieurs qualités : le menu du lecteur permet de changer de flux sans quitter la chaîne.
-  const variants = urls.map((_, i) => (o.live && Array.isArray(o.variants) ? parseVariants(o.variants[i]) : null));
+  const variants = urls.map((_, i) => (Array.isArray(o.variants) ? parseVariants(o.variants[i]) : null));
   const vcur = variants.map((v) => (v ? v.cur : 0));
   const arch = Array.isArray(o.arch) ? o.arch : [];
   let replayT = 0; // 0 : direct ; sinon heure (secondes Unix) de départ du replay en cours
@@ -157,7 +157,7 @@ function play(bin, o, launch = spawn) {
       // Qualités de la chaîne en cours, pour le bouton et le menu « Qualité » du lecteur.
       const sendVariants = () => {
         const v = variants[state.index];
-        if (o.ui) send('script-message-to', 'potimarron', 'flux-variants', v ? JSON.stringify({ labels: v.list.map((x) => x.l), cur: vcur[state.index] }) : '');
+        if (o.ui) send('script-message-to', 'potimarron', 'flux-variants', v ? JSON.stringify({ labels: v.list.map((x) => x.l), cur: vcur[state.index], film: !o.live }) : '');
       };
       // Un seul titre chargé à la fois : mpv n'enchaîne jamais de lui-même (erreur, coupure du direct).
       let resume = o.live ? 0 : Number(o.position) || 0;
@@ -213,7 +213,7 @@ function play(bin, o, launch = spawn) {
           } else if (step) open((state.index + step + urls.length) % urls.length);
           else if (name === 'flux-quality') {
             const v = variants[state.index], j = Number(msg.args[1]);
-            if (v && Number.isInteger(j) && j >= 0 && j < v.list.length && j !== vcur[state.index]) { vcur[state.index] = j; state.picks[state.index] = j; tried.delete(state.index); open(state.index); }
+            if (v && Number.isInteger(j) && j >= 0 && j < v.list.length && j !== vcur[state.index]) { vcur[state.index] = j; state.picks[state.index] = j; tried.delete(state.index); if (!o.live && state.position > 5) resume = Math.floor(state.position); open(state.index); }
           }
           else if (name === 'flux-live-back') open(state.index);
           else if (name === 'flux-replay-at') {

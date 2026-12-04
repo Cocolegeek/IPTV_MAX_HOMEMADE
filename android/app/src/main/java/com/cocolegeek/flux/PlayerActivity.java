@@ -1150,13 +1150,13 @@ public class PlayerActivity extends AppCompatActivity {
                 panel.scrollTo(0, 0);
             });
         }
-        if (!panelAv && live) {
+        if (!panelAv) {
             final int at = player.getCurrentMediaItemIndex();
             JSONObject vo = variantsAt(at);
             if (vo != null) {
                 JSONArray list = vo.optJSONArray("list");
                 if (list != null && list.length() > 1) {
-                    header("Qualité de la chaîne");
+                    header(live ? "Qualité de la chaîne" : "Version du film");
                     for (int j = 0; j < list.length(); j++) {
                         final int vj = j;
                         JSONObject v = list.optJSONObject(j);
@@ -1312,8 +1312,10 @@ public class PlayerActivity extends AppCompatActivity {
         if (alts != null && at < alts.length) alts[at] = v.optString("a", "");
         retried.remove(at);
         MediaItem old = player.getMediaItemAt(at);
+        // Film : on reprend à la même minute dans l'autre version ; chaîne : on revient au direct.
+        final long keepAt = live ? 0 : player.getCurrentPosition();
         player.replaceMediaItem(at, new MediaItem.Builder().setUri(v.optString("u")).setMediaMetadata(old.mediaMetadata).build());
-        player.seekToDefaultPosition(at);
+        if (live || keepAt < 5000) player.seekToDefaultPosition(at); else player.seekTo(at, keepAt);
         player.prepare();
         player.play();
         say(v.optString("l", ""));

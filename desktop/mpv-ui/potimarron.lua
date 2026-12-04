@@ -317,7 +317,7 @@ local function langs_rows(m)
   local rows = {}
   if m.mode == 'set' then
     if m.q and #m.q > 1 then
-      rows[#rows + 1] = { head = 'Qualité de l’image' }
+      rows[#rows + 1] = { head = S.vfilm and 'Version du film' or 'Qualité de l’image' }
       for i, it in ipairs(m.q) do rows[#rows + 1] = { c = 3, i = i, it = it } end
     end
     if m.subs then
@@ -1220,7 +1220,7 @@ mp.register_script_message('flux-titles', function(json)
 end)
 mp.register_script_message('flux-variants', function(json)
   local t = (json and json ~= '') and utils.parse_json(json) or nil
-  if type(t) == 'table' and type(t.labels) == 'table' then S.vlabels, S.vcur = t.labels, tonumber(t.cur) or 0 else S.vlabels, S.vcur = nil, 0 end
+  if type(t) == 'table' and type(t.labels) == 'table' then S.vlabels, S.vcur, S.vfilm = t.labels, tonumber(t.cur) or 0, (t.film == true) else S.vlabels, S.vcur, S.vfilm = nil, 0, false end
   redraw()
 end)
 mp.register_script_message('flux-epg', function(json)
