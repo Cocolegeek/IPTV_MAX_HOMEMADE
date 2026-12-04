@@ -1350,11 +1350,35 @@ async function open(it) {
       b.onclick = () => { const q = queueOf(pr.ep.season); m.remove(); play(q[at], q, at, pr.t > 30 ? pr.t : 0); };
       act.appendChild(b);
     }
-    seasons.forEach((s, i) => { const b = h(`<button data-f class="btn ${i || at >= 0 ? '' : 'primary'}">Saison ${esc(s)}</button>`); b.onclick = () => { act.querySelectorAll('.btn').forEach((x) => x.classList.remove('primary')); b.classList.add('primary'); showSeason(s); }; act.appendChild(b); });
-    if (seasons.length) showSeason(at >= 0 ? pr.ep.season : seasons[0]);
+    const startS = at >= 0 ? pr.ep.season : seasons[0];
+    if (seasons.length > 3) {
+      // Beaucoup de saisons : un seul bouton « Saison N ▾ » qui ouvre la liste, au lieu d'une rangée de boutons qui déborde.
+      const sb = h('<button data-f class="btn season-pick"></button>');
+      let curS = startS;
+      const label = () => { sb.textContent = 'Saison ' + curS + ' ▾'; };
+      label();
+      sb.onclick = () => chooseSeason(seasons.map((x) => [x, info.seasons[x].length]), curS, (v) => { curS = v; label(); showSeason(v); }, sb);
+      act.appendChild(sb);
+    } else seasons.forEach((s, i) => { const b = h(`<button data-f class="btn ${i || at >= 0 ? '' : 'primary'}">Saison ${esc(s)}</button>`); b.onclick = () => { act.querySelectorAll('.btn').forEach((x) => x.classList.remove('primary')); b.classList.add('primary'); showSeason(s); }; act.appendChild(b); });
+    if (seasons.length) showSeason(startS);
     act.appendChild(favButton(it));
     focus(act.firstChild);
   }
+}
+
+// Liste des saisons (séries à nombreuses saisons) : même allure que les choix des réglages, coche sur la saison affichée.
+function chooseSeason(list, cur, pick, from) {
+  const m = h('<div class="modal pickopt scroll-y"><div class="cp-in"><h2>Saisons</h2><div class="cp-list"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>');
+  const box = $('.cp-list', m), last = from || current();
+  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
+  list.forEach(([v, n]) => {
+    const b = h(`<button data-f class="opt choice${String(v) === String(cur) ? ' on' : ''}" role="radio"><span>Saison ${esc(v)}<small>${n} épisode${n > 1 ? 's' : ''}</small></span><i class="tick"></i></button>`);
+    b.onclick = () => { pick(v); m._close(); };
+    box.appendChild(b);
+  });
+  app.appendChild(m);
+  $('.d-close', m).onclick = m._close;
+  focus($('.choice.on', m) || $('.choice', m));
 }
 
 // Bouton « favoris » de la fiche d'un film ou d'une série.
