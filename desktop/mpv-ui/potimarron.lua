@@ -873,26 +873,26 @@ end
 local function draw_next()
   if not next_due() then return end
   local s, W, H = S.s, S.W, S.H
-  local w, h = 330 * s, 158 * s
+  local w, h = 330 * s, 140 * s
   local x2 = W - 36 * s
   local x1 = x2 - w
   local y2 = (S.visible and (H - 124 * s) or (H - 48 * s))
   local y1 = y2 - h
-  fill(rrect(x1, y1, x2, y2, 14 * s), DARK, 0.94)
-  stroke(rrect(x1, y1, x2, y2, 14 * s), WHITE, 0.14, 1.2 * s)
+  fill(rrect(x1, y1, x2, y2, 20 * s), '080A0F', 0.78)
+  stroke(rrect(x1, y1, x2, y2, 20 * s), WHITE, 0.22, 1.2 * s)
   region(x1, y1, x2, y2, function() end, 'nextcard')
-  text('ÉPISODE SUIVANT', x1 + 20 * s, y1 + 24 * s, 12 * s, 'B8BCC8', 1, 4, true)
-  text(ep_title(S.idx + 1), x1 + 20 * s, y1 + 50 * s, 18 * s, WHITE, 1, 4, true, { x1, y1, x2 - 16 * s, y2 })
+  text(ep_title(S.idx + 1), x1 + 22 * s, y1 + 30 * s, 18 * s, WHITE, 1, 4, true, { x1, y1, x2 - 90 * s, y2 })
   local left = next_wait()
-  text(o.autonext and ('Lecture dans ' .. left .. ' s') or 'Entrée pour continuer · Échap pour ignorer', x1 + 20 * s, y1 + 74 * s, 14 * s, 'FF8A85', 1, 4, false)
-  local bx1, by1, bx2, by2 = x1 + 18 * s, y1 + 92 * s, x2 - 18 * s, y1 + 134 * s
+  if o.autonext then text('Lecture dans ' .. left .. ' s', x1 + 22 * s, y1 + 56 * s, 14 * s, RED, 1, 4, true) end
+  local bx1, by1, bx2, by2 = x1 + 18 * s, y1 + 76 * s, x2 - 18 * s, y2 - 18 * s
   local hv = over(bx1, by1, bx2, by2)
-  fill(rrect(bx1, by1, bx2, by2, 9 * s), WHITE, hv and 1 or 0.94)
-  ICON.play(bx1 + 30 * s, (by1 + by2) / 2, 22 * s, '000000', 1)
-  text('Lire maintenant', (bx1 + bx2) / 2 + 8 * s, (by1 + by2) / 2, 17 * s, '000000', 1, 5, true)
+  if hv then fill(rrect(bx1, by1, bx2, by2, (by2 - by1) / 2), WHITE, 0.95) end
+  stroke(rrect(bx1, by1, bx2, by2, (by2 - by1) / 2), WHITE, 0.85, 1.6 * s)
+  ICON.play(bx1 + 34 * s, (by1 + by2) / 2, 20 * s, hv and '000000' or WHITE, 1)
+  text('Lire maintenant', (bx1 + bx2) / 2 + 8 * s, (by1 + by2) / 2, 16 * s, hv and '000000' or WHITE, 1, 5, true)
   region(bx1, by1, bx2, by2, next_play, 'nextgo')
-  text('Ignorer', x2 - 20 * s, y1 + 24 * s, 13 * s, 'B8BCC8', over(x2 - 90 * s, y1 + 8 * s, x2 - 10 * s, y1 + 40 * s) and 1 or 0.8, 6, false)
-  region(x2 - 90 * s, y1 + 8 * s, x2 - 10 * s, y1 + 40 * s, next_dismiss, 'nextskip')
+  text('Ignorer', x2 - 22 * s, y1 + 30 * s, 13 * s, WHITE, over(x2 - 90 * s, y1 + 8 * s, x2 - 10 * s, y1 + 48 * s) and 1 or 0.7, 6, false)
+  region(x2 - 90 * s, y1 + 8 * s, x2 - 10 * s, y1 + 48 * s, next_dismiss, 'nextskip')
 end
 
 local function draw_menu()

@@ -1499,7 +1499,7 @@ function play(it, q, i, resume) {
   if (!pv) {
     pv = h(`<div class="player"><video playsinline></video><div class="osd"><div class="osd-title"></div><div class="osd-sub"></div>
       <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div></div><div class="p-err hidden"></div><div class="p-spin"><i></i></div>
-      <div class="nextup hidden"><small>ÉPISODE SUIVANT</small><b></b><span></span><button data-f class="btn primary np-go">▶ Lire maintenant</button><button data-f class="btn np-skip">Ignorer</button></div>
+      <div class="nextup hidden"><button data-f class="np-skip">Ignorer</button><b></b><span></span><button data-f class="btn np-go">▶ Lire maintenant</button></div>
       <button data-f class="btn p-eps" aria-label="Épisodes">☰ Épisodes</button>
       <button data-f class="btn p-qual hidden" aria-label="Qualité de la chaîne">Qualité</button>
       <button class="btn p-close" aria-label="Fermer">✕</button>
@@ -1996,7 +1996,7 @@ function updateNextUp(v, it) {
   if (npAt < 0) npAt = v.currentTime;
   const wait = Math.max(0, Math.ceil(8 - (v.currentTime - npAt)));
   $('b', c).textContent = titleOf(queue[qi + 1]);
-  $('span', c).textContent = st.autoNext ? 'Lecture dans ' + wait + ' s' : 'Choisis « Lire maintenant »';
+  $('span', c).textContent = st.autoNext ? 'Lecture dans ' + wait + ' s' : '';
   if (c.classList.contains('hidden')) { c.classList.remove('hidden'); }
   if (st.autoNext && wait === 0 && !v.paused) { npAt = -1; go(1); }
 }

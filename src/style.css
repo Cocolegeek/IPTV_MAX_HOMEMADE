@@ -658,12 +658,15 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .p-eps{position:absolute;top:1rem;right:5.2rem;z-index:6;opacity:0;pointer-events:none;transition:opacity .25s}
 .osd.on ~ .p-eps,.p-eps.focus{opacity:1;pointer-events:auto}
 .p-eps.hidden{display:none}
-.nextup{position:absolute;right:2rem;bottom:6.5rem;z-index:7;width:19rem;padding:1rem 1.2rem;border-radius:1rem;background:rgba(16,16,24,.94);border:1px solid rgba(255,255,255,.14);box-shadow:0 14px 40px rgba(0,0,0,.6);animation:modalIn .3s cubic-bezier(.2,.8,.2,1) both}
+.nextup{position:absolute;right:2rem;bottom:6.5rem;z-index:7;width:19.5rem;padding:1.1rem 1.3rem 1.2rem;border-radius:1.3rem;background:rgba(8,10,15,.7);border:1px solid rgba(255,255,255,.22);animation:modalIn .3s cubic-bezier(.2,.8,.2,1) both}
 .nextup.hidden{display:none}
-.nextup small{display:block;font-size:.72rem;letter-spacing:.12em;color:var(--mut);font-weight:700}
-.nextup b{display:block;margin:.3rem 0;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nextup span{display:block;margin-bottom:.7rem;font-size:.85rem;color:#ff8a85}
-.nextup .btn{display:block;width:100%;margin:0 0 .4rem;text-align:center}
+.nextup b{display:block;margin:0 4.5rem .25rem 0;font-size:1.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nextup span{display:block;margin-bottom:.8rem;font-size:.9rem;font-weight:700;color:var(--acc)}
+.nextup span:empty{display:none}
+.nextup .np-skip{position:absolute;top:.95rem;right:1.2rem;padding:0;border:0;background:none;color:#fff;font-size:.85rem;opacity:.7}
+.nextup .np-skip.focus,.nextup .np-skip:hover{opacity:1}
+.nextup .btn{display:block;width:100%;margin:0;border-radius:2rem;background:transparent;border:1.5px solid rgba(255,255,255,.85);color:#fff;text-align:center}
+.nextup .btn.focus,.nextup .btn:hover{background:#fff;color:#000}
 @media (max-width:640px){.nextup{right:.8rem;left:.8rem;width:auto;bottom:5.5rem}}
 
 /* Barre de catégories : la recherche a exactement la taille du bouton « Toutes les catégories » */
