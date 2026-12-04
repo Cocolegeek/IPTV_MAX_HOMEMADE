@@ -295,11 +295,6 @@ function buildCatalogPane(t, pane) {
     if (!rows.length && tabQ[t].length >= 2 && !waiting) host.appendChild(h('<p class="meta empty">Aucun résultat dans cet onglet.</p>')); else more();
     if (waiting) host.appendChild(h('<p class="meta progscan">Recherche dans les programmes en cours…</p>'));
   };
-  // Direct : la recherche couvre aussi le programme en cours ; les correspondances arrivent au fil du chargement du guide.
-  const onQuery = () => {
-    rerender();
-    if (t === 'live') startScan(tabQ.live, () => { if (tabQ.live.length >= 3 || !scanning) rerender(true); });
-  };
   // Pendant une recherche : plus de bannière, uniquement la liste des résultats.
   const searching = (keep) => {
     const on = (tabQ[t] || '').length >= 2;
@@ -327,7 +322,7 @@ function buildCatalogPane(t, pane) {
     }
   }
   if (t !== 'home') {
-    const bar = catBar(t, onQuery);
+    const bar = catBar(t);
     const hero = $('#hero', pane);
     if (hero) { bar.className += ' on-hero'; hero.appendChild(bar); } else { bar.className += ' solo'; pane.insertBefore(bar, host); if (pane._gbar) pane.insertBefore(pane._gbar, host); }
   }
@@ -369,15 +364,11 @@ async function featureHero(t, pane) {
 }
 
 // ---------- catégories ----------
-function catBar(t, onQuery) {
-  const what = { movies: 'un film', series: 'une série', live: 'une chaîne' }[t];
+function catBar(t) {
   const lbl = catSel[t] ? esc(catSel[t]) : '<span class="cl">Toutes les catégories</span><span class="cs">Catégories</span>';
-  const b = h(`<div class="catbar"><button data-f class="btn chip cat-pick">${lbl} ▾</button>${catSel[t] ? '<button data-f class="btn chip cat-clear">✕</button>' : ''}<input data-f class="catq" type="search" placeholder="Rechercher ${what}" value="${esc(tabQ[t])}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></div>`);
+  const b = h(`<div class="catbar"><button data-f class="btn chip cat-pick">${lbl} ▾</button>${catSel[t] ? '<button data-f class="btn chip cat-clear">✕</button>' : ''}</div>`);
   $('.cat-pick', b).onclick = () => pickCat(t);
   const x = $('.cat-clear', b); if (x) x.onclick = () => setCat(t, null);
-  const q = $('.catq', b);
-  let w = 0;
-  q.oninput = () => { clearTimeout(w); w = setTimeout(() => { const v = q.value.trim(); if (v !== tabQ[t]) { tabQ[t] = v; onQuery(); } }, 220); };
   return b;
 }
 function setCat(t, name) { catSel[t] = name; if (t === 'live') liveGroup = null; delete panes[t]; showTab(t); }
