@@ -183,7 +183,9 @@ function move(dir) {
   // Cas général : seules les affiches de la première rangée comptent (les autres sont inaccessibles directement).
   const firstRow = scope.querySelector('.row');
   const side = document.documentElement.classList.contains('side');
-  const list = [...scope.querySelectorAll(sel)].filter((e) => {
+  // Fiche ouverte (menu du haut resté visible) : les onglets du menu sont atteignables avec « haut ».
+  const extra = scope !== document && scope.classList.contains('detail') && !side ? [...document.querySelectorAll('.topbar [data-f]')] : [];
+  const list = [...scope.querySelectorAll(sel), ...extra].filter((e) => {
     // Menu latéral : on y entre seulement par « gauche » (jamais par « haut » ou « bas » depuis la page).
     if (side && scope === document && e.closest('.topbar')) return false;
     if (e.classList.contains('d-close') && cur !== e && scope.classList && scope.classList.contains('detail') && !(cur && cur.closest && (cur.closest('.d-head, .sn-bar') || (cur.classList.contains('ep') && cur === scope.querySelector('#eps .ep'))))) return false;

@@ -207,10 +207,10 @@ function shell() {
     <button data-f class="logo" aria-label="Accueil">${logoMark()}<span class="wm">${wordmark()}</span></button>
     <nav>${tabs.map(([k, l]) => `<button data-f data-tab="${k}" class="tab" aria-label="${l}">${tabIcon(k)}<span>${k === 'search' ? '<b class="lg">Recherche</b><b class="sh">Recherche</b>' : l}</span></button>`).join('')}</nav>
   </header><main class="view scroll-y" id="main"></main>`;
-  app.querySelectorAll('.tab').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
-  app.querySelector('.logo').onclick = goHome;
-  app.querySelector('.ph-set').onclick = () => showTab('settings');
-  app.querySelector('.ph-mark').onclick = goHome;
+  app.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { dropDetails(); showTab(b.dataset.tab); }));
+  app.querySelector('.logo').onclick = () => { dropDetails(); goHome(); };
+  app.querySelector('.ph-set').onclick = () => { dropDetails(); showTab('settings'); };
+  app.querySelector('.ph-mark').onclick = () => { dropDetails(); goHome(); };
   // La barre du haut devient opaque dès qu'on défile (sans coût : une classe, au plus une fois par image).
   const main = app.querySelector('#main'), bar = app.querySelector('.topbar'), phbar = app.querySelector('.phbar'), amb = app.querySelector('.amb');
   let ticking = false;
@@ -1243,6 +1243,12 @@ function takeOver(m) {
   old.forEach((o) => o.remove());
   m._origin = origin;
   return origin;
+}
+// Le menu reste visible par-dessus les fiches (film, série, acteur) : choisir un onglet les ferme.
+function dropDetails() { document.querySelectorAll('.modal.detail').forEach((o) => o.remove()); }
+{
+  const sync = () => document.documentElement.classList.toggle('has-detail', !!app.querySelector('.modal.detail'));
+  new MutationObserver(sync).observe(app, { childList: true });
 }
 // Fermeture d'une fiche : on revient exactement au même endroit de la page (sans la remonter), la sélection reprend sur l'affiche d'origine.
 function closeDetail(m, last) {
