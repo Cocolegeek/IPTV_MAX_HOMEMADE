@@ -868,6 +868,7 @@ local function on_move()
 end
 local function on_leave() S.mx, S.my = -1, -1; S.last = now() - 2; redraw() end
 
+local MENU_TAGS = { item = true, menu = true, mback = true, mclose = true, step = true }
 local function on_click(e)
   S.mx, S.my = mp.get_mouse_pos()
   if e.event == 'up' then
@@ -881,9 +882,13 @@ local function on_click(e)
   end
   if e.event ~= 'down' and e.event ~= 'press' then return end
   activity()
+  if now() - (S.swallow or 0) < 0.5 then return end
   local r = hit()
   if S.menu then
-    if r and r.fn then r.fn() elseif not r then close_menu() end
+    -- Fenêtre ouverte : seuls ses propres éléments répondent. Un clic ailleurs (vidéo, barre de commandes, 2e clic d'un
+    -- double-clic) ferme juste la fenêtre, sans rien déclencher dans le lecteur.
+    if r and MENU_TAGS[r.tag] and r.fn then r.fn(); if r.tag == 'mclose' then S.swallow = now() end
+    elseif not (r and MENU_TAGS[r.tag]) then close_menu(); S.swallow = now() end
     redraw(); return
   end
   if r and r.tag == 'seek' then
@@ -901,6 +906,7 @@ local function on_dbl()
   if S.click then S.click:kill(); S.click = nil end
   S.dbl = now()
   S.mx, S.my = mp.get_mouse_pos()
+  if S.menu or now() - (S.swallow or 0) < 0.5 then return end
   if hit() then return end
   local third = S.W / 3
   if not o.live and mp.get_property_bool('seekable') and S.mx < third then seek_rel(-10)

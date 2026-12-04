@@ -169,6 +169,7 @@ public class PlayerActivity extends AppCompatActivity {
     // Téléphone / tablette : commandes façon Netflix mobile (la télévision garde la mise en page à la télécommande).
     private boolean phone;
     private boolean locked;
+    private boolean panelTap;
     private LinearLayout unlockBtn;
     private Slider lum;
     private FrameLayout langDlg;
@@ -946,8 +947,14 @@ public class PlayerActivity extends AppCompatActivity {
                 if (action == MotionEvent.ACTION_UP) showUnlock();
                 return true;
             }
+            // Panneau ouvert : un appui à côté le ferme, et rien d'autre (le reste du geste, déplacement et relâchement, est ignoré).
             if (action == MotionEvent.ACTION_DOWN && panel.getVisibility() == View.VISIBLE) {
                 closePanel();
+                panelTap = true;
+                return true;
+            }
+            if (panelTap) {
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) panelTap = false;
                 return true;
             }
             if (action == MotionEvent.ACTION_DOWN) {
