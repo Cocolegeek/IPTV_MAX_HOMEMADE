@@ -578,8 +578,7 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
   .topbar .tab:hover{color:#fff;background:rgba(255,255,255,.1);border-color:transparent;box-shadow:none}
   .topbar .tab.active{color:#fff;font-weight:700;background:rgba(255,255,255,.18);border-color:transparent;box-shadow:none}
   .topbar .tab.focus{background:#fff;color:#000;border-color:#fff}
-  .topbar .tab[data-tab=search],.topbar .tab[data-tab=settings]{position:absolute;right:4vw;top:50%;margin:-1.35rem 0 0}
-  .topbar .tab[data-tab=search]{right:calc(4vw + 3.5rem)}
+  .topbar .tab[data-tab=settings]{position:absolute;right:4vw;top:50%;margin:-1.35rem 0 0}
   .topbar .tab[data-tab=search],.topbar .tab[data-tab=settings]{padding:.6rem .85rem}
   .topbar .tab[data-tab=search] > span,.topbar .tab[data-tab=settings] > span{display:none}
   .topbar .tab[data-tab=search] .ti,.topbar .tab[data-tab=settings] .ti{display:block;width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
