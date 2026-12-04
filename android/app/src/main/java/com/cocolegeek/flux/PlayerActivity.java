@@ -2025,6 +2025,7 @@ public class PlayerActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        overridePendingTransition(0, 0); // le lecteur remplace l'écran de chargement sans animation de fenêtre
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         live = getIntent().getBooleanExtra("live", false);

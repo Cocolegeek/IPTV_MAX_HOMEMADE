@@ -1624,9 +1624,11 @@ function showLoading(title) {
   if (!ldg) ldg = h('<div class="ldg"><i></i><b></b></div>');
   $('b', ldg).textContent = title || '';
   if (!ldg.parentNode) app.appendChild(ldg);
+  // Instantané, sans fondu : sinon l'écran d'avant (liste) reste visible une fraction de seconde entre le clic et le chargement.
+  ldg.style.transition = 'none';
   void ldg.offsetWidth; ldg.classList.add('on');
 }
-function hideLoading() { if (ldg) { ldg.classList.remove('on'); const e = ldg; setTimeout(() => { if (!e.classList.contains('on') && e.parentNode) e.remove(); }, 220); } }
+function hideLoading() { if (ldg) { ldg.style.transition = ''; ldg.classList.remove('on'); const e = ldg; setTimeout(() => { if (!e.classList.contains('on') && e.parentNode) e.remove(); }, 220); } }
 async function playOnDevice(q, i, resume) {
   if (playing) return;
   playing = true;
@@ -1637,12 +1639,12 @@ async function playOnDevice(q, i, resume) {
   // Langue d'origine (TMDB) : sert à choisir VO / VF et les sous-titres selon le réglage.
   const base = q[i].type === 'ep' ? q[i].parent : q[i];
   let origLang = '';
-  // Sans attendre le réseau : la langue connue sert tout de suite ; sinon on lui laisse au plus 0,45 s (le lecteur doit démarrer sans délai).
+  // Sans attendre le réseau : la langue connue sert tout de suite ; sinon on lui laisse au plus 0,15 s (le lecteur doit démarrer sans délai).
   if (!isLive && base) {
     if (base.tmdb && base.tmdb.lang) origLang = base.tmdb.lang;
     else {
       const look = (async () => { try { const e = await enrich(base); return (e && e.lang) || ''; } catch { return ''; } })();
-      origLang = await Promise.race([look, new Promise((ok) => setTimeout(() => ok(''), 450))]);
+      origLang = await Promise.race([look, new Promise((ok) => setTimeout(() => ok(''), 150))]);
     }
   }
   try {

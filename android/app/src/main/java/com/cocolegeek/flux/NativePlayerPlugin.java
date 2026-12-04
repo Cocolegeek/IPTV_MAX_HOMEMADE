@@ -54,6 +54,7 @@ public class NativePlayerPlugin extends Plugin {
             intent.putExtra("origLang", call.getString("origLang", ""));
             intent.putExtra("audioMode", call.getString("audioMode", "auto"));
             startActivityForResult(call, intent, "closed");
+            getActivity().overridePendingTransition(0, 0);
         } catch (JSONException e) {
             call.reject("Liste de lecture invalide");
         }
