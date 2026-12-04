@@ -123,6 +123,8 @@ public class PlayerActivity extends AppCompatActivity {
     // Générique : durée de l'intro et début du générique de fin appris par série (valeurs reçues de l'application, renvoyées à la fermeture).
     /** Télévision : bouton où atterrit « bas » (Audio et sous-titres) quand on passe des touches de lecture aux boutons. */
     private View tvTool;
+    /** Panneau latéral : true = « Audio et sous-titres » (pistes seulement) ; false = réglages (qualité de l'image, sous-titres activés ou non…). */
+    private boolean panelAv;
     // Télécommande : déplacement sur la barre de progression (position visée, validée au bout d'un instant ou par OK) + aperçu image.
     private boolean tvScrub;
     private long scrubPos;
@@ -314,10 +316,21 @@ public class PlayerActivity extends AppCompatActivity {
                     c.drawCircle(12, 12, 5.3f, p);
                     break;
                 case CC:
-                    stroke(1.8f);
-                    r.set(3, 5.5f, 21, 18.5f);
-                    c.drawRoundRect(r, 2.8f, 2.8f, p);
-                    label(c, "CC", 12, 15, 7.4f);
+                    // Bulle pleine avec deux rangées de tirets (comme « Audio et sous-titres » sur Netflix)
+                    r.set(2.6f, 3.6f, 21.4f, 16.4f);
+                    c.drawRoundRect(r, 2.6f, 2.6f, p);
+                    path.moveTo(6, 15.5f); path.lineTo(6, 20.6f); path.lineTo(11.2f, 15.5f); path.close();
+                    c.drawPath(path, p);
+                    p.setColor(0xFF111111);
+                    stroke(1.7f);
+                    path.reset();
+                    path.moveTo(6.2f, 8); path.lineTo(10.4f, 8);
+                    path.moveTo(12.4f, 8); path.lineTo(17.6f, 8);
+                    path.moveTo(6.2f, 11.6f); path.lineTo(8.8f, 11.6f);
+                    path.moveTo(10.8f, 11.6f); path.lineTo(17.8f, 11.6f);
+                    c.drawPath(path, p);
+                    p.setColor(Color.WHITE);
+                    fill();
                     break;
                 case LIST:
                     stroke(2.2f);
@@ -662,9 +675,12 @@ public class PlayerActivity extends AppCompatActivity {
                 tools.addView(eps, new LinearLayout.LayoutParams(dp(44), dp(40)));
             }
             Icon cc = new Icon(this, Icon.CC);
-            cc.setOnClickListener(v -> openPanel());
+            cc.setOnClickListener(v -> openPanel(true));
             tvTool = cc;
             tools.addView(cc, new LinearLayout.LayoutParams(dp(44), dp(40)));
+            Icon sett = new Icon(this, Icon.GEAR);
+            sett.setOnClickListener(v -> openPanel(false));
+            tools.addView(sett, new LinearLayout.LayoutParams(dp(44), dp(40)));
             Icon fit = new Icon(this, Icon.ASPECT);
             fit.setOnClickListener(v -> {
                 zoom(!zoomed);
@@ -1126,7 +1142,7 @@ public class PlayerActivity extends AppCompatActivity {
         TrackSelectionParameters params = player.getTrackSelectionParameters();
         TextView first = null;
 
-        if (!live && player.getMediaItemCount() > 1) {
+        if (!panelAv && !live && player.getMediaItemCount() > 1) {
             header("Série");
             first = row("Épisodes  ›", false, () -> {
                 episodesView = true;
@@ -1134,7 +1150,7 @@ public class PlayerActivity extends AppCompatActivity {
                 panel.scrollTo(0, 0);
             });
         }
-        if (live) {
+        if (!panelAv && live) {
             final int at = player.getCurrentMediaItemIndex();
             JSONObject vo = variantsAt(at);
             if (vo != null) {
@@ -1150,45 +1166,78 @@ public class PlayerActivity extends AppCompatActivity {
                 }
             }
         }
-        header("Audio");
-        int n = 0;
-        for (Tracks.Group g : tracks.getGroups()) {
-            if (g.getType() != C.TRACK_TYPE_AUDIO) continue;
-            for (int i = 0; i < g.length; i++) {
-                if (!g.isTrackSupported(i)) continue;
-                n++;
-                final Tracks.Group gg = g;
-                final int ti = i;
-                Format f = g.getTrackFormat(i);
-                TextView r = row(language(f, n) + detail(f), g.isTrackSelected(i), () -> choose(C.TRACK_TYPE_AUDIO, gg, ti));
-                if (first == null) first = r;
-            }
-        }
-        if (n == 0) header("   Une seule piste");
-
-        header("Sous-titres");
         boolean subsOn = false;
-        int s = 0;
         for (Tracks.Group g : tracks.getGroups()) {
             if (g.getType() == C.TRACK_TYPE_TEXT && g.isSelected()) subsOn = true;
         }
         subsOn = subsOn && !params.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
-        TextView off = row("Désactivés", !subsOn, () -> {
-            modeChosen = audioIsFrench() ? "vf" : "vo";
-            player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
-        });
-        if (first == null) first = off;
-        for (Tracks.Group g : tracks.getGroups()) {
-            if (g.getType() != C.TRACK_TYPE_TEXT) continue;
-            for (int i = 0; i < g.length; i++) {
-                s++;
-                final Tracks.Group gg = g;
-                final int ti = i;
-                Format tf = g.getTrackFormat(i);
-                String extra = (tf.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 ? "  ·  forcés" : (tf.roleFlags & C.ROLE_FLAG_CAPTION) != 0 ? "  ·  sourds et malentendants" : "";
-                row(language(tf, s) + extra, subsOn && g.isTrackSelected(i), () -> choose(C.TRACK_TYPE_TEXT, gg, ti));
+        if (panelAv) {
+            header("Audio");
+            int n = 0;
+            for (Tracks.Group g : tracks.getGroups()) {
+                if (g.getType() != C.TRACK_TYPE_AUDIO) continue;
+                for (int i = 0; i < g.length; i++) {
+                    if (!g.isTrackSupported(i)) continue;
+                    n++;
+                    final Tracks.Group gg = g;
+                    final int ti = i;
+                    Format f = g.getTrackFormat(i);
+                    TextView r = row(language(f, n) + detail(f), g.isTrackSelected(i), () -> choose(C.TRACK_TYPE_AUDIO, gg, ti));
+                    if (first == null) first = r;
+                }
             }
+            if (n == 0) header("   Une seule piste");
+
+            header("Sous-titres");
+            int s = 0;
+            TextView off = row("Désactivés", !subsOn, () -> {
+                modeChosen = audioIsFrench() ? "vf" : "vo";
+                player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
+            });
+            if (first == null) first = off;
+            for (Tracks.Group g : tracks.getGroups()) {
+                if (g.getType() != C.TRACK_TYPE_TEXT) continue;
+                for (int i = 0; i < g.length; i++) {
+                    s++;
+                    final Tracks.Group gg = g;
+                    final int ti = i;
+                    Format tf = g.getTrackFormat(i);
+                    String extra = (tf.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 ? "  ·  forcés" : (tf.roleFlags & C.ROLE_FLAG_CAPTION) != 0 ? "  ·  sourds et malentendants" : "";
+                    row(language(tf, s) + extra, subsOn && g.isTrackSelected(i), () -> choose(C.TRACK_TYPE_TEXT, gg, ti));
+                }
+            }
+            View keepAv = keep >= 0 ? panelList.getChildAt(keep) : null;
+            if (keepAv != null && keepAv.isFocusable()) keepAv.requestFocus();
+            else if (first != null) first.requestFocus();
+            return;
+        }
+
+        // Réglages : seulement « activés / désactivés » pour les sous-titres (le choix des pistes est dans « Audio et sous-titres »)
+        boolean anySubs = false;
+        for (Tracks.Group g : tracks.getGroups()) if (g.getType() == C.TRACK_TYPE_TEXT) anySubs = true;
+        if (anySubs) {
+            header("Sous-titres");
+            TextView on = row("Activés", subsOn, () -> {
+                TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
+                boolean picked = false;
+                for (Tracks.Group g : player.getCurrentTracks().getGroups()) if (g.getType() == C.TRACK_TYPE_TEXT && g.isSelected()) picked = true;
+                if (!picked) {
+                    for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+                        if (g.getType() != C.TRACK_TYPE_TEXT || g.length == 0) continue;
+                        b.setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), 0));
+                        break;
+                    }
+                }
+                if (!audioIsFrench()) modeChosen = "vostfr";
+                player.setTrackSelectionParameters(b.build());
+            });
+            TextView offSubs = row("Désactivés", !subsOn, () -> {
+                modeChosen = audioIsFrench() ? "vf" : "vo";
+                player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
+            });
+            if (first == null) first = on;
         }
 
         TreeSet<Integer> heights = new TreeSet<>();
@@ -1197,7 +1246,7 @@ public class PlayerActivity extends AppCompatActivity {
             for (int i = 0; i < g.length; i++) if (g.getTrackFormat(i).height > 0) heights.add(g.getTrackFormat(i).height);
         }
         if (heights.size() > 1) {
-            header("Qualité");
+            header("Qualité de l'image");
             row("Auto", params.maxVideoHeight == Integer.MAX_VALUE, () -> player.setTrackSelectionParameters(
                     player.getTrackSelectionParameters().buildUpon().setMaxVideoSize(Integer.MAX_VALUE, Integer.MAX_VALUE).build()));
             for (Integer hgt : heights.descendingSet()) {
@@ -1209,7 +1258,8 @@ public class PlayerActivity extends AppCompatActivity {
 
         header("Affichage");
         int mode = view.getResizeMode();
-        row("Ajusté (image entière)", mode == AspectRatioFrameLayout.RESIZE_MODE_FIT, () -> setAspect(AspectRatioFrameLayout.RESIZE_MODE_FIT));
+        TextView fitRow = row("Ajusté (image entière)", mode == AspectRatioFrameLayout.RESIZE_MODE_FIT, () -> setAspect(AspectRatioFrameLayout.RESIZE_MODE_FIT));
+        if (first == null) first = fitRow;
         row("Remplir l'écran (recadré)", mode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM, () -> setAspect(AspectRatioFrameLayout.RESIZE_MODE_ZOOM));
         row("Étiré", mode == AspectRatioFrameLayout.RESIZE_MODE_FILL, () -> setAspect(AspectRatioFrameLayout.RESIZE_MODE_FILL));
 
@@ -1371,7 +1421,13 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void openPanel() {
+        openPanel(false);
+    }
+
+    /** av = true : « Audio et sous-titres » ; false : réglages (roue crantée). */
+    private void openPanel(boolean av) {
         if (player == null) return;
+        panelAv = av;
         episodesView = false;
         showControls(false);
         buildPanel();
@@ -2216,7 +2272,8 @@ public class PlayerActivity extends AppCompatActivity {
         boolean openKey = menuKey || (live && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER))
                 || (!live && phone && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN));
         if (openKey) {
-            if (down && event.getRepeatCount() == 0) openPanel();
+            boolean avKey = code == KeyEvent.KEYCODE_CAPTIONS || code == KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK;
+            if (down && event.getRepeatCount() == 0) openPanel(avKey);
             return true;
         }
         if (!down) {

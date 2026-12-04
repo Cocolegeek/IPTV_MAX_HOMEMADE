@@ -204,7 +204,7 @@ function move(dir) {
   else if (dir === 'left' && railTab()) focus(railTab());
 }
 
-const map = { 37: 'left', 39: 'right', 38: 'up', 40: 'down', 13: 'ok', 8: 'back', 27: 'back', 10009: 'back', 461: 'back', 415: 'play', 19: 'pause', 413: 'stop', 417: 'ff', 412: 'rw', 77: 'menu', 82: 'menu', 457: 'menu', 10: 'ok' };
+const map = { 37: 'left', 39: 'right', 38: 'up', 40: 'down', 13: 'ok', 8: 'back', 27: 'back', 10009: 'back', 461: 'back', 415: 'play', 19: 'pause', 413: 'stop', 417: 'ff', 412: 'rw', 77: 'menu', 82: 'menu', 457: 'menu', 10: 'ok', 460: 'cc', 10221: 'cc', 175: 'cc' };
 let lastKey = 0, lpT = 0, lpCur = null;
 addEventListener('keydown', (e) => {
   // Dans un champ, un caractère imprimable (dont « m ») reste de la saisie.

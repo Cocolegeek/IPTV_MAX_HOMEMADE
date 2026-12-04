@@ -1636,7 +1636,7 @@ const TI = {
   pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="fl" d="M6.8 4.8h3.6v14.4H6.8zM13.6 4.8h3.6v14.4h-3.6z"/></svg>',
   lock: svg('<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
   eps: svg('<rect x="7.5" y="9.5" width="12" height="8.5" rx="1.4"/><path d="M5 7.5V6.6A1.4 1.4 0 0 1 6.4 5.2h9.2M3 5.4"/><path d="M9.5 6.8h8"/>'),
-  cc: svg('<rect x="3.5" y="5.5" width="17" height="12" rx="2"/><path d="M7.5 10.5h4M13.5 10.5h3M7.5 13.8h2.5M12 13.8h4.5M9 17.5l-2.4 2.6V17.5"/>'),
+  cc: svg('<path class="fl" d="M4.8 3.6h14.4a2.2 2.2 0 0 1 2.2 2.2v8.4a2.2 2.2 0 0 1-2.2 2.2h-8L6.4 20.6v-4.2H4.8a2.2 2.2 0 0 1-2.2-2.2V5.8a2.2 2.2 0 0 1 2.2-2.2z"/><path stroke="#111" d="M6.2 8h4.2M12.4 8h5.2M6.2 11.6h2.6M10.8 11.6h7"/>'),
   next: svg('<path class="fl" d="M6 5.2v13.6l9.6-6.8z"/><path d="M18 5.2v13.6"/>'),
   gear: svg('<path d="M4 7h8M17 7h3M4 17h3M12 17h8M4 12h3M12 12h8"/><circle cx="14.5" cy="7" r="2.2"/><circle cx="9.5" cy="17" r="2.2"/><circle cx="9.5" cy="12" r="2.2"/>'),
 };
@@ -1793,8 +1793,9 @@ function tchTools() {
   const add = (icon, label, fn) => { const b = h(`<button class="tch-tool">${icon}<span>${label}</span></button>`); b.onclick = (e) => { e.stopPropagation(); fn(); }; box.appendChild(b); };
   add(TI.lock, 'Verrouiller l’écran', () => tchLock(true));
   if (it.type === 'ep' && queue.length > 1) add(TI.eps, 'Épisodes', () => { clearTimeout(osdT); episodesPanel(); });
-  if (it.type === 'live' && chosen(it)) add(TI.gear, 'Qualité', () => { clearTimeout(osdT); qualityPanel(); });
-  else add(TI.cc, 'Audio et sous-titres', () => { clearTimeout(osdT); langDialog(); });
+  // Audio et sous-titres : pistes seulement. La roue : qualité de l'image (chaînes à plusieurs qualités) et sous-titres activés / désactivés.
+  add(TI.cc, 'Audio et sous-titres', () => { clearTimeout(osdT); langDialog(); });  // (tactile uniquement : la télécommande passe par avPanel)
+  if ((it.type === 'live' && chosen(it)) || P.tracks().subs.length) add(TI.gear, 'Réglages', () => { clearTimeout(osdT); settingsPanel(); });
   if (it.type !== 'live' && qi < queue.length - 1) add(TI.next, 'Épisode suivant', () => go(1));
 }
 function tchInit() {
@@ -1881,6 +1882,64 @@ function episodesPanel() {
   pv.appendChild(p);
   focus($('.choice.on', p) || $('.opt', p), false);
 }
+// Audio et sous-titres à la télécommande : liste à choisir avec OK, appliquée tout de suite (ni « Appliquer » ni « Annuler »), Retour ferme.
+function avPanel() {
+  if (!pv || $('.modal.panel', pv)) return;
+  const p = h('<div class="modal panel"><h2>Audio et sous-titres</h2><div class="opts"></div></div>');
+  const box = $('.opts', p);
+  const draw = (keep) => {
+    const rows0 = [...box.querySelectorAll('.opt')];
+    const idx = keep ? rows0.indexOf(box.querySelector('.opt.focus')) : -1;
+    const tr = P.tracks();
+    const aOn = tr.audio.map((x) => x.on).indexOf(true), sOn = tr.subs.map((x) => x.on).indexOf(true);
+    box.innerHTML = '';
+    const row = (label, on, fn) => { const b = h(`<button data-f class="opt choice${on ? ' on' : ''}" role="radio"><span>${esc(label)}</span><i class="tick"></i></button>`); b.onclick = fn; box.appendChild(b); };
+    box.appendChild(h('<h3 class="pn-h">Audio</h3>'));
+    if (!tr.audio.length) box.appendChild(h('<p class="pn-none">Une seule piste audio sur ce flux.</p>'));
+    tr.audio.forEach((x, i) => row(x.name, i === aOn || (aOn < 0 && i === 0), () => { P.setTracks(x.i, sOn < 0 ? -1 : tr.subs[sOn].i); draw(true); }));
+    box.appendChild(h('<h3 class="pn-h">Sous-titres</h3>'));
+    row('Désactivés', sOn < 0, () => { P.setTracks(null, -1); draw(true); });
+    if (!tr.subs.length) box.appendChild(h('<p class="pn-none">Aucun sous-titre sur ce flux.</p>'));
+    tr.subs.forEach((x, i) => row(x.name, i === sOn, () => { P.setTracks(null, x.i); draw(true); }));
+    const rows = box.querySelectorAll('.opt');
+    focus((idx >= 0 && rows[idx]) || box.querySelector('.choice.on') || rows[0], false);
+  };
+  pv.appendChild(p);
+  draw(false);
+}
+// Réglages (roue) : qualité de l'image + sous-titres activés ou non. Le choix des pistes est dans « Audio et sous-titres ».
+function settingsPanel() {
+  const it = queue[qi];
+  if (!it || $('.modal.panel', pv)) return;
+  const p = h('<div class="modal panel"><h2>Réglages</h2><div class="opts"></div></div>');
+  const box = $('.opts', p);
+  const close = () => { p.remove(); showOsd(); };
+  const cur = it.type === 'live' ? chosen(it) : null;
+  if (cur && it.vars && it.vars.length > 1) {
+    box.appendChild(h('<h3 class="pn-h">Qualité de l’image</h3>'));
+    it.vars.forEach((v) => {
+      const b = h(`<button data-f class="opt choice${v.id === cur.id ? ' on' : ''}" role="radio"><span>${esc(v.label)}<small>${v.h >= 2160 ? '2160p' : v.h + 'p'}</small></span><i class="tick"></i></button>`);
+      b.onclick = () => { p.remove(); if (v.id !== cur.id) { rememberQ(it, v.id); startItem(); } else showOsd(); };
+      box.appendChild(b);
+    });
+  }
+  const tr = P.tracks();
+  if (tr.subs.length) {
+    const on = tr.subs.some((x) => x.on);
+    box.appendChild(h('<h3 class="pn-h">Sous-titres</h3>'));
+    [[true, 'Activés'], [false, 'Désactivés']].forEach((o) => {
+      const b = h(`<button data-f class="opt choice${on === o[0] ? ' on' : ''}" role="radio"><span>${o[1]}</span><i class="tick"></i></button>`);
+      b.onclick = () => {
+        if (o[0]) { const t = P.tracks(); P.setTracks(null, t.subs.length ? t.subs[0].i : 0); }
+        else P.setTracks(null, -1);
+        close();
+      };
+      box.appendChild(b);
+    });
+  }
+  pv.appendChild(p);
+  focus($('.choice.on', p) || $('.opt', p), false);
+}
 // Qualités d'une chaîne : changer de qualité = changer de flux, la chaîne reste la même.
 function qualityPanel() {
   const it = queue[qi], cur = chosen(it);
@@ -1946,12 +2005,13 @@ onKey((k) => {
   if (!playerOpen() || $('.modal.panel')) return false;
   const v = $('video', pv), it = queue[qi], live = it.type === 'live';
   if (!$('.p-err', pv).classList.contains('hidden') && k === 'ok') { startItem(); return true; }
+  if (k === 'cc') { avPanel(); return true; } // touche « sous-titres » de la télécommande
   showOsd();
   if (k === 'ok' || k === 'play' || k === 'pause') { v.paused ? v.play() : v.pause(); return true; }
   if (k === 'left' || k === 'rw') { if (!live) v.currentTime -= 10; return true; }
   if (k === 'right' || k === 'ff') { if (!live) v.currentTime += 10; return true; }
   if (k === 'up') { if (live) go(-1); return true; }
-  if (k === 'down') { if (live) go(1); return true; }
+  if (k === 'down') { if (live) go(1); else if (!touchUi()) avPanel(); return true; } // film ou série : bas = audio et sous-titres (comme sur l'app Android TV)
   return false;
 });
 onMenu(() => { if (playerOpen() && !$('.modal.panel')) panel(); });
@@ -2329,16 +2389,28 @@ function settingsView(main) {
   main.appendChild(v);
   focus($('.opt', v), false);
 }
+// Touche Menu (télécommande) : réglages du lecteur = qualité de l'image, format, sous-titres activés ou non ; « Audio et sous-titres » ouvre le choix des pistes.
 function panel() {
   const p = h('<div class="modal panel"><h2>Réglages du lecteur</h2><div class="opts"></div></div>');
   const host = $('.opts', p);
+  const tr = P.tracks();
+  if (tr.audio.length > 1 || tr.subs.length) {
+    const b = h('<button data-f class="opt"><span>Audio et sous-titres</span><b>›</b></button>');
+    b.onclick = () => { p.remove(); avPanel(); };
+    host.appendChild(b);
+  }
   ['maxQuality', 'aspect'].forEach((key) => host.appendChild(optButton(key, (k) => {
     const v = $('video', pv);
     if (k === 'aspect') v.style.objectFit = st.aspect;
     if (k === 'maxQuality') P.setQuality(st.maxQuality);
   })));
-  const tr = P.audioTracks();
-  if (tr.length > 1) { const a = h('<button data-f class="opt"><span>Piste audio</span><b></b></button>'); let i = 0; $('b', a).textContent = tr[0].name; a.onclick = () => { i = (i + 1) % tr.length; P.setAudio(i); $('b', a).textContent = tr[i].name; }; host.appendChild(a); }
+  if (tr.subs.length) {
+    const sw = h('<button data-f class="opt"><span>Sous-titres</span><b></b></button>');
+    const paint = () => { $('b', sw).textContent = P.tracks().subs.some((x) => x.on) ? 'Activés' : 'Désactivés'; };
+    sw.onclick = () => { const t = P.tracks(); if (t.subs.some((x) => x.on)) P.setTracks(null, -1); else P.setTracks(null, t.subs[0].i); paint(); };
+    paint();
+    host.appendChild(sw);
+  }
   pv.appendChild(p); focus($('.opt', p), false);
 }
 
