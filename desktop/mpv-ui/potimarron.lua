@@ -342,19 +342,50 @@ local function selectable(row) return row and row.it end
 -- la seconde ligne d'une piste (format, canaux) n'apparaît que pour distinguer deux pistes de même nom.
 local function open_langs(col, parent, mode)
   local au, su = {}, { { label = 'Désactivés', detail = '', check = true } }
-  for i, t in ipairs(tracks('audio')) do au[#au + 1] = { label = lang_name(t, i), detail = track_detail(t), check = t.selected, id = t.id } end
   local visible = mp.get_property_bool('sub-visibility') ~= false
+  local function has(t, re) return t.title and t.title:lower():find(re) ~= nil end
+  -- Pas de doublons : une seule ligne par langue (et par genre pour les sous-titres : normaux, forcés, malentendants).
+  -- Audio : la piste la plus riche (canaux) de chaque langue, l'audiodescription seulement s'il n'y a rien d'autre dans la langue.
+  -- Sous-titres : « malentendants » seulement s'il n'y a pas de sous-titres normaux dans la langue. La coche va à la ligne qui regroupe la piste active.
+  local groups, order = {}, {}
+  local function add(key, it, rank)
+    local g = groups[key]
+    if not g then g = { it = it, rank = rank }; groups[key] = g; order[#order + 1] = key
+    elseif rank > g.rank then it.check = it.check or g.it.check; g.it = it; g.rank = rank
+    else g.it.check = g.it.check or it.check end
+    return g
+  end
+  local desc = {}
+  for i, t in ipairs(tracks('audio')) do
+    local lang = lang_name(t, i)
+    local ad = t['visual-impaired'] or has(t, 'descript') or has(t, 'audiodesc') or has(t, 'commentaire') or has(t, 'commentary')
+    local it = { label = lang, detail = '', check = t.selected, id = t.id }
+    if ad then desc[#desc + 1] = { lang = lang, it = it } else add('a' .. lang, it, t['demux-channel-count'] or 0) end
+  end
+  for _, d in ipairs(desc) do
+    if not groups['a' .. d.lang] then add('a' .. d.lang, d.it, 0); d.it.label = d.lang .. ' (audiodescription)' else groups['a' .. d.lang].it.check = groups['a' .. d.lang].it.check or d.it.check end
+  end
+  for _, k in ipairs(order) do au[#au + 1] = groups[k].it end
+  groups, order = {}, {}
+  local subs = {}
   for i, t in ipairs(tracks('sub')) do
-    local on = t.selected and visible
-    if on then su[1].check = false end
-    su[#su + 1] = { label = lang_name(t, i), detail = track_detail(t), check = on, id = t.id }
+    local lang = lang_name(t, i)
+    local kind = (t.forced or has(t, 'forc')) and 'f' or (t['hearing-impaired'] or has(t, 'sdh') or has(t, '%f[%w]cc%f[%W]') or has(t, 'malentend') or has(t, 'hearing') or has(t, 'sourd')) and 'h' or 'n'
+    subs[#subs + 1] = { lang = lang, kind = kind, t = t }
   end
-  local function dedupe(list)
-    local n = {}
-    for _, it in ipairs(list) do n[it.label] = (n[it.label] or 0) + 1 end
-    for _, it in ipairs(list) do if n[it.label] < 2 then it.detail = '' end end
+  local normal = {}
+  for _, x in ipairs(subs) do if x.kind == 'n' then normal[x.lang] = true end end
+  for _, x in ipairs(subs) do
+    if x.kind ~= 'h' or not normal[x.lang] then
+      local on = x.t.selected and visible
+      local suffix = x.kind == 'f' and ' (forcés)' or x.kind == 'h' and ' (malentendants)' or ''
+      add('s' .. x.kind .. x.lang, { label = x.lang .. suffix, detail = '', check = on, id = x.t.id }, 0)
+    else
+      -- piste masquée : si elle est active, la coche passe à la ligne normale de la même langue
+      if x.t.selected and visible and groups['sn' .. x.lang] then groups['sn' .. x.lang].it.check = true end
+    end
   end
-  dedupe(au); dedupe(su)
+  for _, k in ipairs(order) do su[#su + 1] = groups[k].it; if groups[k].it.check then su[1].check = false end end
   local q
   if o.live and S.vlabels and #S.vlabels > 1 then
     q = {}
@@ -688,13 +719,11 @@ local function draw_bottom()
   button(rx - size / 2, cy, size, 'gear', toggle_menu, 'gear')
   button(rx - size * 1.5, cy, size, 'aspect', cycle_aspect, 'aspect')
   rx = rx - size * 2 - gap
-  -- « Audio et sous-titres » : bulle + libellé (la bulle seule si la fenêtre est étroite)
-  local label = 'Audio et sous-titres'
-  local ccw = W / s >= 1000 and (size + (#label * 8.3 + 8) * s) or size
+  -- « Audio et sous-titres » : la bulle seule, sans libellé
+  local ccw = size
   pill(rx - ccw, rx)
   if over(rx - ccw, cy - size / 2, rx, cy + size / 2) then fill(rrect(rx - ccw, cy - size / 2, rx, cy + size / 2, size / 2), WHITE, 0.17) end
   ICON.cc(rx - ccw + size / 2, cy, size * 0.6, WHITE, 1)
-  if ccw > size then text(label, rx - ccw + size - 4 * s, cy, 15 * s, WHITE, 1, 4, true) end
   region(rx - ccw, cy - size / 2, rx, cy + size / 2, toggle_av, 'cc')
   rx = rx - ccw - gap
   if S.count > 1 and not o.live then
