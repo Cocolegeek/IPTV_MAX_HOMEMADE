@@ -47,11 +47,54 @@ end
 local function stroke(path, color, op, w)
   E(string.format('{\\an7\\pos(0,0)\\shad0\\1a&HFF&\\bord%s\\3c&H%s&\\3a&H%s&\\p1}%s', f1(w), c3(color), a2(op), path))
 end
+-- Forme pleine aux angles arrondis : remplissage + contour de même couleur (la jointure ronde du contour arrondit les pointes).
+local function solid(path, color, op, w)
+  E(string.format('{\\an7\\pos(0,0)\\shad0\\bord%s\\1c&H%s&\\3c&H%s&\\1a&H%s&\\3a&H%s&\\p1}%s', f1(w), c3(color), c3(color), a2(op), a2(op), path))
+end
+-- Chemin écrit dans une grille 24 × 24 (M, L, C, H, V, séparés par des espaces), centré en (cx, cy) et mis à l'échelle z / 22.
+local function P(cx, cy, z, d, open)
+  local u, t, segs, px, py = z / 22, {}, {}, 0, 0
+  for w in d:gmatch('%S+') do t[#t + 1] = w end
+  local sx, sy
+  local function X(v) return cx + (v - 12) * u end
+  local function Y(v) return cy + (v - 12) * u end
+  local i = 1
+  while i <= #t do
+    local c = t[i]; i = i + 1
+    if c == 'M' then px, py = tonumber(t[i]), tonumber(t[i + 1]); sx, sy = px, py; i = i + 2
+    elseif c == 'L' or c == 'H' or c == 'V' then
+      local nx, ny
+      if c == 'L' then nx, ny = tonumber(t[i]), tonumber(t[i + 1]); i = i + 2
+      elseif c == 'H' then nx, ny = tonumber(t[i]), py; i = i + 1
+      else nx, ny = px, tonumber(t[i]); i = i + 1 end
+      segs[#segs + 1] = { 'l', px, py, nx, ny }; px, py = nx, ny
+    elseif c == 'C' then
+      local v = {}
+      for k = 0, 5 do v[k + 1] = tonumber(t[i + k]) end
+      segs[#segs + 1] = { 'b', px, py, v[1], v[2], v[3], v[4], v[5], v[6] }; px, py = v[5], v[6]; i = i + 6
+    end
+  end
+  local o_ = { 'm', X(sx), Y(sy) }
+  for _, g in ipairs(segs) do
+    if g[1] == 'l' then o_[#o_ + 1] = 'l'; o_[#o_ + 1] = X(g[4]); o_[#o_ + 1] = Y(g[5])
+    else o_[#o_ + 1] = 'b'; for k = 4, 8, 2 do o_[#o_ + 1] = X(g[k]); o_[#o_ + 1] = Y(g[k + 1]) end end
+  end
+  -- Trait ouvert : libass referme tout contour ; on repasse donc par le même chemin à l'envers (surface nulle), le contour donne un trait aux bouts ronds.
+  if open then
+    for k = #segs, 1, -1 do
+      local g = segs[k]
+      if g[1] == 'l' then o_[#o_ + 1] = 'l'; o_[#o_ + 1] = X(g[2]); o_[#o_ + 1] = Y(g[3])
+      else o_[#o_ + 1] = 'b'; o_[#o_ + 1] = X(g[6]); o_[#o_ + 1] = Y(g[7]); o_[#o_ + 1] = X(g[4]); o_[#o_ + 1] = Y(g[5]); o_[#o_ + 1] = X(g[2]); o_[#o_ + 1] = Y(g[3]) end
+    end
+  end
+  return join(o_)
+end
 local function rect(x1, y1, x2, y2) return join({ 'm', x1, y1, 'l', x2, y1, x2, y2, x1, y2 }) end
 local function rrect(x1, y1, x2, y2, r)
   r = math.max(0, math.min(r, (x2 - x1) / 2, (y2 - y1) / 2))
-  return join({ 'm', x1 + r, y1, 'l', x2 - r, y1, 'b', x2, y1, x2, y1, x2, y1 + r, 'l', x2, y2 - r, 'b', x2, y2, x2, y2, x2 - r, y2,
-    'l', x1 + r, y2, 'b', x1, y2, x1, y2, x1, y2 - r, 'l', x1, y1 + r, 'b', x1, y1, x1, y1, x1 + r, y1 })
+  local k = r * (1 - 0.5523) -- coins vraiment circulaires (pastilles rondes)
+  return join({ 'm', x1 + r, y1, 'l', x2 - r, y1, 'b', x2 - k, y1, x2, y1 + k, x2, y1 + r, 'l', x2, y2 - r, 'b', x2, y2 - k, x2 - k, y2, x2 - r, y2,
+    'l', x1 + r, y2, 'b', x1 + k, y2, x1, y2 - k, x1, y2 - r, 'l', x1, y1 + r, 'b', x1, y1 + k, x1 + k, y1, x1 + r, y1 })
 end
 local function circ(cx, cy, r, ccw)
   local k = 0.5523 * r
@@ -89,40 +132,44 @@ end
 
 -- ---------- icônes (centre cx, cy, taille z) ----------
 local ICON = {}
-function ICON.play(cx, cy, z, c, op) fill(poly({ cx - z * 0.30, cy - z * 0.42, cx - z * 0.30, cy + z * 0.42, cx + z * 0.44, cy }), c, op) end
+-- Icônes « trait arrondi » (style moderne) : épaisseur 2 sur une grille 24 × 24.
+local function sw(z, k) return z / 22 * (k or 2) * 0.58 end -- \bord compte de chaque côté du trait : épaisseur réelle = 2 × bord
+function ICON.play(cx, cy, z, c, op)
+  solid(P(cx, cy, z, 'M 8.2 5.8 L 8.2 18.2 L 18.8 12 L 8.2 5.8'), c, op, sw(z, 2.2))
+end
 function ICON.pause(cx, cy, z, c, op)
-  fill(rect(cx - z * 0.34, cy - z * 0.40, cx - z * 0.10, cy + z * 0.40), c, op)
-  fill(rect(cx + z * 0.10, cy - z * 0.40, cx + z * 0.34, cy + z * 0.40), c, op)
+  local u = z / 22
+  fill(rrect(cx - 5.4 * u, cy - 6.6 * u, cx - 1.6 * u, cy + 6.6 * u, 1.9 * u), c, op)
+  fill(rrect(cx + 1.6 * u, cy - 6.6 * u, cx + 5.4 * u, cy + 6.6 * u, 1.9 * u), c, op)
 end
 function ICON.next(cx, cy, z, c, op)
-  fill(poly({ cx - z * 0.36, cy - z * 0.38, cx - z * 0.36, cy + z * 0.38, cx + z * 0.22, cy }), c, op)
-  fill(rect(cx + z * 0.26, cy - z * 0.38, cx + z * 0.38, cy + z * 0.38), c, op)
+  local u = z / 22
+  solid(P(cx, cy, z, 'M 6.8 6.6 L 6.8 17.4 L 15.2 12 L 6.8 6.6'), c, op, sw(z, 2))
+  fill(rrect(cx + 5.6 * u, cy - 6.1 * u, cx + 8.2 * u, cy + 6.1 * u, 1.3 * u), c, op)
 end
 function ICON.prev(cx, cy, z, c, op)
-  fill(poly({ cx + z * 0.36, cy - z * 0.38, cx + z * 0.36, cy + z * 0.38, cx - z * 0.22, cy }), c, op)
-  fill(rect(cx - z * 0.38, cy - z * 0.38, cx - z * 0.26, cy + z * 0.38), c, op)
+  local u = z / 22
+  solid(P(cx, cy, z, 'M 17.2 6.6 L 17.2 17.4 L 8.8 12 L 17.2 6.6'), c, op, sw(z, 2))
+  fill(rrect(cx - 8.2 * u, cy - 6.1 * u, cx - 5.6 * u, cy + 6.1 * u, 1.3 * u), c, op)
 end
 function ICON.back(cx, cy, z, c, op)
-  fill(poly({ cx + z * 0.10, cy - z * 0.46, cx + z * 0.28, cy - z * 0.28, cx - z * 0.08, cy, cx + z * 0.28, cy + z * 0.28, cx + z * 0.10, cy + z * 0.46, cx - z * 0.46, cy }), c, op)
+  stroke(P(cx, cy, z, 'M 14.6 5.6 L 8.2 12 L 14.6 18.4', true), c, op, sw(z, 2.3))
 end
 function ICON.chev(cx, cy, z, c, op)
-  fill(poly({ cx - z * 0.12, cy - z * 0.46, cx + z * 0.04, cy - z * 0.46, cx + z * 0.42, cy, cx + z * 0.04, cy + z * 0.46, cx - z * 0.12, cy + z * 0.46, cx + z * 0.26, cy }), c, op)
+  stroke(P(cx, cy, z, 'M 9.4 5.6 L 15.8 12 L 9.4 18.4', true), c, op, sw(z, 2.3))
 end
 function ICON.check(cx, cy, z, c, op)
-  fill(poly({ cx - z * 0.46, cy + z * 0.02, cx - z * 0.30, cy - z * 0.14, cx - z * 0.10, cy + z * 0.08, cx + z * 0.32, cy - z * 0.34, cx + z * 0.48, cy - z * 0.18, cx - z * 0.10, cy + z * 0.40 }), c, op)
+  stroke(P(cx, cy, z, 'M 5 12.6 L 9.8 17.2 L 19 7.2', true), c, op, sw(z, 2.4))
 end
 function ICON.volume(cx, cy, z, c, op, level, muted)
-  fill(poly({ cx - z * 0.46, cy - z * 0.16, cx - z * 0.24, cy - z * 0.16, cx + z * 0.02, cy - z * 0.42, cx + z * 0.02, cy + z * 0.42, cx - z * 0.24, cy + z * 0.16, cx - z * 0.46, cy + z * 0.16 }), c, op)
+  solid(P(cx, cy, z, 'M 4.6 9.6 L 8 9.6 L 12.2 5.8 L 12.2 18.2 L 8 14.4 L 4.6 14.4 L 4.6 9.6'), c, op, sw(z, 1.6))
   if muted or level <= 0 then
-    local w = z * 0.07
-    fill(poly({ cx + z * 0.14 - w, cy - z * 0.16, cx + z * 0.14 + w, cy - z * 0.16 - w, cx + z * 0.50 + w, cy + z * 0.16, cx + z * 0.50 - w, cy + z * 0.16 + w }), c, op)
-    fill(poly({ cx + z * 0.50 - w, cy - z * 0.16 - w, cx + z * 0.50 + w, cy - z * 0.16, cx + z * 0.14 + w, cy + z * 0.16 + w, cx + z * 0.14 - w, cy + z * 0.16 }), c, op)
+    stroke(P(cx, cy, z, 'M 16 9.4 L 21 14.6', true), c, op, sw(z, 2))
+    stroke(P(cx, cy, z, 'M 21 9.4 L 16 14.6', true), c, op, sw(z, 2))
     return
   end
-  local k = 0.5523
-  local function arc(r) stroke(join({ 'm', cx + z * 0.10, cy - r, 'b', cx + z * 0.10 + r * k, cy - r, cx + z * 0.10 + r, cy - r * k, cx + z * 0.10 + r, cy, 'b', cx + z * 0.10 + r, cy + r * k, cx + z * 0.10 + r * k, cy + r, cx + z * 0.10, cy + r }), c, op, z * 0.085) end
-  arc(z * 0.20)
-  if level > 40 then arc(z * 0.38) end
+  stroke(P(cx, cy, z, 'M 15.9 9.2 C 17.4 10.7 17.4 13.3 15.9 14.8', true), c, op, sw(z, 2))
+  if level > 40 then stroke(P(cx, cy, z, 'M 18.7 6.3 C 21.7 9.3 21.7 14.7 18.7 17.7', true), c, op, sw(z, 2)) end
 end
 function ICON.cc(cx, cy, z, c, op, on)
   stroke(rrect(cx - z * 0.46, cy - z * 0.32, cx + z * 0.46, cy + z * 0.32, z * 0.12), c, op, z * 0.09)
@@ -139,37 +186,40 @@ function ICON.globe(cx, cy, z, c, op)
   stroke(join({ 'm', cx, cy - r, 'b', cx + r * 0.55, cy - r * 0.55, cx + r * 0.55, cy + r * 0.55, cx, cy + r, 'b', cx - r * 0.55, cy + r * 0.55, cx - r * 0.55, cy - r * 0.55, cx, cy - r }), c, op, z * 0.07)
   fill(rect(cx - r, cy - z * 0.035, cx + r, cy + z * 0.035), c, op)
 end
+-- Roue crantée en contour : dents arrondies (profil lissé) et moyeu rond.
 function ICON.gear(cx, cy, z, c, op)
-  local pts, n = {}, 8
-  for i = 0, n * 2 - 1 do
-    local a = (i / (n * 2)) * 2 * math.pi - math.pi / (n * 2)
-    local r = (i % 2 == 0) and z * 0.46 or z * 0.34
-    local a1, a2_ = a - math.pi / (n * 4), a + math.pi / (n * 4)
-    pts[#pts + 1] = cx + math.cos(a1) * r; pts[#pts + 1] = cy + math.sin(a1) * r
-    pts[#pts + 1] = cx + math.cos(a2_) * r; pts[#pts + 1] = cy + math.sin(a2_) * r
+  local u, n, pts = z / 22, 8, {}
+  for i = 0, 119 do
+    local a = i / 120 * 2 * math.pi
+    local r
+    local k = math.cos(n * a)
+    local sq = (math.exp(2.6 * k) - math.exp(-2.6 * k)) / (math.exp(2.6 * k) + math.exp(-2.6 * k))
+    r = (8.3 + 1.3 * sq / 0.9890) * u
+    pts[#pts + 1] = (i == 0 and 'm' or 'l'); pts[#pts + 1] = cx + math.cos(a) * r; pts[#pts + 1] = cy + math.sin(a) * r
   end
-  fill(poly(pts) .. ' ' .. circ(cx, cy, z * 0.16, true), c, op)
+  pts[#pts + 1] = 'l'; pts[#pts + 1] = pts[2]; pts[#pts + 1] = pts[3]
+  stroke(join(pts), c, op, sw(z, 1.9))
+  stroke(circ(cx, cy, 3.2 * u), c, op, sw(z, 1.9))
 end
-function ICON.fullscreen(cx, cy, z, c, op, exit)
-  local a, b, t = z * 0.42, z * 0.20, z * 0.075
-  local function corner(sx, sy)
-    fill(rect(cx + sx * a - (sx > 0 and 0 or 0) - (sx > 0 and b or -b) * 0 , cy + sy * a, cx + sx * a - sx * b, cy + sy * a - sy * t * 2), c, op)
-    fill(rect(cx + sx * a, cy + sy * a, cx + sx * a - sx * t * 2, cy + sy * a - sy * b), c, op)
-  end
+function ICON.fullscreen(cx, cy, z, c, op, a1, exit)
+  local w = sw(z, 2.2)
   if exit then
-    local function corner2(sx, sy)
-      fill(rect(cx + sx * b * 0.7, cy + sy * b * 0.7, cx + sx * b * 0.7 + sx * a * 0.75, cy + sy * b * 0.7 + sy * t * 2), c, op)
-      fill(rect(cx + sx * b * 0.7, cy + sy * b * 0.7, cx + sx * b * 0.7 + sx * t * 2, cy + sy * b * 0.7 + sy * a * 0.75), c, op)
-    end
-    corner2(1, 1); corner2(-1, 1); corner2(1, -1); corner2(-1, -1)
+    stroke(P(cx, cy, z, 'M 9 3.8 L 9 6.6 C 9 7.9 7.9 9 6.6 9 L 3.8 9', true), c, op, w)
+    stroke(P(cx, cy, z, 'M 15 3.8 L 15 6.6 C 15 7.9 16.1 9 17.4 9 L 20.2 9', true), c, op, w)
+    stroke(P(cx, cy, z, 'M 9 20.2 L 9 17.4 C 9 16.1 7.9 15 6.6 15 L 3.8 15', true), c, op, w)
+    stroke(P(cx, cy, z, 'M 15 20.2 L 15 17.4 C 15 16.1 16.1 15 17.4 15 L 20.2 15', true), c, op, w)
   else
-    corner(1, 1); corner(-1, 1); corner(1, -1); corner(-1, -1)
+    stroke(P(cx, cy, z, 'M 3.8 9 L 3.8 6.6 C 3.8 5.1 5.1 3.8 6.6 3.8 L 9 3.8', true), c, op, w)
+    stroke(P(cx, cy, z, 'M 15 3.8 L 17.4 3.8 C 18.9 3.8 20.2 5.1 20.2 6.6 L 20.2 9', true), c, op, w)
+    stroke(P(cx, cy, z, 'M 3.8 15 L 3.8 17.4 C 3.8 18.9 5.1 20.2 6.6 20.2 L 9 20.2', true), c, op, w)
+    stroke(P(cx, cy, z, 'M 20.2 15 L 20.2 17.4 C 20.2 18.9 18.9 20.2 17.4 20.2 L 15 20.2', true), c, op, w)
   end
 end
 function ICON.list(cx, cy, z, c, op)
-  for i = -1, 1 do
-    fill(circ(cx - z * 0.34, cy + i * z * 0.3, z * 0.06), c, op)
-    fill(rrect(cx - z * 0.16, cy + i * z * 0.3 - z * 0.035, cx + z * 0.42, cy + i * z * 0.3 + z * 0.035, z * 0.035), c, op)
+  local w = sw(z, 2.2)
+  for _, y in ipairs({ 6.6, 12, 17.4 }) do
+    stroke(P(cx, cy, z, 'M 9.4 ' .. y .. ' L 20 ' .. y, true), c, op, w)
+    stroke(P(cx, cy, z, 'M 4.4 ' .. y .. ' L 4.5 ' .. y, true), c, op, w)
   end
 end
 function ICON.dots(cx, cy, z, c, op) for i = -1, 1 do fill(circ(cx + i * z * 0.3, cy, z * 0.08), c, op) end end
@@ -227,8 +277,6 @@ local ASPECTS = {
   { '4:3', function() mp.set_property('panscan', '0'); mp.set_property('video-aspect-override', '4:3') end },
   { '2,35:1', function() mp.set_property('panscan', '0'); mp.set_property('video-aspect-override', '2.35:1') end },
 }
-local SPEEDS = { 0.5, 0.75, 1, 1.25, 1.5, 2 }
-local function speed_label(v) return v == 1 and 'Normale' or (tostring(v):gsub('%.', ',') .. '×') end
 
 -- ---------- messages ----------
 local function hud(kind, txt, x, secs)
@@ -239,7 +287,6 @@ local function activity() S.last = now(); S.visible = true end
 
 -- ---------- menus ----------
 local function close_menu() S.menu = nil; if redraw then redraw() end end
-local open_main
 local function menu_back()
   if S.menu and S.menu.parent then S.menu = S.menu.parent; if redraw then redraw() end else close_menu() end
 end
@@ -250,13 +297,25 @@ end
 -- Panneau « Audio et sous-titres » façon télévision Netflix : un panneau à droite, « Sous-titres » puis « Audio » dans une seule liste,
 -- coche blanche sur le choix actuel, contour blanc sur la ligne sélectionnée. Un choix s'applique tout de suite et le panneau reste ouvert.
 local function langs_rows(m)
-  local rows = { { head = 'Sous-titres', icon = 'cc' } }
-  for i, it in ipairs(m.s) do rows[#rows + 1] = { c = 2, i = i, it = it } end
-  rows[#rows + 1] = { head = 'Audio', icon = 'globe' }
-  if #m.a == 0 then rows[#rows + 1] = { none = 'Aucune piste audio' } end
-  for i, it in ipairs(m.a) do rows[#rows + 1] = { c = 1, i = i, it = it } end
+  local rows = {}
+  if m.q and #m.q > 1 then
+    rows[#rows + 1] = { head = 'Qualité' }
+    for i, it in ipairs(m.q) do rows[#rows + 1] = { c = 3, i = i, it = it } end
+  end
+  if m.subs then
+    rows[#rows + 1] = { head = 'Sous-titres' }
+    for i, it in ipairs(m.s) do rows[#rows + 1] = { c = 2, i = i, it = it } end
+  end
+  if #m.a > 0 then
+    rows[#rows + 1] = { head = 'Audio' }
+    for i, it in ipairs(m.a) do rows[#rows + 1] = { c = 1, i = i, it = it } end
+  end
+  if #rows == 0 then rows[#rows + 1] = { none = 'Aucun réglage pour ce flux' } end
   m.rows = rows
 end
+local function selectable(row) return row and row.it end
+-- Un seul panneau de réglages, façon Netflix : Qualité (chaînes), Sous-titres, Audio. Pas de sous-menus, pas de texte superflu :
+-- la seconde ligne d'une piste (format, canaux) n'apparaît que pour distinguer deux pistes de même nom.
 local function open_langs(col, parent)
   local au, su = {}, { { label = 'Désactivés', detail = '', check = true } }
   for i, t in ipairs(tracks('audio')) do au[#au + 1] = { label = lang_name(t, i), detail = track_detail(t), check = t.selected, id = t.id } end
@@ -266,20 +325,35 @@ local function open_langs(col, parent)
     if on then su[1].check = false end
     su[#su + 1] = { label = lang_name(t, i), detail = track_detail(t), check = on, id = t.id }
   end
-  local m = { kind = 'langs', title = 'Audio et sous-titres', parent = parent, a = au, s = su, subs = #su > 1, top = 1, cur = 1, follow = true }
+  local function dedupe(list)
+    local n = {}
+    for _, it in ipairs(list) do n[it.label] = (n[it.label] or 0) + 1 end
+    for _, it in ipairs(list) do if n[it.label] < 2 then it.detail = '' end end
+  end
+  dedupe(au); dedupe(su)
+  local q
+  if o.live and S.vlabels and #S.vlabels > 1 then
+    q = {}
+    for i, label in ipairs(S.vlabels) do q[#q + 1] = { label = label, detail = '', check = (i - 1) == S.vcur } end
+  end
+  local m = { kind = 'langs', title = 'Réglages', parent = parent, a = au, s = su, q = q, subs = #su > 1, top = 1, cur = 1, follow = true }
   langs_rows(m)
   -- curseur sur le choix actuel de la liste demandée (sous-titres si on vient de « S », sinon audio)
   local want = (col == 2 and m.subs) and 2 or 1
   for r, row in ipairs(m.rows) do if row.it and row.c == want and row.it.check then m.cur = r end end
-  if not m.rows[m.cur].it then for r, row in ipairs(m.rows) do if row.it then m.cur = r; break end end end
+  if not selectable(m.rows[m.cur]) or m.rows[m.cur].head then for r, row in ipairs(m.rows) do if selectable(row) then m.cur = r; break end end end
   S.menu = m
   activity(); redraw()
 end
 local function langs_pick(m, c, i)
-  local list = c == 1 and m.a or m.s
+  local list = c == 1 and m.a or c == 2 and m.s or m.q
   local it = list[i]
   if not it then return end
-  if c == 1 then
+  if c == 3 then
+    close_menu()
+    if (i - 1) ~= S.vcur then mp.commandv('script-message', 'flux-quality', tostring(i - 1)) end
+    return
+  elseif c == 1 then
     if it.id then mp.set_property('aid', tostring(it.id)) end
   elseif it.id then
     mp.set_property('sid', tostring(it.id)); mp.set_property('sub-visibility', 'yes')
@@ -292,8 +366,8 @@ end
 -- Ligne sélectionnable suivante ou précédente (les titres de section et « aucune piste » sont sautés).
 local function langs_step(m, d)
   local r = m.cur
-  repeat r = r + d until r < 1 or r > #m.rows or m.rows[r].it
-  if m.rows[r] and m.rows[r].it then m.cur = r; m.follow = true end
+  repeat r = r + d until r < 1 or r > #m.rows or selectable(m.rows[r])
+  if m.rows[r] and selectable(m.rows[r]) then m.cur = r; m.follow = true end
   redraw()
 end
 local function round1(v) return math.floor(v * 10 + (v >= 0 and 0.5 or -0.5)) / 10 end
@@ -309,12 +383,6 @@ local function sub_scale(d)
   mp.set_property_number('sub-scale', v)
   redraw()
 end
-local function open_speed(parent)
-  local items = {}
-  for _, v in ipairs(SPEEDS) do items[#items + 1] = { label = speed_label(v), check = math.abs(S.speed - v) < 0.01, fn = function() mp.set_property_number('speed', v); close_menu() end } end
-  open_menu('Vitesse de lecture', items, parent)
-  for i, it in ipairs(items) do if it.check then S.menu.sel = i end end
-end
 local function goto_index(i) mp.commandv('script-message', 'flux-goto', tostring(i)) end
 local function ep_title(i) return S.titles[i + 1] or ('Épisode ' .. (i + 1)) end
 local function open_episodes(parent)
@@ -327,33 +395,7 @@ local function open_episodes(parent)
 end
 -- Chaîne en plusieurs qualités : on change seulement de flux, la chaîne reste la même (l'application recharge l'adresse).
 local function has_qualities() return o.live and S.vlabels and #S.vlabels > 1 end
-local function open_quality(parent)
-  local items = {}
-  for i, label in ipairs(S.vlabels or {}) do
-    local at = i - 1
-    items[#items + 1] = { label = label, check = at == S.vcur, fn = function() close_menu(); if at ~= S.vcur then mp.commandv('script-message', 'flux-quality', tostring(at)) end end }
-  end
-  open_menu('Qualité de la chaîne', items, parent, S.vcur + 1)
-end
-local function open_aspect(parent)
-  local items = {}
-  for i, a in ipairs(ASPECTS) do items[#items + 1] = { label = a[1], check = S.aspect == i, fn = function() S.aspect = i; a[2](); close_menu() end } end
-  open_menu('Format de l’image', items, parent, S.aspect)
-end
-function open_main()
-  local main
-  main = { title = 'Réglages', items = {} }
-  local function sub(label, value, opener) return { label = label, value = value, arrow = true, fn = function() opener(S.menu) end } end
-  if has_qualities() then main.items[#main.items + 1] = sub('Qualité', S.vlabels[S.vcur + 1] or '', open_quality) end
-  main.items[#main.items + 1] = sub('Audio', current_track('audio'), function(parent) open_langs(1, parent) end)
-  main.items[#main.items + 1] = sub('Sous-titres', current_track('sub'), function(parent) open_langs(2, parent) end)
-  if S.count > 1 and not o.live then main.items[#main.items + 1] = sub('Épisodes', '', open_episodes) end
-  if not o.live then main.items[#main.items + 1] = sub('Vitesse', speed_label(S.speed), open_speed) end
-  main.items[#main.items + 1] = sub('Format de l’image', ASPECTS[S.aspect][1], open_aspect)
-  S.menu = { title = main.title, items = main.items, sel = 1, scroll = 0 }
-  activity(); redraw()
-end
-local function toggle_menu() if S.menu then close_menu() else open_main() end end
+local function toggle_menu() if S.menu then close_menu() else open_langs(1, nil) end end
 
 -- ---------- actions ----------
 local function toggle_pause() mp.commandv('cycle', 'pause') end
@@ -399,21 +441,22 @@ local function button(cx, cy, size, icon, fn, tag, a1, a2_)
   local r = size / 2
   local hov = over(cx - r, cy - r, cx + r, cy + r)
   if hov then fill(circ(cx, cy, r), WHITE, 0.17) end
-  ICON[icon](cx, cy, size * 0.54, WHITE, hov and 1 or 0.93, a1, a2_)
+  ICON[icon](cx, cy, size * 0.6, WHITE, 1, a1, a2_)
   region(cx - r, cy - r, cx + r, cy + r, fn, tag)
 end
 
 local function draw_top()
   local s, W = S.s, S.W
-  gradient(0, 132 * s, true, 0.72)
-  button(44 * s, 50 * s, 48 * s, 'back', function() mp.commandv('quit') end, 'back')
+  gradient(0, 118 * s, true, 0.55)
+  fill(circ(44 * s, 50 * s, 23 * s), '000000', 0.42)
+  button(44 * s, 50 * s, 46 * s, 'back', function() mp.commandv('quit') end, 'back')
   local title = S.title ~= '' and S.title or mp.get_property('media-title') or ''
   text(title, 84 * s, 50 * s, 25 * s, WHITE, 1, 4, true, { 70 * s, 0, W - 60 * s, 110 * s })
 end
 
 local function draw_bottom()
   local s, W, H = S.s, S.W, S.H
-  gradient(H - 200 * s, H, false, 0.82)
+  gradient(H - 170 * s, H, false, 0.6)
   local live = o.live
   local bx1, bx2, by = 32 * s, W - 32 * s, H - 96 * s
   if not live then
@@ -439,53 +482,55 @@ local function draw_bottom()
     region(bx1 - 10 * s, by - 20 * s, bx2 + 10 * s, by + 20 * s, nil, 'seek', { x1 = bx1, x2 = bx2 })
   end
 
-  local cy, size = H - 46 * s, 48 * s
-  local x = 32 * s + size / 2
-  button(x, cy, size, S.pause and 'play' or 'pause', toggle_pause, 'pp')
-  x = x + size
+  -- Commandes en pastilles translucides posées sur l'image (façon YouTube) : lecture · précédent / suivant · volume · temps ... épisodes · réglages · plein écran.
+  local cy, size = H - 46 * s, 46 * s
+  local gap = 10 * s
+  local function pill(x1, x2) fill(rrect(x1, cy - size / 2, x2, cy + size / 2, size / 2), '000000', 0.42) end
+  local x = 32 * s
+  pill(x, x + size)
+  button(x + size / 2, cy, size, S.pause and 'play' or 'pause', toggle_pause, 'pp')
+  x = x + size + gap
   if S.count > 1 then
-    button(x, cy, size, 'prev', function() channel(-1) end, 'prev'); x = x + size
-    button(x, cy, size, 'next', function() learn_early(); channel(1) end, 'next'); x = x + size
+    pill(x, x + size * 2)
+    button(x + size / 2, cy, size, 'prev', function() channel(-1) end, 'prev')
+    button(x + size * 1.5, cy, size, 'next', function() learn_early(); channel(1) end, 'next')
+    x = x + size * 2 + gap
   end
-  -- volume : le curseur se déploie au survol ou après un réglage
+  -- volume : la pastille s'allonge et laisse apparaître le curseur au survol ou après un réglage
   local vl = S.mute and 0 or S.vol
-  button(x, cy, size, 'volume', function() mp.commandv('cycle', 'mute') end, 'mute', vl, S.mute)
-  local vx1 = x + size / 2 + 6 * s
-  local vx2 = vx1 + 96 * s
-  local vopen = over(x - size / 2, cy - size / 2, vx2 + 12 * s, cy + size / 2) or S.vdrag or now() < S.vol_until
-  x = x + size / 2 + 8 * s
+  local vopen = over(x, cy - size / 2, x + size + 116 * s, cy + size / 2) or S.vdrag or now() < S.vol_until
+  local vw = vopen and (size + 112 * s) or size
+  pill(x, x + vw)
+  button(x + size / 2, cy, size, 'volume', function() mp.commandv('cycle', 'mute') end, 'mute', vl, S.mute)
   if vopen then
+    local vx1, vx2 = x + size + 2 * s, x + vw - 20 * s
     local pct = clamp(vl / 100, 0, 1)
     fill(rrect(vx1, cy - 2 * s, vx2, cy + 2 * s, 2 * s), WHITE, 0.3)
     fill(rrect(vx1, cy - 2 * s, vx1 + (vx2 - vx1) * pct, cy + 2 * s, 2 * s), WHITE, 1)
     fill(circ(vx1 + (vx2 - vx1) * pct, cy, 6.5 * s), WHITE, 1)
     region(vx1 - 6 * s, cy - 18 * s, vx2 + 6 * s, cy + 18 * s, nil, 'vol', { x1 = vx1, x2 = vx2 })
-    x = vx2 + 18 * s
-  else x = x + 8 * s end
+  end
+  x = x + vw + gap
   if live then
-    fill(circ(x + 6 * s, cy, 5 * s), RED, 1)
-    text('EN DIRECT', x + 20 * s, cy, 16 * s, WHITE, 1, 4, true)
+    pill(x, x + 136 * s)
+    fill(circ(x + 26 * s, cy, 5 * s), RED, 1)
+    text('EN DIRECT', x + 42 * s, cy, 15 * s, WHITE, 1, 4, true)
   else
-    text(fmt(S.drag or S.pos) .. ' / ' .. fmt(S.dur or 0), x, cy, 16 * s, WHITE, 1, 4, false)
+    local label = fmt(S.drag or S.pos) .. ' / ' .. fmt(S.dur or 0)
+    local tw = (#label * 8.8 + 34) * s
+    pill(x, x + tw)
+    text(label, x + tw / 2, cy, 15.5 * s, WHITE, 1, 5, false)
   end
-  -- à droite : sous-titres, audio, réglages, plein écran
-  local rx = W - 32 * s - size / 2
-  button(rx, cy, size, 'fullscreen', toggle_fs, 'fs', nil, S.fs); rx = rx - size
-  button(rx, cy, size, 'gear', toggle_menu, 'gear'); rx = rx - size
-  button(rx, cy, size, 'globe', function() open_langs(1, nil) end, 'audio'); rx = rx - size
-  if S.count > 1 and not o.live then button(rx, cy, size, 'list', function() open_episodes(nil) end, 'eps'); rx = rx - size end
-  button(rx, cy, size, 'cc', function() open_langs(2, nil) end, 'subs', S.sid ~= 'no' and S.sid ~= nil and tracks('sub')[1] ~= nil and S.sid ~= false)
-  if has_qualities() then
-    rx = rx - size
-    local label = S.vlabels[S.vcur + 1] or ''
-    local pw, ph = (34 + #label * 8) * s, 34 * s
-    local xr = rx + size / 2 - 4 * s
-    local xl = xr - pw
-    local hv = over(xl, cy - ph / 2, xr, cy + ph / 2)
-    fill(rrect(xl, cy - ph / 2, xr, cy + ph / 2, ph / 2), WHITE, hv and 0.26 or 0.14)
-    text(label, (xl + xr) / 2, cy, 14 * s, WHITE, 1, 5, true)
-    region(xl, cy - ph / 2, xr, cy + ph / 2, function() open_quality(nil) end, 'qual')
-  end
+  -- à droite : épisodes (séries), réglages (une seule roue : qualité, sous-titres, audio), plein écran
+  local rx = W - 32 * s
+  pill(rx - size, rx)
+  button(rx - size / 2, cy, size, 'fullscreen', toggle_fs, 'fs', nil, S.fs)
+  rx = rx - size - gap
+  local eps = S.count > 1 and not o.live
+  local n = eps and 2 or 1
+  pill(rx - size * n, rx)
+  button(rx - size / 2, cy, size, 'gear', toggle_menu, 'gear')
+  if eps then button(rx - size * 1.5, cy, size, 'list', function() open_episodes(nil) end, 'eps') end
 end
 
 local function draw_center()
@@ -702,7 +747,7 @@ local function draw_menu()
   end
 end
 
--- Panneau « Audio et sous-titres » : à droite, pleine hauteur ; la vidéo reste visible, assombrie, à gauche.
+-- Panneau de réglages (qualité, sous-titres, audio) : à droite, pleine hauteur ; la vidéo reste visible, assombrie, à gauche.
 local function draw_langs()
   local s, W, H = S.s, S.W, S.H
   local m = S.menu
@@ -714,17 +759,15 @@ local function draw_langs()
   for k = 1, 5 do fill(rect(x1 - k * 7 * s, 0, x1 - (k - 1) * 7 * s, H), '000000', 0.05 * (6 - k)) end
   fill(rect(x1, 0, x2, H), '0C0D12', 0.97)
   region(x1, 0, x2, H, function() end, 'menu')
-  -- en haut à gauche : retour, icône, intitulé (comme sur la télévision Netflix)
+  -- en haut à gauche : simple flèche de retour
   local bx, by = 52 * s, 56 * s
   if over(bx - 26 * s, by - 26 * s, bx + 26 * s, by + 26 * s) then fill(circ(bx, by, 24 * s), WHITE, 0.14) end
   ICON.back(bx, by, 26 * s, WHITE, 1)
   region(bx - 26 * s, by - 26 * s, bx + 26 * s, by + 26 * s, menu_back, 'mback')
-  ICON.cc(bx + 66 * s, by, 26 * s, WHITE, 0.9)
-  text('AUDIO ET SOUS-TITRES', bx + 66 * s, by + 34 * s, 13 * s, 'B8BCC8', 1, 5, true)
   -- liste : hauteurs de lignes, défilement par ligne entière
   local pad = 30 * s
   local headh, rowh = 50 * s, 56 * s
-  local foot = m.subs and 108 * s or 0
+  local foot = 0
   local ty, by2 = 44 * s, H - 36 * s - foot
   local vh = by2 - ty
   local rows = m.rows
@@ -747,10 +790,9 @@ local function draw_langs()
     local ry1, ry2 = y, y + h
     local mid = (ry1 + ry2) / 2
     if row.head then
-      ICON[row.icon](x1 + pad + 12 * s, mid + 4 * s, 20 * s, 'B8BCC8', 1)
-      text(row.head, x1 + pad + 36 * s, mid + 4 * s, 17 * s, WHITE, 1, 4, true)
+      text(row.head, x1 + pad, mid + 4 * s, 20 * s, WHITE, 1, 4, true)
     elseif row.none then
-      text(row.none, x1 + pad + 36 * s, mid, 16 * s, 'B8BCC8', 1, 4)
+      text(row.none, x1 + pad, mid, 16 * s, 'B8BCC8', 1, 4)
     else
       local it = row.it
       local hv = over(x1 + pad - 8 * s, ry1, x2 - pad + 8 * s, ry2)
@@ -779,32 +821,6 @@ local function draw_langs()
     local bh = math.max(30 * s, vh * vh / total)
     local sy = ty + (vh - bh) * (before / math.max(1, total - vh))
     fill(rrect(x2 - 8 * s, sy, x2 - 5 * s, sy + bh, 1.5 * s), WHITE, 0.35)
-  end
-  -- réglages des sous-titres : décalage et taille (touches Z / X pour le décalage)
-  if m.subs then
-    local fx1, fx2 = x1 + pad, x2 - pad
-    local fy = by2 + 8 * s
-    fill(rect(fx1, fy, fx2, fy + 1), WHITE, 0.12)
-    local function stepper(row, label, value, minus, plus)
-      local cy = fy + 6 * s + (row - 0.5) * 46 * s
-      text(label, fx1 + 8 * s, cy, 15 * s, WHITE, 1, 4, false)
-      local bx2 = fx2 - 8 * s
-      local bw = 36 * s
-      local function btn(x1b, glyph, fn)
-        local hv = over(x1b, cy - 17 * s, x1b + bw, cy + 17 * s)
-        fill(rrect(x1b, cy - 17 * s, x1b + bw, cy + 17 * s, 9 * s), WHITE, hv and 0.22 or 0.10)
-        text(glyph, x1b + bw / 2, cy - 1 * s, 20 * s, WHITE, 1, 5, true)
-        region(x1b, cy - 17 * s, x1b + bw, cy + 17 * s, fn, 'step')
-      end
-      local px1 = bx2 - bw
-      local vx2 = px1 - 6 * s
-      local vx1 = vx2 - 76 * s
-      btn(px1, '+', plus)
-      text(value, (vx1 + vx2) / 2, cy, 15 * s, WHITE, 1, 5, true)
-      btn(vx1 - 6 * s - bw, '−', minus)
-    end
-    stepper(1, 'Décalage', sub_delay_label(mp.get_property_number('sub-delay') or 0), function() sub_delay(-0.1, true) end, function() sub_delay(0.1, true) end)
-    stepper(2, 'Taille', string.format('%d %%', math.floor((mp.get_property_number('sub-scale') or 1) * 100 + 0.5)), function() sub_scale(-0.1) end, function() sub_scale(0.1) end)
   end
 end
 
@@ -926,7 +942,10 @@ end
 
 local function k_left()
   local m = S.menu
-  if m and m.kind == 'langs' then menu_back() return end
+  if m and m.kind == 'langs' then
+    menu_back()
+    return
+  end
   if m then menu_back() else seek_rel(-10) end
 end
 local function k_right()
@@ -947,7 +966,11 @@ end
 local function k_enter()
   if not S.menu and next_due() then next_play(); return end
   local m = S.menu
-  if m and m.kind == 'langs' then local row = m.rows[m.cur]; if row and row.it then langs_pick(m, row.c, row.i) end; redraw(); return end
+  if m and m.kind == 'langs' then
+    local row = m.rows[m.cur]
+    if row and row.it then langs_pick(m, row.c, row.i) end
+    redraw(); return
+  end
   if S.menu then local it = S.menu.items[S.menu.sel]; if it and it.fn then it.fn(); redraw() end else toggle_pause() end
 end
 local function k_back()

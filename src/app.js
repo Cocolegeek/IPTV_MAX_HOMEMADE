@@ -1402,7 +1402,7 @@ function play(it, q, i, resume) {
   queue = q; qi = i;
   if (!pv) {
     pv = h(`<div class="player"><video playsinline></video><div class="osd"><div class="osd-title"></div><div class="osd-sub"></div>
-      <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div><div class="osd-hint">◀ ▶ avancer · ▲ ▼ chaîne · OK pause · M réglages</div></div><div class="p-err hidden"></div><div class="p-spin"><i></i></div>
+      <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div></div><div class="p-err hidden"></div><div class="p-spin"><i></i></div>
       <div class="nextup hidden"><small>ÉPISODE SUIVANT</small><b></b><span></span><button data-f class="btn primary np-go">▶ Lire maintenant</button><button data-f class="btn np-skip">Ignorer</button></div>
       <button data-f class="btn p-eps" aria-label="Épisodes">☰ Épisodes</button>
       <button data-f class="btn p-qual hidden" aria-label="Qualité de la chaîne">Qualité</button>
