@@ -1,7 +1,7 @@
 import { account, settings, tmdbKey, kv, m3u } from './store.js';
 import * as api from './api.js';
 import { enrich, details, person, programArt, cleanTitle, altTitles, searchPeople, episodeStills } from './tmdb.js';
-import { pickVariant, groupLive } from './quality.js';
+import { pickVariant, groupLive, baseName } from './quality.js';
 import { createIndex, indexBuilder, norm } from './search.js';
 import { isNative, isTv, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
@@ -547,13 +547,17 @@ const CTRY = /^\s*[\[(]?(?:fr|fra|france|be|ch|ca)[\])]?\s*[|:\-–]+\s*/i;
 // Pays en préfixe du nom (« |DE| Sky », « [AR] beIN », « UK: Sky Sports ») : mis à part pour ne pas encombrer titres et légendes.
 const CC_RE = /^\s*[\[(|]\s*([a-z]{2,3})\s*[\])|]\s*[-–:]?\s*|^\s*(fr|de|uk|us|es|it|pt|nl|be|ch|ca|ar|tr|pl|ro|ru|gr|se|no|dk|fi|ma|dz|tn|al|at|ie)\s*[:|\-–]+\s+/i;
 const ccOf = (n) => { const m = CC_RE.exec(String(n || '')); return m ? { cc: (m[1] || m[2]).toUpperCase(), rest: String(n).slice(m[0].length) } : { cc: '', rest: String(n || '') }; };
-// Légende d'une chaîne dans une rangée de marque : sans le pays, sans les parenthèses, sans les mots de la marque déjà dans le titre de la rangée.
 // Nom de chaîne sans étiquette de pays ou de bouquet en préfixe (« |DE| Sky », « |mls us| MLS Pass », « FR | Canal+ »).
 const TAG = /^\s*(?:[|\[(][^|\])]{1,24}[|\])]|(?:fr|fra|de|uk|us|es|it|pt|nl|be|ch|ca|ar|tr|pl|ro|ru|gr|se|no|dk|fi|ma|dz|tn|al|at|ie|ex)\s*[|:\-–]+)\s*[-–:]?\s*/i;
 const chBase = (name) => { let r = String(name || ''); for (let i = 0; i < 2; i++) { const t = r.replace(TAG, ''); if (!t.trim()) break; r = t; } return r.replace(/^[\s|\-–:]+|[\s|]+$/g, '') || String(name || ''); };
-const shortCap = (it, skip) => {
-  const w = chBase(it.name).replace(/\s*[(\[][^)\]]*[)\]]?/g, ' ').trim().split(/\s+/).filter(Boolean);
-  return (w.length > skip ? w.slice(skip) : w).join(' ') || it.name;
+// Nom complet d'une chaîne dans une rangée de marque : sans étiquette de pays, sans parenthèses, majuscules propres, marques connues écrites comme il faut (beIN SPORTS 1).
+const capLive = (it) => {
+  const w = baseName(chBase(it.name)).replace(/\s*[(\[][^)\]]*[)\]]?/g, ' ').trim().split(/\s+/).filter(Boolean).map((x, i) => casing(x, i === 0));
+  Object.keys(BRANDS).forEach((k) => {
+    if (norm(w[0] || '') !== k && norm(w[0] || '').indexOf(k) !== 0) return;
+    BRANDS[k].split(' ').forEach((b, i) => { if (w[i] && norm(w[i]) === norm(b)) w[i] = b; });
+  });
+  return w.join(' ') || it.name;
 };
 const chName = (x) => String(x.name || '').replace(CTRY, '');
 let lf = null;
@@ -726,7 +730,7 @@ function cardEl(it, wide, resume, skip) {
   art.style.backgroundImage = `linear-gradient(145deg, hsl(${hue}, 45%, 28%), hsl(${(hue + 40) % 360}, 55%, 14%))`;
   const cap = document.createElement('div');
   cap.className = 'cap';
-  cap.textContent = skip != null ? shortCap(it, skip) : titleOf2(it);
+  cap.textContent = skip != null ? capLive(it) : titleOf2(it);
   // Chaîne sans logo : son nom s'écrit sur la vignette (disparaît dès qu'une image arrive).
   if (it.type === 'live' && wide && !it.icon) { const ph = document.createElement('div'); ph.className = 'ph'; ph.textContent = cap.textContent; art.appendChild(ph); }
   c.appendChild(art); c.appendChild(cap);
