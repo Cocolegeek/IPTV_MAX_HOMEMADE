@@ -376,7 +376,7 @@ function catBar(t) {
 function setCat(t, name) { catSel[t] = name; if (t === 'live') liveGroup = null; delete panes[t]; showTab(t); }
 function pickCat(t) {
   const groups = byCat(cat[t]).sort((a, b) => a[0].localeCompare(b[0], 'fr'));
-  const m = h('<div class="modal catpick scroll-y"><div class="cp-in"><h2>Catégories</h2><input data-f class="cp-q" placeholder="Rechercher une catégorie" autocomplete="off"><div class="cp-list"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>');
+  const m = h('<div class="modal catpick"><div class="cp-in"><div class="cp-head"><h2>Catégories</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><input data-f class="cp-q" placeholder="Rechercher une catégorie" autocomplete="off"><div class="cp-list scroll-y"></div></div></div>');
   app.appendChild(m);
   const list = $('.cp-list', m);
   const draw = (q) => {
@@ -395,6 +395,7 @@ function pickCat(t) {
   const last = current();
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
   $('.d-close', m).onclick = m._close;
+  m.addEventListener('click', (e) => { if (e.target === m) m._close(); }); // un clic à côté de la fenêtre la referme
   focus($('.cp-item', m));
 }
 
@@ -402,10 +403,36 @@ function pickCat(t) {
 // Nom de catégorie sans les mentions entre parenthèses ou crochets ( NETFLIX | PRIME … ), qui n'apportent rien à l'écran ;
 // écrit tout en capitales par le serveur, il passe en minuscules avec une majuscule à chaque mot (« FILMS D'ACTION » → « Films D'action »), sauf sigles et mots avec chiffre (4K, UHD, TV…).
 const ccMem = new Map(), ACRO = /^(tv|hd|fhd|uhd|vod|vf|vo|vostfr|hdr|hevc|uk|usa|fr|dc|bbc|cnn|hbo|mtv|rtl|nrj|ocs|bfm|rmc)$/i;
+// Mots de liaison laissés en minuscules (« Films d'action », « Séries et émissions »).
+const SMALL = /^(de|du|des|la|le|les|et|en|au|aux|à|un|une|sur|the|of|and)$/i;
+const LATIN = /[A-Za-zÀ-ÿ]/, OTHER = /[\u0370-\u1fff\u3040-\u9fff]/;
+// Un mot : majuscule initiale si le serveur l'a écrit tout en capitales ou tout en minuscules ; sigles et mots à chiffres inchangés ; « BrutX » (casse mixte) respecté.
+const casing = (w, first) => {
+  const letters = w.replace(/[^A-Za-zÀ-ÿ]/g, '');
+  if (!letters) return w;
+  if (/\d/.test(w)) return w.replace(/'S$/, "'s");
+  const up = letters === letters.toUpperCase(), low = letters === letters.toLowerCase();
+  if (!up && !low) return w;
+  if (ACRO.test(letters)) return w.toUpperCase();
+  if (up && letters.length <= 2) return w;
+  if (!first && (SMALL.test(letters) || /^[dl]'/i.test(w))) return w.toLowerCase();
+  return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+};
+// Nom de catégorie présenté de la même façon partout : sans mentions entre parenthèses ou crochets, séparateurs du serveur ( | , - ) remplacés par une virgule,
+// partie en alphabet non latin retirée quand une version latine existe (« Ramadan 2026 | رمضان 2026 » → « Ramadan 2026 »), majuscules homogènes,
+// pays en préfixe (|DE| , AR| ) écrit « DE · » (rien pour la France) pour ne pas mélanger les pays.
 const cleanCat = (n) => {
   const raw = String(n || '');
   let v = ccMem.get(raw);
-  if (v === undefined) { v = raw.replace(/\s*[(\[][^)\]]*[)\]]?/g, '').replace(/[\s|\-–:]+$/, '').replace(/^[\s|\-–:]+/, '').replace(/\s{2,}/g, ' ').trim() || raw.trim() || 'Autres'; if (v === v.toUpperCase() || v === v.toLowerCase()) v = v.replace(/[^\s\-\/&.+]+/g, (w) => (/\d/.test(w) || ACRO.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())); ccMem.set(raw, v); }
+  if (v !== undefined) return v;
+  const c = ccOf(raw.replace(/\s*[(\[][^)\]]*[)\]]?/g, ' '));
+  let segs = c.rest.replace(/\|[A-Za-z]{2,4}\|/g, ' | ').split(/\s*\|\s*|\s+[-–]\s+/).map((x) => x.replace(/^[\s:.\-–]+|[\s:.\-–]+$/g, '').replace(/\s{2,}/g, ' ')).filter(Boolean);
+  if (segs.some((x) => LATIN.test(x))) segs = segs.filter((x) => LATIN.test(x) || !OTHER.test(x));
+  segs = segs.map((x) => { const p = x.split('-'); return p.length > 2 && p.every((q) => /^[A-ZÀ-Ý]/.test(q)) ? p.join(', ') : x; });
+  v = segs.join(', ').replace(/[^\s\-\/&.+,·]+/g, (w, i, str) => casing(w, i === 0 || /[,·]\s*$/.test(str.slice(0, i))));
+  v = v || raw.trim() || 'Autres';
+  if (c.cc && c.cc !== 'FR' && segs.length) v = c.cc + ' · ' + v;
+  ccMem.set(raw, v);
   return v;
 };
 const byCat = (list) => { const m = new Map(); list.forEach((i) => { const k = cleanCat(i.catName); if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); return [...m]; };
