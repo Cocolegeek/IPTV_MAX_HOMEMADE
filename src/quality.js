@@ -75,13 +75,13 @@ export function groupLive(list) {
   });
 }
 
-// Flux à lancer pour une chaîne : le choix mémorisé s'il existe, sinon la meilleure qualité qui ne dépasse pas `maxQ` (1080 si « Auto »).
+// Flux à lancer pour une chaîne : le choix mémorisé s'il existe, sinon la meilleure qualité qui ne dépasse pas `maxQ` (la meilleure disponible, 4K comprise, si « Auto »).
 export function pickVariant(it, maxQ, rememberedId) {
   const v = it && it.vars;
   if (!v || v.length < 2) return null;
   const r = rememberedId != null ? v.filter((x) => String(x.id) === String(rememberedId))[0] : null;
   if (r) return r;
-  const cap = maxQ || 1080;
+  const cap = maxQ || 99999; // Auto : la meilleure version disponible (4K comprise)
   const ok = v.filter((x) => x.h <= cap);
   return ok.length ? ok[0] : v[v.length - 1];
 }

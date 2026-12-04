@@ -138,7 +138,9 @@ input.focus,input:focus{border-color:#fff;background:rgba(255,255,255,.14)}
 .osd{position:absolute;left:0;right:0;bottom:0;padding:5rem 4vw 2rem;background:linear-gradient(0deg,rgba(0,0,0,.88),rgba(0,0,0,0));opacity:0;transition:opacity .25s;pointer-events:none}
 .osd.on{opacity:1}
 .osd-title{font-size:1.7rem;font-weight:700}.osd-sub{color:var(--mut)}
-.bar{height:5px;background:rgba(255,255,255,.2);border-radius:3px;margin:.8rem 0 .4rem;overflow:hidden}.bar-fill{height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.bar{position:relative;height:5px;background:rgba(255,255,255,.2);border-radius:3px;margin:.8rem 0 .4rem}.bar-fill{height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.bar:before{content:"";position:absolute;left:0;right:0;top:-12px;bottom:-12px}
+.osd.on .bar{pointer-events:auto;cursor:pointer}.osd.on .bar:hover,.bar.drag{height:8px;margin-top:calc(.8rem - 1.5px);margin-bottom:calc(.4rem - 1.5px)}
 .osd-time,.osd-hint{color:var(--mut);font-size:.85rem}
 .p-close{position:absolute;top:1rem;left:4vw;z-index:1;margin:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none}
 .p-close.on{opacity:1;pointer-events:auto}
@@ -774,25 +776,31 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 }
 
 /* ===== Recherche sur télévision : clavier AZERTY à gauche, résultats à droite ===== */
-.tvs{display:flex;align-items:flex-start;padding:2.2rem 3vw 2rem 2rem}
-.tvs-left{flex:0 0 29rem;width:29rem;margin-right:2.2rem}
-.tvs-field{display:flex;align-items:center;height:3.5rem;margin-bottom:1rem;padding:0 1.2rem;border-radius:.7rem;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:1.3rem;font-weight:600}
+.tvs{display:flex;align-items:flex-start;padding:1.8rem 2.5vw 2rem 1.6rem}
+.tvs-left{flex:0 0 22rem;width:22rem;margin-right:1.8rem}
+.tvs-field{display:flex;align-items:center;height:3.2rem;margin-bottom:.8rem;padding:0 1.1rem;border-radius:.7rem;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:1.25rem;font-weight:600}
 .tvs-q{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tvs-q.ph{color:var(--mut);font-weight:500}
 .tvs-caret{flex:0 0 auto;width:2px;height:1.5rem;margin-left:.15rem;background:var(--acc);-webkit-animation:blink 1s steps(1) infinite;animation:blink 1s steps(1) infinite}
-@keyframes blink{50%{opacity:0}}
-.tvs-keys{display:flex;flex-wrap:wrap;margin:0 -.14rem}
-.tvs .key{flex:0 0 calc(10% - .28rem);margin:.14rem;height:2.7rem;display:flex;align-items:center;justify-content:center;border-radius:.5rem;background:rgba(255,255,255,.07);font-size:1.1rem;font-weight:600;color:#e8eaf0;transition:background .12s,transform .12s}
-.tvs .key.sp{flex-basis:calc(50% - .28rem)}.tvs .key.bs{flex-basis:calc(30% - .28rem)}.tvs .key.cl{flex-basis:calc(20% - .28rem)}
+.tvs-keys{display:flex;flex-wrap:wrap;margin:0 -.12rem}
+.tvs .key{flex:0 0 calc(10% - .24rem);margin:.12rem;height:2.45rem;display:flex;align-items:center;justify-content:center;border-radius:.45rem;background:rgba(255,255,255,.07);font-size:1.05rem;font-weight:600;color:#e8eaf0;transition:background .12s,transform .12s}
+.tvs .key.sp{flex-basis:calc(50% - .24rem)}.tvs .key.bs{flex-basis:calc(30% - .24rem)}.tvs .key.cl{flex-basis:calc(20% - .24rem)}
 .tvs .key.focus,.tvs .key:hover{background:#fff;color:#0b0c11;-webkit-transform:scale(1.07);transform:scale(1.07);z-index:2;position:relative}
-.tvs-sugg{margin-top:1.1rem}
-.tvs-sugg h3{margin:0 0 .4rem;padding:0 .4rem;font-size:1rem;letter-spacing:.01em;color:var(--mut);font-weight:700}
-.tvs .sg{display:block;width:100%;padding:.7rem .9rem;border-radius:.5rem;text-align:left;font-size:1.08rem;color:#d6d9e2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvs-sugg{margin-top:.9rem}
+.tvs-sugg h3{margin:0 0 .3rem;padding:0 .4rem;font-size:.9rem;letter-spacing:.01em;color:var(--mut);font-weight:700}
+.tvs .sg{display:block;width:100%;padding:.55rem .8rem;border-radius:.5rem;text-align:left;font-size:1.02rem;color:#d6d9e2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tvs .sg.focus,.tvs .sg:hover{background:#fff;color:#0b0c11}
 .tvs-right{flex:1 1 auto;min-width:0}
-.tvs-title{font-size:1.45rem;font-weight:700;margin-bottom:.2rem}
-.tvs-right .meta{min-height:1.4rem;margin:.2rem 0 .6rem}
+.tvs-head{display:flex;align-items:center;flex-wrap:wrap;min-height:3.2rem;margin-bottom:.6rem}
+.tvs-title{font-size:1.4rem;font-weight:700;margin:0 1.2rem 0 0}
+.tvs-filters{display:flex;flex-wrap:wrap}
+.tvs-filters .btn.chip{min-height:0;margin:.15rem .5rem .15rem 0;padding:.45rem 1.05rem;border-radius:2rem;font-size:.92rem}
+.tvs-filters .btn.chip.sel{background:rgba(255,255,255,.26);color:#fff}
+.tvs-filters .btn.chip.sel.focus,.tvs-filters .btn.chip.focus{background:#fff;color:#000}
+.tvs-right .meta{min-height:0;margin:0 0 .4rem}
 .tvs-right .grid{padding-top:.3rem}
+.tvs-right .grid .card{width:8.4rem;margin-right:.65rem}
+.tvs-right .grid .card .cap{font-size:.8rem}
 
 /* Logo : un seul bloc cliquable (marque + nom) qui ramène à l'accueil ; sélectionnable à la télécommande */
 .logo{padding:.4rem .8rem;margin-left:-.8rem;border-radius:.9rem;cursor:pointer;text-align:left;transition:background .15s,color .15s}
@@ -925,6 +933,9 @@ html.touch .osd,html.touch .p-close,html.touch .p-eps,html.touch .p-qual,html.to
 .d-main .actions .btn.primary{background:#fff;color:#0b0c11;border-color:#fff}
 .d-main .actions .btn.focus{background:#fff;color:#000;border-color:#fff;box-shadow:0 8px 26px rgba(0,0,0,.5)}
 @media (hover:hover){.d-main .actions .btn:hover{background:rgba(255,255,255,.9);color:#0b0c11}}
+.d-main .actions .btn.like{display:inline-flex;align-items:center;justify-content:center;width:3.1rem;height:3.1rem;padding:0;margin-left:.7rem;vertical-align:middle}
+.btn.like svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.btn.like.on svg{fill:#ee1c25;stroke:#ee1c25}
 .d-extra h3{letter-spacing:.005em;font-size:1.15rem;color:#dfe1e8}
 @media (max-width:640px){.d-body h1{font-size:2.3rem}.detail .d-bg,.detail .d-fade{height:70vh}.d-body{padding-top:11rem}.d-main .actions .btn{padding:.7rem 1.3rem}}
 

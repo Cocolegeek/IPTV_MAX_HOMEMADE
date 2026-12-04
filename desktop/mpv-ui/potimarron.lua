@@ -546,6 +546,14 @@ local function set_volume_y(y, y1, y2)
   mp.set_property_number('volume', math.floor(clamp((y2 - y) / (y2 - y1), 0, 1) * 100 + 0.5))
   S.vol_until = now() + 1.6
 end
+-- Juste après un relâchement sur la barre, la position lue met un instant à rejoindre la cible : on affiche la cible (pas de saut en arrière).
+local function shown_pos()
+  local z = S.settle
+  if z then
+    if now() - z.at > 1.5 or (S.pos and math.abs(S.pos - z.t) < 1.5) then S.settle = nil else return z.t end
+  end
+  return S.pos
+end
 local function seek_to_x(x, bx1, bx2, exact)
   if o.live then
     local w = live_window()
@@ -613,7 +621,7 @@ local function draw_bottom()
     local th = (hover and 6 or 3.5) * s
     local dur, pos
     if live then dur = win['end'] - win.start; pos = S.drag or (wall_now() - win.start)
-    else dur = S.dur or 0; pos = S.drag or S.pos or 0 end
+    else dur = S.dur or 0; pos = S.drag or shown_pos() or 0 end
     local frac = dur > 0 and clamp(pos / dur, 0, 1) or 0
     fill(rrect(bx1, by - th / 2, bx2, by + th / 2, th / 2), WHITE, 0.28)
     if live then
@@ -705,7 +713,7 @@ local function draw_bottom()
     fill(circ(x + 26 * s, cy, 5 * s), RED, 1)
     text('EN DIRECT', x + 42 * s, cy, 15 * s, WHITE, 1, 4, true)
   else
-    local label = fmt(S.drag or S.pos) .. ' / ' .. fmt(S.dur or 0)
+    local label = fmt(S.drag or shown_pos()) .. ' / ' .. fmt(S.dur or 0)
     local tw = (#label * 8.8 + 34) * s
     pill(x, x + tw)
     text(label, x + tw / 2, cy, 15.5 * s, WHITE, 1, 5, false)
@@ -1094,6 +1102,7 @@ local function on_click(e)
   if e.event == 'up' then
     if S.drag ~= nil then
       for _, g in ipairs(S.regions) do if g.tag == 'seek' then seek_to_x(S.mx, g.extra.x1, g.extra.x2, true) end end
+      if not o.live and S.drag then S.settle = { t = S.drag, at = now() } end
       S.drag = nil
     end
     S.vdrag = false
@@ -1144,18 +1153,34 @@ local function on_wheel(d)
   add_volume(d > 0 and -5 or 5)
 end
 
+-- Touche maintenue : un appui = 10 s ; au-delà d'une demi-seconde la vitesse monte avec la durée (30, 60, 120 puis 240 s de film par seconde).
+local hold = { seen = -9, t0 = 0, last = 0 }
+local function hold_seek(dir)
+  local t = now()
+  if t - hold.seen > 0.6 then
+    hold.t0 = t; hold.last = t; hold.seen = t
+    seek_rel(10 * dir)
+    return
+  end
+  hold.seen = t
+  local held, dt = t - hold.t0, t - hold.last
+  if held < 0.45 or dt < 0.1 then return end
+  hold.last = t
+  local rate = held < 1.5 and 30 or held < 3 and 60 or held < 5 and 120 or 240
+  seek_rel(dir * math.floor(rate * math.min(dt, 0.15)))
+end
 local function k_left()
   local m = S.menu
   if m and m.kind == 'langs' then
     menu_back()
     return
   end
-  if m then menu_back() else seek_rel(-10) end
+  if m then menu_back() else hold_seek(-1) end
 end
 local function k_right()
   local m = S.menu
   if m and m.kind == 'langs' then return end
-  if S.menu then local it = S.menu.items[S.menu.sel]; if it and it.arrow and it.fn then it.fn() end else seek_rel(10) end
+  if S.menu then local it = S.menu.items[S.menu.sel]; if it and it.arrow and it.fn then it.fn() end else hold_seek(1) end
 end
 local function k_up()
   if S.menu and S.menu.kind == 'langs' then langs_step(S.menu, -1)

@@ -27,7 +27,7 @@ export function createPlayer(video) {
             // Direct : on garde jusqu'à 5 min vues et 1 à 2 min d'avance (pause et retour en arrière).
             maxBufferLength: live ? Math.max(st.buffer, 60) : st.buffer, maxMaxBufferLength: live ? 120 : st.buffer * 2,
             backBufferLength: live ? 300 : 20, enableWorker: true, lowLatencyMode: false,
-            capLevelToPlayerSize: true, startFragPrefetch: true,
+            capLevelToPlayerSize: false, startFragPrefetch: true, // pas de plafond d'après la taille de la fenêtre : 4K possible, le plafond se règle dans les réglages
             liveSyncDurationCount: live ? 4 : undefined,
           });
           hls.on(Hls.Events.MANIFEST_PARSED, (_, d) => {

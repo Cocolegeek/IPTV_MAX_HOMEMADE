@@ -44,7 +44,7 @@ function args(o, pipe) {
   const list = [
     '--no-config', '--no-terminal', '--ytdl=no', '--idle=yes', '--force-window=immediate', '--fs',
     '--input-ipc-server=' + pipe, '--user-agent=' + o.userAgent, 
-    '--cache=yes', '--cache-secs=' + buffer, '--demuxer-readahead-secs=' + buffer, '--hwdec=auto-safe',
+    '--cache=yes', '--demuxer-max-bytes=512MiB', '--demuxer-max-back-bytes=64MiB', '--audio-channels=auto-safe', '--cache-secs=' + buffer, '--demuxer-readahead-secs=' + buffer, '--hwdec=auto-safe',
     '--keep-open=no', '--osc=' + (ui ? 'no' : 'yes'), '--osd-bar=' + (ui ? 'no' : 'yes'), '--border=yes', '--osd-level=1', '--osd-duration=1800', '--osd-font-size=34', '--osd-bar-w=70',
     '--osd-color=#FFFFFF', '--osd-border-size=2', '--cursor-autohide=3000', '--volume-max=130', '--volume=100',
     '--save-position-on-quit=no', '--audio-display=no',

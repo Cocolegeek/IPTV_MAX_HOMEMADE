@@ -460,6 +460,23 @@ const cleanCat = (n) => {
 // Un film en plusieurs versions apparaît dans la catégorie de chacune de ses versions (`cats`).
 const byCat = (list) => { const m = new Map(); list.forEach((i) => { (i.cats || [i.catName]).forEach((cn, n, all) => { const k = cleanCat(cn); if (all.slice(0, n).some((p) => cleanCat(p) === k)) return; if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); }); return [...m]; };
 const prog = () => kv.get('prog', {});
+// « J'aime » : films et séries mis de côté, affichés dans la rangée « Mes favoris » (stockage local, comme la reprise de lecture).
+const likes = () => kv.get('likes', {});
+const likeKey = (it) => (it.type === 'series' ? 'series' : 'movie') + it.id;
+const isLiked = (it) => !!likes()[likeKey(it)];
+const HEART = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 20.8l-1.2-1.1C6 15.4 3 12.7 3 9.3 3 6.6 5.1 4.5 7.8 4.5c1.5 0 3 .7 4.2 2 1.2-1.3 2.7-2 4.2-2C18.9 4.5 21 6.6 21 9.3c0 3.4-3 6.1-7.8 10.4L12 20.8z"/></svg>';
+function likeButton(it) {
+  const b = h(`<button data-f class="btn like" aria-pressed="false">${HEART}</button>`);
+  const draw = () => { const on = isLiked(it); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', on ? 'Retirer de mes favoris' : 'Ajouter à mes favoris'); };
+  draw();
+  b.onclick = () => {
+    const m = likes(), k = likeKey(it);
+    if (m[k]) { delete m[k]; toast('Retiré de tes favoris'); } else { m[k] = { at: Date.now(), item: strip(it) }; toast('Ajouté à tes favoris'); }
+    kv.set('likes', m); draw();
+    Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); });
+  };
+  return b;
+}
 // Version à jour de l'élément dans le catalogue (les copies mémorisées peuvent dater).
 // Table de correspondance construite seulement pour le type demandé (jamais les 70 000 éléments d'un coup au premier affichage).
 let lk = null;
@@ -537,6 +554,8 @@ function pinRows(t) {
   const rows = [];
   const resume = t === 'live' ? [] : Object.values(prog()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).slice(0, 20).map((p) => fresh(p.item));
   if (resume.length) rows.push({ id: 'resume', title: 'Poursuivre la lecture', items: resume, resume: true });
+  const liked = t === 'live' ? [] : Object.values(likes()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).slice(0, 40).map((p) => fresh(p.item));
+  if (liked.length) rows.push({ id: 'liked', title: 'Mes favoris', items: liked });
   if (t === 'live') { const rec = liveRecent(); if (rec.length) rows.push({ id: 'recent', title: 'Regardées récemment', items: rec, wide: true, resume: 'recent' }); }
   return rows;
 }
@@ -1293,10 +1312,25 @@ function dropDetails() { document.querySelectorAll('.modal.detail').forEach((o) 
   new MutationObserver(sync).observe(app, { childList: true });
 }
 // Fermeture d'une fiche : on revient exactement au même endroit de la page (sans la remonter), la sélection reprend sur l'affiche d'origine.
+// Affiche d'origine retrouvée même si la liste a été redessinée entre-temps (résultats de recherche, rangées rafraîchies) : même titre = même affiche.
+function sameCard(c) {
+  if (!c) return null;
+  if (c.isConnected) return c;
+  const it = c._item; if (!it) return null;
+  return [...document.querySelectorAll('#main .card')].filter((x) => x._item && x._item.id === it.id && x._item.type === it.type)[0] || null;
+}
+// Lancer une lecture depuis une fiche : à la fin (ou au retour du lecteur), la sélection revient sur l'affiche d'origine.
+let retCard = null;
+function leaveFor(m) { retCard = m._origin || null; m.remove(); }
+function backToCard() {
+  const c = sameCard(retCard); retCard = null;
+  if (c) { focus(c, false); c.scrollIntoView && c.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+}
 function closeDetail(m, last) {
   const mn = document.querySelector('#main');
   m.remove();
-  if (last && last.isConnected) focus(last, false);
+  const lc = sameCard(last) || sameCard(m._origin);
+  if (lc) focus(lc, false);
   if (mn && m._sy != null) mn.scrollTop = m._sy;
 }
 async function actorView(a) {
@@ -1428,8 +1462,9 @@ async function open(it) {
   if (it.type === 'movie') {
     const pr = prog()['movie' + it.id];
     const b = h(`<button data-f class="btn primary">▶ ${pr && pr.t > 30 ? 'Reprendre' : 'Lecture'}</button>`);
-    b.onclick = () => { m.remove(); play(it, [it], 0, pr && pr.t); };
+    b.onclick = () => { leaveFor(m); play(it, [it], 0, pr && pr.t); };
     act.appendChild(b); focus(b);
+    act.appendChild(likeButton(it));
   } else {
     const info = await infoP;
     if (!m.parentNode) return; // fiche fermée pendant le chargement
@@ -1442,7 +1477,7 @@ async function open(it) {
       const thumbs = [];
       info.seasons[s].forEach((e) => {
         const row = h(`<div data-f class="ep"><div class="eth"><div class="n">${esc(e.num)}</div></div><div class="et"><b>${esc(epName(e.title, it.name, e.num))}</b><small>${esc(e.dur || '')}</small><div class="pl">${esc(e.plot || '')}</div></div></div>`);
-        row.onclick = () => { const q = queueOf(s), at = info.seasons[s].indexOf(e); m.remove(); play(q[at], q, at); };
+        row.onclick = () => { const q = queueOf(s), at = info.seasons[s].indexOf(e); leaveFor(m); play(q[at], q, at); };
         const th = $('.eth', row);
         const setTh = (u) => { th.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; th.classList.add('on'); };
         if (e.img) getImage(e.img, setTh, () => thumbs.push([e, th, setTh]));
@@ -1457,9 +1492,10 @@ async function open(it) {
     const at = pr && pr.ep && info.seasons[pr.ep.season] ? info.seasons[pr.ep.season].findIndex((x) => String(x.id) === String(pr.ep.id)) : -1;
     if (at >= 0) {
       const b = h(`<button data-f class="btn primary">▶ ${pr.t > 30 ? 'Reprendre' : 'Continuer'} S${esc(pr.ep.season)} · E${esc(pr.ep.num)}</button>`);
-      b.onclick = () => { const q = queueOf(pr.ep.season); m.remove(); play(q[at], q, at, pr.t > 30 ? pr.t : 0); };
+      b.onclick = () => { const q = queueOf(pr.ep.season); leaveFor(m); play(q[at], q, at, pr.t > 30 ? pr.t : 0); };
       act.appendChild(b);
     }
+    act.appendChild(likeButton(it));
     const startS = at >= 0 ? pr.ep.season : seasons[0];
     const side = document.documentElement.classList.contains('side');
     if (side) {
@@ -1536,6 +1572,7 @@ function play(it, q, i, resume) {
         <div class="tch-tools"></div><button class="tch-unlock" aria-label="Déverrouiller l'écran">${TI.lock}<span>Déverrouiller</span></button></div></div>`);
     P = createPlayer($('video', pv));
     tchInit();
+    barDrag();
     $('.np-go', pv).onclick = () => go(1);
     $('.np-skip', pv).onclick = () => { const v = $('video', pv); if (v.duration) learnSkip(queue[qi], { cr: v.duration - v.currentTime }); npHidden = qi; $('.nextup', pv).classList.add('hidden'); };
     $('.p-eps', pv).onclick = episodesPanel;
@@ -1636,6 +1673,7 @@ async function playOnDevice(q, i, resume) {
   playing = false;
   delete panes.home;
   if (tab === 'home' && $('#main') && !$('.modal')) showTab('home');
+  backToCard();
 }
 function saveProgress(it, t, duration, next) {
   const p = prog(); const base = it.type === 'ep' ? it.parent : it; const k = it.type === 'ep' ? 'series' + base.id : 'movie' + it.id;
@@ -1797,6 +1835,46 @@ function tchSeek(sec) {
   }
   v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + sec));
   showOsd();
+}
+// Flèche maintenue : un appui = 10 s ; au-delà d'une demi-seconde la vitesse monte avec la durée (30, 60, 120 puis 240 s de film par seconde).
+const hk = { seen: 0, t0: 0, last: 0 };
+function holdSeek(v, dir) {
+  const t = performance.now();
+  if (t - hk.seen > 600) { hk.t0 = hk.last = hk.seen = t; v.currentTime = Math.max(0, v.currentTime + 10 * dir); return; }
+  hk.seen = t;
+  const held = t - hk.t0, dt = t - hk.last;
+  if (held < 450 || dt < 100) return;
+  hk.last = t;
+  const rate = held < 1500 ? 30 : held < 3000 ? 60 : held < 5000 ? 120 : 240;
+  v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + dir * Math.round(rate * Math.min(dt, 150) / 1000)));
+}
+// Souris : on clique ou on fait glisser sur la barre de progression ; la lecture se place au relâchement (aperçu pendant le glissement).
+function barDrag() {
+  const bar = $('.bar', pv), v = $('video', pv);
+  let on = false, last = 0, f = 0;
+  const at = (e) => { const r = bar.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))); };
+  const show = (e, live) => {
+    if (!v.duration || !isFinite(v.duration)) return;
+    f = at(e);
+    $('.bar-fill', pv).style.width = f * 100 + '%';
+    $('.osd-time', pv).textContent = `${fmt(f * v.duration)} / ${fmt(v.duration)}`;
+    const now = performance.now();
+    if (live && now - last > 140) { last = now; v.currentTime = f * v.duration; }
+  };
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' || (e.pointerType === 'mouse' && e.button !== 0) || !v.duration || (queue[qi] && queue[qi].type === 'live')) return;
+    on = true; bar.classList.add('drag'); clearTimeout(osdT);
+    try { bar.setPointerCapture(e.pointerId); } catch (x) { /* ancien navigateur */ }
+    show(e, true); e.preventDefault(); e.stopPropagation();
+  });
+  bar.addEventListener('pointermove', (e) => { if (on) show(e, true); });
+  const end = (e) => {
+    if (!on) return;
+    on = false; bar.classList.remove('drag');
+    if (e.type !== 'pointercancel') { show(e, false); v.currentTime = f * v.duration; }
+    showOsd();
+  };
+  bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
 }
 function tchRipple(left) {
   const r = h(`<div class="tch-rip ${left ? 'l' : 'r'}"><span>${left ? '−10 s' : '+10 s'}</span></div>`);
@@ -2049,7 +2127,7 @@ function onTime() {
   }
 }
 const strip = (i) => { const { tmdb, _t, ...r } = i; return r; };
-function closePlayer() { const pan = $('.modal.panel', pv); if (pan) pan.remove(); P.stop(); pv.remove(); delete panes.home; const v = $('#main'); if (tab === 'home' && v) showTab('home'); }
+function closePlayer() { const pan = $('.modal.panel', pv); if (pan) pan.remove(); P.stop(); pv.remove(); delete panes.home; const v = $('#main'); if (tab === 'home' && v) showTab('home'); backToCard(); }
 function playerOpen() { return pv && pv.isConnected; }
 
 onLongOk((c) => { if (c && c._resume && !playerOpen() && !$('.modal')) resumeMenu(c); });
@@ -2069,8 +2147,8 @@ onKey((k) => {
   if (k === 'ok' && !$('.nextup', pv).classList.contains('hidden')) { go(1); return true; }
   showOsd();
   if (k === 'ok' || k === 'play' || k === 'pause') { v.paused ? v.play() : v.pause(); return true; }
-  if (k === 'left' || k === 'rw') { if (!live) v.currentTime -= 10; return true; }
-  if (k === 'right' || k === 'ff') { if (!live) v.currentTime += 10; return true; }
+  if (k === 'left' || k === 'rw') { if (!live) holdSeek(v, -1); return true; }
+  if (k === 'right' || k === 'ff') { if (!live) holdSeek(v, 1); return true; }
   if (k === 'up') { if (live) go(-1); return true; }
   if (k === 'down') { if (live) go(1); else if (!touchUi()) avPanel(); return true; } // film ou série : bas = audio et sous-titres (comme sur l'app Android TV)
   return false;
@@ -2209,12 +2287,19 @@ const TV_KEYS = ['AZERTYUIOP', 'QSDFGHJKLM', "WXCVBN'-.:", '1234567890'];
 function searchViewTv(main) {
   const v = h(`<section class="search tvs"><aside class="tvs-left"><div class="tvs-field"><span class="tvs-q"></span><i class="tvs-caret"></i></div>
     <div class="tvs-keys"></div><div class="tvs-sugg"></div></aside>
-    <div class="tvs-right"><h2 class="tvs-title"></h2><p class="meta"></p><div class="grid"></div></div></section>`);
+    <div class="tvs-right"><div class="tvs-head"><h2 class="tvs-title"></h2><div class="tvs-filters"></div></div><p class="meta"></p><div class="grid"></div></div></section>`);
   main.appendChild(v);
   const field = $('.tvs-q', v), keysBox = $('.tvs-keys', v), sugg = $('.tvs-sugg', v), info = $('.meta', v), grid = $('.grid', v), ttl = $('.tvs-title', v);
   wireCards(grid);
-  let q = lastQuery || '', wait = 0, remote = 0, ctrl = null, shown = [], base = [];
+  let q = lastQuery || '', wait = 0, remote = 0, ctrl = null, shown = [], base = [], kind = 'all';
   const ps = progSearch((x) => x === lastQuery && v.isConnected, () => draw(base, true));
+  // Filtres : tout, films, séries, chaînes (boutons créés une fois, seuls leur libellé et leur présence changent : la sélection n'est jamais perdue).
+  const fl = $('.tvs-filters', v), chips = {};
+  [['all', 'Tout'], ['movie', 'Films'], ['series', 'Séries'], ['live', 'TV']].forEach(([k, l]) => {
+    const b = h(`<button data-f class="btn chip g hidden"></button>`); b._l = l;
+    b.onclick = () => { kind = k; draw(base, true); };
+    chips[k] = b; fl.appendChild(b);
+  });
   const paint = () => { field.textContent = q || 'Film, série ou chaîne'; field.classList.toggle('ph', !q); };
   const recentQ = () => kv.get('recentQ', []);
   const keepQ = () => { const t = q.trim(); if (t.length < 2) return; kv.set('recentQ', [t].concat(recentQ().filter((x) => x !== t)).slice(0, 8)); };
@@ -2225,8 +2310,19 @@ function searchViewTv(main) {
     const idle = q.trim().length < 2;
     ttl.textContent = idle ? 'Ajoutés récemment' : 'Résultats';
     base = items0;
-    let items = idle ? fresh() : items0.concat(ps.hits(lastQuery, items0));
+    const every = idle ? fresh() : items0.concat(ps.hits(lastQuery, items0));
     done = done && !ps.busy();
+    const cnt = { movie: 0, series: 0, live: 0 };
+    every.forEach((x) => { if (cnt[x.type] != null) cnt[x.type]++; });
+    if (kind !== 'all' && !cnt[kind]) kind = 'all';
+    Object.keys(chips).forEach((k) => {
+      const b = chips[k], n = k === 'all' ? every.length : cnt[k];
+      b.classList.toggle('hidden', idle || (k !== 'all' && !n) || (k === 'all' && Object.keys(cnt).filter((x) => cnt[x]).length < 2));
+      b.classList.toggle('sel', k === kind);
+      const t = k === 'all' ? b._l : b._l + ' ' + n;
+      if (b.textContent !== t) b.textContent = t;
+    });
+    const items = kind === 'all' ? every : every.filter((x) => x.type === kind);
     if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
       shown = items; grid.innerHTML = '';
       const f = document.createDocumentFragment();

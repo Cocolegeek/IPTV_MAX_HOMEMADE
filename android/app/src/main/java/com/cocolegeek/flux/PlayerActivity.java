@@ -127,6 +127,7 @@ public class PlayerActivity extends AppCompatActivity {
     private boolean panelAv;
     // Télécommande : déplacement sur la barre de progression (position visée, validée au bout d'un instant ou par OK) + aperçu image.
     private boolean tvScrub;
+    private long holdStart, holdLast;
     private long scrubPos;
     private LinearLayout previewBox;
     private ImageView previewImg;
@@ -1039,6 +1040,8 @@ public class PlayerActivity extends AppCompatActivity {
             return true;
         });
         setContentView(root);
+        // Télécommande : la sélection démarre sur lecture / pause (et non sur le bouton retour, premier de la liste).
+        if (!phone && playIcon != null) playIcon.requestFocus();
     }
 
     private StateListDrawable focusable(int normal, int focused, int radius) {
@@ -1770,8 +1773,17 @@ public class PlayerActivity extends AppCompatActivity {
             handler.removeCallbacks(frameRelease);
             scrubLiveStart();
         }
-        int[] mult = {1, 1, 2, 3, 6, 12, 30};
-        long step = 10000L * mult[Math.min(repeat / 3, mult.length - 1)];
+        // Un appui : 10 s. Touche maintenue : la vitesse monte avec la durée (30, 60, 120 puis 240 s de film par seconde), quelle que soit la cadence de répétition de la télécommande.
+        long nowMs = android.os.SystemClock.uptimeMillis();
+        if (repeat == 0 || nowMs - holdLast > 600) holdStart = nowMs;
+        long step;
+        if (repeat == 0) step = 10000L;
+        else {
+            long held = nowMs - holdStart;
+            long rate = held < 1500 ? 30 : held < 3000 ? 60 : held < 5000 ? 120 : 240;
+            step = rate * Math.max(20, Math.min(150, nowMs - holdLast));
+        }
+        holdLast = nowMs;
         scrubPos = Math.max(0, Math.min(Math.max(0, dur - 1000), scrubPos + dir * step));
         controls = true;
         top.setVisibility(View.VISIBLE);
@@ -1804,7 +1816,6 @@ public class PlayerActivity extends AppCompatActivity {
         handler.removeCallbacks(frameGo);
         frameToken++;
         tvScrub = false;
-        scrubLiveEnd(false, 0);
         bar.big = bar.isFocused();
         if (previewBox != null) previewBox.setVisibility(View.GONE);
         scrubLiveEnd(commit, scrubPos);
