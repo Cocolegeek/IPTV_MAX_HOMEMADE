@@ -116,19 +116,24 @@ function railMove(dir) {
   const logo = document.querySelector('.topbar .logo');
   if (dir === 'down' || dir === 'up') { const n = tabs[i + (dir === 'down' ? 1 : -1)] || (dir === 'up' && i === 0 ? logo : null); if (n) focus(n); return; }
   if (dir === 'right') {
-    const hp = document.querySelector('#hplay');
-    let t = hp && hp.offsetParent !== null ? hp : document.querySelector('#main .rows .card');
-    if (!t) {
-      // Page sans affiches (réglages, recherche…) : l'élément le plus haut, puis le plus à gauche.
-      let bt = Infinity, bl = Infinity;
-      document.querySelectorAll('#main [data-f]').forEach((e) => {
-        if (e.offsetParent === null) return;
-        const r = e.getBoundingClientRect();
-        if (r.top < bt - 4 || (Math.abs(r.top - bt) <= 4 && r.left < bl)) { bt = r.top; bl = r.left; t = e; }
-      });
-    }
+    const t = pageEntry();
     if (t) focus(t);
   }
+}
+// Point d'entrée de la page depuis le menu : le bouton de la bannière, sinon la première affiche, sinon l'élément le plus haut puis le plus à gauche.
+function pageEntry(topmost) {
+  const hp = document.querySelector('#hplay');
+  let t = topmost ? null : hp && hp.offsetParent !== null ? hp : document.querySelector('#main .rows .card');
+  if (!t) {
+    // Page sans affiches (réglages, recherche…) : l'élément le plus haut, puis le plus à gauche.
+    let bt = Infinity, bl = Infinity;
+    document.querySelectorAll('#main [data-f]').forEach((e) => {
+      if (e.offsetParent === null) return;
+      const r = e.getBoundingClientRect();
+      if (r.top < bt - 4 || (Math.abs(r.top - bt) <= 4 && r.left < bl)) { bt = r.top; bl = r.left; t = e; }
+    });
+  }
+  return t;
 }
 // Historique des déplacements aux flèches : la flèche opposée annule le dernier pas (haut puis bas = retour exactement au même endroit, même après plusieurs pas).
 let trail = [];
@@ -147,6 +152,11 @@ function goBackTrail(dir) {
 }
 function move(dir) {
   if (cur && cur.isConnected && document.documentElement.classList.contains('side') && cur.closest && cur.closest('.topbar') && !document.querySelector('.modal')) return railMove(dir);
+  // Menu du haut (PC) : « bas » depuis un onglet mène au début de la page (bouton de la bannière ou première affiche), pas à une affiche au hasard sous l'onglet.
+  if (cur && cur.isConnected && dir === 'down' && cur.closest && cur.closest('.topbar') && !document.querySelector('.modal')) {
+    const t = pageEntry(true);
+    if (t) return focus(t);
+  }
   const open = document.querySelectorAll('.modal:not(.hidden)'); // fenêtres superposées (fiche, acteur…) : celle du dessus, la dernière, répond
   const scope = open.length ? open[open.length - 1] : document;
   if (cur && cur.isConnected && !scope.querySelector('.modal') && rowMove(dir)) return;
