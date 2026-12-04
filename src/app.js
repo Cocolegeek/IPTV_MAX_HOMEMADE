@@ -1202,16 +1202,21 @@ function creditLookup(c) {
   }
   return null;
 }
-// Fiches empilées (film → acteur → film…) : chacune passe au-dessus de la précédente. Sans cela, un film ouvert depuis la fiche d'un acteur
-// (z-index fixe plus haut) s'ouvrait derrière elle et semblait ne rien faire.
-const stackModal = (m) => { m.style.zIndex = 20 + document.querySelectorAll('.modal.detail').length; };
+// Fiches film / acteur : une seule à la fois. Ouvrir un film depuis un acteur (ou un acteur depuis un film…) remplace la fiche affichée au lieu de
+// s'empiler ; fermer revient là où l'on était avant la toute première fiche (même affiche, même défilement). Renvoie l'élément où rendre le focus.
+function takeOver(m) {
+  const old = [...document.querySelectorAll('.modal.detail')];
+  const origin = old.length ? old[0]._origin : current();
+  old.forEach((o) => o.remove());
+  m._origin = origin;
+  return origin;
+}
 async function actorView(a) {
   if (!a || !a.id || $('.modal.actor[data-pid="' + a.id + '"]')) return;
   const m = h(`<div class="modal detail actor scroll-y" data-pid="${esc(a.id)}"><div class="d-body"><div class="a-head"><div class="a-ph"></div><div class="a-main"><h1>${esc(a.name)}</h1><div class="meta"></div><p class="a-bio"></p></div></div><div class="a-list"><p class="meta">Chargement de la filmographie…</p></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
-  const last = current();
+  const last = takeOver(m);
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
   app.appendChild(m);
-  stackModal(m);
   $('.d-close', m).onclick = m._close;
   const ph = $('.a-ph', m);
   if (a.photo) getImage(a.photo, (u) => { ph.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; ph.classList.add('on'); }); else ph.classList.add('none');
@@ -1317,8 +1322,8 @@ async function open(it) {
     <div class="actions"></div>
     <p class="plot">${esc((it.tmdb && it.tmdb.plot) || it.plot || '')}</p><button data-f class="more hidden">Voir plus</button></div></div>
     <div id="eps"></div><div class="d-extra"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
+  const lastFocus = takeOver(m);
   app.appendChild(m);
-  stackModal(m);
   if (!(it.tmdbPoster || it.poster)) $('.d-poster', m).classList.add('none');
   const bg = (it.tmdb && it.tmdb.backdrop) || it.backdrop;
   const dhue = it.hue != null ? it.hue : hash(it.name) % 360;
@@ -1328,8 +1333,7 @@ async function open(it) {
   const infoP = warm ? Promise.resolve(warm) : it.type === 'series' ? api.seriesInfo(acct, it.id).catch(() => ({ seasons: {}, info: {} })) : api.vodInfo(acct, it.id);
   plotMore(m);
   fillDetails(m, it, infoP);
-  const close = () => { m.remove(); focus(lastFocus); };
-  const lastFocus = current();
+  const close = () => { m.remove(); if (lastFocus && lastFocus.isConnected) focus(lastFocus); };
   m._close = close;
   $('.d-close', m).onclick = close;
   const act = $('.actions', m);
