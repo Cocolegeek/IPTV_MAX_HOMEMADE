@@ -888,13 +888,13 @@ async function liveNow(c, it) {
   const now = document.createElement('div');
   now.className = 'cap now';
   now.textContent = '▶ ' + e.title;
-  c.appendChild(now);
+  (c._txt || c).appendChild(now);
   // Horaires et avancement du programme en cours.
   if (e.start && e.end && e.end > e.start) {
     const when = document.createElement('div');
     when.className = 'cap when';
     when.textContent = hm(e.start) + ' – ' + hm(e.end);
-    c.appendChild(when);
+    (c._txt || c).appendChild(when);
     const pct = Math.max(2, Math.min(100, Math.round(((Date.now() / 1000 - e.start) / (e.end - e.start)) * 100)));
     const b = document.createElement('div'); b.className = 'pbar';
     const i = document.createElement('i'); i.style.width = pct + '%'; b.appendChild(i);
@@ -1923,25 +1923,36 @@ function peopleSection(host, people) {
   box.onclick = (e) => { const c = e.target.closest ? e.target.closest('.c[data-i]') : null; if (c) actorView(people[+c.dataset.i]); };
 }
 
+// Affiche en liste (téléphone) : vignette à gauche, colonne de texte centrée (titre, programme, horaires), bouton lecture à droite.
+function textCol(c) {
+  const t = document.createElement('div'); t.className = 'stxt';
+  const cap = c.querySelector('.cap'); if (cap) t.appendChild(cap);
+  c.appendChild(t); c._txt = t;
+}
 function searchView(main) {
   prepareIndex();
   if (document.documentElement.classList.contains('side')) return searchViewTv(main);
-  const v = h(`<section class="search"><input data-f type="search" placeholder="Film, série ou chaîne" value="${esc(lastQuery)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
-    <p class="meta"></p><div class="grid"></div></section>`);
+  const v = h(`<section class="search"><h2 class="s-title">Rechercher</h2><input data-f type="search" placeholder="Film, série, chaîne ou match…" value="${esc(lastQuery)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    <h3 class="s-sub"></h3><p class="meta"></p><div class="grid"></div></section>`);
   main.appendChild(v);
   const input = $('input', v), info = $('.meta', v), grid = $('.grid', v);
   wireCards(grid);
   let wait = 0, remote = 0, ctrl = null, shown = [], base = [];
   const ps = progSearch((q) => q === lastQuery && v.isConnected, () => draw(base, true));
+  // Sans recherche : « Séries et films suggérés » (derniers ajouts du catalogue), pour que la page ne soit jamais vide.
+  const suggested = () => { const l = [].concat(cat.movies, cat.series), n = l.filter((x) => x.added).sort((a, b) => b.added - a.added); return (n.length >= 12 ? n : l).slice(0, 24); };
+  const sub = $('.s-sub', v);
   const draw = (items0, done) => {
     base = items0;
-    const items = items0.concat(ps.hits(lastQuery, items0));
+    const idle = lastQuery.length < 2;
+    sub.textContent = idle ? 'Séries et films suggérés' : '';
+    const items = idle ? suggested() : items0.concat(ps.hits(lastQuery, items0));
     done = done && !ps.busy();
     // Rien à redessiner si la liste n'a pas changé (évite de perdre la sélection).
     if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
       shown = items; grid.innerHTML = '';
       const f = document.createDocumentFragment();
-      items.forEach((it) => { const c = cardEl(it); if (it.type === 'live') c.classList.add('live'); f.appendChild(c); });
+      items.forEach((it) => { const c = cardEl(it); if (it.type === 'live') c.classList.add('live'); textCol(c); f.appendChild(c); });
       grid.appendChild(f);
     }
     info.textContent = lastQuery.length < 2 ? '' : items.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';

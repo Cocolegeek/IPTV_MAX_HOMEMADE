@@ -1041,3 +1041,26 @@ html.has-update .up-row b{color:var(--acc)}
 .upd-notes li{position:relative;margin:.3rem 0;padding-left:1.1rem;color:#cfd1da;font-size:.95rem;line-height:1.35}
 .upd-notes li::before{content:"";position:absolute;left:.1rem;top:.55em;width:.4rem;height:.4rem;border-radius:50%;background:var(--acc)}
 .pop .upd-notes{max-height:none;margin:0}
+
+/* ===== Téléphone façon Netflix : barre du bas flottante (pilule arrondie, onglet actif en pastille) et page Recherche (grand titre, champ arrondi, liste vignette + titre + lecture) ===== */
+.s-title,.s-sub{display:none}
+@media (max-width:640px){
+  html:not(.side) .topbar{left:.8rem;right:.8rem;bottom:calc(.7rem + env(safe-area-inset-bottom));width:auto;padding:.4rem;border:1px solid rgba(255,255,255,.1);border-radius:2rem;background:rgba(26,27,34,.84);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);box-shadow:0 10px 30px rgba(0,0,0,.55)}
+  html:not(.side) .topbar .tab{border-radius:1.6rem;padding:.5rem 0 .35rem}
+  html:not(.side) .topbar .tab.active{background:rgba(255,255,255,.14)}
+  html:not(.side) #main{padding-bottom:8.2rem}
+  html:not(.side) .search .s-title{display:block;margin:.2rem 0 1rem;font-size:2rem;font-weight:800;letter-spacing:-.02em}
+  html:not(.side) .search .s-sub{display:block;margin:1.4rem 0 .9rem;font-size:1.3rem;font-weight:700}
+  html:not(.side) .search .s-sub:empty{display:none}
+  html:not(.side) .search input{max-width:none;width:100%;height:3rem;padding:0 1rem 0 3rem;border:0;border-radius:.8rem;background:#2b2c34 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9ca6' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") no-repeat 1rem center;background-size:1.3rem;font-size:1.05rem;box-shadow:none}
+  html:not(.side) .search .grid{display:block;padding-top:0}
+  html:not(.side) .search .grid .card{display:-webkit-box;display:flex;align-items:center;width:100%;margin:0 0 .9rem}
+  html:not(.side) .search .grid .card .art{flex:0 0 42%;width:42%;padding-top:0;height:0;border-radius:.45rem}
+  html:not(.side) .search .grid .card .art{padding-top:23.6%}
+  html:not(.side) .search .grid .stxt{flex:1 1 0;min-width:0;padding:0 .6rem 0 .9rem}
+  html:not(.side) .search .grid .card .cap{margin:0;padding:0;font-size:1.05rem;font-weight:600;line-height:1.25;color:#fff;white-space:normal;text-align:left}
+  html:not(.side) .search .grid .card .cap.now{margin-top:.25rem;font-size:.88rem;font-weight:400;color:#c9cbd4}
+  html:not(.side) .search .grid .card .cap.when{font-size:.8rem;font-weight:400;color:var(--mut)}
+  html:not(.side) .search .grid .card::after{content:"";flex:0 0 2.8rem;width:2.8rem;height:2.8rem;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='21' fill='none' stroke='white' stroke-width='3'/%3E%3Cpath d='M19 15l16 9-16 9z' fill='white'/%3E%3C/svg%3E") center/contain no-repeat}
+  html:not(.side) .search .grid .card .live-tag{display:none}
+}
