@@ -187,36 +187,6 @@ export function fillNotes(box, list) {
     box.appendChild(ul);
   });
 }
-export function startUpdate({ version }) {
-  const el = mount(node('intro upd modal update', `<div class="inst-in">${logoMark()}<h1>Mise à jour disponible</h1><p class="inst-sub"></p>
-    <div class="upd-notes hidden"></div><div class="pbar hidden"><i></i></div><div class="pct hidden"></div><p class="upd-status"></p><div class="upd-actions"></div></div>`));
-  el.querySelector('.inst-sub').textContent = 'Potimarron TV ' + version;
-  const bar = el.querySelector('.pbar'), fill = bar.querySelector('i'), pct = el.querySelector('.pct'), status = el.querySelector('.upd-status'), actions = el.querySelector('.upd-actions');
-  const ctrl = {
-    el,
-    setStatus(t) { status.textContent = t || ''; },
-    // Nouveautés : [{ version, date, items: [texte] }] ; plusieurs versions → un titre par version.
-    setNotes(list) { fillNotes(el.querySelector('.upd-notes'), list); },
-    setProgress(frac, label) {
-      bar.classList.toggle('hidden', frac == null); pct.classList.toggle('hidden', frac == null);
-      if (frac != null) { fill.style.width = Math.min(100, frac * 100) + '%'; pct.textContent = label || Math.round(frac * 100) + ' %'; }
-    },
-    // Boutons : [{ label, primary, onClick }]
-    setButtons(list) {
-      actions.innerHTML = '';
-      list.forEach((b) => {
-        const x = document.createElement('button');
-        x.setAttribute('data-f', ''); x.className = 'btn' + (b.primary ? ' primary' : ''); x.textContent = b.label; x.onclick = b.onClick;
-        actions.appendChild(x);
-      });
-      return actions.firstChild;
-    },
-    close() { el.classList.add('out'); setTimeout(() => el.remove(), 600); },
-  };
-  el._close = () => ctrl.close();
-  return ctrl;
-}
-
 // Bandeau de mise à jour, utilisable pendant que l'application tourne : texte, progression facultative, boutons, croix pour masquer.
 let ubar = null;
 export function updateBanner({ text, percent, actions, onHide }) {

@@ -7,7 +7,7 @@ import { isNative, isTv, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
 import { replayUrl } from './catchup.js';
 import { findUpdate, installUpdate, watchDesktopUpdate, installDesktop, downloadDesktop, checkDesktop, releaseNotes, installedBuild } from './update.js';
-import { logoMark, wordmark, startIntro, startInstall, startUpdate, hideUpdateBanner, prepareAudio, fillNotes } from './screens.js';
+import { logoMark, wordmark, startIntro, startInstall, hideUpdateBanner, prepareAudio, fillNotes } from './screens.js';
 import { focus, current, onBack, onMenu, onKey, onLongOk } from './nav.js';
 import { idbGet, idbSet } from './cache.js';
 
@@ -380,15 +380,15 @@ function catBar(t) {
 function setCat(t, name) { catSel[t] = name; if (t === 'live') liveGroup = null; delete panes[t]; showTab(t); }
 // Un clic à côté d'une petite fenêtre (sur le fond assombri) la referme.
 // Petite fenêtre de confirmation : « Annuler » est sélectionné d'office (un OK distrait ne déconnecte pas), Retour ou un clic à côté annule.
-function confirmPop(title, text, okLabel, onOk) {
+function confirmPop(title, text, okLabel, onOk, focusOk) {
   const m = h(`<div class="modal confirm pop"><div class="cp-in"><div class="cp-head"><h2>${esc(title)}</h2></div><p class="meta cf-t">${esc(text)}</p><div class="cf-b"><button data-f class="btn cf-no">Annuler</button><button data-f class="btn cf-ok">${esc(okLabel)}</button></div></div></div>`);
   const last = current();
   app.appendChild(m);
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
   $('.cf-no', m).onclick = m._close;
-  $('.cf-ok', m).onclick = () => { m.remove(); onOk(); };
+  $('.cf-ok', m).onclick = () => { m.remove(); if (last && last.isConnected) focus(last, false); onOk(); };
   outsideClose(m);
-  focus($('.cf-no', m), false);
+  focus($(focusOk ? '.cf-ok' : '.cf-no', m), false);
 }
 const outsideClose = (m) => m.addEventListener('click', (e) => { if (e.target === m && m._close) m._close(); });
 function pickCat(t) {
@@ -2517,6 +2517,7 @@ function settingsView(main) {
     // Aucune fenêtre ne s'ouvre d'elle-même : une pastille rouge signale la nouveauté, ici on choisit quand la prendre.
     if (desk && (desk.state === 'available' || desk.state === 'downloading' || desk.state === 'ready')) return offerDesktop();
     if (updInfo) return offerUpdate(updInfo);
+    if (updBusy) return toast('Mise à jour en cours');
     b.querySelector('b').textContent = 'Recherche…';
     checkDesktop();
     await checkUpdate();
@@ -2573,72 +2574,31 @@ function panel() {
 }
 
 // ---------- mise à jour ----------
-// Écran de mise à jour intégré. Android : télécharge l'APK avec progression puis ouvre l'installateur.
-// Windows : le logiciel télécharge seul en arrière-plan ; l'écran suit la progression puis propose de redémarrer.
-const mb = (n) => (n / 1048576).toFixed(1).replace('.', ',');
-let updScreen = null;
-function whenIdle(fn) { if (playing || $('.modal:not(.update), .splash, .intro:not(.upd)')) return setTimeout(() => whenIdle(fn), 3000); fn(); }
-// Windows : même écran, avec la liste des nouveautés ; « Télécharger » ne démarre rien avant ton accord, puis « Redémarrer et installer ».
-let updSync = null;
+// Mise à jour : aucune fenêtre dédiée, juste une confirmation, puis l'installation part directement ; l'avancement s'affiche dans la ligne « Mise à jour » des Réglages.
+// Android : télécharge l'APK puis ouvre l'installateur d'Android. Windows : télécharge, puis redémarre tout seul pour installer.
+let updBusy = '', autoInstall = false;
+const setBusy = (t) => { updBusy = t; renderUpdate(); };
+const ver = (v) => 'v1.0.' + String(v || '').split('.').pop();
 function offerDesktop() {
-  if (updScreen) return;
-  const previous = current();
-  const u = (updScreen = startUpdate({ version: 'v1.0.' + String((desk && desk.version) || '').split('.').pop() }));
-  const close = () => { updSync = null; u.close(); updScreen = null; if (previous && previous.isConnected) focus(previous, false); };
-  u.el._close = close;
-  releaseNotes(installedBuild).then((l) => { if (u.el.isConnected) u.setNotes(l); });
-  let shown = '';
-  updSync = () => {
-    const d = desk || {};
-    if (d.state === 'ready') {
-      u.setProgress(1, '100 %'); u.setStatus('Prête : l’application redémarre en quelques secondes.');
-      if (shown !== 'ready') focus(u.setButtons([{ label: 'Redémarrer et installer', primary: true, onClick: () => installDesktop() }, { label: 'Plus tard', onClick: close }]), false);
-    } else if (d.state === 'downloading') {
-      u.setProgress((d.percent || 0) / 100, (d.percent || 0) + ' %' + (d.total ? '  ·  ' + mb(d.loaded) + ' / ' + mb(d.total) + ' Mo' : '')); u.setStatus('Téléchargement…');
-      if (shown !== 'downloading') u.setButtons([{ label: 'Continuer en arrière-plan', onClick: close }]);
-    } else if (d.state === 'available') {
-      u.setProgress(null); u.setStatus('');
-      if (shown !== 'available') focus(u.setButtons([{ label: 'Télécharger', primary: true, onClick: () => downloadDesktop() }, { label: 'Plus tard', onClick: close }]), false);
-    } else return close();
-    shown = d.state;
-  };
-  updSync();
+  const d = desk || {};
+  if (d.state === 'ready') return confirmPop('Redémarrer pour installer ?', 'L’application se ferme et se relance en quelques secondes.', 'Redémarrer', () => installDesktop(), true);
+  if (d.state === 'downloading') { autoInstall = true; return toast('Téléchargement en cours, l’installation suivra'); }
+  confirmPop('Mettre à jour vers ' + ver(d.version) + ' ?', 'Le téléchargement démarre, puis l’application redémarre pour s’installer.', 'Mettre à jour', () => { autoInstall = true; downloadDesktop(); }, true);
 }
 function offerUpdate({ version, url }) {
-  if (updScreen) return;
-  hideUpdateBanner();
-  whenIdle(() => {
-    if (updScreen) return;
-    const previous = current();
-    const u = (updScreen = startUpdate({ version }));
-    releaseNotes(installedBuild).then((l) => { if (u.el.isConnected) u.setNotes(l); });
-    const close = () => { u.close(); updScreen = null; if (previous && previous.isConnected) focus(previous, false); };
-    u.el._close = close;
-    let go;
-    const buttons = (busy) => {
-      go = u.setButtons(busy ? [] : [{ label: 'Mettre à jour', primary: true, onClick: start }, { label: 'Plus tard', onClick: close }]);
-      if (go) focus(go, false);
-    };
-    const start = async () => {
-      buttons(true);
-      u.setStatus('Téléchargement…'); u.setProgress(0, '0 %');
-      try {
-        const r = await installUpdate(url, (e) => { if (e && e.total > 0) u.setProgress(e.loaded / e.total, `${Math.round((e.loaded / e.total) * 100)} %  ·  ${mb(e.loaded)} / ${mb(e.total)} Mo`); });
-        if (!u.el.isConnected) return;
-        if (r && r.needPermission) { u.setProgress(null); u.setStatus('Autorise Potimarron TV à installer des applications, reviens ici puis relance.'); }
-        else { u.setProgress(1, '100 %'); u.setStatus('Confirme l’installation sur l’écran d’Android.'); }
-      } catch (e) { u.setProgress(null); u.setStatus(e.message); }
-      if (!u.el.isConnected) return;
-      u.el.querySelector('.upd-actions').innerHTML = '';
-      buttons(false);
-    };
-    buttons(false);
-  });
+  confirmPop('Mettre à jour vers ' + ver(version) + ' ?', 'Le téléchargement démarre, puis Android demande de confirmer l’installation.', 'Mettre à jour', async () => {
+    setBusy('Téléchargement 0 %');
+    try {
+      const r = await installUpdate(url, (e) => { if (e && e.total > 0) setBusy('Téléchargement ' + Math.round((e.loaded / e.total) * 100) + ' %'); });
+      if (r && r.needPermission) toast('Autorise Potimarron TV à installer des applications, puis relance la mise à jour');
+    } catch (e) { toast('Mise à jour impossible : ' + e.message); }
+    setBusy('');
+  }, true);
 }
 // Plus de bandeau ni de fenêtre automatique : une pastille rouge sur les Réglages signale une mise à jour, et la ligne « Mise à jour » des Réglages
 // la propose (Android : écran de téléchargement avec « Mettre à jour » / « Plus tard » ; Windows : téléchargement puis redémarrage, à la demande).
 let updInfo = null, desk = null;
-const updLabel = () => (desk && desk.state === 'ready' ? 'Redémarrer pour installer' : desk && desk.state === 'downloading' ? 'Téléchargement ' + (desk.percent || 0) + ' %'
+const updLabel = () => (updBusy ? updBusy : desk && desk.state === 'ready' ? 'Redémarrer pour installer' : desk && desk.state === 'downloading' ? 'Téléchargement ' + (desk.percent || 0) + ' %'
   : (desk && desk.state === 'available') || updInfo ? 'Nouvelle version disponible' : buildLabel());
 function renderUpdate() {
   hideUpdateBanner();
@@ -2656,7 +2616,7 @@ setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 15 * 60000);
 setInterval(renderUpdate, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
-watchDesktopUpdate((d) => { desk = d; renderUpdate(); if (updSync) updSync(); });
+watchDesktopUpdate((d) => { desk = d; renderUpdate(); if (autoInstall && d.state === 'ready') { autoInstall = false; installDesktop(); } });
 // Aperçu de l'écran de mise à jour (mode démo seulement) : ?demo=1&demoupdate=1
 const watchDemo = (d) => { desk = d; renderUpdate(); };
 if (new URLSearchParams(location.search).has('demoupdate')) setTimeout(() => { const f = (n) => watchDemo({ state: n < 100 ? 'downloading' : 'ready', version: '1.0.200', percent: n, loaded: n * 300000, total: 30000000 }); let n = 5; const t = setInterval(() => { f(n); n += 19; if (n > 100) { f(100); clearInterval(t); } }, 500); }, 1500);
