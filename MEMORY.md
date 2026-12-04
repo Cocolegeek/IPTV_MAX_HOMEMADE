@@ -4,6 +4,9 @@
 
 - Onglets Films / Séries / Direct : le champ « Rechercher un film… » est supprimé (doublon avec la loupe du haut / l'onglet Recherche) ; il reste le sélecteur de catégories (`catBar`). `tabQ` reste toujours vide ; le code de recherche par onglet (`tabSearch`, `startScan`) est devenu inutilisé, à nettoyer si voulu.
 
+- Direct > Sport (4 déc.) : rangées par marque avec **pastille de pays** (`|DE| Sky` → pastille « DE » + « Sky » ; `ccOf`), marque reconnue malgré le préfixe (`|ar| bein` → beIN SPORTS), légendes raccourcies sans pays ni parenthèses ni marque (`shortCap`), nom écrit sur les vignettes sans logo (`.ph`), puces de pays (« Tous les pays », FR d'abord ; `ccBar`, `liveCc`), rangées FR d'abord. Vérifié sur catalogue de démo truqué (temporaire), pas sur le vrai serveur.
+- Distribution (fiche, filmographie) : cadre des photos agrandi et en hauteur (6 × 7,3 rem, `.cast .ph`) pour mieux centrer les visages ; non vérifié sur de vraies photos.
+
 ## Reprise instantanée Android (4 déc.)
 - Demande utilisateur : fermer l'app (Retour) sans la purger des applications récentes → elle redémarrait à chaque fois. Cause : `App.exitApp()` de Capacitor appelle `finish()` (activité détruite). Désormais `NativePlayer.minimize()` (`moveTaskToBack(true)`, `NativePlayerPlugin.java`) via `leave()` dans `src/native.js` : l'app reste en mémoire, reprise là où elle était (repli `exitApp` si l'appel échoue). Limite : Android peut quand même tuer l'app en arrière-plan si le téléphone manque de mémoire. Non testé sur appareil (Java vérifié seulement par Actions).
 

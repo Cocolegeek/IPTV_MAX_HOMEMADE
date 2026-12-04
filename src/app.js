@@ -313,18 +313,20 @@ function buildCatalogPane(t, pane) {
       gb.addEventListener('click', (e) => {
         const b = e.target.closest ? e.target.closest('.g') : null;
         if (!b) return;
-        liveGroup = b._g; catSel.live = null;
+        liveGroup = b._g; catSel.live = null; liveCc = null;
         gb.querySelectorAll('.g').forEach((x) => x.classList.toggle('sel', x === b));
+        ccBar(pane, host, rerender);
         rerender();
         const mainEl = $('#main'); if (mainEl) mainEl.scrollTop = 0;
       });
       pane._gbar = gb;
+      ccBar(pane, host, rerender);
     }
   }
   if (t !== 'home') {
     const bar = catBar(t);
     const hero = $('#hero', pane);
-    if (hero) { bar.className += ' on-hero'; hero.appendChild(bar); } else { bar.className += ' solo'; pane.insertBefore(bar, host); if (pane._gbar) pane.insertBefore(pane._gbar, host); }
+    if (hero) { bar.className += ' on-hero'; hero.appendChild(bar); } else { bar.className += ' solo'; pane.insertBefore(bar, host); if (pane._gbar) { pane.insertBefore(pane._gbar, host); if (pane._cb) pane.insertBefore(pane._cb, host); } }
   }
   // Défilement (doigt, souris) : la suite de la liste se charge avant d'arriver en bas.
   const mainEl = $('#main');
@@ -516,6 +518,14 @@ function liveGroups() {
 // puis toutes les autres dans l'ordre du serveur.
 const PRIO = ['tf1', 'france 2', 'france 3', 'canal+', 'france 5', 'm6', 'arte', 'c8', 'w9', 'tmc', 'tfx', 'nrj 12', 'lcp', 'france 4', 'bfm tv', 'cnews', 'cstar', 'gulli', 'tf1 series films', 'l equipe', '6ter', 'rmc story', 'rmc decouverte', 'cherie 25', 'lci', 'franceinfo'];
 const CTRY = /^\s*[\[(]?(?:fr|fra|france|be|ch|ca)[\])]?\s*[|:\-–]+\s*/i;
+// Pays en préfixe du nom (« |DE| Sky », « [AR] beIN », « UK: Sky Sports ») : mis à part pour ne pas encombrer titres et légendes.
+const CC_RE = /^\s*[\[(|]\s*([a-z]{2,3})\s*[\])|]\s*[-–:]?\s*|^\s*(fr|de|uk|us|es|it|pt|nl|be|ch|ca|ar|tr|pl|ro|ru|gr|se|no|dk|fi|ma|dz|tn|al|at|ie)\s*[:|\-–]+\s+/i;
+const ccOf = (n) => { const m = CC_RE.exec(String(n || '')); return m ? { cc: (m[1] || m[2]).toUpperCase(), rest: String(n).slice(m[0].length) } : { cc: '', rest: String(n || '') }; };
+// Légende d'une chaîne dans une rangée de marque : sans le pays, sans les parenthèses, sans les mots de la marque déjà dans le titre de la rangée.
+const shortCap = (it, skip) => {
+  const w = ccOf(it.name).rest.replace(/\s*[(\[][^)\]]*[)\]]?/g, ' ').trim().split(/\s+/).filter(Boolean);
+  return (w.length > skip ? w.slice(skip) : w).join(' ') || it.name;
+};
 const chName = (x) => String(x.name || '').replace(CTRY, '');
 let lf = null;
 function liveFlat() {
@@ -528,28 +538,62 @@ function liveFlat() {
 // Un groupe (Sport, Cinéma…) : une rangée par chaîne (Canal+, beIN SPORTS, DAZN…) au lieu des catégories du serveur.
 const BRANDS = { 'canal+': 'Canal+', bein: 'beIN SPORTS', dazn: 'DAZN', ocs: 'OCS', eurosport: 'Eurosport' };
 const sentence = (v) => (v === v.toUpperCase() ? v.charAt(0) + v.slice(1).toLowerCase() : v);
-function brandRows(g) {
+let liveCc = null;
+// Groupe Sport : puces de pays (Tous, France, Allemagne…) sous les puces de groupes, pour ne garder qu'un pays.
+function ccBar(pane, host, rerender) {
+  if (pane._cb) { if (pane._cb.parentNode) pane._cb.parentNode.removeChild(pane._cb); pane._cb = null; }
+  const g = liveGroup === 'Sport' ? liveGroups().find((x) => x.name === liveGroup) : null;
+  const list = g ? groupCountries(g) : [];
+  if (list.length < 2) return;
+  const cb = h('<div class="gbar cc-bar"></div>');
+  const chip = (cc, label) => { const b = h(`<button data-f class="btn chip g${cc === liveCc ? ' sel' : ''}">${esc(label)}</button>`); b._c = cc; cb.appendChild(b); };
+  chip(null, 'Tous les pays');
+  list.forEach(([cc, n]) => chip(cc, (cc || 'Autres') + ' · ' + n));
+  cb.addEventListener('click', (e) => {
+    const b = e.target.closest ? e.target.closest('.g') : null;
+    if (!b) return;
+    liveCc = b._c;
+    cb.querySelectorAll('.g').forEach((x) => x.classList.toggle('sel', x === b));
+    rerender();
+  });
+  pane._cb = cb;
+  const gb = pane._gbar;
+  if (gb && gb.parentNode) gb.parentNode.insertBefore(cb, gb.nextSibling);
+}
+function brandRows(g, ccOnly) {
   const seen = new Set(), by = new Map();
   g.cats.forEach(([, v]) => v.forEach((x) => {
     if (seen.has(x)) return; seen.add(x);
-    const w = norm(chName(x)).split(' ').filter(Boolean);
-    const k = w.length > 1 && w[0].length <= 2 ? w[0] + ' ' + w[1] : (w[0] || '?');
+    const c = ccOf(x.name);
+    if (ccOnly !== undefined && ccOnly !== null && c.cc !== ccOnly) return;
+    const w = norm(c.rest.replace(CTRY, '')).split(' ').filter(Boolean);
+    const k = c.cc + '|' + (w.length > 1 && w[0].length <= 2 ? w[0] + ' ' + w[1] : (w[0] || '?'));
     if (!by.has(k)) by.set(k, []);
     by.get(k).push(x);
   }));
   const multi = [], single = [];
   by.forEach((arr, k) => {
+    const cc = k.split('|')[0], key = k.slice(cc.length + 1);
     if (arr.length < 2) { single.push(arr[0]); return; }
-    arr.sort((a, b) => chName(a).localeCompare(chName(b), 'fr', { numeric: true }));
-    const words = (x) => chName(x).trim().split(/\s+/);
+    const nm = (x) => ccOf(x.name).rest.replace(CTRY, '');
+    arr.sort((a, b) => nm(a).localeCompare(nm(b), 'fr', { numeric: true }));
+    const words = (x) => nm(x).trim().split(/\s+/);
     let pre = words(arr[0]);
     arr.forEach((x) => { const w = words(x); let i = 0; while (i < pre.length && i < w.length && norm(pre[i]) === norm(w[i])) i++; pre = pre.slice(0, i); });
     const t = pre.join(' ') || words(arr[0])[0];
-    multi.push([BRANDS[k] && norm(t).indexOf(k) === 0 ? BRANDS[k] : sentence(t), arr]);
+    multi.push({ title: BRANDS[key] && norm(t).indexOf(key) === 0 ? BRANDS[key] : sentence(t), cc, items: arr, skip: pre.length || 1 });
   });
-  multi.sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'fr'));
-  if (single.length) multi.push([multi.length ? 'Autres chaînes' : 'Chaînes', single]);
+  // Pays recherché d'abord (la France), puis les plus fournies.
+  const rank = (r) => (r.cc === 'FR' || r.cc === '' ? 0 : 1);
+  multi.sort((a, b) => rank(a) - rank(b) || b.items.length - a.items.length || a.title.localeCompare(b.title, 'fr'));
+  if (single.length) multi.push({ title: multi.length ? 'Autres chaînes' : 'Chaînes', cc: '', items: single, skip: 0 });
   return multi;
+}
+// Pays présents dans un groupe, pour les puces de filtre (France d'abord, puis par nombre de chaînes).
+function groupCountries(g) {
+  const n = new Map();
+  g.cats.forEach(([, v]) => v.forEach((x) => { const c = ccOf(x.name).cc; n.set(c, (n.get(c) || 0) + 1); }));
+  return [...n].sort((a, b) => (b[0] === 'FR') - (a[0] === 'FR') || (b[0] === '') - (a[0] === '') || b[1] - a[1]);
 }
 // Recherche par programme : on charge « en ce moment » des chaînes les plus probables (récentes, nationales, groupes), par petites vagues,
 // et les titres qui correspondent s'ajoutent sous les chaînes au fur et à mesure.
@@ -644,7 +688,7 @@ function buildRows(t) {
   if (t === 'live' && liveGroup) {
     // Un groupe (ex. Sport) : une rangée par chaîne (Canal+, beIN SPORTS…), sans les catégories du serveur.
     const g = liveGroups().find((x) => x.name === liveGroup);
-    (g ? brandRows(g) : []).forEach(([k, v]) => add(k, v, true, 400));
+    (g ? brandRows(g, liveCc) : []).forEach((r) => { if (r.items.length) rows.push({ title: r.title, cc: r.cc, items: r.items.slice(0, 400), wide: true, skip: r.skip }); });
     return rows;
   }
   if (t === 'home') {
@@ -665,15 +709,15 @@ function buildRows(t) {
 const jobs = []; let jobT = 0;
 const later = (fn) => { jobs.push(fn); if (!jobT) jobT = setTimeout(function run() { const j = jobs.shift(); if (j) j(); jobT = jobs.length ? setTimeout(run, 24) : 0; }, 24); };
 function rowEl(r) {
-  const el = h(`<section class="row${r.id ? ' pinned ' + r.id : ''}${r.grid ? ' grid' : ''}"><h2>${esc(r.title)}</h2><div class="row-scroll"></div></section>`);
+  const el = h(`<section class="row${r.id ? ' pinned ' + r.id : ''}${r.grid ? ' grid' : ''}"><h2>${r.cc && r.title ? '<span class="cc">' + esc(r.cc) + '</span>' : ''}${esc(r.title)}</h2><div class="row-scroll"></div></section>`);
   const sc = $('.row-scroll', el);
-  const add = (from) => { const f = document.createDocumentFragment(); for (let i = from; i < from + 12 && i < r.items.length; i++) f.appendChild(cardEl(r.items[i], r.wide, r.resume)); sc.appendChild(f); };
+  const add = (from) => { const f = document.createDocumentFragment(); for (let i = from; i < from + 12 && i < r.items.length; i++) f.appendChild(cardEl(r.items[i], r.wide, r.resume, r.skip)); sc.appendChild(f); };
   add(0);
   for (let i = 12; i < r.items.length; i += 12) later(() => add(i));
   return el;
 }
 const titleOf2 = (it) => it._t || (it._t = cleanTitle(it.name).title || it.name);
-function cardEl(it, wide, resume) {
+function cardEl(it, wide, resume, skip) {
   const c = document.createElement('div');
   c.setAttribute('data-f', '');
   c.className = wide ? 'card wide' : 'card';
@@ -683,7 +727,9 @@ function cardEl(it, wide, resume) {
   art.style.backgroundImage = `linear-gradient(145deg, hsl(${hue}, 45%, 28%), hsl(${(hue + 40) % 360}, 55%, 14%))`;
   const cap = document.createElement('div');
   cap.className = 'cap';
-  cap.textContent = titleOf2(it);
+  cap.textContent = skip != null ? shortCap(it, skip) : titleOf2(it);
+  // Chaîne sans logo : son nom s'écrit sur la vignette (disparaît dès qu'une image arrive).
+  if (it.type === 'live' && wide && !it.icon) { const ph = document.createElement('div'); ph.className = 'ph'; ph.textContent = cap.textContent; art.appendChild(ph); }
   c.appendChild(art); c.appendChild(cap);
   if (resume) {
     const sub = resume === 'recent' ? '' : progSub(it), pct = resume === 'recent' ? 0 : progPct(it);

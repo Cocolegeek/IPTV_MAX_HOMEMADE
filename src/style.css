@@ -367,8 +367,9 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .credit{margin:.2rem 0 .3rem!important;color:#dcdee6}
 .credit b{margin-right:.5rem;color:#fff}
 .cast{display:flex;flex-wrap:wrap}
-.cast .c{width:6.2rem;margin:0 1rem 1rem 0;text-align:center}
-.cast .ph{width:5rem;height:5rem;margin:0 auto .45rem;border-radius:50%;background-size:cover;background-position:center top;background-color:rgba(255,255,255,.1)}
+.cast .c{width:7rem;margin:0 1rem 1rem 0;text-align:center}
+/* Cadre plus grand et en hauteur : la photo TMDB (portrait 2:3) y entre presque entière, le visage se retrouve au centre au lieu d'être bas. */
+.cast .ph{width:6rem;height:7.3rem;margin:0 auto .5rem;border-radius:50%;background-size:cover;background-position:center 4%;background-color:rgba(255,255,255,.1)}
 .cast b{display:block;font-size:.8rem;line-height:1.2}
 .cast small{display:block;color:var(--mut);font-size:.72rem;line-height:1.2;margin-top:.15rem}
 .rev{margin:0 0 1rem;padding:.9rem 1.1rem;border-radius:.8rem;background:rgba(255,255,255,.06);max-width:46rem}
@@ -1009,3 +1010,11 @@ html.side input.focus,html.side input:focus{box-shadow:none}
 .sn-bar .g.focus,.sn-bar .g.sel.focus{background:#fff;color:#000;-webkit-transform:scale(1.07);transform:scale(1.07);box-shadow:0 6px 20px rgba(0,0,0,.5)}
 html.side .sn-bar .g{padding:.75rem 1.7rem;font-size:1.2rem}
 @media (prefers-reduced-motion:reduce){.sn-bar .g{-webkit-transition:none;transition:none}}
+
+/* Direct, groupe Sport : pastille de pays, nom sur les vignettes sans logo, puces de pays plus discrètes */
+.row h2 .cc{display:inline-block;margin-right:.6rem;padding:.14em .5em;border-radius:.35em;background:rgba(255,255,255,.14);color:#e6e8f0;font-size:.62em;font-weight:700;letter-spacing:.08em;vertical-align:.16em}
+.card .art .ph{position:absolute;top:0;left:0;right:0;bottom:0;z-index:1;display:flex;align-items:center;justify-content:center;padding:.6rem 1rem;text-align:center;font-size:1.05rem;font-weight:800;line-height:1.2;letter-spacing:.02em;color:rgba(255,255,255,.88);text-shadow:0 2px 10px rgba(0,0,0,.45);overflow:hidden;pointer-events:none}
+.card .art .pic.on ~ .ph{display:none}
+.cc-bar{padding-top:.2rem;padding-bottom:.9rem}
+.cc-bar .g{font-size:.85rem;padding:.38rem .9rem;color:#9ea2b3}
+.pane.searching .cc-bar{display:none}
