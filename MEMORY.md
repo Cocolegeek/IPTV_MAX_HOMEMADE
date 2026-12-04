@@ -11,6 +11,8 @@
 
 - Catégories (4 déc.) : noms homogènes via `cleanCat` (`src/app.js`) : séparateurs `|` ` - ` → virgule, partie arabe/non latine retirée quand une version latine existe, casse homogène (`casing` : sigles, `BrutX` respecté, mots de liaison en minuscules), pays en préfixe `|DE|` → « DE · » (rien pour FR), `|old|` retiré, `A-B-C-D` → virgules. Effet de bord voulu : des catégories qui ne différaient que par une partie arabe fusionnent. Le choix de catégorie est maintenant une **fenêtre centrée** sur fond assombri (`.modal.catpick`), un clic à côté la ferme (✕ et Retour aussi). Vérifié dans le navigateur (démo truquée, temporaire).
 
+- Fiche acteur → film (4 déc.) : les affiches de « Dans ton catalogue » ne s'ouvraient pas : la fiche acteur a `z-index:21` (CSS) et la fiche film s'ouvrait derrière (20). Corrigé par `stackModal` (z-index = 20 + nombre de fiches ouvertes) appliqué aux fiches film et acteur : film → acteur → film… s'empilent dans le bon ordre. Vérifié avec une fausse fiche acteur dans la démo ; pas avec TMDB réel.
+
 ## Reprise instantanée Android (4 déc.)
 - Demande utilisateur : fermer l'app (Retour) sans la purger des applications récentes → elle redémarrait à chaque fois. Cause : `App.exitApp()` de Capacitor appelle `finish()` (activité détruite). Désormais `NativePlayer.minimize()` (`moveTaskToBack(true)`, `NativePlayerPlugin.java`) via `leave()` dans `src/native.js` : l'app reste en mémoire, reprise là où elle était (repli `exitApp` si l'appel échoue). Limite : Android peut quand même tuer l'app en arrière-plan si le téléphone manque de mémoire. Non testé sur appareil (Java vérifié seulement par Actions).
 

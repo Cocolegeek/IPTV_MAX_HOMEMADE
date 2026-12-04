@@ -1199,12 +1199,16 @@ function creditLookup(c) {
   }
   return null;
 }
+// Fiches empilées (film → acteur → film…) : chacune passe au-dessus de la précédente. Sans cela, un film ouvert depuis la fiche d'un acteur
+// (z-index fixe plus haut) s'ouvrait derrière elle et semblait ne rien faire.
+const stackModal = (m) => { m.style.zIndex = 20 + document.querySelectorAll('.modal.detail').length; };
 async function actorView(a) {
   if (!a || !a.id || $('.modal.actor[data-pid="' + a.id + '"]')) return;
   const m = h(`<div class="modal detail actor scroll-y" data-pid="${esc(a.id)}"><div class="d-body"><div class="a-head"><div class="a-ph"></div><div class="a-main"><h1>${esc(a.name)}</h1><div class="meta"></div><p class="a-bio"></p></div></div><div class="a-list"><p class="meta">Chargement de la filmographie…</p></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
   const last = current();
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
   app.appendChild(m);
+  stackModal(m);
   $('.d-close', m).onclick = m._close;
   const ph = $('.a-ph', m);
   if (a.photo) getImage(a.photo, (u) => { ph.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; ph.classList.add('on'); }); else ph.classList.add('none');
@@ -1311,6 +1315,7 @@ async function open(it) {
     <p class="plot">${esc((it.tmdb && it.tmdb.plot) || it.plot || '')}</p><button data-f class="more hidden">Voir plus</button></div></div>
     <div id="eps"></div><div class="d-extra"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
   app.appendChild(m);
+  stackModal(m);
   if (!(it.tmdbPoster || it.poster)) $('.d-poster', m).classList.add('none');
   const bg = (it.tmdb && it.tmdb.backdrop) || it.backdrop;
   const dhue = it.hue != null ? it.hue : hash(it.name) % 360;
