@@ -1239,6 +1239,7 @@ function takeOver(m) {
   const old = [...document.querySelectorAll('.modal.detail')];
   const origin = old.length ? old[0]._origin : current();
   const mn = document.querySelector('#main');
+  m.addEventListener('mousedown', (e) => { if (e.target === m && m._close) m._close(); }); // aperçu PC : un clic à côté de la fenêtre la ferme (en pleine page la fiche couvre tout, donc jamais déclenché)
   m._sy = old.length ? old[0]._sy : (mn ? mn.scrollTop : 0); // position de la page au moment d'ouvrir la fiche (celle de dessous si une fiche en remplace une autre)
   old.forEach((o) => o.remove());
   m._origin = origin;
@@ -1259,7 +1260,7 @@ function closeDetail(m, last) {
 }
 async function actorView(a) {
   if (!a || !a.id || $('.modal.actor[data-pid="' + a.id + '"]')) return;
-  const m = h(`<div class="modal detail actor scroll-y" data-pid="${esc(a.id)}"><div class="d-body"><div class="a-head"><div class="a-ph"></div><div class="a-main"><h1>${esc(a.name)}</h1><div class="meta"></div><p class="a-bio"></p></div></div><div class="a-list"><p class="meta">Chargement de la filmographie…</p></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
+  const m = h(`<div class="modal detail actor" data-pid="${esc(a.id)}"><div class="d-card scroll-y"><div class="d-body"><div class="a-head"><div class="a-ph"></div><div class="a-main"><h1>${esc(a.name)}</h1><div class="meta"></div><p class="a-bio"></p></div></div><div class="a-list"><p class="meta">Chargement de la filmographie…</p></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div></div>`);
   const last = takeOver(m);
   m._close = () => closeDetail(m, last);
   app.appendChild(m);
@@ -1360,14 +1361,14 @@ async function fillDetails(m, it, infoP) {
 
 async function open(it) {
   if (it.type === 'live') { pushRecent(it); return play(it, cat.live, cat.live.indexOf(it)); }
-  const m = h(`<div class="modal detail scroll-y"><div class="d-bg"></div><div class="d-fade"></div><div class="d-body">
+  const m = h(`<div class="modal detail"><div class="d-card scroll-y"><div class="d-bg"></div><div class="d-fade"></div><div class="d-body">
     <div class="d-head"><div class="d-poster"></div><div class="d-main">
     <h1>${esc((it.tmdb && it.tmdb.title) || cleanTitle(it.name).title)}</h1>
     <div class="meta">${esc([(it.tmdb && it.tmdb.year) || '', ((it.tmdb && it.tmdb.rating) || it.rating) > 0 && ((it.tmdb && it.tmdb.rating) || it.rating) < 10 ? '★ ' + (+((it.tmdb && it.tmdb.rating) || it.rating)).toFixed(1) : '', cleanCat(it.catName)].filter(Boolean).join('  ·  '))}</div>
     <p class="tag"></p>
     <div class="actions"></div>
     <p class="plot">${esc((it.tmdb && it.tmdb.plot) || it.plot || '')}</p><button data-f class="more hidden">Voir plus</button></div></div>
-    <div id="eps"></div><div class="d-extra"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
+    <div id="eps"></div><div class="d-extra"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div></div>`);
   const lastFocus = takeOver(m);
   app.appendChild(m);
   if (!(it.tmdbPoster || it.poster)) $('.d-poster', m).classList.add('none');

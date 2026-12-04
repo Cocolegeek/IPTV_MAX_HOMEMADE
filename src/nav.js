@@ -38,7 +38,11 @@ export function focus(el, smooth = true) {
     else if (r + m > vr) scrollAxis(row, 'x', r + m - row.clientWidth, smooth);
   }
   const box = el.closest('.scroll-y');
-  if (box) {
+  if (box && box.classList.contains('d-card') && getComputedStyle(box).position === 'relative') {
+    // Aperçu PC (fenêtre centrée) : on fait défiler la fenêtre elle-même pour garder l'élément sélectionné visible.
+    const br = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+    if (r.top < br.top + 24 || r.bottom > br.bottom - 24) scrollAxis(box, 'y', Math.max(0, box.scrollTop + r.top - br.top - box.clientHeight * 0.35), smooth);
+  } else if (box) {
     const r = el.getBoundingClientRect(), H = innerHeight;
     const firstRow = box.querySelector('.rows .row');
     const inFirst = !!firstRow && firstRow.contains(el) && !(firstRow.classList.contains('grid'));
