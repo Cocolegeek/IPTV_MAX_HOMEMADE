@@ -319,7 +319,10 @@ function buildCatalogPane(t, pane) {
         rerender();
         const mainEl = $('#main'); if (mainEl) mainEl.scrollTop = 0;
       });
-      pane._gbar = gb;
+      const gw = h('<div class="gb-host"></div>'); // enveloppe : porte le fondu et les flèches de défilement
+      gw.appendChild(gb);
+      rowHints(gb, gw);
+      pane._gbar = gw;
     }
   }
   if (t !== 'home') {
@@ -768,6 +771,7 @@ const later = (fn) => { jobs.push(fn); if (!jobT) jobT = setTimeout(function run
 function rowEl(r) {
   const el = h(`<section class="row${r.id ? ' pinned ' + r.id : ''}${r.grid ? ' grid' : ''}"><h2>${esc(r.title)}</h2><div class="row-scroll"></div></section>`);
   const sc = $('.row-scroll', el);
+  if (!r.grid) rowHints(sc, el);
   const add = (from) => { const f = document.createDocumentFragment(); for (let i = from; i < from + 12 && i < r.items.length; i++) f.appendChild(cardEl(r.items[i], r.wide, r.resume, r.label)); sc.appendChild(f); };
   add(0);
   for (let i = 12; i < r.items.length; i += 12) later(() => add(i));
@@ -1176,33 +1180,40 @@ function nearInCatalog(it, d) {
   if (out.length < 8) list.filter((x) => cleanCat(x.catName) === cleanCat(it.catName) && !seen.has(x)).sort((a, b) => b.rating - a.rating).slice(0, 14 - out.length).forEach((x) => out.push(x));
   return out.slice(0, 20);
 }
-// Rangée « similaires » : pleine largeur, six affiches visibles, flèches blanches pour défiler, fondu des affiches derrière les flèches.
-function nearArrows(row) {
-  const sc = $('.row-scroll', row);
-  const wrap = h('<div class="near-wrap"></div>');
-  row.insertBefore(wrap, sc);
-  wrap.appendChild(sc);
-  const arrow = (side, label, d) => h(`<button class="near-arrow ${side}" aria-label="${label}" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`);
+// Défilement latéral (rangées d'affiches, puces de groupes, similaires) : fondu sur le bord qui cache la suite, et petite flèche pour avancer
+// ou reculer à la souris (au pavé tactile, le défilement à deux doigts marche déjà). Visible seulement sur PC (voir style.css).
+function rowHints(sc, host) {
+  if (!sc || !host || sc._hints) return;
+  sc._hints = 1;
+  const arrow = (side, label, d) => h(`<button class="rh-arrow ${side}" aria-label="${label}" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`);
   const L = arrow('l', 'Précédents', 'M15 4.5 7.5 12l7.5 7.5'), R = arrow('r', 'Suivants', 'M9 4.5 16.5 12 9 19.5');
-  wrap.appendChild(h('<div class="near-fade l"></div>'));
-  wrap.appendChild(h('<div class="near-fade r"></div>'));
-  wrap.appendChild(L); wrap.appendChild(R);
+  const fl = h('<div class="rh-fade l"></div>'), fr = h('<div class="rh-fade r"></div>');
+  [fl, fr, L, R].forEach((e) => host.appendChild(e));
   const upd = () => {
-    wrap.classList.toggle('can-l', sc.scrollLeft > 8);
-    wrap.classList.toggle('can-r', sc.scrollLeft < sc.scrollWidth - sc.clientWidth - 8);
+    if (!sc.isConnected || !sc.clientWidth) return;
+    host.classList.toggle('can-l', sc.scrollLeft > 8);
+    host.classList.toggle('can-r', sc.scrollLeft < sc.scrollWidth - sc.clientWidth - 8);
+    // Les fondus couvrent la hauteur de la rangée ; les flèches se centrent sur la première affiche (ou puce).
+    const hr = host.getBoundingClientRect(), r = sc.getBoundingClientRect();
+    fl.style.top = fr.style.top = (r.top - hr.top) + 'px';
+    fl.style.height = fr.style.height = r.height + 'px';
+    const c = sc.querySelector('.art, .chip, .btn');
+    const cr = c ? c.getBoundingClientRect() : r;
+    L.style.top = R.style.top = Math.round(cr.top - hr.top + cr.height / 2 - 24) + 'px';
   };
   const go = (dir) => {
-    const c = sc.querySelector('.card');
-    const step = c ? (c.offsetWidth + (parseFloat(getComputedStyle(c).marginRight) || 0)) * 6 : sc.clientWidth * 0.8;
-    const to = Math.max(0, Math.min(sc.scrollWidth - sc.clientWidth, sc.scrollLeft + dir * step));
+    const to = Math.max(0, Math.min(sc.scrollWidth - sc.clientWidth, sc.scrollLeft + dir * sc.clientWidth * 0.85));
     if (sc.scrollTo && 'scrollBehavior' in document.documentElement.style) sc.scrollTo({ left: to, behavior: 'smooth' }); else sc.scrollLeft = to;
   };
   L.onclick = () => go(-1);
   R.onclick = () => go(1);
   let t = 0;
   sc.addEventListener('scroll', () => { if (!t) t = requestAnimationFrame(() => { t = 0; upd(); }); }, { passive: true });
-  [30, 300, 1200].forEach((ms) => setTimeout(upd, ms));
+  host.addEventListener('mouseenter', upd);
+  addEventListener('resize', upd);
+  [30, 300, 1200, 3000].forEach((ms) => setTimeout(upd, ms)); // les affiches arrivent par lots
 }
+const nearArrows = (row) => rowHints($('.row-scroll', row), row);
 const hours = (min) => (min ? (min >= 60 ? Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') : min + ' min') : '');
 
 // Écran d'un(e) acteur(trice) : photo, biographie, ses films et séries présents dans ton catalogue (cliquables), puis le reste de sa filmographie.

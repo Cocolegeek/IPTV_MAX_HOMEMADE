@@ -56,7 +56,7 @@ nav{display:flex}
 .rows{position:relative;margin-top:-.5rem}
 .hero + .rows{margin-top:-1.5rem}
 #main > .pane > .rows:first-child{padding-top:5rem}
-.row{margin-bottom:1rem}
+.row{position:relative;margin-bottom:1rem}
 .row h2{font-size:1.2rem;font-weight:700;padding:0 4vw}
 .row-scroll{position:relative;display:flex;padding:.9rem 4vw 1rem;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .row-scroll::after{content:"";flex:0 0 4vw}
@@ -608,8 +608,8 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .gbar .g{flex:0 0 auto;margin:0 .5rem 0 0;padding:.5rem 1.15rem;border-radius:2rem;font-size:.95rem;font-weight:600;color:#c9ccd8}
 .gbar .g.sel{background:#fff;color:#000;border-color:#fff}
 .gbar .g.focus{background:#fff;color:#000;box-shadow:0 4px 16px rgba(0,0,0,.45)}
-.catbar.solo + .gbar + .rows{margin-top:.2rem}
-.pane.searching .gbar{display:none}
+.catbar.solo + .gb-host + .rows{margin-top:.2rem}
+.pane.searching .gb-host{display:none}
 @media (max-width:640px){.card.wide{width:12.5rem}.gbar .g{font-size:.9rem;padding:.55rem 1rem}}
 
 /* ===== Barre latérale (télévision, ou réglage « Menu ») : rail d'icônes à gauche qui s'ouvre quand il a le focus ===== */
@@ -650,24 +650,11 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 @media (max-width:640px){.ep{padding:.5rem}.ep .eth{flex-basis:11.5rem;width:11.5rem;padding-top:6.47rem;margin-right:.7rem}.ep .pl{max-height:2.4rem;-webkit-line-clamp:2}}
 
 /* ===== Films / séries similaires : rangée jusqu'au bord de l'écran, 6 affiches, flèches et fondus ===== */
-.near-wrap{position:relative}
-.near-arrow,.near-fade{display:none}
 @media (min-width:641px){
   .d-extra .near{width:100vw;margin:1.6rem 0 0 -4vw}
   .near .row-scroll{padding-right:0}
   .near .card{width:calc((86vw - 3.75rem) / 6);margin-right:.75rem}
   .near .row-scroll::after{flex:0 0 12vw}
-  .near-fade{display:block;position:absolute;top:0;bottom:0;z-index:2;pointer-events:none;opacity:0;-webkit-transition:opacity .3s;transition:opacity .3s}
-  .near-fade.l{left:0;width:8vw;background:linear-gradient(90deg,#0b0c11 15%,rgba(11,12,17,0))}
-  .near-fade.r{right:0;width:11vw;background:linear-gradient(270deg,#0b0c11 22%,rgba(11,12,17,0))}
-  .near-arrow{display:block;position:absolute;z-index:3;width:3.1rem;height:3.1rem;padding:.7rem;border-radius:50%;background:rgba(18,19,26,.78);border:1px solid rgba(255,255,255,.4);box-shadow:0 4px 18px rgba(0,0,0,.55);top:calc(.9rem + (86vw - 3.75rem) / 8 - 1.55rem);opacity:0;pointer-events:none;-webkit-transition:opacity .3s,background .15s,-webkit-transform .15s;transition:opacity .3s,background .15s,transform .15s}
-  .near-arrow.l{left:1.2vw}
-  .near-arrow.r{right:2.2vw}
-  .near-arrow svg{display:block;width:100%;height:100%;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-  .near-arrow:hover{background:rgba(255,255,255,.22)}
-  .near-arrow:active{-webkit-transform:scale(.92);transform:scale(.92)}
-  .near-wrap.can-l .near-fade.l,.near-wrap.can-r .near-fade.r{opacity:1}
-  .near-wrap.can-l .near-arrow.l,.near-wrap.can-r .near-arrow.r{opacity:1;pointer-events:auto}
 }
 
 /* ===== Lecteur web : épisode suivant et liste des épisodes ===== */
@@ -1092,7 +1079,7 @@ html:not(.side).has-detail .topbar{z-index:25}
 .modal.detail{overflow:hidden}
 .d-card{position:absolute;top:0;right:0;bottom:0;left:0}
 @media (min-width:641px){
-  html:not(.side) .modal.detail{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;padding:4.9rem 3vw 1.6rem;background:rgba(5,6,9,.74);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  html:not(.side) .modal.detail{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;padding:4.9rem 3vw 1.6rem;background:rgba(5,6,9,.4);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
   html:not(.side) .modal.detail .d-card{position:relative;top:auto;right:auto;bottom:auto;left:auto;-webkit-flex:0 1 auto;flex:0 1 auto;width:62rem;max-width:100%;max-height:100%;border-radius:1.2rem;background:#0b0c11;box-shadow:0 30px 90px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.07)}
   html:not(.side) .modal.actor .d-card{width:56rem}
   html:not(.side) .modal.detail .d-bg,html:not(.side) .modal.detail .d-fade{height:27rem}
@@ -1106,3 +1093,29 @@ html:not(.side).has-detail .topbar{z-index:25}
 .d-close,.d-close.btn{width:2.7rem;height:2.7rem;min-height:0;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;color:#fff;font-size:1.5rem;line-height:2.7rem;text-shadow:0 1px 8px rgba(0,0,0,.7)}
 .d-close.focus{background:rgba(255,255,255,.22);color:#fff;box-shadow:none;-webkit-transform:scale(1.08);transform:scale(1.08)}
 @media (hover:hover){.d-close:hover{background:rgba(255,255,255,.18)}}
+
+/* Fondus et flèches de défilement latéral (PC) */
+.gb-host{position:relative}
+.rh-fade,.rh-arrow{display:none}
+@media (min-width:641px){
+  html:not(.side) .rh-fade{display:block;position:absolute;z-index:2;width:6vw;pointer-events:none;opacity:0;-webkit-transition:opacity .3s;transition:opacity .3s}
+  html:not(.side) .rh-fade.l{left:0;background:linear-gradient(90deg,#0b0c11 12%,rgba(11,12,17,0))}
+  html:not(.side) .rh-fade.r{right:0;background:linear-gradient(270deg,#0b0c11 18%,rgba(11,12,17,0))}
+  html:not(.side) .rh-arrow{display:block;position:absolute;z-index:3;width:3rem;height:3rem;padding:.65rem;border-radius:50%;background:rgba(18,19,26,.78);border:1px solid rgba(255,255,255,.4);box-shadow:0 4px 18px rgba(0,0,0,.55);opacity:0;pointer-events:none;-webkit-transition:opacity .3s,background .15s,-webkit-transform .15s;transition:opacity .3s,background .15s,transform .15s}
+  html:not(.side) .rh-arrow.l{left:1.2vw}
+  html:not(.side) .rh-arrow.r{right:1.2vw}
+  html:not(.side) .rh-arrow svg{display:block;width:100%;height:100%;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  html:not(.side) .rh-arrow:hover{background:rgba(255,255,255,.22)}
+  html:not(.side) .rh-arrow:active{-webkit-transform:scale(.92);transform:scale(.92)}
+  html:not(.side) .can-l > .rh-fade.l,html:not(.side) .can-r > .rh-fade.r{opacity:1}
+  html:not(.side) .can-l > .rh-arrow.l,html:not(.side) .can-r > .rh-arrow.r{opacity:1;pointer-events:auto}
+  /* Dans la fenêtre d'aperçu : « similaires » occupe la largeur de la fenêtre (pas de l'écran) */
+  html:not(.side) .modal.detail .d-extra .near{width:auto;margin:1.6rem -2.6rem 0}
+  html:not(.side) .modal.detail .near .row-scroll{padding-left:2.6rem}
+  html:not(.side) .modal.detail .near h2{padding-left:2.6rem}
+  html:not(.side) .modal.detail .near .card{width:9.6rem;margin-right:.75rem}
+  html:not(.side) .modal.detail .near .row-scroll::after{flex:0 0 3rem}
+  html:not(.side) .modal.detail .rh-fade{width:3.5rem}
+  html:not(.side) .modal.detail .rh-arrow.l{left:.8rem}
+  html:not(.side) .modal.detail .rh-arrow.r{right:.8rem}
+}
