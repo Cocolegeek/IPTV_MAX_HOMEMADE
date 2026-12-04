@@ -1,5 +1,7 @@
 # État du projet (au 4 décembre 2026)
 
+- Fiche : genres séparés par une virgule (« Animation, Familiale, Enfants ») même quand le serveur les donne avec « | » (`genre` ou nom de catégorie), `src/app.js` (méta de la fiche).
+
 ## Reprise instantanée Android (4 déc.)
 - Demande utilisateur : fermer l'app (Retour) sans la purger des applications récentes → elle redémarrait à chaque fois. Cause : `App.exitApp()` de Capacitor appelle `finish()` (activité détruite). Désormais `NativePlayer.minimize()` (`moveTaskToBack(true)`, `NativePlayerPlugin.java`) via `leave()` dans `src/native.js` : l'app reste en mémoire, reprise là où elle était (repli `exitApp` si l'appel échoue). Limite : Android peut quand même tuer l'app en arrière-plan si le téléphone manque de mémoire. Non testé sur appareil (Java vérifié seulement par Actions).
 

@@ -1206,7 +1206,7 @@ async function fillDetails(m, it, infoP) {
   if (plot) $('.plot', m).textContent = plot;
   plotMore(m);
   const r = +((d && d.rating) || i.rating || it.rating) || 0;
-  const meta = [(d && d.year) || String(i.releasedate || i.releaseDate || '').slice(0, 4), r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', hours(d && d.runtime) || i.duration || '', ((d && d.genres) || String(i.genre || '').split(',').map((g) => g.trim()).filter(Boolean)).slice(0, 3).join(', ') || cleanCat(it.catName)].filter(Boolean).join('  ·  ');
+  const meta = [(d && d.year) || String(i.releasedate || i.releaseDate || '').slice(0, 4), r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', hours(d && d.runtime) || i.duration || '', ((d && d.genres) || String(i.genre || '').split(/[,|/;]/).map((g) => g.trim()).filter(Boolean)).slice(0, 3).join(', ') || cleanCat(it.catName).split(/\s*\|\s*/).join(', ')].filter(Boolean).join('  ·  ');
   $('.meta', m).textContent = meta;
   if (d && d.tagline) $('.tag', m).textContent = d.tagline;
   const poster = (d && d.poster) || i.movie_image || i.cover || it.tmdbPoster || it.poster;
