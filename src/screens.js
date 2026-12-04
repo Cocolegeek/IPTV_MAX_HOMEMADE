@@ -138,7 +138,7 @@ export function startInstall() {
   ];
   const el = mount(node('intro inst', `<div class="aurora"><i></i><i></i><i></i></div>
     <div class="inst-in"><div class="ringbox"><svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-bg" cx="60" cy="60" r="54"/><circle class="ring-fg" cx="60" cy="60" r="54"/></svg><div class="orbit"><i></i></div>${logoMark()}</div>
-    <h1>Potimarron TV</h1><p class="inst-sub">Première préparation, une seule fois.</p>
+    <h1 class="wm">${wordmark()}</h1><p class="inst-sub">Première préparation, une seule fois.</p>
     <div class="pct">0 %</div><div class="phase">${phases[0]}</div>
     <ul class="steps">${steps.map((s) => `<li><span class="dot"></span>${s}</li>`).join('')}</ul>
     <p class="tip">${tips[0]}</p></div>`));

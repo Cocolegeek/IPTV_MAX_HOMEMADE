@@ -2387,7 +2387,7 @@ async function whatsNewView() {
   if (l.length) fillNotes(box, l); else box.textContent = 'Aucune note de version pour l’instant.';
 }
 function aboutView() {
-  const m = h(`<div class="modal about pop"><div class="ab-in"><div class="cp-head"><h1>Potimarron TV</h1><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>
+  const m = h(`<div class="modal about pop"><div class="ab-in"><div class="cp-head"><h1 class="wm">${wordmark()}</h1><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>
     <p>Potimarron TV est un lecteur. Il ne fournit, n’héberge et ne recommande aucun contenu : tu dois disposer des droits sur les flux que tu lis.</p>
     <p>Version ${Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale'}. Logiciel libre sous licence GPL-3.0, code source sur GitHub (Cocolegeek/IPTV_MAX_HOMEMADE).</p>
     <h3>Données</h3>
