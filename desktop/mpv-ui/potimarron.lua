@@ -442,8 +442,9 @@ local function add_volume(d)
   S.vol_until = now() + 1.6
   activity(); redraw()
 end
-local function set_volume_x(x, x1, x2)
-  mp.set_property_number('volume', math.floor(clamp((x - x1) / (x2 - x1), 0, 1) * 100 + 0.5))
+-- Curseur de volume vertical (posé au-dessus du bouton) : haut = 100, bas = 0 ; ne déplace rien dans la barre.
+local function set_volume_y(y, y1, y2)
+  mp.set_property_number('volume', math.floor(clamp((y2 - y) / (y2 - y1), 0, 1) * 100 + 0.5))
   S.vol_until = now() + 1.6
 end
 local function seek_to_x(x, bx1, bx2, exact)
@@ -552,20 +553,23 @@ local function draw_bottom()
     button(x + size * 1.5, cy, size, 'next', function() learn_early(); channel(1) end, 'next')
     x = x + size * 2 + gap
   end
-  -- volume : la pastille s'allonge et laisse apparaître le curseur au survol ou après un réglage
+  -- volume : la pastille ne bouge pas ; un curseur vertical apparaît au-dessus au survol ou après un réglage
   local vl = S.mute and 0 or S.vol
-  local vopen = over(x, cy - size / 2, x + size + 116 * s, cy + size / 2) or S.vdrag or now() < S.vol_until
-  local vw = vopen and (size + 112 * s) or size
-  pill(x, x + vw)
+  local vh, vtop = 150 * s, cy - size / 2 - 8 * s - 150 * s
+  local vopen = over(x - 4 * s, vtop - 6 * s, x + size + 4 * s, cy + size / 2) or S.vdrag or now() < S.vol_until
+  pill(x, x + size)
   button(x + size / 2, cy, size, 'volume', function() mp.commandv('cycle', 'mute') end, 'mute', vl, S.mute)
   if vopen then
-    local vx1, vx2 = x + size + 2 * s, x + vw - 20 * s
+    local pw = size
+    fill(rrect(x, vtop, x + pw, vtop + vh, pw / 2), '000000', 0.55)
+    local vy1, vy2, vx = vtop + 18 * s, vtop + vh - 18 * s, x + pw / 2
     local pct = clamp(vl / 100, 0, 1)
-    fill(rrect(vx1, cy - 2 * s, vx2, cy + 2 * s, 2 * s), WHITE, 0.3)
-    fill(rrect(vx1, cy - 2 * s, vx1 + (vx2 - vx1) * pct, cy + 2 * s, 2 * s), WHITE, 1)
-    fill(circ(vx1 + (vx2 - vx1) * pct, cy, 6.5 * s), WHITE, 1)
-    region(vx1 - 6 * s, cy - 18 * s, vx2 + 6 * s, cy + 18 * s, nil, 'vol', { x1 = vx1, x2 = vx2 })
+    fill(rrect(vx - 2 * s, vy1, vx + 2 * s, vy2, 2 * s), WHITE, 0.3)
+    fill(rrect(vx - 2 * s, vy2 - (vy2 - vy1) * pct, vx + 2 * s, vy2, 2 * s), WHITE, 1)
+    fill(circ(vx, vy2 - (vy2 - vy1) * pct, 6.5 * s), WHITE, 1)
+    region(x, vtop, x + pw, vtop + vh, nil, 'vol', { y1 = vy1, y2 = vy2 })
   end
+  local vw = size
   x = x + vw + gap
   if live and behind() then
     local label = 'Revenir au direct  −' .. fmt(S.lag - (S.lag_base or 0))
@@ -948,7 +952,7 @@ local function on_move()
     for _, g in ipairs(S.regions) do if g.tag == 'seek' then r = g end end
     if r then seek_to_x(S.mx, r.extra.x1, r.extra.x2, false) end
   elseif S.vdrag then
-    for _, g in ipairs(S.regions) do if g.tag == 'vol' then set_volume_x(S.mx, g.extra.x1, g.extra.x2) end end
+    for _, g in ipairs(S.regions) do if g.tag == 'vol' then set_volume_y(S.my, g.extra.y1, g.extra.y2) end end
   end
   activity(); redraw()
 end
@@ -980,7 +984,7 @@ local function on_click(e)
   if r and r.tag == 'seek' then
     seek_to_x(S.mx, r.extra.x1, r.extra.x2, false); redraw(); return
   end
-  if r and r.tag == 'vol' then S.vdrag = true; set_volume_x(S.mx, r.extra.x1, r.extra.x2); redraw(); return end
+  if r and r.tag == 'vol' then S.vdrag = true; set_volume_y(S.my, r.extra.y1, r.extra.y2); redraw(); return end
   if r and r.fn then r.fn(); redraw(); return end
   if r then return end
   -- zone vidéo : un clic = lecture / pause (après un court délai, pour laisser passer un double-clic)
