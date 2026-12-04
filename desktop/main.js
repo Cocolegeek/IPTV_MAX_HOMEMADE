@@ -55,9 +55,11 @@ function openNetwork() {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1280, height: 800, minWidth: 480, minHeight: 480, backgroundColor: '#0b0c11', title: 'Potimarron TV', fullscreen: true, autoHideMenuBar: true,
+    width: 1280, height: 800, minWidth: 480, minHeight: 480, backgroundColor: '#0b0c11', title: 'Potimarron TV', autoHideMenuBar: true, show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
+  // Ouverte agrandie (plein écran de travail) mais avec la barre de titre : réduire / fermer restent accessibles ; F11 passe en vrai plein écran.
+  win.maximize(); win.show();
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('flux://app/')) e.preventDefault(); });
   win.webContents.on('before-input-event', (e, input) => {
