@@ -5,7 +5,7 @@
   "server": { "androidScheme": "http" },
   "android": {
     "allowMixedContent": true,
-    "adjustMarginsForEdgeToEdge": "auto",
+    "adjustMarginsForEdgeToEdge": "disable",
     "overrideUserAgent": "VLC/3.0.20 LibVLC/3.0.20"
   },
   "plugins": {
