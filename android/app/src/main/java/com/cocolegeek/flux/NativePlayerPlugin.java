@@ -39,6 +39,9 @@ public class NativePlayerPlugin extends Plugin {
             intent.putExtra("buffer", call.getInt("buffer", 30));
             intent.putExtra("maxQuality", call.getInt("maxQuality", 0));
             intent.putExtra("aspect", call.getString("aspect", "contain"));
+            intent.putExtra("subSize", call.getString("subSize", "m"));
+            intent.putExtra("subColor", call.getString("subColor", "white"));
+            intent.putExtra("subBg", call.getString("subBg", "outline"));
             intent.putExtra("userAgent", call.getString("userAgent"));
             intent.putExtra("origLang", call.getString("origLang", ""));
             intent.putExtra("audioMode", call.getString("audioMode", "auto"));

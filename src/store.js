@@ -10,6 +10,9 @@ export const defaults = {
   lowPower: false,     // coupe animations lourdes (vieilles TV)
   autoNext: true,
   audioMode: 'auto',   // auto | vf | vo | vostfr (langue de l'audio et des sous-titres)
+  subSize: 'm',        // s | m | l | xl (taille des sous-titres)
+  subColor: 'white',   // white | yellow
+  subBg: 'outline',    // outline | shadow | box (contour, ombre ou bandeau)
   menu: 'auto',        // auto | top | side (auto : barre latérale sur télévision)
   engine: 'exo',       // exo | vlc (Android : moteur vidéo)
   intro: true,         // animation de démarrage

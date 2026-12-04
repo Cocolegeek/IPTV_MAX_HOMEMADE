@@ -1442,7 +1442,7 @@ async function playOnDevice(q, i, resume) {
       variants: list.map((x) => (x.type === 'live' && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(acct, { type: 'live', id: v.id }, auto ? { ...st, liveFormat: 'm3u8' } : st), a: auto ? api.streamUrl(acct, { type: 'live', id: v.id }, { ...st, liveFormat: 'ts' }) : '' })) }) : '')),
       titles: list.map(titleOf),
       index: i - from, position: resume || 0, live: q[i].type === 'live', autoNext: !!st.autoNext, skipCr: skGet(q[i]).cr || 0,
-      engine: st.engine || 'exo', origLang, audioMode: st.audioMode || 'auto', buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality, aspect: st.aspect,
+      engine: st.engine || 'exo', origLang, audioMode: st.audioMode || 'auto', buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality, aspect: st.aspect, subSize: st.subSize, subColor: st.subColor, subBg: st.subBg,
     });
     // Un choix fait dans le lecteur (audio ou sous-titres) devient le réglage par défaut.
     if (r.mode && r.mode !== st.audioMode) { st.audioMode = r.mode; settings.set(st); }
@@ -1934,6 +1934,9 @@ const yesNo = (v) => (v ? 'Oui' : 'Non');
 const OPT = {
   // kind : 'switch' = oui/non (interrupteur) ; 'seg' = quelques valeurs courtes côte à côte ; 'pick' = liste de choix longs.
   audioMode: { kind: 'pick', label: 'Langue et sous-titres', hint: 'Choisie automatiquement pour chaque film', vals: ['auto', 'vf', 'vo', 'vostfr'], fmt: (v) => ({ auto: 'Auto (VO sous-titrée si étrangère)', vf: 'Toujours en français', vo: 'Version originale', vostfr: 'VO + sous-titres français' }[v]), sub: (v) => ({ auto: 'La VO est sous-titrée en français si la langue d’origine n’est pas le français', vf: 'Audio français quand il existe', vo: 'Audio d’origine, sans sous-titres', vostfr: 'Audio d’origine avec sous-titres français' }[v]) },
+  subSize: { kind: 'seg', label: 'Taille', vals: ['s', 'm', 'l', 'xl'], fmt: (v) => ({ s: 'Petite', m: 'Normale', l: 'Grande', xl: 'Très grande' }[v]), seg: (v) => ({ s: 'Petite', m: 'Normale', l: 'Grande', xl: 'Géante' }[v]) },
+  subColor: { kind: 'seg', label: 'Couleur', vals: ['white', 'yellow'], fmt: (v) => ({ white: 'Blanc', yellow: 'Jaune' }[v]) },
+  subBg: { kind: 'seg', label: 'Fond', vals: ['outline', 'shadow', 'box'], fmt: (v) => ({ outline: 'Contour', shadow: 'Ombre', box: 'Bandeau' }[v]) },
   autoNext: { kind: 'switch', label: 'Épisode suivant automatique', hint: 'Enchaîne sans rien toucher à la fin d’un épisode' },
   maxQuality: { kind: 'seg', label: 'Qualité maximale', hint: 'Limite la résolution pour économiser la connexion', vals: [0, 480, 720, 1080, 2160], fmt: (v) => (v ? v + 'p' : 'Auto'), seg: (v) => (v === 2160 ? '4K' : v ? v + 'p' : 'Auto') },
   // Une seule option pour l'animation de démarrage et son son.
@@ -2036,6 +2039,11 @@ function settingsView(main) {
   const section = (title) => { const d = h(`<div class="sec-box"><h2 class="sec">${title}</h2></div>`); v.appendChild(d); return d; };
   const lect = section('Lecture');
   ['audioMode', 'maxQuality'].forEach((k) => lect.appendChild(optButton(k)));
+  // Sous-titres : seulement là où l'application les affiche elle-même (Android et Windows).
+  if (isNative || window.fluxDesktop) {
+    const sb = section('Sous-titres');
+    ['subSize', 'subColor', 'subBg'].forEach((k) => sb.appendChild(optButton(k)));
+  }
   const app_ = section('Application');
   app_.appendChild(optButton('intro'));
   app_.appendChild(actionRow('Rechercher une mise à jour', buildLabel(), async (b) => {

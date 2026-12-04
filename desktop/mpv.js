@@ -27,6 +27,16 @@ function languages(o) {
   return list;
 }
 
+// Style des sous-titres choisi dans les Réglages : taille, couleur, et fond (contour, ombre ou bandeau).
+function subtitleStyle(o) {
+  const size = { s: 36, m: 44, l: 56, xl: 70 }[o.subSize] || 44;
+  const list = ['--sub-font-size=' + size, '--sub-color=' + (o.subColor === 'yellow' ? '#FFD60A' : '#FFFFFF'), '--sub-border-color=#000000'];
+  if (o.subBg === 'box') list.push('--sub-border-style=opaque-box', '--sub-back-color=#CC000000', '--sub-border-size=4', '--sub-shadow-offset=0');
+  else if (o.subBg === 'shadow') list.push('--sub-border-size=0', '--sub-shadow-offset=3', '--sub-back-color=#B0000000');
+  else list.push('--sub-border-size=2.4', '--sub-shadow-offset=0');
+  return list;
+}
+
 function args(o, pipe) {
   const buffer = Math.max(10, Number(o.buffer) || 30);
   // Interface maison (mpv-ui/potimarron.lua) si le script est présent ; sinon l'interface de base de mpv.
@@ -37,11 +47,12 @@ function args(o, pipe) {
     '--cache=yes', '--cache-secs=' + buffer, '--demuxer-readahead-secs=' + buffer, '--hwdec=auto-safe',
     '--keep-open=no', '--osc=' + (ui ? 'no' : 'yes'), '--osd-bar=' + (ui ? 'no' : 'yes'), '--border=yes', '--osd-level=1', '--osd-duration=1800', '--osd-font-size=34', '--osd-bar-w=70',
     '--osd-color=#FFFFFF', '--osd-border-size=2', '--cursor-autohide=3000', '--volume-max=130', '--volume=100',
-    '--save-position-on-quit=no', '--audio-display=no', '--sub-font-size=44', '--sub-border-size=2.4',
+    '--save-position-on-quit=no', '--audio-display=no',
     '--title=${force-media-title} - Potimarron TV',
   ];
   if (ui) list.push('--script=' + o.ui, '--script-opts=potimarron-live=' + (o.live ? 'yes' : 'no') + ',potimarron-autonext=' + (o.autoNext ? 'yes' : 'no') + ',potimarron-skipil=' + (Number(o.skipIl) > 0 ? Math.round(Number(o.skipIl)) : 0) + ',potimarron-skipcr=' + (Number(o.skipCr) > 0 ? Math.round(Number(o.skipCr)) : 0));
   else list.push('--osd-playing-msg=${force-media-title}');
+  list.push(...subtitleStyle(o));
   list.push(...languages(o));
   if (o.aspect === 'cover') list.push('--panscan=1.0');
   if (o.aspect === 'fill') list.push('--keepaspect=no');

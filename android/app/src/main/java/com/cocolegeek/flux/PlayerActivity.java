@@ -52,6 +52,8 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.text.Cue;
+import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.HttpDataSource;
@@ -60,6 +62,8 @@ import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
+import androidx.media3.ui.CaptionStyleCompat;
+import androidx.media3.ui.SubtitleView;
 import androidx.media3.ui.PlayerView;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -73,6 +77,7 @@ public class PlayerActivity extends AppCompatActivity {
     private static final int RED = 0xFFE5322D;
     private ExoPlayer player;
     private PlayerView view;
+    private SubtitleView subs;
     private boolean live;
     private int index;
     private long position;
@@ -461,6 +466,27 @@ public class PlayerActivity extends AppCompatActivity {
         }
     }
 
+    /** Taille, couleur et fond des sous-titres, choisis dans les Réglages de l'application. */
+    private void applySubtitleStyle() {
+        String size = getIntent().getStringExtra("subSize");
+        String color = getIntent().getStringExtra("subColor");
+        String bg = getIntent().getStringExtra("subBg");
+        float f = 0.0533f;
+        if ("s".equals(size)) f = 0.045f;
+        else if ("l".equals(size)) f = 0.068f;
+        else if ("xl".equals(size)) f = 0.085f;
+        int fg = "yellow".equals(color) ? 0xFFFFD60A : Color.WHITE;
+        int back = Color.TRANSPARENT;
+        int edge = CaptionStyleCompat.EDGE_TYPE_OUTLINE;
+        if ("shadow".equals(bg)) edge = CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW;
+        else if ("box".equals(bg)) {
+            back = 0xCC000000;
+            edge = CaptionStyleCompat.EDGE_TYPE_NONE;
+        }
+        subs.setFractionalTextSize(f);
+        subs.setStyle(new CaptionStyleCompat(fg, back, Color.TRANSPARENT, edge, Color.BLACK, null));
+    }
+
     private void buildUi() {
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -469,6 +495,15 @@ public class PlayerActivity extends AppCompatActivity {
         view.setUseController(false);
         view.setKeepContentOnPlayerReset(true);
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
+        // Sous-titres : vue à part, posée sur tout l'écran (et non dans le cadre de l'image). En « Remplir » l'image dépasse
+        // de l'écran et rognait les sous-titres ; ici ils gardent une position fixe, en bas, quel que soit le format.
+        if (view.getSubtitleView() != null) view.getSubtitleView().setVisibility(View.GONE);
+        subs = new SubtitleView(this);
+        subs.setApplyEmbeddedStyles(false);
+        subs.setApplyEmbeddedFontSizes(false);
+        subs.setBottomPaddingFraction(0.07f);
+        applySubtitleStyle();
+        root.addView(subs, new FrameLayout.LayoutParams(-1, -1));
 
         spinner = new ProgressBar(this);
         spinner.setIndeterminate(true);
@@ -1903,6 +1938,17 @@ public class PlayerActivity extends AppCompatActivity {
                 }
                 Toast.makeText(PlayerActivity.this, message, Toast.LENGTH_LONG).show();
                 showControls(true);
+            }
+
+            @Override
+            public void onCues(CueGroup cueGroup) {
+                // Texte : position par défaut (bas, centré). Images (sous-titres PGS/DVB) : telles quelles, leur place est dans l'image.
+                List<Cue> fixed = new ArrayList<>();
+                for (Cue c : cueGroup.cues) {
+                    if (c.bitmap != null || c.text == null) fixed.add(c);
+                    else fixed.add(new Cue.Builder().setText(c.text).setTextAlignment(android.text.Layout.Alignment.ALIGN_CENTER).build());
+                }
+                subs.setCues(fixed);
             }
 
             @Override
