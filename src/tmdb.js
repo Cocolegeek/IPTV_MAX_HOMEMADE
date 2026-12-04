@@ -25,6 +25,25 @@ export function cleanTitle(raw) {
   return { title: t, year };
 }
 
+// Titre affiché : seule la première lettre en majuscule (« LES SECRETS DU CHÂTEAU » et « Tight Lettuce » → « Les secrets du château », « Tight lettuce »).
+// Restent tels quels : les mots avec un chiffre (4K, S01E02, 2001), les sigles connus et chiffres romains (TV, FBI, II…), les sigles pointés (S.W.A.T.)
+// et les mots à majuscule intérieure (McDonald, DiCaprio, iPhone).
+const KEEP = /^(tv|dc|fbi|cia|nypd|lapd|nasa|ufo|dj|mc|usa|uk|us|sos|ii|iii|iv|vi|vii|viii|ix|xi|xii)$/i;
+export function nice(t) {
+  let first = true;
+  return String(t || '').replace(/[^\s]+/g, (w) => {
+    const letters = w.replace(/[^A-Za-zÀ-ÿ]/g, '');
+    let r = w;
+    if (!letters) r = w;
+    else if (/\d/.test(w) || /^(?:[A-Za-z]\.){2,}$/.test(w) || (KEEP.test(letters) && letters === letters.toUpperCase() && letters.length <= 4 && w.replace(/^[^A-Za-zÀ-ÿ]+|[^A-Za-zÀ-ÿ]+$/g, '') === letters)) r = w;
+    else if (/[a-zà-ÿ][A-ZÀ-Þ]/.test(w)) r = w;
+    else r = w.toLowerCase();
+    if (first && letters && r === w.toLowerCase()) { r = r.replace(/[A-Za-zÀ-ÿ]/, (c) => c.toUpperCase()); first = false; }
+    if (letters) first = false;
+    return r;
+  });
+}
+
 const img = (p, s) => (p ? `https://image.tmdb.org/t/p/${s}${p}` : null);
 
 export async function enrich(item) {

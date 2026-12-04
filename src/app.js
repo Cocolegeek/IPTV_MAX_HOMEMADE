@@ -1,6 +1,6 @@
 import { account, settings, tmdbKey, kv, m3u } from './store.js';
 import * as api from './api.js';
-import { enrich, details, person, programArt, cleanTitle, altTitles, searchPeople, episodeStills } from './tmdb.js';
+import { enrich, details, person, programArt, cleanTitle, nice, altTitles, searchPeople, episodeStills } from './tmdb.js';
 import { pickVariant, groupLive, groupMovies, baseName } from './quality.js';
 import { createIndex, indexBuilder, norm } from './search.js';
 import { isNative, isTv, playNative, onNativeBack } from './native.js';
@@ -791,7 +791,8 @@ function rowEl(r) {
   for (let i = 12; i < r.items.length; i += 12) later(() => add(i));
   return el;
 }
-const titleOf2 = (it) => it._t || (it._t = cleanTitle(it.name).title || it.name);
+// Films et séries : seule la première lettre en majuscule (nice) ; les chaînes gardent leur nom (TF1, BFM TV…).
+const titleOf2 = (it) => it._t || (it._t = it.type === 'live' ? cleanTitle(it.name).title || it.name : nice(cleanTitle(it.name).title || it.name));
 function cardEl(it, wide, resume, label) {
   const c = document.createElement('div');
   c.setAttribute('data-f', '');
@@ -1153,7 +1154,7 @@ function updateHero(it, root) {
   else { const hue = it.hue != null ? it.hue : hash(it.name) % 360; setHeroBg(hero, `radial-gradient(120% 120% at 70% 20%, hsl(${hue}, 50%, 30%), hsl(${hue}, 40%, 8%))`); }
   // Texte : la place du synopsis (3 lignes) et de la ligne d'infos est réservée, et un long titre est réduit pour tenir sur deux lignes ;
   // le bloc est ancré en bas, donc infos, synopsis et boutons ne bougent pas d'un titre à l'autre.
-  const title = e.title || cleanTitle(it.name).title || it.name;
+  const title = e.title ? (it.type === 'live' ? e.title : nice(e.title)) : titleOf2(it);
   const r = +(e.rating || it.rating) || 0;
   const meta = [e.year, r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', cleanCat(it.catName)].filter(Boolean).join('  ·  ');
   const plot = e.plot || it.plot || '';
@@ -1334,7 +1335,7 @@ async function actorView(a) {
   } else box.appendChild(h('<p class="meta">Aucun de ses films ou séries n’est dans ton catalogue pour l’instant.</p>'));
   if (rest.length) {
     box.appendChild(h(`<h3>Autres films et séries <span>${rest.length}</span></h3>`));
-    const ul = h('<ul class="a-rest">' + rest.slice(0, 40).map((c, i) => `<li data-i="${i}"><i>${esc(c.year || '')}</i><b>${esc(c.title)}</b><small>${esc(c.role || '')}${c.kind === 'tv' ? (c.role ? ' · ' : '') + 'série' : ''}</small></li>`).join('') + '</ul>');
+    const ul = h('<ul class="a-rest">' + rest.slice(0, 40).map((c, i) => `<li data-i="${i}"><i>${esc(c.year || '')}</i><b>${esc(nice(c.title))}</b><small>${esc(c.role || '')}${c.kind === 'tv' ? (c.role ? ' · ' : '') + 'série' : ''}</small></li>`).join('') + '</ul>');
     // Un titre absent du catalogue le dit au toucher, au lieu de rester muet.
     ul.addEventListener('click', (e) => {
       const li = e.target.closest ? e.target.closest('li') : null;
@@ -1403,7 +1404,7 @@ async function open(it) {
   if (it.type === 'live') { pushRecent(it); return play(it, cat.live, cat.live.indexOf(it)); }
   const m = h(`<div class="modal detail"><div class="d-card scroll-y"><div class="d-bg"></div><div class="d-fade"></div><div class="d-body">
     <div class="d-head"><div class="d-poster"></div><div class="d-main">
-    <h1>${esc((it.tmdb && it.tmdb.title) || cleanTitle(it.name).title)}</h1>
+    <h1>${esc(nice((it.tmdb && it.tmdb.title) || cleanTitle(it.name).title))}</h1>
     <div class="meta">${esc([(it.tmdb && it.tmdb.year) || '', ((it.tmdb && it.tmdb.rating) || it.rating) > 0 && ((it.tmdb && it.tmdb.rating) || it.rating) < 10 ? '★ ' + (+((it.tmdb && it.tmdb.rating) || it.rating)).toFixed(1) : '', cleanCat(it.catName)].filter(Boolean).join('  ·  '))}</div>
     <p class="tag"></p>
     <div class="actions"></div>
@@ -1572,7 +1573,7 @@ function play(it, q, i, resume) {
 }
 // Application installée : lecteur natif, puis mémorisation de la reprise à la fermeture.
 let playing = false;
-const titleOf = (it) => (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name;
+const titleOf = (it) => { const t = (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name; return it.type === 'live' ? t : nice(t); };
 // Chaîne en plusieurs qualités : flux choisi (celui retenu dans le lecteur, sinon la meilleure qualité qui ne dépasse pas le réglage).
 const liveQ = () => kv.get('liveQ', {});
 // Chaîne en plusieurs qualités ou film en plusieurs versions : le choix mémorisé est rangé sous l'identifiant de la chaîne (ou « m » + film).
@@ -1654,7 +1655,7 @@ async function startItem(resume) {
   const video = $('video', pv);
   $('.p-err', pv).classList.add('hidden');
   pv.classList.add('loading');
-  $('.osd-title', pv).textContent = (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name;
+  $('.osd-title', pv).textContent = titleOf(it);
   $('.osd-sub', pv).textContent = '';
   if (it.type === 'live') api.shortEpg(acct, it.id).then((e) => { if (e && queue[qi] === it) $('.osd-sub', pv).textContent = 'En cours : ' + e.title; });
   showOsd();
@@ -2237,7 +2238,7 @@ function searchViewTv(main) {
   const suggest = (items) => {
     const idle = q.trim().length < 2;
     const names = idle ? recentQ() : [];
-    if (!idle) items.forEach((it) => { const n = cleanTitle(it.name).title || it.name; if (n && names.indexOf(n) < 0 && names.length < 6) names.push(n); });
+    if (!idle) items.forEach((it) => { const n = titleOf2(it); if (n && names.indexOf(n) < 0 && names.length < 6) names.push(n); });
     sugg.innerHTML = names.length ? `<h3>${idle ? 'Recherches récentes' : 'Suggestions'}</h3>` : '';
     names.forEach((n) => { const b = h(`<button data-f class="sg">${esc(n)}</button>`); b.onclick = () => { q = n; paint(); run(); }; sugg.appendChild(b); });
   };
