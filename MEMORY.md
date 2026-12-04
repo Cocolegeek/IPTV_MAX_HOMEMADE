@@ -98,6 +98,7 @@ recherche français/anglais (plus vrai depuis le 3 déc. : clé par défaut dans
 ## Lecteur (Android / TV / Windows)
 - Android : `PlayerActivity` a une interface maison (PlayerView sans contrôleur) : titre + retour, bouton lecture centré, barre rouge avec temps, « EN DIRECT ». Gestes : toucher = contrôles, double-toucher gauche/droite = ∓10 s, centre = pause, glisser horizontal = chercher (aperçu du temps), glisser vertical droite = volume, gauche = luminosité, pincer = remplir/ajuster, appui long = ×2, glisser sur la barre = chercher.
 - TV : OK = pause, ←/→ = ±10 s (accélère en maintenant), ↑/↓ = chaîne en direct, touches média gérées, Retour masque puis quitte.
+- Windows : la fenêtre s'ouvre en **plein écran par défaut** (`fullscreen: true` dans `createWindow`, `desktop/main.js`) ; F11 bascule toujours (4 déc., non essayé sur un vrai PC, vérifié par Actions seulement).
 - Windows (mpv) : OSD épuré, titre dans la fenêtre, espace/entrée = pause, ←/→ ±10 s, molette = volume, double-clic = plein écran.
 - Non vérifié sur appareil : seule la construction GitHub Actions compile le Java.
 - Réglages : tampon « Auto » (15 s direct / 45 s film) et format du direct « Auto » (MPEG-TS sur l'appli, repli HLS si échec, Android et mpv). Web : Auto = HLS.

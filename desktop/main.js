@@ -55,7 +55,7 @@ function openNetwork() {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1280, height: 800, minWidth: 480, minHeight: 480, backgroundColor: '#0b0c11', title: 'Potimarron TV',
+    width: 1280, height: 800, minWidth: 480, minHeight: 480, backgroundColor: '#0b0c11', title: 'Potimarron TV', fullscreen: true, autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
