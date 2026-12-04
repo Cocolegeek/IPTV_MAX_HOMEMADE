@@ -142,7 +142,7 @@ export function startInstall() {
     <div class="pct">0 %</div><div class="phase">${phases[0]}</div>
     <ul class="steps">${steps.map((s) => `<li><span class="dot"></span>${s}</li>`).join('')}</ul>
     <p class="tip">${tips[0]}</p></div>`));
-  const ring = el.querySelector('.ring-fg'), pct = el.querySelector('.pct'), phase = el.querySelector('.phase'), tip = el.querySelector('.tip'), li = el.querySelectorAll('.steps li');
+  const ring = el.querySelector('.ring-fg'), pct = el.querySelector('.pct'), phase = el.querySelector('.phase'), tip = el.querySelector('.tip'), orbit = el.querySelector('.orbit'), li = el.querySelectorAll('.steps li');
   const C = 2 * Math.PI * 54;
   ring.style.strokeDasharray = C.toFixed(1);
   ring.style.strokeDashoffset = C.toFixed(1);
@@ -160,6 +160,8 @@ export function startInstall() {
     progress(frac, step) {
       shown = Math.max(shown, Math.min(1, frac || 0));
       ring.style.strokeDashoffset = (C * (1 - shown)).toFixed(1);
+      // le point blanc suit le bout de l'arc rouge (même durée et même courbe que l'arc)
+      orbit.style.webkitTransform = orbit.style.transform = 'rotate(' + (shown * 360).toFixed(1) + 'deg)';
       pct.textContent = Math.round(shown * 100) + ' %';
       if (step !== lastStep) { lastStep = step; phase.textContent = phases[Math.min(step, phases.length - 1)]; }
       li.forEach((x, i) => { x.className = i < step ? 'done' : i === step ? 'now' : ''; });

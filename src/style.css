@@ -419,9 +419,8 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .ring circle{fill:none;stroke-width:3.2;stroke-linecap:round}
 .ring-bg{stroke:rgba(255,255,255,.12)}
 .ring-fg{stroke:#ee1c25;transition:stroke-dashoffset .5s ease-out;filter:drop-shadow(0 0 4px rgba(238,28,37,.9))}
-.orbit{position:absolute;top:0;left:0;width:100%;height:100%;animation:orbit 2.6s linear infinite}
+.orbit{position:absolute;top:0;left:0;width:100%;height:100%;-webkit-transition:-webkit-transform .5s ease-out;transition:transform .5s ease-out}
 .orbit i{position:absolute;left:50%;top:5%;width:.7rem;height:.7rem;margin:-.35rem 0 0 -.35rem;border-radius:50%;background:#fff;box-shadow:0 0 .9rem .25rem rgba(255,90,80,.9)}
-@keyframes orbit{to{-webkit-transform:rotate(360deg);transform:rotate(360deg)}}
 .inst .pct{margin:.2rem 0 .25rem;font-size:1.6rem;font-weight:800}
 .phase{min-height:1.4em;margin-bottom:1.1rem;color:var(--mut);font-size:.95rem}
 .inst .steps{margin-bottom:1.2rem}
@@ -429,7 +428,7 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 @keyframes ok{0%{-webkit-transform:scale(.6);transform:scale(.6)}60%{-webkit-transform:scale(1.35);transform:scale(1.35)}100%{-webkit-transform:scale(1);transform:scale(1)}}
 .tip{min-height:2.6em;max-width:24rem;color:var(--mut);font-size:.88rem;line-height:1.35;transition:opacity .35s}
 .tip.off{opacity:0}
-.low .inst .aurora i,.low .orbit{animation:none}
+.low .inst .aurora i{animation:none}
 @media (max-height:560px){.ringbox{width:6rem;height:6rem;margin-bottom:.4rem}.ringbox .mark{width:3.4rem;height:3.4rem}.inst .pct{font-size:1.1rem}.tip{display:none}}
 
 /* Animation de démarrage : points d'attente si le chargement dépasse l'animation */
