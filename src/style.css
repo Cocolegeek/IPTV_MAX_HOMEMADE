@@ -1152,5 +1152,5 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 *:focus{outline:0}
 [data-f]:focus{outline:0}
 .card:focus,.card:active{outline:0;box-shadow:none}
-/* Bouton principal (blanc au repos) : sélectionné, il passe au rouge, avec liseré blanc et léger zoom, pour qu'on voie toujours où on est. */
-.btn.primary.focus,.hero-actions .btn.primary.focus,.d-main .actions .btn.primary.focus,html.side .hero-actions .btn.primary.focus{background:#ee1c25;color:#fff;border-color:#ee1c25;box-shadow:0 0 0 3px #fff,0 10px 30px rgba(238,28,37,.55);-webkit-transform:scale(1.07);transform:scale(1.07)}
+/* Bouton principal (blanc au repos) : sélectionné, il passe au rouge, avec une lueur douce et un très léger zoom. */
+.btn.primary.focus,.hero-actions .btn.primary.focus,.d-main .actions .btn.primary.focus,html.side .hero-actions .btn.primary.focus{background:#ee1c25;color:#fff;border-color:#ee1c25;box-shadow:0 6px 18px rgba(238,28,37,.28);-webkit-transform:scale(1.03);transform:scale(1.03)}
