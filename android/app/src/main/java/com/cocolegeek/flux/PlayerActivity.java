@@ -569,6 +569,7 @@ public class PlayerActivity extends AppCompatActivity {
             rl.leftMargin = dp(10);
             centerRow.addView(rew, rl);
             if (live) { liveRew = rew; rew.setVisibility(View.GONE); }
+            else if (!phone) rew.setVisibility(View.GONE); // télécommande : on avance avec la barre (gauche / droite), plus de bouton -10 s
         }
         playIcon = new Icon(this, Icon.PAUSE);
         GradientDrawable disc = new GradientDrawable();
@@ -593,6 +594,7 @@ public class PlayerActivity extends AppCompatActivity {
             fl.rightMargin = dp(10);
             centerRow.addView(fwd, fl);
             if (live) { liveFwd = fwd; fwd.setVisibility(View.GONE); }
+            else if (!phone) fwd.setVisibility(View.GONE);
         }
         nextIcon = new Icon(this, Icon.NEXT);
         nextIcon.setOnClickListener(v -> {
@@ -602,6 +604,10 @@ public class PlayerActivity extends AppCompatActivity {
         centerRow.addView(nextIcon, new LinearLayout.LayoutParams(dp(52), dp(52)));
         if (phone && !live) {
             // Netflix mobile : seulement -10 / lecture / +10 ; l'épisode suivant est dans la rangée du bas.
+            prevIcon.setVisibility(View.GONE);
+            nextIcon.setVisibility(View.GONE);
+        } else if (!phone && !live) {
+            // Télécommande, film ou série : au centre seulement lecture / pause ; l'épisode suivant est dans la liste des épisodes et sur la carte « Épisode suivant ».
             prevIcon.setVisibility(View.GONE);
             nextIcon.setVisibility(View.GONE);
         }
@@ -1790,7 +1796,7 @@ public class PlayerActivity extends AppCompatActivity {
         bottom.setVisibility(View.VISIBLE);
         handler.removeCallbacks(autoHide);
         handler.removeCallbacks(scrubCommit);
-        handler.postDelayed(scrubCommit, 1100);
+        handler.postDelayed(scrubCommit, 800);
         bar.frac = scrubPos / (float) dur;
         bar.invalidate();
         long d = scrubPos - player.getCurrentPosition();
@@ -2246,14 +2252,14 @@ public class PlayerActivity extends AppCompatActivity {
         boolean scrubKey = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_MEDIA_REWIND
                 || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
         // Un autre bouton que la barre est sélectionné, ou une autre touche : le déplacement en cours est validé d'abord.
-        if (tvScrub && (!scrubKey || (foc != null && foc != root && foc != bar && (foc instanceof Icon)))) endScrub(true);
+        if (tvScrub && (!scrubKey || (foc != null && foc != root && foc != bar && !(foc == playIcon && !live) && (foc instanceof Icon)))) endScrub(true);
         if (tvScrub && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
             if (down && rep0 == 0) endScrub(true);
             return true;
         }
         if (!phone && controls && dpad && foc != null && foc != root && (foc instanceof Icon || foc == bar)) {
             if (down) showControls(true);
-            if (foc == bar) {
+            if (foc == bar || (foc == playIcon && !live)) {
                 boolean lr = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
                 if (lr) {
                     if (down) tvScrubBy(code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1, rep0);
