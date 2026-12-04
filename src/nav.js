@@ -151,7 +151,7 @@ function move(dir) {
   const scope = open.length ? open[open.length - 1] : document;
   if (cur && cur.isConnected && !scope.querySelector('.modal') && rowMove(dir)) return;
   // Depuis le bouton de la bannière, « bas » mène à la première rangée.
-  if (cur && (cur.id === 'hplay' || cur.id === 'hfav') && dir === 'down') {
+  if (cur && cur.id === 'hplay' && dir === 'down') {
     const first = scope.querySelector('.rows .row .row-scroll');
     const best = first && closestX(first.querySelectorAll(sel), centerX(cur));
     if (best) return focus(best);
@@ -195,7 +195,7 @@ function move(dir) {
   else if (dir === 'left' && railTab()) focus(railTab());
 }
 
-const map = { 37: 'left', 39: 'right', 38: 'up', 40: 'down', 13: 'ok', 8: 'back', 27: 'back', 10009: 'back', 461: 'back', 415: 'play', 19: 'pause', 413: 'stop', 417: 'ff', 412: 'rw', 77: 'menu', 82: 'menu', 457: 'menu', 10: 'ok', 70: 'fav' };
+const map = { 37: 'left', 39: 'right', 38: 'up', 40: 'down', 13: 'ok', 8: 'back', 27: 'back', 10009: 'back', 461: 'back', 415: 'play', 19: 'pause', 413: 'stop', 417: 'ff', 412: 'rw', 77: 'menu', 82: 'menu', 457: 'menu', 10: 'ok' };
 let lastKey = 0, lpT = 0, lpCur = null;
 addEventListener('keydown', (e) => {
   // Dans un champ, un caractère imprimable (dont « m ») reste de la saisie.
@@ -220,7 +220,7 @@ addEventListener('keydown', (e) => {
   if (k === 'back') handlers.back && handlers.back();
   else if (k === 'menu') handlers.menu && handlers.menu();
   else if (k === 'ok') {
-    // Affiche de « Poursuivre la lecture » / « Regardées récemment » : OK bref ouvre, OK long (0,6 s) ouvre le menu (retirer, favoris).
+    // Affiche de « Poursuivre la lecture » / « Regardées récemment » : OK bref ouvre, OK long (0,6 s) ouvre le menu (retirer).
     if (cur && cur._resume && handlers.long) {
       if (e.repeat) return;
       lpCur = cur; clearTimeout(lpT);

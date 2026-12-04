@@ -131,7 +131,6 @@ export function startInstall() {
   const steps = ['Connexion au serveur', 'Catégories', 'Chaînes, films et séries', 'Préparation de l’accueil'];
   const phases = ['Connexion au serveur…', 'Lecture des catégories…', 'Chargement des chaînes, films et séries…', 'Préparation de ton accueil…', 'C’est prêt !'];
   const tips = [
-    'Appui long (ou clic droit) sur une affiche : ajout aux favoris.',
     'POURSUIVRE LA LECTURE te remet là où tu t’étais arrêté.',
     'Le logo, en haut, te ramène toujours à l’accueil.',
     'Le lecteur retient ta langue : VO sous-titrée quand le film n’est pas en français.',

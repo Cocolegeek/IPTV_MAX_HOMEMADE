@@ -114,12 +114,11 @@ function warmUp() {
   // Pendant l'animation de démarrage : tout ce qui rend la suite instantanée est préparé en arrière-plan, par petites touches.
   // 1) Moteurs de lecture du navigateur (version web) : le premier clic sur Lecture n'attend plus leur téléchargement.
   if (!isNative) setTimeout(() => { import('hls.js').catch(() => {}); import('mpegts.js').catch(() => {}); }, 1200);
-  // 2) Programmes en cours des chaînes les plus regardées (favorites, récentes, nationales) : les cartes du Direct s'affichent déjà complètes.
+  // 2) Programmes en cours des chaînes les plus regardées (récentes, nationales) : les cartes du Direct s'affichent déjà complètes.
   setTimeout(() => {
     if (!cat || !cat.live) return;
     const seen = new Set(), list = [];
     const add = (x) => { if (x && !seen.has(x)) { seen.add(x); list.push(x); } };
-    Object.values(favs()).forEach((f) => { if (f.item && f.item.type === 'live') add(fresh(f.item)); });
     liveRecent().forEach(add);
     liveFlat().slice(0, 40).forEach(add);
     list.slice(0, 48).forEach((x) => epgNow(x));
@@ -408,23 +407,16 @@ function pickCat(t) {
 
 // ---------- rangées ----------
 // Nom de catégorie sans les mentions entre parenthèses ou crochets ( NETFLIX | PRIME … ), qui n'apportent rien à l'écran ;
-// écrit tout en capitales par le serveur, il passe en minuscules avec une majuscule à la première lettre seulement.
-const ccMem = new Map();
+// écrit tout en capitales par le serveur, il passe en minuscules avec une majuscule à chaque mot (« FILMS D'ACTION » → « Films D'action »), sauf sigles et mots avec chiffre (4K, UHD, TV…).
+const ccMem = new Map(), ACRO = /^(tv|hd|fhd|uhd|vod|vf|vo|vostfr|hdr|hevc|uk|usa|fr|dc|bbc|cnn|hbo|mtv|rtl|nrj|ocs|bfm|rmc)$/i;
 const cleanCat = (n) => {
   const raw = String(n || '');
   let v = ccMem.get(raw);
-  if (v === undefined) { v = raw.replace(/\s*[(\[][^)\]]*[)\]]?/g, '').replace(/[\s|\-–:]+$/, '').replace(/^[\s|\-–:]+/, '').replace(/\s{2,}/g, ' ').trim() || raw.trim() || 'Autres'; if (v === v.toUpperCase()) { v = v.toLowerCase(); v = v.charAt(0).toUpperCase() + v.slice(1); } ccMem.set(raw, v); }
+  if (v === undefined) { v = raw.replace(/\s*[(\[][^)\]]*[)\]]?/g, '').replace(/[\s|\-–:]+$/, '').replace(/^[\s|\-–:]+/, '').replace(/\s{2,}/g, ' ').trim() || raw.trim() || 'Autres'; if (v === v.toUpperCase() || v === v.toLowerCase()) v = v.replace(/[^\s\-\/&.+]+/g, (w) => (/\d/.test(w) || ACRO.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())); ccMem.set(raw, v); }
   return v;
 };
 const byCat = (list) => { const m = new Map(); list.forEach((i) => { const k = cleanCat(i.catName); if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); return [...m]; };
 const prog = () => kv.get('prog', {});
-// Favoris (films, séries, chaînes) : mémorisés sur l'appareil, retrouvés dans la rangée « Favoris » de chaque onglet.
-let favMap = null;
-const favs = () => favMap || (favMap = kv.get('favs', {}));
-const favKey = (it) => it.type + it.id;
-// Une chaîne en plusieurs qualités : un favori mémorisé sous n'importe laquelle compte.
-const favKeys = (it) => [favKey(it)].concat((it.vars || []).map((v) => 'live' + v.id));
-const isFav = (it) => favKeys(it).some((k) => !!favs()[k]);
 // Version à jour de l'élément dans le catalogue (les copies mémorisées peuvent dater).
 // Table de correspondance construite seulement pour le type demandé (jamais les 70 000 éléments d'un coup au premier affichage).
 let lk = null;
@@ -475,7 +467,7 @@ function removeRecent(it, c, refocus, all) {
   const left = row ? row.children : null;
   focus((left && left.length ? left[Math.min(i, left.length - 1)] : null) || pane.querySelector('.card') || pane.querySelector('[data-f]'));
 }
-// Menu d'une affiche de « Poursuivre la lecture » (clic droit, appui long, touche Menu / Info) : retirer de la liste ou gérer les favoris.
+// Menu d'une affiche de « Poursuivre la lecture » (clic droit, appui long, touche Menu / Info) : retirer de la liste.
 function resumeMenu(c) {
   const it = c._item;
   const m = h(`<div class="modal pickopt scroll-y"><div class="cp-in"><h2>${esc(titleOf2(it))}</h2><div class="cp-list"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
@@ -487,52 +479,20 @@ function resumeMenu(c) {
     ? add('Retirer de « Regardées récemment »', 'Cette chaîne seulement', () => { m.remove(); removeRecent(it, c, true); })
     : add('Retirer de « Poursuivre la lecture »', 'Efface la position de lecture', () => { m.remove(); removeProg(it, c, true); });
   if (recent) add('Tout effacer', 'Vide la rangée « Regardées récemment »', () => { m.remove(); removeRecent(it, c, true, true); });
-  add(isFav(it) ? 'Retirer des favoris' : 'Ajouter aux favoris', 'Dans la rangée « Favoris »', () => { toggleFav(it); m._close(); });
   app.appendChild(m);
   $('.d-close', m).onclick = m._close;
   focus(first);
 }
-const favLabel = (it) => (isFav(it) ? '★ Dans mes favoris' : '☆ Ajouter aux favoris');
-function toggleFav(it) {
-  const f = favs(), k = favKey(it);
-  if (isFav(it)) favKeys(it).forEach((x) => { delete f[x]; }); else f[k] = { at: Date.now(), item: strip(it) };
-  kv.set('favs', f);
-  const on = !!f[k];
-  const cur = current(), curItem = cur && cur._item;
-  // Étoile des cartes, bouton de la bannière et rangées épinglées de tous les onglets déjà construits.
-  Object.keys(panes).forEach((n) => {
-    const el = panes[n].el;
-    el.querySelectorAll('.card').forEach((c) => { if (c._item && favKey(c._item) === k) c.classList.toggle('isfav', on); });
-    if (el._pin) el._pin();
-    const hr = $('#hero', el);
-    if (hr && hr._fi) setHeroFav(hr);
-  });
-  document.querySelectorAll('.card').forEach((c) => { if (c._item && favKey(c._item) === k) c.classList.toggle('isfav', on); });
-  // Si la carte ciblée a disparu (retrait depuis la rangée Favoris), on retrouve le même titre ailleurs dans la page.
-  if (cur && !cur.isConnected) {
-    const pane = panes[tab] && panes[tab].el;
-    const again = pane && [...pane.querySelectorAll('.card')].find((c) => c._item && favKey(c._item) === k);
-    focus(again || (pane && pane.querySelector('.card')), false);
-  }
-  toast(on ? '★ Ajouté aux favoris' : 'Retiré des favoris');
-  return on;
-}
-function setHeroFav(hero) {
-  const b = $('#hfav', hero);
-  if (b && hero._fi) b.textContent = favLabel(hero._fi);
-}
 const progKey = (it) => (it.type === 'series' ? 'series' : 'movie') + it.id;
 const progPct = (it) => { const p = prog()[progKey(it)]; return p && p.d ? Math.min(100, Math.round((p.t / p.d) * 100)) : 0; };
 const progSub = (it) => { const p = it.type === 'series' ? prog()['series' + it.id] : null; return p && p.ep && p.ep.season != null ? 'S' + p.ep.season + ' · E' + p.ep.num : ''; };
-// Rangées épinglées en tête d'un onglet : POURSUIVRE LA LECTURE, puis Favoris (absentes pendant une recherche ou une catégorie).
+// Rangées épinglées en tête d'un onglet : POURSUIVRE LA LECTURE (absente pendant une recherche ou une catégorie).
 function pinRows(t) {
   if ((tabQ[t] && tabQ[t].length >= 2) || catSel[t] || (t === 'live' && liveGroup)) return [];
   const types = t === 'movies' ? ['movie'] : t === 'series' ? ['series'] : t === 'live' ? ['live'] : ['movie', 'series'];
   const rows = [];
   const resume = t === 'live' ? [] : Object.values(prog()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).slice(0, 20).map((p) => fresh(p.item));
   if (resume.length) rows.push({ id: 'resume', title: 'POURSUIVRE LA LECTURE', items: resume, resume: true });
-  const fav = Object.values(favs()).filter((f) => f.item && types.includes(f.item.type)).sort((a, b) => b.at - a.at).map((f) => fresh(f.item)).filter((x, i, a) => a.indexOf(x) === i);
-  if (fav.length) rows.push({ id: 'favs', title: 'Favoris', items: fav, wide: t === 'live' });
   if (t === 'live') { const rec = liveRecent(); if (rec.length) rows.push({ id: 'recent', title: 'Regardées récemment', items: rec, wide: true, resume: 'recent' }); }
   return rows;
 }
@@ -600,7 +560,7 @@ function brandRows(g) {
   if (single.length) multi.push([multi.length ? 'Autres chaînes' : 'Chaînes', single]);
   return multi;
 }
-// Recherche par programme : on charge « en ce moment » des chaînes les plus probables (favorites, nationales, groupes), par petites vagues,
+// Recherche par programme : on charge « en ce moment » des chaînes les plus probables (récentes, nationales, groupes), par petites vagues,
 // et les titres qui correspondent s'ajoutent sous les chaînes au fur et à mesure.
 let lbi = null;
 const liveById = () => (lbi && lbi.cat === cat ? lbi.m : (lbi = { cat, m: new Map(cat.live.map((x) => [x.id, x])) }).m);
@@ -608,7 +568,6 @@ let lcd = null;
 function liveCand() {
   const out = [], seen = new Set();
   const push = (x) => { if (x && !seen.has(x)) { seen.add(x); out.push(x); } };
-  Object.values(favs()).forEach((f) => { if (f.item && f.item.type === 'live') push(fresh(f.item)); });
   liveRecent().forEach(push);
   if (!lcd || lcd.cat !== cat) {
     const l = [];
@@ -745,12 +704,7 @@ function cardEl(it, wide, resume) {
     art.appendChild(rm);
     c._resume = resume;
   }
-  const star = document.createElement('div');
-  star.className = 'fav';
-  star.textContent = '★';
-  art.appendChild(star);
   if (it.type === 'live') { const lt = document.createElement('div'); lt.className = 'live-tag'; lt.textContent = 'DIRECT'; art.appendChild(lt); }
-  if (isFav(it)) c.classList.add('isfav');
   c._item = it; c._art = art;
   whenVisible(c, () => loadArt(art, it));
   return c;
@@ -760,18 +714,17 @@ function wireCards(el) {
   el.addEventListener('click', (e) => {
     const c = e.target.closest ? e.target.closest('.card') : null;
     if (!c || !c._item) return;
-    if (e.target.closest('.fav')) { toggleFav(c._item); return; }
     if (e.target.closest('.rm')) { if (c._resume === 'recent') removeRecent(c._item, c); else removeProg(c._item, c); return; }
     if (c._fv && Date.now() - c._fv < 800) return; // appui long déjà traité
     open(c._item);
   });
-  // Clic droit (PC) ou appui long (téléphone) : ajoute ou retire des favoris.
+  // Clic droit (PC) ou appui long (téléphone) sur une affiche de « Poursuivre la lecture » : menu pour la retirer.
   el.addEventListener('contextmenu', (e) => {
     const c = e.target.closest ? e.target.closest('.card') : null;
-    if (!c || !c._item) return;
+    if (!c || !c._item || !c._resume) return;
     e.preventDefault();
     c._fv = Date.now();
-    if (c._resume) resumeMenu(c); else toggleFav(c._item);
+    resumeMenu(c);
   });
   el.addEventListener('focusitem', (e) => { const c = e.target; if (c && c._item) hover(c, c._item); });
 }
@@ -930,7 +883,7 @@ function heroEl() {
 function heroEl0() {
   return h(`<section class="hero" id="hero"><div class="hero-bgs"></div><div class="hero-fade"></div><div class="hero-pic"></div>
     <div class="hero-txt"><div class="badge" id="hbadge"></div><h1 id="htitle"></h1><div class="meta" id="hmeta"></div><p id="hplot"></p>
-    <div class="hero-actions"><button data-f class="btn primary" id="hplay">▶ Regarder</button><button data-f class="btn" id="hfav">☆ Favoris</button></div></div><div class="hero-dots"></div></section>`);
+    <div class="hero-actions"><button data-f class="btn primary" id="hplay">▶ Regarder</button></div></div><div class="hero-dots"></div></section>`);
 }
 // ---------- bannière tactile : glisser à gauche / à droite change le titre à la une ----------
 function heroDots(hero) {
@@ -1055,8 +1008,6 @@ function updateHero(it, root) {
   const tx = $('.hero-txt', hero), again = hero._fi === it;
   if (tx && hero._fi && !again) { tx.classList.remove('swap', 'soft'); void tx.offsetWidth; tx.classList.add('swap'); }
   hero._fi = it;
-  $('#hfav', hero).onclick = () => toggleFav(it);
-  setHeroFav(hero);
   const e = it.tmdb || {};
   // Visuel en haute définition (TMDB « original ») sauf en mode économie.
   const hd = (u) => (u && !st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
@@ -1319,7 +1270,6 @@ async function open(it) {
     const b = h(`<button data-f class="btn primary">▶ ${pr && pr.t > 30 ? 'Reprendre' : 'Lecture'}</button>`);
     b.onclick = () => { m.remove(); play(it, [it], 0, pr && pr.t); };
     act.appendChild(b); focus(b);
-    act.appendChild(favButton(it));
   } else {
     const info = await infoP;
     if (!m.parentNode) return; // fiche fermée pendant le chargement
@@ -1361,31 +1311,37 @@ async function open(it) {
       act.appendChild(sb);
     } else seasons.forEach((s, i) => { const b = h(`<button data-f class="btn ${i || at >= 0 ? '' : 'primary'}">Saison ${esc(s)}</button>`); b.onclick = () => { act.querySelectorAll('.btn').forEach((x) => x.classList.remove('primary')); b.classList.add('primary'); showSeason(s); }; act.appendChild(b); });
     if (seasons.length) showSeason(startS);
-    act.appendChild(favButton(it));
     focus(act.firstChild);
   }
 }
 
-// Liste des saisons (séries à nombreuses saisons) : même allure que les choix des réglages, coche sur la saison affichée.
+// Liste des saisons (séries à nombreuses saisons) : feuille qui apparaît et disparaît en fondu (opacité + translation seulement, rien qui recalcule la page).
 function chooseSeason(list, cur, pick, from) {
-  const m = h('<div class="modal pickopt scroll-y"><div class="cp-in"><h2>Saisons</h2><div class="cp-list"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>');
-  const box = $('.cp-list', m), last = from || current();
-  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
+  const m = h('<div class="modal seasons"><div class="sn-bg"></div><div class="sn-sheet" role="listbox"><h3>Saisons</h3><div class="sn-list scroll-y"></div></div></div>');
+  const box = $('.sn-list', m), last = from || current();
   list.forEach(([v, n]) => {
-    const b = h(`<button data-f class="opt choice${String(v) === String(cur) ? ' on' : ''}" role="radio"><span>Saison ${esc(v)}<small>${n} épisode${n > 1 ? 's' : ''}</small></span><i class="tick"></i></button>`);
+    const on = String(v) === String(cur);
+    const b = h(`<button data-f class="sn-item${on ? ' on' : ''}" role="option" aria-selected="${on}"><span>Saison ${esc(v)}</span><small>${n} épisode${n > 1 ? 's' : ''}</small></button>`);
     b.onclick = () => { pick(v); m._close(); };
     box.appendChild(b);
   });
+  // Fermeture : on retire tout de suite le rôle de fenêtre (Retour et flèches agissent déjà sur la fiche), puis le fondu se joue avant le retrait.
+  m._close = () => {
+    if (m._out) return;
+    m._out = true;
+    m.classList.remove('in', 'modal'); m.classList.add('out');
+    if (last && last.isConnected) focus(last);
+    setTimeout(() => m.remove(), 260);
+  };
+  $('.sn-bg', m).onclick = m._close;
   app.appendChild(m);
-  $('.d-close', m).onclick = m._close;
-  focus($('.choice.on', m) || $('.choice', m));
-}
-
-// Bouton « favoris » de la fiche d'un film ou d'une série.
-function favButton(it) {
-  const b = h(`<button data-f class="btn fav-btn">${favLabel(it)}</button>`);
-  b.onclick = () => { toggleFav(it); b.textContent = favLabel(it); };
-  return b;
+  void m.offsetWidth; // l'état de départ est dessiné avant d'ajouter « in » : le fondu démarre bien
+  m.classList.add('in');
+  // Au départ la feuille est encore décalée : le défilement automatique du focus se baserait sur cette position. On le remplace
+  // par un centrage calculé sur la mise en page (indépendant de l'animation).
+  const sel = $('.sn-item.on', m) || $('.sn-item', m);
+  focus(sel, false);
+  box.scrollTop = Math.max(0, sel.offsetTop - (box.clientHeight - sel.offsetHeight) / 2);
 }
 
 // ---------- lecteur ----------
@@ -1756,11 +1712,10 @@ onLongOk((c) => { if (c && c._resume && !playerOpen() && !$('.modal')) resumeMen
 onKey((k) => {
   const anim = document.querySelector('.intro:not(.upd):not(.out)');
   if (anim) { if (k === 'ok' || k === 'back') anim.click(); return true; }
-  // Touche F, Menu ou Info sur une affiche : favori ajouté ou retiré (télécommande, clavier).
-  if ((k === 'fav' || k === 'menu') && !playerOpen() && !$('.modal')) {
+  // Touche Menu ou Info sur une affiche de « Poursuivre la lecture » : menu pour la retirer.
+  if (k === 'menu' && !playerOpen() && !$('.modal')) {
     const c = current();
-    // Dans « Poursuivre la lecture », Menu / Info ouvre le menu (retirer, favoris) ; F reste le raccourci des favoris.
-    if (c && c._item && c.classList.contains('card')) { if (k === 'menu' && c._resume) resumeMenu(c); else toggleFav(c._item); return true; }
+    if (c && c._item && c._resume && c.classList.contains('card')) { resumeMenu(c); return true; }
   }
   if (!playerOpen() || $('.modal.panel')) return false;
   const v = $('video', pv), it = queue[qi], live = it.type === 'live';
@@ -1780,6 +1735,7 @@ const goBack = () => {
   if (playerOpen()) return closePlayer();
   const u = $('.modal.update'); if (u) return u._close();
   const ab = $('.modal.about'); if (ab) return ab._close();
+  const sn = $('.modal.seasons'); if (sn) return sn._close();
   const po = $('.modal.pickopt'); if (po) return po._close();
   const cp = $('.modal.catpick'); if (cp) return cp._close();
   const dm = document.querySelectorAll('.modal.detail'), m = dm[dm.length - 1]; if (m) return m._close(); // la fiche ou l'acteur du dessus
