@@ -77,12 +77,12 @@ function rowMove(dir) {
   const grid = row.parentElement && row.parentElement.classList.contains('grid');
   if (dir === 'left' || dir === 'right') {
     // Grille (liste de chaînes) : à gauche d'une ligne, on retrouve le menu au lieu de remonter à la fin de la ligne du dessus.
-    if (grid && dir === 'left' && railTab() && cur.offsetLeft <= row.firstElementChild.offsetLeft + 2) { focus(railTab()); return true; }
+    if (grid && dir === 'left' && railTab() && cur.offsetLeft <= row.firstElementChild.offsetLeft + 2) { toRail(); return true; }
     const n = sibling(cur, dir);
     // Grille : à droite d'une ligne on reste là (pas de saut au début de la ligne suivante, ce qui rend gauche / droite symétriques).
     if (grid && n && n.offsetTop > cur.offsetTop + 4 && dir === 'right') return true;
     if (n && n.hasAttribute('data-f')) focus(n);
-    else if (dir === 'left' && railTab()) focus(railTab());
+    else if (dir === 'left' && railTab()) toRail();
     return true;
   }
   if (grid) {
@@ -113,6 +113,15 @@ function rowMove(dir) {
 }
 
 // Barre latérale (TV) : le menu est à gauche ; flèche gauche depuis la page y revient, flèche droite en sort.
+// Aller-retour page ↔ menu : « gauche » vers le menu puis « droite » ramène à l'élément quitté, et l'inverse (menu → page → menu) retombe sur le même onglet.
+let railPair = null;
+function toRail() {
+  const t = railPair && railPair.p === cur && railPair.t.isConnected ? railPair.t : railTab();
+  if (!t) return false;
+  railPair = { p: cur, t };
+  focus(t);
+  return true;
+}
 const railTab = () => (document.documentElement.classList.contains('side') && !document.querySelector('.modal') ? document.querySelector('.topbar .tab.active') || document.querySelector('.topbar .tab') : null);
 function railMove(dir) {
   const tabs = [...document.querySelectorAll('.topbar .tab')];
@@ -120,8 +129,9 @@ function railMove(dir) {
   const logo = document.querySelector('.topbar .logo');
   if (dir === 'down' || dir === 'up') { const n = tabs[i + (dir === 'down' ? 1 : -1)] || (dir === 'up' && i === 0 ? logo : null); if (n) focus(n); return; }
   if (dir === 'right') {
+    if (railPair && railPair.t === cur && railPair.p.isConnected && railPair.p.offsetParent !== null) return focus(railPair.p);
     const t = pageEntry();
-    if (t) focus(t);
+    if (t) { railPair = { p: t, t: cur }; focus(t); }
   }
 }
 // Point d'entrée de la page depuis le menu : le bouton de la bannière, sinon la première affiche, sinon l'élément le plus haut puis le plus à gauche.
@@ -153,6 +163,13 @@ function goBackTrail(dir) {
   trail.pop();
   focus(t.from);
   return true;
+}
+// Menu du haut (PC) : « haut » vers un onglet puis « bas » ramène à l'élément quitté ; depuis un onglet, « bas » puis « haut » retombe sur le même onglet.
+function pairBack(dir) {
+  if (!cur || document.documentElement.classList.contains('side') || !railPair || !railPair.p.isConnected || !railPair.t.isConnected) return false;
+  if (dir === 'down' && railPair.t === cur && railPair.p.offsetParent !== null) { focus(railPair.p); return true; }
+  if (dir === 'up' && railPair.p === cur && railPair.t.offsetParent !== null) { focus(railPair.t); return true; }
+  return false;
 }
 function move(dir) {
   if (cur && cur.isConnected && document.documentElement.classList.contains('side') && cur.closest && cur.closest('.topbar') && !document.querySelector('.modal')) return railMove(dir);
@@ -198,6 +215,8 @@ function move(dir) {
     return e.offsetParent !== null;
   });
   if (!list.length) return;
+  // Dernière rangée, « bas » : on reste là (sans cela le focus sautait tout en haut de la page, sur le logo ou la première affiche).
+  if (cur && cur.isConnected && cur.offsetParent !== null && !list.includes(cur) && cur.parentElement && cur.parentElement.classList.contains('row-scroll') && cur.closest('.row') !== firstRow) return;
   if (!cur || !list.includes(cur)) return focus(list[0]);
   const a = cur.getBoundingClientRect();
   const ac = { x: a.left + a.width / 2, y: a.top + a.height / 2 };
@@ -217,7 +236,7 @@ function move(dir) {
     if (s < bs) { bs = s; best = e; }
   }
   if (best) focus(best);
-  else if (dir === 'left' && railTab()) focus(railTab());
+  else if (dir === 'left' && railTab()) toRail();
 }
 
 const map = { 37: 'left', 39: 'right', 38: 'up', 40: 'down', 13: 'ok', 8: 'back', 27: 'back', 10009: 'back', 461: 'back', 415: 'play', 19: 'pause', 413: 'stop', 417: 'ff', 412: 'rw', 77: 'menu', 82: 'menu', 457: 'menu', 10: 'ok', 460: 'cc', 10221: 'cc', 175: 'cc' };
@@ -258,7 +277,8 @@ addEventListener('keydown', (e) => {
     keyNav = true;
     const before = cur;
     let undone = false;
-    try { undone = goBackTrail(k); if (!undone) move(k); } finally { keyNav = false; }
+    try { undone = goBackTrail(k) || pairBack(k); if (!undone) move(k); } finally { keyNav = false; }
+    if (!undone && cur && before && cur !== before && !document.documentElement.classList.contains('side') && inRail(cur) !== inRail(before)) railPair = inRail(cur) ? { p: before, t: cur } : { p: cur, t: before };
     if (!undone && cur && before && cur !== before) {
       if (inRail(cur) || inRail(before)) trail = [];
       else { trail.push({ from: before, to: cur, dir: k }); if (trail.length > 40) trail.shift(); }
