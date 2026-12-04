@@ -1078,3 +1078,6 @@ html.has-update .up-row b{color:var(--acc)}
   html:not(.side) .search .grid .card::after{content:"";flex:0 0 2.8rem;width:2.8rem;height:2.8rem;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='21' fill='none' stroke='white' stroke-width='3'/%3E%3Cpath d='M19 15l16 9-16 9z' fill='white'/%3E%3C/svg%3E") center/contain no-repeat}
   html:not(.side) .search .grid .card .live-tag{display:none}
 }
+/* Champs de recherche : la croix d'effacement du navigateur (bleue) devient une croix rouge aux couleurs de l'app. */
+input[type=search]{caret-color:var(--acc)}
+input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;width:1.3rem;height:1.3rem;margin-left:.5rem;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ee1c25' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center/contain no-repeat}
