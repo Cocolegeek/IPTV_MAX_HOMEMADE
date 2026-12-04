@@ -535,6 +535,10 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 }
 .opt.focus,.opt.focus:hover{background:#fff;color:#000;border-color:#fff}
 .segb.focus,.segb.focus:hover{background:#fff;color:#000}
+/* Ligne à segments (Menu, Qualité…) : la ligne reste sombre au survol et à la sélection, seul le segment visé s'éclaircit — toutes les options restent lisibles. */
+.opt.ctl.focus,.opt.ctl.focus:hover,.opt.ctl:hover{background:rgba(255,255,255,.07);color:inherit;border-color:transparent;box-shadow:none}
+.opt.ctl.focus small{color:var(--mut)}
+.opt.ctl.focus .segb:not(.on):not(.focus){color:var(--mut)}
 /* liste de choix */
 .opt.choice{margin-bottom:.5rem}
 .opt.choice .tick{flex:0 0 auto;width:1.5rem;height:1.5rem;margin-left:1rem;border-radius:50%;border:2px solid rgba(255,255,255,.35)}
