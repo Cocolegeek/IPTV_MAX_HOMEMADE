@@ -54,6 +54,8 @@ function args(o, pipe) {
   else list.push('--osd-playing-msg=${force-media-title}');
   list.push(...subtitleStyle(o));
   list.push(...languages(o));
+  // Direct différé : le cache garde jusqu'à ~5 min de direct (pause, retour en arrière) ; 300 Mo de mémoire au plus.
+  if (o.live) list.push('--cache-secs=300', '--demuxer-readahead-secs=300', '--demuxer-max-bytes=300MiB', '--demuxer-max-back-bytes=300MiB');
   if (o.aspect === 'cover') list.push('--panscan=1.0');
   if (o.aspect === 'fill') list.push('--keepaspect=no');
   return list;

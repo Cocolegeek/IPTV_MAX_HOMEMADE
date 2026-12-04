@@ -406,8 +406,33 @@ local function toggle_menu() if S.menu then close_menu() else open_langs(1, nil)
 
 -- ---------- actions ----------
 local function toggle_pause() mp.commandv('cycle', 'pause') end
+-- Direct différé : mpv garde en mémoire (cache) ce qui est passé et ce qui arrive pendant une pause ; on recule et on avance dans ce cache,
+-- et « Revenir au direct » saute à la fin du cache.
+local function live_range()
+  local st = mp.get_property_native('demuxer-cache-state')
+  local rs = st and st['seekable-ranges']
+  return rs and rs[#rs] or nil
+end
+local function behind() return o.live and S.lag and S.lag - (S.lag_base or 0) > 4 end
+local function go_live()
+  local r = live_range()
+  if r then mp.commandv('seek', tostring(r['end'] - 0.5), 'absolute') end
+  mp.set_property_bool('pause', false)
+  S.lag_base = nil
+  activity(); redraw()
+end
+local function seek_live(d)
+  local r, pos = live_range(), S.pos
+  if not r or not pos then return end
+  local to = clamp(pos + d, r.start + 1, r['end'] - 0.5)
+  if math.abs(to - pos) < 0.5 then return end
+  mp.commandv('seek', tostring(to), 'absolute')
+  hud('seek', (d > 0 and '+' or '−') .. math.abs(d) .. ' s', d > 0 and 0.78 or 0.22, 0.7)
+  activity(); redraw()
+end
 local function seek_rel(d)
-  if o.live or not mp.get_property_bool('seekable') then return end
+  if o.live then return seek_live(d) end
+  if not mp.get_property_bool('seekable') then return end
   mp.commandv('seek', tostring(d), 'relative')
   hud('seek', (d > 0 and '+' or '−') .. math.abs(d) .. ' s', d > 0 and 0.78 or 0.22, 0.7)
   activity(); redraw()
@@ -505,6 +530,22 @@ local function draw_bottom()
   pill(x, x + size)
   button(x + size / 2, cy, size, S.pause and 'play' or 'pause', toggle_pause, 'pp')
   x = x + size + gap
+  if live and S.lag then
+    -- direct différé : reculer / avancer de 10 s (seulement dans ce qui est gardé en mémoire)
+    local w1 = 64 * s
+    pill(x, x + w1)
+    if over(x, cy - size / 2, x + w1, cy + size / 2) then fill(rrect(x, cy - size / 2, x + w1, cy + size / 2, size / 2), WHITE, 0.17) end
+    text('−10 s', x + w1 / 2, cy, 15 * s, WHITE, 1, 5, true)
+    region(x, cy - size / 2, x + w1, cy + size / 2, function() seek_rel(-10) end, 'rew')
+    x = x + w1 + gap
+    if behind() then
+      pill(x, x + w1)
+      if over(x, cy - size / 2, x + w1, cy + size / 2) then fill(rrect(x, cy - size / 2, x + w1, cy + size / 2, size / 2), WHITE, 0.17) end
+      text('+10 s', x + w1 / 2, cy, 15 * s, WHITE, 1, 5, true)
+      region(x, cy - size / 2, x + w1, cy + size / 2, function() seek_rel(10) end, 'fwd')
+      x = x + w1 + gap
+    end
+  end
   if S.count > 1 then
     pill(x, x + size * 2)
     button(x + size / 2, cy, size, 'prev', function() channel(-1) end, 'prev')
@@ -526,7 +567,15 @@ local function draw_bottom()
     region(vx1 - 6 * s, cy - 18 * s, vx2 + 6 * s, cy + 18 * s, nil, 'vol', { x1 = vx1, x2 = vx2 })
   end
   x = x + vw + gap
-  if live then
+  if live and behind() then
+    local label = 'Revenir au direct  −' .. fmt(S.lag - (S.lag_base or 0))
+    local tw = (#label * 8.2 + 44) * s
+    pill(x, x + tw)
+    if over(x, cy - size / 2, x + tw, cy + size / 2) then fill(rrect(x, cy - size / 2, x + tw, cy + size / 2, size / 2), WHITE, 0.17) end
+    text('↦', x + 20 * s, cy, 18 * s, WHITE, 1, 5, true)
+    text(label, x + 36 * s, cy, 15 * s, WHITE, 1, 4, true)
+    region(x, cy - size / 2, x + tw, cy + size / 2, go_live, 'golive')
+  elseif live then
     pill(x, x + 136 * s)
     fill(circ(x + 26 * s, cy, 5 * s), RED, 1)
     text('EN DIRECT', x + 42 * s, cy, 15 * s, WHITE, 1, 4, true)
@@ -875,6 +924,11 @@ local function tick()
   else S.np_at = -1 end
   local cache = mp.get_property_number('demuxer-cache-time')
   S.buf = cache
+  if o.live then
+    local r = live_range()
+    S.lag = r and S.pos and math.max(0, r['end'] - S.pos) or nil
+    if S.lag then S.lag_base = math.min(S.lag_base or S.lag, S.lag) end
+  end
   if S.pause then S.visible = true end
   if S.visible and not S.menu and not S.drag and not S.vdrag and not S.pause and now() - S.last > 3 then S.visible = false end
   redraw()
@@ -941,8 +995,8 @@ local function on_dbl()
   if S.menu or now() - (S.swallow or 0) < 0.5 then return end
   if hit() then return end
   local third = S.W / 3
-  if not o.live and mp.get_property_bool('seekable') and S.mx < third then seek_rel(-10)
-  elseif not o.live and mp.get_property_bool('seekable') and S.mx > 2 * third then seek_rel(10)
+  if (o.live or mp.get_property_bool('seekable')) and S.mx < third then seek_rel(-10)
+  elseif (o.live or mp.get_property_bool('seekable')) and S.mx > 2 * third then seek_rel(10)
   else toggle_fs() end
 end
 local function on_wheel(d)
@@ -1013,6 +1067,7 @@ bind('ESC', 'pt_esc', k_back)
 bind('BS', 'pt_bs', k_back)
 bind('Shift+LEFT', 'pt_sleft', function() if not S.menu then seek_rel(-60) end end, { repeatable = true })
 bind('Shift+RIGHT', 'pt_sright', function() if not S.menu then seek_rel(60) end end, { repeatable = true })
+bind('END', 'pt_golive', function() if o.live and not S.menu then go_live() end end)
 bind('a', 'pt_audio', function() open_langs(1, nil) end)
 bind('s', 'pt_subs', function() open_langs(2, nil) end)
 bind('z', 'pt_sub_early', function() sub_delay(-0.1) end, { repeatable = true })
@@ -1039,7 +1094,7 @@ watch('osd-width', 'number', function() end)
 watch('osd-height', 'number', function() end)
 mp.observe_property('panscan', 'number', function(_, v) if v and v > 0 and S.aspect == 1 then S.aspect = 2 end end)
 
-mp.register_event('start-file', function() S.loading = true; S.loaded = false; activity(); redraw() end)
+mp.register_event('start-file', function() S.lag, S.lag_base = nil, nil; S.loading = true; S.loaded = false; activity(); redraw() end)
 mp.register_event('file-loaded', function()
   S.loading = false; S.loaded = true; activity()
   redraw()

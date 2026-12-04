@@ -876,6 +876,10 @@ html.touch .osd,html.touch .p-close,html.touch .p-eps,html.touch .p-qual,html.to
 .tch-rem{flex:0 0 auto;width:3.4rem;margin-left:.9rem;text-align:right;font-size:.9rem;font-weight:600;font-variant-numeric:tabular-nums}
 .tch.live .tch-sk,.tch.live .tch-track{display:none}
 .tch.live .tch-rem{width:auto;color:#ff6a62;letter-spacing:.08em}
+.tch.live.canrw .tch-sk{display:block}
+.tch.live.canrw .tch-sk.f{visibility:hidden}
+.tch.live.canrw.behind .tch-sk.f{visibility:visible}
+.tch.live.behind .tch-rem{color:#fff;letter-spacing:0;padding:.4rem .8rem;border-radius:2rem;background:rgba(255,255,255,.18)}
 .tch.live .tch-seek{justify-content:flex-start}
 .tch-tools{position:absolute;left:.4rem;right:.4rem;bottom:.9rem;display:flex;justify-content:space-around;align-items:center}
 .tch-tool{display:flex;align-items:center;padding:.5rem .6rem!important;font-size:.82rem;font-weight:600;white-space:nowrap}

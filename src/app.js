@@ -1587,6 +1587,7 @@ function saveProgress(it, t, duration, next) {
 
 async function startItem(resume) {
   npAt = -1; npHidden = -1;
+  { const t0 = $('.tch', pv); if (t0) t0._lb = null; }
   const it = queue[qi];
   const video = $('video', pv);
   $('.p-err', pv).classList.add('hidden');
@@ -1647,15 +1648,37 @@ function tchSync() {
   const label = tt + (sub ? ' · ' + sub : '');
   if (ti.textContent !== label) ti.textContent = label;
   t.classList.toggle('live', !!live);
-  if (live) { $('.tch-rem', t).textContent = 'EN DIRECT'; return; }
+  if (live) {
+    // Direct différé : ce que le lecteur garde en mémoire se rembobine ; « Revenir au direct » apparaît dès qu'on est en retard.
+    const r = liveRange(v), lag = r ? Math.max(0, r.end - v.currentTime) : 0;
+    t._lb = t._lb == null ? lag : Math.min(t._lb, lag);
+    const behind = !!r && lag - t._lb > 4;
+    t.classList.toggle('canrw', !!r && r.end - r.start > 12);
+    t.classList.toggle('behind', behind);
+    $('.tch-rem', t).textContent = behind ? '↦ Revenir au direct  −' + fmt(lag - t._lb) : '● EN DIRECT';
+    return;
+  }
   const d = v.duration;
   if (!d || !isFinite(d)) return;
   const f = Math.max(0, Math.min(1, v.currentTime / d));
   if (!t._drag) { $('.tch-fill', t).style.width = f * 100 + '%'; $('.tch-dot', t).style.left = f * 100 + '%'; }
   $('.tch-rem', t).textContent = fmt(d - v.currentTime);
 }
+function liveRange(v) { const n = v.seekable ? v.seekable.length : 0; return n ? { start: v.seekable.start(0), end: v.seekable.end(n - 1) } : null; }
+function goLive() {
+  const v = $('video', pv), r = liveRange(v);
+  if (r) v.currentTime = Math.max(r.start, r.end - 1);
+  v.play().catch(() => {});
+  const t = $('.tch', pv); if (t) t._lb = null;
+  tchSync(); showOsd();
+}
 function tchSeek(sec) {
   const v = $('video', pv);
+  if (queue[qi] && queue[qi].type === 'live') {
+    const r = liveRange(v);
+    if (r) { v.currentTime = Math.max(r.start + 1, Math.min(r.end - 1, v.currentTime + sec)); tchSync(); showOsd(); }
+    return;
+  }
   v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + sec));
   showOsd();
 }
@@ -1688,7 +1711,7 @@ function tchTap(e) {
   const t = $('.tch', pv), live = queue[qi] && queue[qi].type === 'live';
   const now = Date.now();
   const x = e.clientX / innerWidth;
-  if (now - lastTap < 320 && !live && !tchLocked && (x < 0.4 || x > 0.6)) {
+  if (now - lastTap < 320 && (!live || t.classList.contains('canrw')) && !tchLocked && (x < 0.4 || x > 0.6)) {
     clearTimeout(tapT); lastTap = 0;
     tchSeek(x < 0.5 ? -10 : 10); tchRipple(x < 0.5);
     return;
@@ -1724,8 +1747,9 @@ function tchInit() {
   btn('.tch-pp', () => { v.paused ? v.play() : v.pause(); showOsd(); });
   btn('.tch-sk.b', () => tchSeek(-10));
   btn('.tch-sk.f', () => tchSeek(10));
+  btn('.tch-rem', () => { if (t.classList.contains('behind')) goLive(); });
   btn('.tch-unlock', () => tchLock(false));
-  v.addEventListener('play', tchSync); v.addEventListener('pause', tchSync);
+  v.addEventListener('play', tchSync); v.addEventListener('pause', tchSync); v.addEventListener('progress', tchSync);
   // Barre de progression : on fait glisser le point rouge ; la lecture se place au relâchement.
   const seek = $('.tch-seek', t), track = $('.tch-track', t);
   const at = (e) => { const r = track.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.touches[0].clientX - r.left) / Math.max(1, r.width))); };

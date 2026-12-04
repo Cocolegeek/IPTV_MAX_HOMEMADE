@@ -52,6 +52,7 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.Timeline;
 import androidx.media3.common.text.Cue;
 import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.util.UnstableApi;
@@ -90,6 +91,7 @@ public class PlayerActivity extends AppCompatActivity {
     private TextView timeView;
     private TextView durView;
     private TextView liveBadge;
+    private Icon liveRew, liveFwd;
     private Icon playIcon;
     private Icon prevIcon;
     private Icon nextIcon;
@@ -543,7 +545,7 @@ public class PlayerActivity extends AppCompatActivity {
             showControls(true);
         });
         centerRow.addView(prevIcon, new LinearLayout.LayoutParams(dp(52), dp(52)));
-        if (!live) {
+        {
             Icon rew = new Icon(this, phone ? Icon.REPLAY : Icon.SEEK_BACK);
             rew.setOnClickListener(v -> {
                 skip(-10000);
@@ -552,6 +554,7 @@ public class PlayerActivity extends AppCompatActivity {
             LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(dp(phone ? 68 : 56), dp(phone ? 68 : 56));
             rl.leftMargin = dp(10);
             centerRow.addView(rew, rl);
+            if (live) { liveRew = rew; rew.setVisibility(View.GONE); }
         }
         playIcon = new Icon(this, Icon.PAUSE);
         GradientDrawable disc = new GradientDrawable();
@@ -566,7 +569,7 @@ public class PlayerActivity extends AppCompatActivity {
         pl.leftMargin = dp(phone ? 40 : 18);
         pl.rightMargin = dp(phone ? 40 : 18);
         centerRow.addView(playIcon, pl);
-        if (!live) {
+        {
             Icon fwd = new Icon(this, phone ? Icon.FORWARD : Icon.SEEK_FWD);
             fwd.setOnClickListener(v -> {
                 skip(10000);
@@ -575,6 +578,7 @@ public class PlayerActivity extends AppCompatActivity {
             LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(dp(phone ? 68 : 56), dp(phone ? 68 : 56));
             fl.rightMargin = dp(10);
             centerRow.addView(fwd, fl);
+            if (live) { liveFwd = fwd; fwd.setVisibility(View.GONE); }
         }
         nextIcon = new Icon(this, Icon.NEXT);
         nextIcon.setOnClickListener(v -> {
@@ -603,6 +607,11 @@ public class PlayerActivity extends AppCompatActivity {
         liveBadge.setText("● EN DIRECT");
         liveBadge.setTextColor(RED);
         liveBadge.setGravity(Gravity.CENTER_VERTICAL);
+        // Retour au direct : l'étiquette devient un bouton dès qu'on est en retard sur le direct.
+        liveBadge.setOnClickListener(v -> {
+            if (behindLive()) goLive();
+            showControls(true);
+        });
         String[] queued = getIntent().getStringArrayExtra("titles");
         final boolean series = !live && queued != null && queued.length > 1;
         bar = new Bar(this);
@@ -859,7 +868,7 @@ public class PlayerActivity extends AppCompatActivity {
             public boolean onDoubleTap(MotionEvent e) {
                 if (player == null) return true;
                 float x = e.getX() / Math.max(1, root.getWidth());
-                if (live || (x > 0.33f && x < 0.67f)) {
+                if ((live && liveLag() < 0) || (x > 0.33f && x < 0.67f)) {
                     toggle();
                 } else {
                     skip(x < 0.5f ? -10000 : 10000);
@@ -1802,8 +1811,41 @@ public class PlayerActivity extends AppCompatActivity {
         });
     }
 
+    /** Direct rembobinable (HLS avec fenêtre de lecture) : de combien on est en retard sur le direct, en ms ; -1 si le flux ne se rembobine pas. */
+    private long liveLag() {
+        if (player == null || !live || player.getCurrentTimeline().isEmpty()) return -1;
+        Timeline.Window w = player.getCurrentTimeline().getWindow(player.getCurrentMediaItemIndex(), new Timeline.Window());
+        if (!w.isLive() || !w.isSeekable) return -1;
+        return Math.max(0, w.getDefaultPositionMs() - player.getCurrentPosition());
+    }
+
+    private boolean behindLive() {
+        return liveLag() > 4000;
+    }
+
+    private void goLive() {
+        if (player == null) return;
+        player.seekToDefaultPosition();
+        player.play();
+        refresh();
+    }
+
+    private void liveSkip(long ms) {
+        if (player == null) return;
+        if (liveLag() < 0) {
+            Toast.makeText(this, "Cette chaîne ne permet pas de revenir en arrière", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Timeline.Window w = player.getCurrentTimeline().getWindow(player.getCurrentMediaItemIndex(), new Timeline.Window());
+        long target = Math.max(0, Math.min(w.getDefaultPositionMs(), player.getCurrentPosition() + ms));
+        player.seekTo(target);
+        bubble(ms);
+        refresh();
+    }
+
     private void skip(long ms) {
-        if (player == null || live) return;
+        if (live) { liveSkip(ms); return; }
+        if (player == null) return;
         long dur = player.getDuration();
         long target = Math.max(0, player.getCurrentPosition() + ms);
         if (dur != C.TIME_UNSET) target = Math.min(target, Math.max(0, dur - 1000));
@@ -1857,6 +1899,14 @@ public class PlayerActivity extends AppCompatActivity {
             bar.buffered = dur == C.TIME_UNSET || dur <= 0 ? 0 : Math.min(1f, player.getBufferedPosition() / (float) dur);
             bar.invalidate();
         }
+        if (live) {
+            long lag = liveLag();
+            boolean behind = lag > 4000;
+            liveBadge.setText(behind ? "↦ REVENIR AU DIRECT  (−" + timeText(lag, C.TIME_UNSET) + ")" : "● EN DIRECT");
+            liveBadge.setTextColor(behind ? Color.WHITE : RED);
+            if (liveRew != null) liveRew.setVisibility(lag >= 0 ? View.VISIBLE : View.GONE);
+            if (liveFwd != null) liveFwd.setVisibility(behind ? View.VISIBLE : View.GONE);
+        }
         updateNext();
     }
 
@@ -1891,8 +1941,10 @@ public class PlayerActivity extends AppCompatActivity {
         player = new ExoPlayer.Builder(this, renderers)
                 .setAudioAttributes(AudioAttributes.DEFAULT, true)
                 .setHandleAudioBecomingNoisy(true)
-                .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(buffer, buffer * 2, 2500, 5000)
-                        .setBackBuffer(live ? 0 : 20000, !live).build()) // films : 20 s déjà vues gardées en mémoire, un petit retour en arrière est instantané
+                // En direct : tampon plus grand (jusqu'à ~3 min, plafonné à 48 Mo) pour que la pause garde ce qui passe, et 60 s déjà vues gardées pour reculer sans recharger.
+                .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(buffer, live ? 180000 : buffer * 2, 2500, 5000)
+                        .setTargetBufferBytes(live ? 48 * 1024 * 1024 : C.LENGTH_UNSET)
+                        .setBackBuffer(live ? 60000 : 20000, true).build()) // films : 20 s déjà vues gardées en mémoire, un petit retour en arrière est instantané
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(this, new DefaultExtractorsFactory()
                         // Flux MPEG-TS des fournisseurs IPTV : démarrage et reprise plus tolérants.
                         .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS))
@@ -1937,6 +1989,12 @@ public class PlayerActivity extends AppCompatActivity {
         player.addListener(new Player.Listener() {
             @Override
             public void onPlayerError(PlaybackException error) {
+                // Pause ou retard plus longs que la fenêtre du direct : on reprend au direct.
+                if (live && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                    player.seekToDefaultPosition();
+                    player.prepare();
+                    return;
+                }
                 if (swapToAlt()) return;
                 String message = "Flux indisponible (" + error.getErrorCodeName() + ")";
                 Throwable cause = error.getCause();
