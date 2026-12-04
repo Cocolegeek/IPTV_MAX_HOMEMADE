@@ -551,13 +551,20 @@ const ccOf = (n) => { const m = CC_RE.exec(String(n || '')); return m ? { cc: (m
 const TAG = /^\s*(?:[|\[(][^|\])]{1,24}[|\])]|(?:fr|fra|de|uk|us|es|it|pt|nl|be|ch|ca|ar|tr|pl|ro|ru|gr|se|no|dk|fi|ma|dz|tn|al|at|ie|ex)\s*[|:\-–]+)\s*[-–:]?\s*/i;
 const chBase = (name) => { let r = String(name || ''); for (let i = 0; i < 2; i++) { const t = r.replace(TAG, ''); if (!t.trim()) break; r = t; } return r.replace(/^[\s|\-–:]+|[\s|]+$/g, '') || String(name || ''); };
 // Nom complet d'une chaîne dans une rangée de marque : sans étiquette de pays, sans parenthèses, majuscules propres, marques connues écrites comme il faut (beIN SPORTS 1).
-const capLive = (it) => {
+const capLive = (it, label) => {
   const w = baseName(chBase(it.name)).replace(/\s*[(\[][^)\]]*[)\]]?/g, ' ').trim().split(/\s+/).filter(Boolean).map((x, i) => casing(x, i === 0));
   Object.keys(BRANDS).forEach((k) => {
     if (norm(w[0] || '') !== k && norm(w[0] || '').indexOf(k) !== 0) return;
     BRANDS[k].split(' ').forEach((b, i) => { if (w[i] && norm(w[i]) === norm(b)) w[i] = b; });
   });
-  return w.join(' ') || it.name;
+  let cap = w.join(' ').replace(/(\d)(fhd|uhd|hd|sd|4k)/i, '$1 $2').replace(/\s+\+$/, '') || it.name;
+  // Rangée d'une marque : le nom de la chaîne commence toujours par la marque (« Match 1 » sous Ligue 1+ → « Ligue 1+ Match 1 »).
+  if (label) {
+    if (norm(cap).indexOf(norm(label)) < 0) cap = label + ' ' + cap;
+    const c = ccOf(it.name).cc;
+    if (c && c !== 'FR') cap += ' · ' + c; // version d'un autre pays : seul moyen de la distinguer
+  }
+  return cap;
 };
 const chName = (x) => String(x.name || '').replace(CTRY, '');
 let lf = null;
@@ -571,10 +578,15 @@ function liveFlat() {
 // Un groupe (Sport, Cinéma…) : une rangée par chaîne (Canal+, beIN SPORTS, DAZN…) au lieu des catégories du serveur.
 const BRANDS = { 'canal+': 'Canal+', bein: 'beIN SPORTS', dazn: 'DAZN', ocs: 'OCS', eurosport: 'Eurosport' };
 const sentence = (v) => (v === v.toUpperCase() ? v.charAt(0) + v.slice(1).toLowerCase() : v);
+// Marques du sport, dans l'ordre voulu, toujours en haut : reconnues au nom de la chaîne (sinon à sa catégorie), tous pays confondus (chaînes françaises d'abord).
+const SPORT_BRANDS = [['beIN SPORTS', /bein/i], ['Canal+ Sport', /canal\s*\+?\s*sport/i], ['Canal+ Foot', /canal\s*\+?\s*foot/i], ['Ligue 1+', /ligue\s*1\s*\+?/i], ['NBA', /\bnba\b/i], ['RMC Sport', /rmc\s*sport/i]];
 function brandRows(g) {
-  const seen = new Set(), by = new Map();
+  const seen = new Set(), by = new Map(), top = SPORT_BRANDS.map(() => []);
   g.cats.forEach(([, v]) => v.forEach((x) => {
     if (seen.has(x)) return; seen.add(x);
+    let b = SPORT_BRANDS.findIndex(([, re]) => re.test(x.name || ''));
+    if (b < 0) b = SPORT_BRANDS.findIndex(([, re]) => re.test(x.catName || ''));
+    if (b >= 0) { top[b].push(x); return; }
     const w = norm(chBase(x.name).replace(CTRY, '')).split(' ').filter(Boolean);
     const k = w.length > 1 && w[0].length <= 2 ? w[0] + ' ' + w[1] : (w[0] || '?');
     if (!by.has(k)) by.set(k, []);
@@ -592,11 +604,19 @@ function brandRows(g) {
     const title = BRANDS[key] && norm(t).indexOf(key) === 0 ? BRANDS[key] : t.split(/\s+/).map((w, i) => casing(w, i === 0)).join(' ');
     // Chaînes françaises (ou sans pays) d'abord, puis les plus fournies.
     const fr = arr.filter((x) => { const c = ccOf(x.name).cc; return c === 'FR' || c === ''; }).length * 2 >= arr.length;
-    multi.push({ title, items: arr, skip: pre.length || 1, rank: fr ? 0 : 1 });
+    multi.push({ title, items: arr, label: '', rank: fr ? 0 : 1 });
   });
   multi.sort((a, b) => a.rank - b.rank || b.items.length - a.items.length || a.title.localeCompare(b.title, 'fr'));
-  if (single.length) multi.push({ title: multi.length ? 'Autres chaînes' : 'Chaînes', items: single, skip: 0, rank: 2 });
-  return multi;
+  if (single.length) multi.push({ title: multi.length ? 'Autres chaînes' : 'Chaînes', items: single, label: '', rank: 2 });
+  const head = [];
+  top.forEach((items, i) => {
+    if (!items.length) return;
+    const label = SPORT_BRANDS[i][0], isFr = (x) => { const c = ccOf(x.name).cc; return c === 'FR' || c === ''; };
+    const cap = new Map(items.map((x) => [x, capLive(x, label)]));
+    items.sort((a, b) => isFr(b) - isFr(a) || cap.get(a).localeCompare(cap.get(b), 'fr', { numeric: true }));
+    head.push({ title: label, items, label });
+  });
+  return head.concat(multi);
 }
 // Recherche par programme : on charge « en ce moment » des chaînes les plus probables (récentes, nationales, groupes), par petites vagues,
 // et les titres qui correspondent s'ajoutent sous les chaînes au fur et à mesure.
@@ -691,7 +711,7 @@ function buildRows(t) {
   if (t === 'live' && liveGroup) {
     // Un groupe (ex. Sport) : une rangée par chaîne (Canal+, beIN SPORTS…), sans les catégories du serveur.
     const g = liveGroups().find((x) => x.name === liveGroup);
-    (g ? brandRows(g) : []).forEach((r) => { if (r.items.length) rows.push({ title: r.title, items: r.items.slice(0, 400), wide: true, skip: r.skip }); });
+    (g ? brandRows(g) : []).forEach((r) => { if (r.items.length) rows.push({ title: r.title, items: r.items.slice(0, 400), wide: true, label: r.label }); });
     return rows;
   }
   if (t === 'home') {
@@ -714,13 +734,13 @@ const later = (fn) => { jobs.push(fn); if (!jobT) jobT = setTimeout(function run
 function rowEl(r) {
   const el = h(`<section class="row${r.id ? ' pinned ' + r.id : ''}${r.grid ? ' grid' : ''}"><h2>${esc(r.title)}</h2><div class="row-scroll"></div></section>`);
   const sc = $('.row-scroll', el);
-  const add = (from) => { const f = document.createDocumentFragment(); for (let i = from; i < from + 12 && i < r.items.length; i++) f.appendChild(cardEl(r.items[i], r.wide, r.resume, r.skip)); sc.appendChild(f); };
+  const add = (from) => { const f = document.createDocumentFragment(); for (let i = from; i < from + 12 && i < r.items.length; i++) f.appendChild(cardEl(r.items[i], r.wide, r.resume, r.label)); sc.appendChild(f); };
   add(0);
   for (let i = 12; i < r.items.length; i += 12) later(() => add(i));
   return el;
 }
 const titleOf2 = (it) => it._t || (it._t = cleanTitle(it.name).title || it.name);
-function cardEl(it, wide, resume, skip) {
+function cardEl(it, wide, resume, label) {
   const c = document.createElement('div');
   c.setAttribute('data-f', '');
   c.className = wide ? 'card wide' : 'card';
@@ -730,7 +750,7 @@ function cardEl(it, wide, resume, skip) {
   art.style.backgroundImage = `linear-gradient(145deg, hsl(${hue}, 45%, 28%), hsl(${(hue + 40) % 360}, 55%, 14%))`;
   const cap = document.createElement('div');
   cap.className = 'cap';
-  cap.textContent = skip != null ? capLive(it) : titleOf2(it);
+  cap.textContent = label != null ? capLive(it, label) : titleOf2(it);
   // Chaîne sans logo : son nom s'écrit sur la vignette (disparaît dès qu'une image arrive).
   if (it.type === 'live' && wide && !it.icon) { const ph = document.createElement('div'); ph.className = 'ph'; ph.textContent = cap.textContent; art.appendChild(ph); }
   c.appendChild(art); c.appendChild(cap);
