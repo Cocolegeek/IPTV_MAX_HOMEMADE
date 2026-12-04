@@ -222,6 +222,13 @@ function ICON.list(cx, cy, z, c, op)
     stroke(P(cx, cy, z, 'M 4.4 ' .. y .. ' L 4.5 ' .. y, true), c, op, w)
   end
 end
+-- Format de l'image : écran avec deux chevrons (comme sur YouTube).
+function ICON.aspect(cx, cy, z, c, op)
+  local u = z / 22
+  stroke(rrect(cx - 9.2 * u, cy - 6.4 * u, cx + 9.2 * u, cy + 6.4 * u, 2.6 * u), c, op, sw(z, 2))
+  stroke(P(cx, cy, z, 'M 9.3 9.4 L 6.7 12 L 9.3 14.6', true), c, op, sw(z, 2))
+  stroke(P(cx, cy, z, 'M 14.7 9.4 L 17.3 12 L 14.7 14.6', true), c, op, sw(z, 2))
+end
 function ICON.dots(cx, cy, z, c, op) for i = -1, 1 do fill(circ(cx + i * z * 0.3, cy, z * 0.08), c, op) end end
 
 -- ---------- données du lecteur ----------
@@ -423,6 +430,14 @@ local function seek_to_x(x, bx1, bx2, exact)
     mp.commandv('seek', tostring(t), exact and 'absolute+exact' or 'absolute+keyframes')
   end
 end
+-- Format de l'image : un clic passe au suivant (Ajusté, Remplir, 16:9, 4:3, 2,35:1), le nom s'affiche un instant, sans fenêtre.
+local function cycle_aspect()
+  local n = S.aspect % #ASPECTS + 1
+  S.aspect = n
+  ASPECTS[n][2]()
+  hud('text', ASPECTS[n][1], 0.5, 1.3)
+  activity(); redraw()
+end
 local function toggle_fs() mp.commandv('cycle', 'fullscreen') end
 local function channel(step) mp.commandv('script-message', step > 0 and 'flux-next' or 'flux-prev') end
 
@@ -527,10 +542,11 @@ local function draw_bottom()
   button(rx - size / 2, cy, size, 'fullscreen', toggle_fs, 'fs', nil, S.fs)
   rx = rx - size - gap
   local eps = S.count > 1 and not o.live
-  local n = eps and 2 or 1
+  local n = eps and 3 or 2
   pill(rx - size * n, rx)
   button(rx - size / 2, cy, size, 'gear', toggle_menu, 'gear')
-  if eps then button(rx - size * 1.5, cy, size, 'list', function() open_episodes(nil) end, 'eps') end
+  button(rx - size * 1.5, cy, size, 'aspect', cycle_aspect, 'aspect')
+  if eps then button(rx - size * 2.5, cy, size, 'list', function() open_episodes(nil) end, 'eps') end
 end
 
 local function draw_center()
