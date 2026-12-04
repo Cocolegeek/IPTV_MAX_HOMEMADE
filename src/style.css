@@ -1020,11 +1020,7 @@ html.side .sn-bar .g{padding:.75rem 1.7rem;font-size:1.2rem}
 @media (prefers-reduced-motion:reduce){.sn-bar .g{-webkit-transition:none;transition:none}}
 
 /* Direct, groupe Sport : pastille de pays, nom sur les vignettes sans logo, puces de pays plus discrètes */
-.row h2 .cc{display:inline-block;margin-right:.6rem;padding:.14em .5em;border-radius:.35em;background:rgba(255,255,255,.14);color:#e6e8f0;font-size:.62em;font-weight:700;letter-spacing:.08em;vertical-align:.16em}
 .card .art .ph{position:absolute;top:0;left:0;right:0;bottom:0;z-index:1;display:flex;align-items:center;justify-content:center;padding:.6rem 1rem;text-align:center;font-size:1.05rem;font-weight:800;line-height:1.2;letter-spacing:.02em;color:rgba(255,255,255,.88);text-shadow:0 2px 10px rgba(0,0,0,.45);overflow:hidden;pointer-events:none}
 .card .art .pic.on ~ .ph{display:none}
-.cc-bar{padding-top:.2rem;padding-bottom:.9rem}
-.cc-bar .g{font-size:.85rem;padding:.38rem .9rem;color:#9ea2b3}
-.pane.searching .cc-bar{display:none}
 
 .modal.catpick{animation:fadeIn .18s ease-out both}
