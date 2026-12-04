@@ -14,6 +14,7 @@ export const defaults = {
   subColor: 'white',   // white | yellow
   subBg: 'outline',    // outline | shadow | box (contour, ombre ou bandeau)
   menu: 'auto',        // auto | top | side (auto : barre latérale sur télévision)
+  thumbs: false,       // Android : aperçus d'images pendant l'avance à la télécommande (2e connexion brève au serveur)
   engine: 'exo',       // exo | vlc (Android : moteur vidéo)
   intro: true,         // animation de démarrage
   introSound: true,    // son de démarrage (tudum)

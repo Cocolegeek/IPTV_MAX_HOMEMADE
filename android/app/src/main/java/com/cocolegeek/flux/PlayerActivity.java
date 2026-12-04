@@ -135,7 +135,7 @@ public class PlayerActivity extends AppCompatActivity {
     private final ExecutorService frames = Executors.newSingleThreadExecutor();
     private android.media.MediaMetadataRetriever mmr;
     private int frameToken, frameFails;
-    private boolean framesOff;
+    private boolean framesOff, thumbsOn;
     private long frameAt;
     private String frameUri, frameAgent;
     // Aperçu en direct : pendant un déplacement (doigt ou flèches) la vidéo elle-même suit la position visée (lecture en pause,
@@ -1778,6 +1778,7 @@ public class PlayerActivity extends AppCompatActivity {
             bar.big = true;
             handler.removeCallbacks(frameRelease);
             scrubLiveStart();
+            if (previewImg != null) previewImg.setVisibility(View.GONE);
         }
         // Un appui : 10 s. Touche maintenue : la vitesse monte avec la durée (30, 60, 120 puis 240 s de film par seconde), quelle que soit la cadence de répétition de la télécommande.
         long nowMs = android.os.SystemClock.uptimeMillis();
@@ -1801,10 +1802,11 @@ public class PlayerActivity extends AppCompatActivity {
         bar.invalidate();
         long d = scrubPos - player.getCurrentPosition();
         timeView.setText(timeText(scrubPos, dur) + "   (" + (d < 0 ? "−" : "+") + clock(Math.abs(d)) + ")");
-        scrubLiveTo(scrubPos);
+        // Aperçus d'images actifs : l'image du film suit la barre et la vidéo attend la validation (rien à décoder pendant le déplacement). Sinon la vidéo suit elle-même.
+        requestFrame();
+        if (framesOff) scrubLiveTo(scrubPos);
         if (previewBox != null) {
             previewTime.setText(clock(scrubPos));
-            previewImg.setVisibility(View.GONE);
             int w = root.getWidth();
             int bw = bar.getWidth() > 0 ? bar.getWidth() : w - dp(56);
             int bl = bar.getWidth() > 0 ? dp(28) : dp(28);
@@ -1847,7 +1849,7 @@ public class PlayerActivity extends AppCompatActivity {
         frameAt = scrubPos;
         frameToken++;
         handler.removeCallbacks(frameGo);
-        handler.postDelayed(frameGo, 450);
+        handler.postDelayed(frameGo, 300);
     }
 
     private void fetchFrame() {
@@ -1869,7 +1871,7 @@ public class PlayerActivity extends AppCompatActivity {
                 final Bitmap sm = Bitmap.createScaledBitmap(b, dp(216), Math.max(1, b.getHeight() * dp(216) / Math.max(1, b.getWidth())), true);
                 frameFails = 0;
                 handler.post(() -> {
-                    if (tok == frameToken && tvScrub && previewImg != null) previewImg.setImageBitmap(sm);
+                    if (tok == frameToken && tvScrub && previewImg != null) { previewImg.setImageBitmap(sm); previewImg.setVisibility(View.VISIBLE); }
                 });
             } catch (Throwable t) {
                 frameFails++;
@@ -2064,6 +2066,8 @@ public class PlayerActivity extends AppCompatActivity {
                     .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build()).build());
         }
         applyLanguagePrefs();
+        thumbsOn = getIntent().getBooleanExtra("thumbs", false);
+        framesOff = !thumbsOn;
         autoNextOn = getIntent().getBooleanExtra("autoNext", true);
         introLen = getIntent().getIntExtra("skipIl", 0);
         creditsLead = getIntent().getIntExtra("skipCr", 0);

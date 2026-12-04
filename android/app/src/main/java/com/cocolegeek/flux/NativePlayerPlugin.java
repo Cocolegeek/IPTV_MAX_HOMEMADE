@@ -40,6 +40,7 @@ public class NativePlayerPlugin extends Plugin {
             intent.putExtra("index", call.getInt("index", 0));
             intent.putExtra("position", call.getDouble("position", 0.0));
             intent.putExtra("live", Boolean.TRUE.equals(call.getBoolean("live", false)));
+            intent.putExtra("thumbs", Boolean.TRUE.equals(call.getBoolean("thumbs", false)));
             intent.putExtra("autoNext", Boolean.TRUE.equals(call.getBoolean("autoNext", true)));
             intent.putExtra("skipIl", call.getInt("skipIl", 0));
             intent.putExtra("skipCr", call.getInt("skipCr", 0));
