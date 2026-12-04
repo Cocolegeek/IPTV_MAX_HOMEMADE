@@ -70,7 +70,7 @@ nav{display:flex}
 .card .cap.now{margin-top:.1rem;font-size:.75rem;color:rgba(255,255,255,.78)}
 .card .cap{margin-top:.5rem;font-size:.85rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card.focus{transform:scale(1.08);z-index:2}
-.card.focus .art{box-shadow:0 0 0 3px #fff,0 14px 34px rgba(0,0,0,.65)}
+.card.focus .art{box-shadow:0 14px 34px rgba(0,0,0,.65)}
 .card.focus .cap{color:#fff}
 @media (hover:hover){.card:hover{transform:scale(1.06);z-index:2}.card:hover .art{box-shadow:0 0 22px rgba(238,28,37,.4),0 12px 28px rgba(0,0,0,.6)}.btn:hover{background:rgba(255,255,255,.3)}.btn.primary:hover{background:#d9dbe3}}
 
@@ -172,6 +172,7 @@ input.focus,input:focus{border-color:#fff;background:rgba(255,255,255,.14)}
   .row h2{font-size:1.05rem}
   .card{width:7.5rem;margin-right:.55rem}.card.wide{width:11rem}
   .card.focus{transform:none}
+  .card.focus .art{box-shadow:0 0 0 3px #fff} /* fenêtre étroite : pas d'agrandissement, le liseré reste le seul repère */
   .settings,.search{padding-top:1.5rem}
   .tab{font-size:.7rem}
   .d-body{padding-top:9rem}.d-body h1{font-size:2rem}
