@@ -1382,6 +1382,18 @@ function play(it, q, i, resume) {
     $('.p-qual', pv).onclick = qualityPanel;
     $('.p-close', pv).onclick = closePlayer;
     holdFast();
+    // Fenêtre du lecteur ouverte (réglages, épisodes, qualité, audio et sous-titres) : un appui ou un clic à côté la ferme et
+    // ne fait rien d'autre (ni pause, ni commandes, ni double-clic) ; le reste du geste est ignoré (capture avant tout autre écouteur).
+    let outAt = 0;
+    ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart', 'touchend'].forEach((n) => pv.addEventListener(n, (e) => {
+      const w = $('.modal.panel, .modal.langs', pv);
+      if (w) {
+        if (e.target.closest('.modal.panel, .lg-cols, .lg-btns')) return; // dans la fenêtre : comportement normal
+        if (w.classList.contains('langs')) $('.lg-cancel', w).click(); else w.remove();
+        outAt = Date.now();
+      } else if (Date.now() - outAt > 450) return;
+      e.stopPropagation(); e.preventDefault();
+    }, true));
     $('video', pv).addEventListener('click', (e) => {
       if (Date.now() - holdAt < 450) return; // fin d'un appui long (vitesse ×2) : pas un clic
       if (touchUi()) return tchTap(e);
