@@ -1238,15 +1238,24 @@ function creditLookup(c) {
 function takeOver(m) {
   const old = [...document.querySelectorAll('.modal.detail')];
   const origin = old.length ? old[0]._origin : current();
+  const mn = document.querySelector('#main');
+  m._sy = old.length ? old[0]._sy : (mn ? mn.scrollTop : 0); // position de la page au moment d'ouvrir la fiche (celle de dessous si une fiche en remplace une autre)
   old.forEach((o) => o.remove());
   m._origin = origin;
   return origin;
+}
+// Fermeture d'une fiche : on revient exactement au même endroit de la page (sans la remonter), la sélection reprend sur l'affiche d'origine.
+function closeDetail(m, last) {
+  const mn = document.querySelector('#main');
+  m.remove();
+  if (last && last.isConnected) focus(last, false);
+  if (mn && m._sy != null) mn.scrollTop = m._sy;
 }
 async function actorView(a) {
   if (!a || !a.id || $('.modal.actor[data-pid="' + a.id + '"]')) return;
   const m = h(`<div class="modal detail actor scroll-y" data-pid="${esc(a.id)}"><div class="d-body"><div class="a-head"><div class="a-ph"></div><div class="a-main"><h1>${esc(a.name)}</h1><div class="meta"></div><p class="a-bio"></p></div></div><div class="a-list"><p class="meta">Chargement de la filmographie…</p></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>`);
   const last = takeOver(m);
-  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
+  m._close = () => closeDetail(m, last);
   app.appendChild(m);
   $('.d-close', m).onclick = m._close;
   const ph = $('.a-ph', m);
@@ -1364,7 +1373,7 @@ async function open(it) {
   const infoP = warm ? Promise.resolve(warm) : it.type === 'series' ? api.seriesInfo(acct, it.id).catch(() => ({ seasons: {}, info: {} })) : api.vodInfo(acct, it.id);
   plotMore(m);
   fillDetails(m, it, infoP);
-  const close = () => { m.remove(); if (lastFocus && lastFocus.isConnected) focus(lastFocus); };
+  const close = () => closeDetail(m, lastFocus);
   m._close = close;
   $('.d-close', m).onclick = close;
   const act = $('.actions', m);
