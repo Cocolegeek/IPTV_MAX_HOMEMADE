@@ -84,6 +84,33 @@ function parseVariants(raw) {
   } catch { return null; }
 }
 
+// Replay des chaînes (catch-up Xtream) : mêmes règles que src/catchup.js. L'heure de départ est celle du fuseau du serveur.
+function serverStamp(unix, tz) {
+  const d = new Date(unix * 1000), two = (n) => String(n).padStart(2, '0');
+  try {
+    const p = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d);
+    const g = (t) => p.filter((x) => x.type === t)[0].value;
+    return g('year') + '-' + g('month') + '-' + g('day') + ':' + (g('hour') === '24' ? '00' : g('hour')) + '-' + g('minute');
+  } catch { return d.getUTCFullYear() + '-' + two(d.getUTCMonth() + 1) + '-' + two(d.getUTCDate()) + ':' + two(d.getUTCHours()) + '-' + two(d.getUTCMinutes()); }
+}
+const LIVE_RE = /^(.*)\/live\/([^/]+)\/([^/]+)\/(\d+)\.[A-Za-z0-9]+(\?.*)?$/;
+function replayUrl(liveUrl, tz, startUnix, minutes) {
+  const m = LIVE_RE.exec(String(liveUrl || ''));
+  return m ? m[1] + '/timeshift/' + m[2] + '/' + m[3] + '/' + minutes + '/' + serverStamp(startUnix, tz) + '/' + m[4] + '.ts' : '';
+}
+// Programme en cours d'une chaîne (pour la barre de lecture du direct) ; une requête à l'ouverture et une à la fin de chaque programme.
+async function fetchEpg(liveUrl, userAgent) {
+  const m = LIVE_RE.exec(String(liveUrl || ''));
+  if (!m || typeof fetch !== 'function') return null;
+  const r = await fetch(m[1] + '/player_api.php?username=' + m[2] + '&password=' + m[3] + '&action=get_short_epg&stream_id=' + m[4] + '&limit=2', { headers: { 'User-Agent': userAgent || 'Potimarron' }, signal: AbortSignal.timeout(8000) });
+  const j = await r.json();
+  const e = (j.epg_listings || [])[0];
+  if (!e) return null;
+  let title = '';
+  try { title = Buffer.from(String(e.title || ''), 'base64').toString('utf8'); } catch { title = ''; }
+  return { start: +e.start_timestamp, end: +e.stop_timestamp, title };
+}
+
 function play(bin, o, launch = spawn) {
   const urls = Array.isArray(o.urls) ? o.urls : [];
   // Uniquement des flux réseau : jamais de fichiers locaux ni de protocoles spéciaux de mpv.
@@ -94,6 +121,9 @@ function play(bin, o, launch = spawn) {
   // Chaînes en plusieurs qualités : le menu du lecteur permet de changer de flux sans quitter la chaîne.
   const variants = urls.map((_, i) => (o.live && Array.isArray(o.variants) ? parseVariants(o.variants[i]) : null));
   const vcur = variants.map((v) => (v ? v.cur : 0));
+  const arch = Array.isArray(o.arch) ? o.arch : [];
+  let replayT = 0; // 0 : direct ; sinon heure (secondes Unix) de départ du replay en cours
+  let epgTimer = null;
   const unit = (i) => (variants[i] ? variants[i].list[vcur[i]] : { u: urls[i], a: alts[i] });
   const pipe = '\\\\.\\pipe\\flux-' + crypto.randomBytes(12).toString('hex');
 
@@ -108,6 +138,7 @@ function play(bin, o, launch = spawn) {
       if (done) return;
       done = true;
       clearTimeout(retry);
+      clearTimeout(epgTimer);
       if (socket) socket.destroy();
       if (child === proc) child = null;
       if (error) { proc.kill(); reject(error); } else resolve(state);
@@ -136,8 +167,18 @@ function play(bin, o, launch = spawn) {
       let hinted = false;
       let loaded = false;
       let loadT = null;
+      const pushEpg = async (i) => {
+        clearTimeout(epgTimer);
+        if (!o.live || !o.ui) return;
+        const e = await fetchEpg(unit(i).u, o.userAgent).catch(() => null);
+        if (state.index !== i || done) return;
+        send('script-message-to', 'potimarron', 'flux-epg', e ? JSON.stringify(e) : '');
+        const wait = e ? Math.min(1200, Math.max(60, e.end - Date.now() / 1000 + 5)) : 600;
+        epgTimer = setTimeout(() => pushEpg(i), wait * 1000);
+      };
       const open = (i) => {
         clearTimeout(retry);
+        replayT = 0;
         clearTimeout(loadT);
         loaded = false;
         if (i !== state.index) { state.index = i; state.position = 0; state.duration = 0; resume = 0; retries = 0; }
@@ -146,6 +187,12 @@ function play(bin, o, launch = spawn) {
         sendVariants();
         send('set_property', 'pause', false);
         send('loadfile', unit(i).u, 'replace');
+        if (o.live && o.ui) {
+          send('script-message-to', 'potimarron', 'flux-replay', '0');
+          send('script-message-to', 'potimarron', 'flux-arch', arch[i] > 0 ? '1' : '0');
+          send('script-message-to', 'potimarron', 'flux-epg', '');
+          pushEpg(i);
+        }
         // Direct : rien de lisible après 15 s → adresse de secours (une fois).
         if (o.live) {
           loadT = setTimeout(() => {
@@ -168,6 +215,13 @@ function play(bin, o, launch = spawn) {
             const v = variants[state.index], j = Number(msg.args[1]);
             if (v && Number.isInteger(j) && j >= 0 && j < v.list.length && j !== vcur[state.index]) { vcur[state.index] = j; state.picks[state.index] = j; tried.delete(state.index); open(state.index); }
           }
+          else if (name === 'flux-live-back') open(state.index);
+          else if (name === 'flux-replay-at') {
+            // Replay : la chaîne rejoue depuis l'heure demandée (réservé aux chaînes qui ont un catch-up).
+            const T = Math.floor(Number(msg.args[1]));
+            const u = arch[state.index] > 0 && Number.isFinite(T) && T > 0 ? replayUrl(unit(state.index).u, o.tz || 'UTC', T, Math.max(30, Math.ceil((Date.now() / 1000 - T) / 60) + 20)) : '';
+            if (u) { clearTimeout(retry); replayT = T; loaded = false; send('script-message-to', 'potimarron', 'flux-replay', String(T)); send('set_property', 'pause', false); send('loadfile', u, 'replace'); }
+          }
           else if (name === 'flux-goto') { const i = Number(msg.args[1]); if (Number.isInteger(i) && i >= 0 && i < urls.length) open(i); }
         } else if (msg.event === 'file-loaded') {
           loaded = true; clearTimeout(loadT);
@@ -178,6 +232,12 @@ function play(bin, o, launch = spawn) {
           sendTitles();
           if (!hinted) { hinted = true; if (!o.ui) send('show-text', 'A audio  ·  S sous-titres  ·  R format  ·  Z remplir  ·  Échap quitter', 5000); }
         } else if (msg.event === 'end-file') {
+          // Replay en échec, ou arrivé à l'heure actuelle : retour au direct.
+          if (replayT && (msg.reason === 'error' || msg.reason === 'eof')) {
+            if (msg.reason === 'error') send('show-text', 'Replay indisponible pour cette chaîne', 3000);
+            open(state.index);
+            return;
+          }
           if (msg.reason === 'error' && o.live && /^https?:\/\//i.test(unit(state.index).a || '') && !tried.has(state.index)) {
             // Format rapide (MPEG-TS) en échec : même chaîne en HLS, une seule fois.
             tried.add(state.index);
@@ -236,4 +296,4 @@ function play(bin, o, launch = spawn) {
 
 const stop = () => { if (child) child.kill(); };
 
-module.exports = { play, stop, args };
+module.exports = { play, stop, args, replayUrl, serverStamp };

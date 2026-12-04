@@ -201,6 +201,15 @@ function ICON.gear(cx, cy, z, c, op)
   stroke(join(pts), c, op, sw(z, 1.9))
   stroke(circ(cx, cy, 3.2 * u), c, op, sw(z, 1.9))
 end
+-- Audio et sous-titres : bulle pleine avec deux rangées de tirets (comme sur Netflix).
+function ICON.cc(cx, cy, z, c, op)
+  fill(rrect(cx - 9.4 * z / 22, cy - 8.2 * z / 22, cx + 9.4 * z / 22, cy + 5.6 * z / 22, 2.4 * z / 22), c, op)
+  fill(P(cx, cy, z, 'M 5.4 5.2 L 5.4 10.6 L 10.6 5.2 Z'), c, op)
+  stroke(P(cx, cy, z, 'M 6 8 L 10.2 8', true), '000000', 0.8, sw(z, 1.9))
+  stroke(P(cx, cy, z, 'M 12 8 L 14.8 8', true), '000000', 0.8, sw(z, 1.9))
+  stroke(P(cx, cy, z, 'M 6 11.4 L 8.6 11.4', true), '000000', 0.8, sw(z, 1.9))
+  stroke(P(cx, cy, z, 'M 10.4 11.4 L 18 11.4', true), '000000', 0.8, sw(z, 1.9))
+end
 function ICON.fullscreen(cx, cy, z, c, op, a1, exit)
   local w = sw(z, 2.2)
   if exit then
@@ -303,19 +312,27 @@ local function open_menu(title, items, parent, sel)
 end
 -- Panneau « Audio et sous-titres » façon télévision Netflix : un panneau à droite, « Sous-titres » puis « Audio » dans une seule liste,
 -- coche blanche sur le choix actuel, contour blanc sur la ligne sélectionnée. Un choix s'applique tout de suite et le panneau reste ouvert.
+-- Deux panneaux : « Audio et sous-titres » (pistes seulement, bouton à bulle) et « Réglages » (roue : qualité de l'image, sous-titres activés / désactivés).
 local function langs_rows(m)
   local rows = {}
-  if m.q and #m.q > 1 then
-    rows[#rows + 1] = { head = 'Qualité' }
-    for i, it in ipairs(m.q) do rows[#rows + 1] = { c = 3, i = i, it = it } end
-  end
-  if m.subs then
-    rows[#rows + 1] = { head = 'Sous-titres' }
-    for i, it in ipairs(m.s) do rows[#rows + 1] = { c = 2, i = i, it = it } end
-  end
-  if #m.a > 0 then
-    rows[#rows + 1] = { head = 'Audio' }
-    for i, it in ipairs(m.a) do rows[#rows + 1] = { c = 1, i = i, it = it } end
+  if m.mode == 'set' then
+    if m.q and #m.q > 1 then
+      rows[#rows + 1] = { head = 'Qualité de l’image' }
+      for i, it in ipairs(m.q) do rows[#rows + 1] = { c = 3, i = i, it = it } end
+    end
+    if m.subs then
+      rows[#rows + 1] = { head = 'Sous-titres' }
+      for i, it in ipairs(m.t) do rows[#rows + 1] = { c = 4, i = i, it = it } end
+    end
+  else
+    if m.subs then
+      rows[#rows + 1] = { head = 'Sous-titres' }
+      for i, it in ipairs(m.s) do rows[#rows + 1] = { c = 2, i = i, it = it } end
+    end
+    if #m.a > 0 then
+      rows[#rows + 1] = { head = 'Audio' }
+      for i, it in ipairs(m.a) do rows[#rows + 1] = { c = 1, i = i, it = it } end
+    end
   end
   if #rows == 0 then rows[#rows + 1] = { none = 'Aucun réglage pour ce flux' } end
   m.rows = rows
@@ -323,7 +340,7 @@ end
 local function selectable(row) return row and row.it end
 -- Un seul panneau de réglages, façon Netflix : Qualité (chaînes), Sous-titres, Audio. Pas de sous-menus, pas de texte superflu :
 -- la seconde ligne d'une piste (format, canaux) n'apparaît que pour distinguer deux pistes de même nom.
-local function open_langs(col, parent)
+local function open_langs(col, parent, mode)
   local au, su = {}, { { label = 'Désactivés', detail = '', check = true } }
   for i, t in ipairs(tracks('audio')) do au[#au + 1] = { label = lang_name(t, i), detail = track_detail(t), check = t.selected, id = t.id } end
   local visible = mp.get_property_bool('sub-visibility') ~= false
@@ -343,7 +360,9 @@ local function open_langs(col, parent)
     q = {}
     for i, label in ipairs(S.vlabels) do q[#q + 1] = { label = label, detail = '', check = (i - 1) == S.vcur } end
   end
-  local m = { kind = 'langs', title = 'Réglages', parent = parent, a = au, s = su, q = q, subs = #su > 1, top = 1, cur = 1, follow = true }
+  local on_now = visible and mp.get_property('sid') ~= 'no' and mp.get_property('sid') ~= nil
+  local tg = { { label = 'Activés', detail = '', check = on_now }, { label = 'Désactivés', detail = '', check = not on_now } }
+  local m = { kind = 'langs', mode = mode or 'av', title = (mode == 'set') and 'Réglages' or 'Audio et sous-titres', parent = parent, a = au, s = su, t = tg, q = q, subs = #su > 1, top = 1, cur = 1, follow = true }
   langs_rows(m)
   -- curseur sur le choix actuel de la liste demandée (sous-titres si on vient de « S », sinon audio)
   local want = (col == 2 and m.subs) and 2 or 1
@@ -353,13 +372,25 @@ local function open_langs(col, parent)
   activity(); redraw()
 end
 local function langs_pick(m, c, i)
-  local list = c == 1 and m.a or c == 2 and m.s or m.q
+  local list = c == 1 and m.a or c == 2 and m.s or c == 4 and m.t or m.q
   local it = list[i]
   if not it then return end
   if c == 3 then
     close_menu()
     if (i - 1) ~= S.vcur then mp.commandv('script-message', 'flux-quality', tostring(i - 1)) end
     return
+  elseif c == 4 then
+    -- sous-titres activés / désactivés : à l'activation, la première piste est prise si aucune n'est choisie
+    if i == 1 then
+      mp.set_property('sub-visibility', 'yes')
+      local sid = mp.get_property('sid')
+      if sid == 'no' or sid == nil then
+        local t1 = tracks('sub')[1]
+        if t1 then mp.set_property('sid', tostring(t1.id)) end
+      end
+    else
+      mp.set_property('sub-visibility', 'no')
+    end
   elseif c == 1 then
     if it.id then mp.set_property('aid', tostring(it.id)) end
   elseif it.id then
@@ -402,7 +433,8 @@ local function open_episodes(parent)
 end
 -- Chaîne en plusieurs qualités : on change seulement de flux, la chaîne reste la même (l'application recharge l'adresse).
 local function has_qualities() return o.live and S.vlabels and #S.vlabels > 1 end
-local function toggle_menu() if S.menu then close_menu() else open_langs(1, nil) end end
+local function toggle_menu() if S.menu then close_menu() else open_langs(1, nil, 'set') end end
+local function toggle_av() if S.menu then close_menu() else open_langs(1, nil, 'av') end end
 
 -- ---------- actions ----------
 local function toggle_pause() mp.commandv('cycle', 'pause') end
@@ -413,22 +445,58 @@ local function live_range()
   local rs = st and st['seekable-ranges']
   return rs and rs[#rs] or nil
 end
-local function behind() return o.live and S.lag and S.lag - (S.lag_base or 0) > 4 end
+-- Heure réelle (secondes Unix) de l'image affichée : départ du replay + position, ou heure actuelle moins le retard sur le direct.
+-- L'application (desktop/mpv.js) fournit le programme en cours (flux-epg), le replay du serveur (flux-replay) et s'il existe pour cette chaîne (flux-arch).
+S.replay, S.arch, S.win = 0, false, nil
+local function behind_s() return (S.replay or 0) > 0 and 0 or math.max(0, (S.lag or 0) - (S.lag_base or 0)) end
+local function wall_now()
+  if (S.replay or 0) > 0 then return S.replay + (S.pos or 0) end
+  return os.time() - behind_s()
+end
+local function behind() return o.live and ((S.replay or 0) > 0 or behind_s() > 4) end
+-- Fenêtre de la barre : le programme en cours ; sans programme, la dernière heure si la chaîne a un replay.
+local function live_window()
+  local t = os.time()
+  if S.win and S.win.start <= t and S.win['end'] > t then return S.win end
+  if S.arch then return { start = t - 3600, ['end'] = t } end
+  return nil
+end
 local function go_live()
-  local r = live_range()
-  if r then mp.commandv('seek', tostring(r['end'] - 0.5), 'absolute') end
+  if (S.replay or 0) > 0 then
+    mp.commandv('script-message', 'flux-live-back')
+  else
+    local r = live_range()
+    if r then mp.commandv('seek', tostring(r['end'] - 0.5), 'absolute') end
+  end
   mp.set_property_bool('pause', false)
   S.lag_base = nil
   activity(); redraw()
 end
-local function seek_live(d)
+-- Aller à l'heure T : dans la mémoire du lecteur si possible, sinon replay du serveur ; T proche de maintenant = retour au direct.
+local function seek_wall(T)
+  if T >= os.time() - 12 then return go_live() end
   local r, pos = live_range(), S.pos
-  if not r or not pos then return end
-  local to = clamp(pos + d, r.start + 1, r['end'] - 0.5)
-  if math.abs(to - pos) < 0.5 then return end
-  mp.commandv('seek', tostring(to), 'absolute')
-  hud('seek', (d > 0 and '+' or '−') .. math.abs(d) .. ' s', d > 0 and 0.78 or 0.22, 0.7)
+  if r and pos then
+    local target = pos + (T - wall_now())
+    if target >= r.start + 1 and target <= r['end'] - 0.5 then
+      mp.commandv('seek', tostring(target), 'absolute')
+      activity(); redraw()
+      return
+    end
+  end
+  if S.arch then
+    mp.commandv('script-message', 'flux-replay-at', tostring(math.floor(T)))
+    hud('text', 'Replay…', 0.5, 2)
+  else
+    hud('text', 'Cette chaîne n’a pas de replay', 0.5, 2.4)
+  end
   activity(); redraw()
+end
+local function seek_live(d)
+  if not S.pos then return end
+  local t = wall_now() + d
+  hud('seek', (d > 0 and '+' or '−') .. math.abs(d) .. ' s', d > 0 and 0.78 or 0.22, 0.7)
+  seek_wall(t)
 end
 local function seek_rel(d)
   if o.live then return seek_live(d) end
@@ -448,6 +516,14 @@ local function set_volume_y(y, y1, y2)
   S.vol_until = now() + 1.6
 end
 local function seek_to_x(x, bx1, bx2, exact)
+  if o.live then
+    local w = live_window()
+    if not w then return end
+    local off = clamp((x - bx1) / (bx2 - bx1), 0, 1) * (w['end'] - w.start)
+    S.drag = off
+    if exact then S.drag = nil; seek_wall(w.start + off) end
+    return
+  end
   if not S.dur then return end
   local t = clamp((x - bx1) / (bx2 - bx1), 0, 1) * S.dur
   S.drag = t
@@ -500,21 +576,35 @@ local function draw_bottom()
   gradient(H - 170 * s, H, false, 0.6)
   local live = o.live
   local bx1, bx2, by = 32 * s, W - 32 * s, H - 96 * s
-  if not live then
+  local win = live and live_window() or nil
+  if not live or win then
     local hover = over(bx1 - 10 * s, by - 20 * s, bx2 + 10 * s, by + 20 * s) or S.drag ~= nil
     local th = (hover and 6 or 3.5) * s
-    local dur = S.dur or 0
-    local pos = S.drag or S.pos or 0
+    local dur, pos
+    if live then dur = win['end'] - win.start; pos = S.drag or (wall_now() - win.start)
+    else dur = S.dur or 0; pos = S.drag or S.pos or 0 end
     local frac = dur > 0 and clamp(pos / dur, 0, 1) or 0
     fill(rrect(bx1, by - th / 2, bx2, by + th / 2, th / 2), WHITE, 0.28)
-    if S.buf and dur > 0 then
+    if live then
+      -- à droite de l'heure actuelle : pas encore diffusé
+      local nf = clamp((os.time() - win.start) / dur, 0, 1)
+      if nf < 1 then fill(rrect(bx1 + (bx2 - bx1) * nf, by - th / 2, bx2, by + th / 2, th / 2), '000000', 0.5) end
+      if S.win and S.win.title and S.win.title ~= '' and win == S.win then
+        text(S.win.title, bx1, by - 24 * s, 16 * s, WHITE, 0.9, 1, true, { bx1, by - 50 * s, bx2 - 160 * s, by - 10 * s })
+        text(os.date('%H:%M', win.start) .. ' – ' .. os.date('%H:%M', win['end']), bx2, by - 24 * s, 15 * s, WHITE, 0.7, 3, false)
+      end
+    elseif S.buf and dur > 0 then
       fill(rrect(bx1, by - th / 2, bx1 + (bx2 - bx1) * clamp(S.buf / dur, 0, 1), by + th / 2, th / 2), WHITE, 0.42)
     end
     if frac > 0 then fill(rrect(bx1, by - th / 2, bx1 + (bx2 - bx1) * frac, by + th / 2, th / 2), RED, 1) end
+    if hover or live then
+      fill(circ(bx1 + (bx2 - bx1) * frac, by, (hover and 8.5 or 6) * s), RED, 1)
+    end
     if hover then
-      fill(circ(bx1 + (bx2 - bx1) * frac, by, 8.5 * s), RED, 1)
       local tx = S.drag and (bx1 + (bx2 - bx1) * frac) or S.mx
-      local tt = fmt(clamp((tx - bx1) / (bx2 - bx1), 0, 1) * dur)
+      local tf = clamp((tx - bx1) / (bx2 - bx1), 0, 1)
+      local tt
+      if live then tt = (win.start + tf * dur >= os.time() - 12) and 'Direct' or os.date('%H:%M', math.floor(win.start + tf * dur)) else tt = fmt(tf * dur) end
       local w = (#tt * 9 + 22) * s
       local px = clamp(tx, bx1 + w / 2, bx2 - w / 2)
       fill(rrect(px - w / 2, by - 58 * s, px + w / 2, by - 30 * s, 8 * s), '000000', 0.78)
@@ -531,7 +621,7 @@ local function draw_bottom()
   pill(x, x + size)
   button(x + size / 2, cy, size, S.pause and 'play' or 'pause', toggle_pause, 'pp')
   x = x + size + gap
-  if live and S.lag then
+  if live and (S.lag or S.arch) then
     -- direct différé : reculer / avancer de 10 s (seulement dans ce qui est gardé en mémoire)
     local w1 = 64 * s
     pill(x, x + w1)
@@ -594,12 +684,23 @@ local function draw_bottom()
   pill(rx - size, rx)
   button(rx - size / 2, cy, size, 'fullscreen', toggle_fs, 'fs', nil, S.fs)
   rx = rx - size - gap
-  local eps = S.count > 1 and not o.live
-  local n = eps and 3 or 2
-  pill(rx - size * n, rx)
+  pill(rx - size * 2, rx)
   button(rx - size / 2, cy, size, 'gear', toggle_menu, 'gear')
   button(rx - size * 1.5, cy, size, 'aspect', cycle_aspect, 'aspect')
-  if eps then button(rx - size * 2.5, cy, size, 'list', function() open_episodes(nil) end, 'eps') end
+  rx = rx - size * 2 - gap
+  -- « Audio et sous-titres » : bulle + libellé (la bulle seule si la fenêtre est étroite)
+  local label = 'Audio et sous-titres'
+  local ccw = W / s >= 1000 and (size + (#label * 8.3 + 8) * s) or size
+  pill(rx - ccw, rx)
+  if over(rx - ccw, cy - size / 2, rx, cy + size / 2) then fill(rrect(rx - ccw, cy - size / 2, rx, cy + size / 2, size / 2), WHITE, 0.17) end
+  ICON.cc(rx - ccw + size / 2, cy, size * 0.6, WHITE, 1)
+  if ccw > size then text(label, rx - ccw + size - 4 * s, cy, 15 * s, WHITE, 1, 4, true) end
+  region(rx - ccw, cy - size / 2, rx, cy + size / 2, toggle_av, 'cc')
+  rx = rx - ccw - gap
+  if S.count > 1 and not o.live then
+    pill(rx - size, rx)
+    button(rx - size / 2, cy, size, 'list', function() open_episodes(nil) end, 'eps')
+  end
 end
 
 local function draw_center()
@@ -928,7 +1029,7 @@ local function tick()
   else S.np_at = -1 end
   local cache = mp.get_property_number('demuxer-cache-time')
   S.buf = cache
-  if o.live then
+  if o.live and (S.replay or 0) == 0 then
     local r = live_range()
     S.lag = r and S.pos and math.max(0, r['end'] - S.pos) or nil
     if S.lag then S.lag_base = math.min(S.lag_base or S.lag, S.lag) end
@@ -1072,8 +1173,8 @@ bind('BS', 'pt_bs', k_back)
 bind('Shift+LEFT', 'pt_sleft', function() if not S.menu then seek_rel(-60) end end, { repeatable = true })
 bind('Shift+RIGHT', 'pt_sright', function() if not S.menu then seek_rel(60) end end, { repeatable = true })
 bind('END', 'pt_golive', function() if o.live and not S.menu then go_live() end end)
-bind('a', 'pt_audio', function() open_langs(1, nil) end)
-bind('s', 'pt_subs', function() open_langs(2, nil) end)
+bind('a', 'pt_audio', function() open_langs(1, nil, 'av') end)
+bind('s', 'pt_subs', function() open_langs(2, nil, 'av') end)
 bind('z', 'pt_sub_early', function() sub_delay(-0.1) end, { repeatable = true })
 bind('x', 'pt_sub_late', function() sub_delay(0.1) end, { repeatable = true })
 bind('MENU', 'pt_menukey', toggle_menu)
@@ -1081,6 +1182,14 @@ bind('MENU', 'pt_menukey', toggle_menu)
 -- ---------- propriétés et événements ----------
 local function watch(name, kind, fn) mp.observe_property(name, kind, function(_, v) fn(v); redraw() end) end
 watch('pause', 'bool', function(v)
+  -- Pause longue sur le direct : le cache de mpv est limité ; au-delà de 2 min, la lecture reprend à l'heure de la pause grâce au replay du serveur.
+  if o.live then
+    if v then S.pause_at, S.pause_wall = now(), wall_now()
+    elseif S.pause_wall and S.arch and now() - (S.pause_at or 0) > 120 then
+      mp.commandv('script-message', 'flux-replay-at', tostring(math.floor(S.pause_wall)))
+    end
+    if not v then S.pause_wall = nil end
+  end
   if v ~= nil and v ~= S.pause and S.loaded then S.flash = { icon = v and 'pause' or 'play', at = now() } end
   S.pause = v or false
   activity()
@@ -1114,6 +1223,13 @@ mp.register_script_message('flux-variants', function(json)
   if type(t) == 'table' and type(t.labels) == 'table' then S.vlabels, S.vcur = t.labels, tonumber(t.cur) or 0 else S.vlabels, S.vcur = nil, 0 end
   redraw()
 end)
+mp.register_script_message('flux-epg', function(json)
+  local t = (json and json ~= '') and utils.parse_json(json) or nil
+  if type(t) == 'table' and tonumber(t.start) and tonumber(t['end']) then S.win = { start = tonumber(t.start), ['end'] = tonumber(t['end']), title = t.title or '' } else S.win = nil end
+  redraw()
+end)
+mp.register_script_message('flux-arch', function(v) S.arch = (v == '1'); redraw() end)
+mp.register_script_message('flux-replay', function(t) S.replay = math.floor(tonumber(t) or 0); S.lag, S.lag_base = nil, nil; redraw() end)
 mp.register_script_message('flux-index', function(i, n) S.idx, S.count = tonumber(i) or 0, tonumber(n) or 1; redraw() end)
 
 redraw()

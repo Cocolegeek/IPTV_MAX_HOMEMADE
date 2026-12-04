@@ -1556,6 +1556,8 @@ async function playOnDevice(q, i, resume) {
       // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
       variants: list.map((x) => (x.type === 'live' && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(acct, { type: 'live', id: v.id }, auto ? { ...st, liveFormat: 'm3u8' } : st), a: auto ? api.streamUrl(acct, { type: 'live', id: v.id }, { ...st, liveFormat: 'ts' }) : '' })) }) : '')),
       titles: list.map(titleOf),
+      // Replay (catch-up) : jours d'archive de chaque chaîne et fuseau du serveur, pour reculer au-delà de la mémoire du lecteur.
+      arch: list.map((x) => (x.type === 'live' ? (src(x).arch || 0) : 0)), tz: list.some((x) => x.type === 'live' && src(x).arch > 0) ? await api.serverTz(acct) : '',
       index: i - from, position: resume || 0, live: q[i].type === 'live', autoNext: !!st.autoNext, skipCr: skGet(q[i]).cr || 0,
       engine: st.engine || 'exo', origLang, audioMode: st.audioMode || 'auto', buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality, aspect: st.aspect, subSize: st.subSize, subColor: st.subColor, subBg: st.subBg,
     });
