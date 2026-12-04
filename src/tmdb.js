@@ -25,23 +25,58 @@ export function cleanTitle(raw) {
   return { title: t, year };
 }
 
-// Titre affiché : seule la première lettre en majuscule (« LES SECRETS DU CHÂTEAU » et « Tight Lettuce » → « Les secrets du château », « Tight lettuce »).
-// Restent tels quels : les mots avec un chiffre (4K, S01E02, 2001), les sigles connus et chiffres romains (TV, FBI, II…), les sigles pointés (S.W.A.T.)
-// et les mots à majuscule intérieure (McDonald, DiCaprio, iPhone).
+// Titre affiché, selon l'usage typographique français pour les titres d'œuvres :
+// – titre qui commence par un article défini (le, la, les, l') : majuscule à l'article, aux adjectifs placés avant le nom et au premier nom, le reste en minuscules
+//   (« LE PETIT PRINCE » → « Le Petit Prince », « Le seigneur des anneaux » → « Le Seigneur des anneaux ») ;
+// – autre début, ou phrase avec verbe conjugué (« La vie est belle ») : majuscule à la première lettre seulement ;
+// – titre qui ne ressemble pas à du français (« Tight Lettuce », « LEGO Star Wars ») : laissé tel quel ; s'il est tout en capitales : majuscule à chaque mot.
+// Un titre à sous-titre (« : », « - ») est traité en deux morceaux. Gardés partout : mots avec chiffre (4K, S01E02), sigles connus et chiffres romains, sigles pointés, majuscule intérieure (McDonald).
+// Limite : sans dictionnaire, les noms propres d'un titre tout en capitales passent en minuscules.
 const KEEP = /^(tv|dc|fbi|cia|nypd|lapd|nasa|ufo|dj|mc|usa|uk|us|sos|ii|iii|iv|vi|vii|viii|ix|xi|xii)$/i;
+const FR = new Set("le la les l de du des et un une au aux en à sur sous dans pour par avec sans chez qui que ou ne pas ce cet cette ces mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs est sont était étaient a ont avait avaient sera seront fut va vont fait font suis es sommes êtes peut peuvent doit vient viennent je tu il elle on nous vous ils elles dont où quand comme mais donc car entre vers contre".split(' '));
+const DEF = new Set(['le', 'la', 'les', "l'"]);
+const AFTER_DET = new Set(['le', 'la', 'les', "l'", 'un', 'une', 'du', 'des', 'au', 'aux', 'ce', 'cet', 'cette', 'ces', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'son', 'sa', 'ses', 'notre', 'nos', 'votre', 'vos', 'leur', 'leurs']);
+const FUNC = new Set("de du des la le les l un une et ou au aux en à sur sous dans pour par avec sans chez vers entre contre d qu que qui dont où ni ne n".split(' '));
+const VERB = new Set("est sont était étaient a ont avait avaient sera seront serait fut va vont fait font suis es sommes êtes peut peuvent doit doivent vient viennent veut veulent sait savent je j' tu il elle on nous vous ils elles".split(' '));
+const PRENOM = new Set("petit petite petits petites grand grande grands grandes bon bonne bons bonnes beau bel belle beaux belles vieux vieil vieille vieilles jeune jeunes nouveau nouvel nouvelle nouveaux nouvelles premier première premiers premières dernier dernière derniers dernières mauvais mauvaise gros grosse long longue longs longues autre autres même mêmes seul seule seuls seules vrai vraie joli jolie jolis jolies saint sainte demi très si trop plus moins bien tout toute tous toutes deux trois quatre cinq six sept huit neuf dix cent mille double triple faux fausse haut haute hauts hautes bas basse".split(' '));
+const isAcro = (w) => { const l = w.replace(/[^A-Za-zÀ-ÿ]/g, ''); return /\d/.test(w) || /^(?:[A-Za-z]\.){2,}$/.test(w) || (KEEP.test(l) && l === l.toUpperCase() && l.length <= 4) || /[a-zà-ÿ][A-ZÀ-Þ]/.test(w); };
+const cap1 = (w) => w.replace(/[A-Za-zÀ-ÿ]/, (c) => c.toUpperCase());
+const low = (w) => (isAcro(w) ? w : w.toLowerCase());
+function niceSeg(seg) {
+  const words = seg.split(/\s+/).filter(Boolean);
+  if (!words.length) return seg;
+  // « l'équipe » : l'article et le nom sont séparés pour les règles
+  const toks = [];
+  words.forEach((w) => { const m = /^([lLdDjJ])(['’])(.+)$/.exec(w); if (m && /^l$/i.test(m[1])) { toks.push({ w: m[1] + "'", glue: true }); toks.push({ w: m[3] }); } else toks.push({ w }); });
+  const key = (t) => t.w.toLowerCase().replace(/[’]/g, "'").replace(/^[^a-zà-ÿ']+|[^a-zà-ÿ']+$/g, '');
+  const letters = seg.replace(/[^A-Za-zÀ-ÿ]/g, '');
+  const caps = letters.length >= 2 && letters === letters.toUpperCase();
+  const french = toks.some((t) => FR.has(key(t)));
+  if (!french) return caps ? words.map((w) => (isAcro(w) ? w : cap1(w.toLowerCase()))).join(' ') : seg;
+  const sentence = toks.some((t, i) => VERB.has(key(t)) && !(i === 0 && DEF.has(key(t))));
+  const out = toks.map((t) => t.w);
+  const k0 = key(toks[0]);
+  let noun = -1;
+  if (DEF.has(k0) && !sentence) {
+    let i = 1;
+    while (i < toks.length && PRENOM.has(key(toks[i]))) i++;
+    if (i < toks.length && !FUNC.has(key(toks[i]))) noun = i;
+    for (let j = 0; j <= Math.min(noun < 0 ? i - 1 : noun, toks.length - 1); j++) out[j] = isAcro(out[j]) ? out[j] : cap1(out[j].toLowerCase());
+  } else out[0] = isAcro(out[0]) ? out[0] : cap1(out[0].toLowerCase());
+  const upto = DEF.has(k0) && !sentence ? Math.max(noun, 0) : 0;
+  for (let j = upto + 1; j < toks.length; j++) {
+    if (DEF.has(k0) && !sentence && noun < 0 && j < (toks.length) && PRENOM.has(key(toks[j])) && j <= upto) continue;
+    const k = key(toks[j]), prev = key(toks[j - 1]);
+    // tout en capitales : tout passe en minuscules ; sinon on garde les majuscules (noms propres), sauf mots-outils et mot qui suit un déterminant (« du Diable » → « du diable »)
+    const coord = j >= 2 && /^(et|ou|ni)$/.test(key(toks[j - 2])); // « Le Roi et l'Oiseau » : deux noms coordonnés gardent chacun leur majuscule
+    if (caps || FUNC.has(k) || VERB.has(k) || ((AFTER_DET.has(prev) || toks[j - 1].glue) && !coord)) out[j] = low(out[j]);
+  }
+  return out.join(' ').replace(/' /g, "'");
+}
 export function nice(t) {
-  let first = true;
-  return String(t || '').replace(/[^\s]+/g, (w) => {
-    const letters = w.replace(/[^A-Za-zÀ-ÿ]/g, '');
-    let r = w;
-    if (!letters) r = w;
-    else if (/\d/.test(w) || /^(?:[A-Za-z]\.){2,}$/.test(w) || (KEEP.test(letters) && letters === letters.toUpperCase() && letters.length <= 4 && w.replace(/^[^A-Za-zÀ-ÿ]+|[^A-Za-zÀ-ÿ]+$/g, '') === letters)) r = w;
-    else if (/[a-zà-ÿ][A-ZÀ-Þ]/.test(w)) r = w;
-    else r = w.toLowerCase();
-    if (first && letters && r === w.toLowerCase()) { r = r.replace(/[A-Za-zÀ-ÿ]/, (c) => c.toUpperCase()); first = false; }
-    if (letters) first = false;
-    return r;
-  });
+  const raw = String(t || '').trim();
+  if (!raw) return raw;
+  return raw.split(/(\s*[:–—]\s+|\s+-\s+)/).map((p, i) => (i % 2 ? p : niceSeg(p))).join('').replace(/\s+:/g, ' :');
 }
 
 const img = (p, s) => (p ? `https://image.tmdb.org/t/p/${s}${p}` : null);
