@@ -2,26 +2,40 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Télécharger Potimarron TV</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c11">
+<title>Potimarron TV</title>
 <link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="preload" href="./fonts/audiowide-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:Audiowide;font-weight:400;font-display:swap;src:url(./fonts/audiowide-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:500;font-display:swap;src:url(./fonts/plus-jakarta-sans-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:700;font-display:swap;src:url(./fonts/plus-jakarta-sans-latin-700-normal.woff2) format("woff2")}
 *{box-sizing:border-box;margin:0}
-body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1.5rem;background:#0b0c11;color:#f4f5f8;font:400 1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center}
-img{width:96px;height:96px;border-radius:22px;margin-bottom:1rem}
-h1{font-size:2rem;margin-bottom:.3rem}
-p{color:#a2a6b6;margin-bottom:1.6rem}
-a.b{display:block;width:100%;max-width:22rem;padding:1.1rem 1.4rem;margin:.5rem auto;border-radius:.8rem;background:#ee1c25;color:#fff;font-weight:700;font-size:1.15rem;text-decoration:none}
-a.b small{display:block;font-weight:400;font-size:.8rem;opacity:.85}
-.n{max-width:30rem;margin-top:1.6rem;font-size:.85rem;color:#a2a6b6}
+html{background:#0b0c11}
+body{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:1.5rem;color:#f4f5f8;font:500 1rem/1.4 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;-webkit-font-smoothing:antialiased;
+  background:linear-gradient(180deg,rgba(11,12,17,.55),rgba(11,12,17,.82)),radial-gradient(60% 55% at 50% 45%,rgba(11,12,17,.7),rgba(11,12,17,0) 100%),radial-gradient(70% 50% at 50% 100%,rgba(238,28,37,.22),rgba(238,28,37,0) 70%),url(./bg-s.webp) center/cover no-repeat #0b0c11}
+@media (min-width:1000px){body{background-image:linear-gradient(180deg,rgba(11,12,17,.55),rgba(11,12,17,.82)),radial-gradient(60% 55% at 50% 45%,rgba(11,12,17,.7),rgba(11,12,17,0) 100%),radial-gradient(70% 50% at 50% 100%,rgba(238,28,37,.22),rgba(238,28,37,0) 70%),url(./bg.webp)}}
+main{width:100%;max-width:23rem;display:flex;flex-direction:column;align-items:center}
+img{width:88px;height:88px;border-radius:22px;box-shadow:0 12px 40px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08)}
+h1{margin:1.1rem 0 2.2rem;font:400 2.1rem/1.1 Audiowide,"Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.02em;text-shadow:0 2px 24px rgba(0,0,0,.6)}
+a{display:flex;align-items:center;justify-content:center;width:100%;margin-top:.8rem;padding:1rem 1.4rem;border-radius:.9rem;font-weight:700;font-size:1.1rem;text-decoration:none;color:#fff;transition:transform .15s,background .15s,border-color .15s}
+a svg{width:1.4rem;height:1.4rem;margin-right:.7rem;fill:currentColor;flex-shrink:0}
+a.p{background:#ee1c25;box-shadow:0 8px 28px rgba(238,28,37,.35)}
+a.s{background:rgba(18,19,27,.55);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+a:hover,a:focus-visible{transform:translateY(-2px);outline:0}
+a.p:hover,a.p:focus-visible{background:#ff2f39}
+a.s:hover,a.s:focus-visible{background:rgba(255,255,255,.14);border-color:#fff}
+@media (max-width:420px){h1{font-size:1.8rem;margin-bottom:1.8rem}img{width:76px;height:76px;border-radius:19px}}
+@media (max-height:460px){body{padding:1rem}img{width:56px;height:56px;border-radius:14px}h1{margin:.6rem 0 1rem;font-size:1.5rem}a{margin-top:.5rem;padding:.7rem 1rem}}
 </style>
 </head>
 <body>
+<main>
 <img src="./icon-192.png" alt="">
 <h1>Potimarron TV</h1>
-<p>Installe une fois, les mises à jour arrivent toutes seules.</p>
-<a class="b" href="https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/flux.apk">Android / Google TV<small>Télécharger l'application (flux.apk)</small></a>
-<a class="b" href="https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/FluxSetup.exe">Windows<small>Télécharger le logiciel (FluxSetup.exe)</small></a>
-<p class="n">Android : autorise l'installation d'applications quand le téléphone le demande. Windows : si SmartScreen s'affiche, « Informations complémentaires » puis « Exécuter quand même ».</p>
+<a class="p" href="https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/flux.apk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 9.5l1.9-3.3a.4.4 0 00-.7-.4l-1.9 3.4A11 11 0 0012 8.1c-1.7 0-3.3.4-4.9 1.1L5.2 5.8a.4.4 0 00-.7.4l1.9 3.3A10.2 10.2 0 001 18h22a10.2 10.2 0 00-5.4-8.5zM7 15.5a1 1 0 110-2 1 1 0 010 2zm10 0a1 1 0 110-2 1 1 0 010 2z"/></svg>Android / Google TV</a>
+<a class="s" href="https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/FluxSetup.exe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5l7.4-1v7H3zm8.6-1.2L21 3v8.5h-9.4zM3 12.5h7.4v7L3 18.5zm8.6 0H21V21l-9.4-1.3z"/></svg>Windows</a>
+</main>
 </body>
 </html>
