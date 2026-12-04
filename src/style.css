@@ -1119,3 +1119,18 @@ html:not(.side).has-detail .topbar{z-index:25}
   html:not(.side) .modal.detail .rh-arrow.l{left:.8rem}
   html:not(.side) .modal.detail .rh-arrow.r{right:.8rem}
 }
+
+/* Fenêtre de confirmation (déconnexion) */
+.confirm .cf-t{margin:.2rem 0 1.2rem;line-height:1.45;color:#c9ccd8}
+.cf-b{display:flex}
+.cf-b .btn{flex:1 1 0;margin:0 .5rem 0 0;text-align:center}
+.cf-b .btn:last-child{margin-right:0}
+.cf-b .cf-ok{background:var(--acc);border-color:transparent;color:#fff}
+.cf-b .cf-ok.focus{background:#fff;color:#000}
+
+/* Flèche « fiche précédente » : à gauche de la fiche, même discrétion que la croix */
+.d-back,.d-back.btn{position:absolute;top:1rem;left:4vw;z-index:2;width:2.7rem;height:2.7rem;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;color:#fff;display:-webkit-box;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 1px 6px rgba(0,0,0,.7))}
+.d-back.focus{background:rgba(255,255,255,.22);box-shadow:none;-webkit-transform:scale(1.08);transform:scale(1.08)}
+@media (hover:hover){.d-back:hover{background:rgba(255,255,255,.18)}}
+html:not(.side) .modal.detail .d-back{left:1rem}
+@media (max-width:640px){.d-back{top:calc(1rem + env(safe-area-inset-top,0px));left:.6rem}}

@@ -379,6 +379,17 @@ function catBar(t) {
 }
 function setCat(t, name) { catSel[t] = name; if (t === 'live') liveGroup = null; delete panes[t]; showTab(t); }
 // Un clic à côté d'une petite fenêtre (sur le fond assombri) la referme.
+// Petite fenêtre de confirmation : « Annuler » est sélectionné d'office (un OK distrait ne déconnecte pas), Retour ou un clic à côté annule.
+function confirmPop(title, text, okLabel, onOk) {
+  const m = h(`<div class="modal confirm pop"><div class="cp-in"><div class="cp-head"><h2>${esc(title)}</h2></div><p class="meta cf-t">${esc(text)}</p><div class="cf-b"><button data-f class="btn cf-no">Annuler</button><button data-f class="btn cf-ok">${esc(okLabel)}</button></div></div></div>`);
+  const last = current();
+  app.appendChild(m);
+  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
+  $('.cf-no', m).onclick = m._close;
+  $('.cf-ok', m).onclick = () => { m.remove(); onOk(); };
+  outsideClose(m);
+  focus($('.cf-no', m), false);
+}
 const outsideClose = (m) => m.addEventListener('click', (e) => { if (e.target === m && m._close) m._close(); });
 function pickCat(t) {
   const groups = byCat(cat[t]).sort((a, b) => a[0].localeCompare(b[0], 'fr'));
@@ -1255,6 +1266,21 @@ function takeOver(m) {
   const mn = document.querySelector('#main');
   m.addEventListener('mousedown', (e) => { if (e.target === m && m._close) m._close(); }); // aperçu PC : un clic à côté de la fenêtre la ferme (en pleine page la fiche couvre tout, donc jamais déclenché)
   m._sy = old.length ? old[0]._sy : (mn ? mn.scrollTop : 0); // position de la page au moment d'ouvrir la fiche (celle de dessous si une fiche en remplace une autre)
+  // Fiche remplacée par une autre (film → acteur → film…) : la précédente est gardée de côté, une flèche en haut à gauche y revient (m._back).
+  const prev = old.length ? old[old.length - 1] : null;
+  if (prev) {
+    prev._st = (prev.querySelector('.d-card') || {}).scrollTop || 0; prev._fe = current();
+    m._prev = prev;
+    const b = h('<button data-f class="btn d-back" aria-label="Retour à la fiche précédente"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>');
+    const x = m.querySelector('.d-close'); if (x) x.insertAdjacentElement('afterend', b); else m.appendChild(b);
+    m._back = () => {
+      m.remove();
+      app.appendChild(prev);
+      const c = prev.querySelector('.d-card'); if (c) c.scrollTop = prev._st;
+      if (prev._fe && prev._fe.isConnected) focus(prev._fe, false);
+    };
+    b.onclick = () => m._back();
+  }
   old.forEach((o) => o.remove());
   m._origin = origin;
   return origin;
@@ -2051,6 +2077,7 @@ onKey((k) => {
 onMenu(() => { if (playerOpen() && !$('.modal.panel')) panel(); });
 const goBack = () => {
   const anim = document.querySelector('.intro:not(.upd):not(.out)'); if (anim) return anim.click();
+  const cf = $('.modal.confirm'); if (cf) return cf._close();
   const pan = $('.modal.panel, .modal.langs'); if (pan) return pan.remove();
   if (playerOpen()) { const nu = $('.nextup', pv); if (nu && !nu.classList.contains('hidden')) return $('.np-skip', pv).click(); return closePlayer(); }
   const u = $('.modal.update'); if (u) return u._close();
@@ -2059,7 +2086,7 @@ const goBack = () => {
   const wn = $('.modal.whatsnew'); if (wn) return wn._close();
   const po = $('.modal.pickopt'); if (po) return po._close();
   const cp = $('.modal.catpick'); if (cp) return cp._close();
-  const dm = document.querySelectorAll('.modal.detail'), m = dm[dm.length - 1]; if (m) return m._close(); // la fiche ou l'acteur du dessus
+  const dm = document.querySelectorAll('.modal.detail'), m = dm[dm.length - 1]; if (m) return m._back ? m._back() : m._close(); // la fiche ou l'acteur du dessus : Retour revient à la précédente s'il y en a une
   // Téléphone : comme toute appli Android, Retour depuis un autre onglet ramène à l'accueil, puis depuis l'accueil quitte l'appli.
   if (!isTv && matchMedia('(max-width:640px)').matches) {
     if (!$('.topbar')) return 'exit';
@@ -2405,7 +2432,7 @@ function settingsView(main) {
   app_.appendChild(actionRow('À propos et licences', '›', aboutView));
   const cpt = section('Compte');
   const host = acct && acct.server ? String(acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
-  cpt.appendChild(actionRow('Se déconnecter', esc(acct && acct.demo ? 'Mode démonstration' : host), () => { idbSet(ckey(), null); account.clear(); acct = null; loginView(); }, 'danger'));
+  cpt.appendChild(actionRow('Se déconnecter', esc(acct && acct.demo ? 'Mode démonstration' : host), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { idbSet(ckey(), null); account.clear(); acct = null; loginView(); }), 'danger'));
   // Réglages techniques : repliés par défaut pour garder l'écran net.
   const adv = section('');
   const advBody = h('<div class="adv hidden"></div>');
