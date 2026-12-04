@@ -2038,6 +2038,8 @@ onKey((k) => {
   const v = $('video', pv), it = queue[qi], live = it.type === 'live';
   if (!$('.p-err', pv).classList.contains('hidden') && k === 'ok') { startItem(); return true; }
   if (k === 'cc') { avPanel(); return true; } // touche « sous-titres » de la télécommande
+  // Carte « Épisode suivant » affichée : OK enchaîne tout de suite (comme dans l'app Android et sous Windows), Retour l'ignore (goBack).
+  if (k === 'ok' && !$('.nextup', pv).classList.contains('hidden')) { go(1); return true; }
   showOsd();
   if (k === 'ok' || k === 'play' || k === 'pause') { v.paused ? v.play() : v.pause(); return true; }
   if (k === 'left' || k === 'rw') { if (!live) v.currentTime -= 10; return true; }
@@ -2050,7 +2052,7 @@ onMenu(() => { if (playerOpen() && !$('.modal.panel')) panel(); });
 const goBack = () => {
   const anim = document.querySelector('.intro:not(.upd):not(.out)'); if (anim) return anim.click();
   const pan = $('.modal.panel, .modal.langs'); if (pan) return pan.remove();
-  if (playerOpen()) return closePlayer();
+  if (playerOpen()) { const nu = $('.nextup', pv); if (nu && !nu.classList.contains('hidden')) return $('.np-skip', pv).click(); return closePlayer(); }
   const u = $('.modal.update'); if (u) return u._close();
   const ab = $('.modal.about'); if (ab) return ab._close();
   const sn = $('.modal.seasons'); if (sn) return sn._close();
