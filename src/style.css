@@ -876,6 +876,12 @@ html.touch .osd,html.touch .p-close,html.touch .p-eps,html.touch .p-qual,html.to
 .tch-rem{flex:0 0 auto;width:3.4rem;margin-left:.9rem;text-align:right;font-size:.9rem;font-weight:600;font-variant-numeric:tabular-nums}
 .tch.live .tch-sk,.tch.live .tch-track{display:none}
 .tch.live .tch-rem{width:auto;color:#ff6a62;letter-spacing:.08em}
+.tch.live.lbar .tch-track{display:block}
+.tch.live.lbar .tch-seek{justify-content:flex-start}
+.tch-t0{display:none;flex:0 0 auto;width:3rem;margin-right:.7rem;font-size:.85rem;font-weight:600;font-variant-numeric:tabular-nums;color:#e6e8ee}
+.tch.live.lbar .tch-t0{display:block}
+.tch-fut{position:absolute;top:0;right:0;bottom:0;left:100%;border-radius:0 .2rem .2rem 0;background:rgba(0,0,0,.45)}
+.tch.live.lbar .tch-rem{margin-left:.9rem}
 .tch.live.canrw .tch-sk{display:block}
 .tch.live.canrw .tch-sk.f{visibility:hidden}
 .tch.live.canrw.behind .tch-sk.f{visibility:visible}

@@ -5,6 +5,7 @@ import { pickVariant, groupLive, baseName } from './quality.js';
 import { createIndex, indexBuilder, norm } from './search.js';
 import { isNative, isTv, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
+import { replayUrl } from './catchup.js';
 import { findUpdate, installUpdate, watchDesktopUpdate, installDesktop, downloadDesktop, checkDesktop, releaseNotes, installedBuild } from './update.js';
 import { logoMark, wordmark, startIntro, startInstall, startUpdate, hideUpdateBanner, prepareAudio, fillNotes } from './screens.js';
 import { focus, current, onBack, onMenu, onKey, onLongOk } from './nav.js';
@@ -1474,7 +1475,7 @@ function play(it, q, i, resume) {
       <button class="btn p-close" aria-label="Fermer">✕</button>
       <div class="tch"><div class="tch-top"><button class="tch-back" aria-label="Retour">${TI.back}</button><div class="tch-title"></div></div>
         <div class="tch-mid"><button class="tch-sk b" aria-label="Reculer de 10 secondes">${TI.rw}</button><button class="tch-pp" aria-label="Lecture ou pause"></button><button class="tch-sk f" aria-label="Avancer de 10 secondes">${TI.fw}</button></div>
-        <div class="tch-seek"><div class="tch-track"><div class="tch-fill"></div><i class="tch-dot"></i></div><span class="tch-rem"></span></div>
+        <div class="tch-seek"><span class="tch-t0"></span><div class="tch-track"><div class="tch-fill"></div><i class="tch-fut"></i><i class="tch-dot"></i></div><span class="tch-rem"></span></div>
         <div class="tch-tools"></div><button class="tch-unlock" aria-label="Déverrouiller l'écran">${TI.lock}<span>Déverrouiller</span></button></div></div>`);
     P = createPlayer($('video', pv));
     tchInit();
@@ -1520,7 +1521,7 @@ const titleOf = (it) => (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title 
 const liveQ = () => kv.get('liveQ', {});
 const rememberQ = (it, variantId) => { const m = liveQ(); m[it.id] = variantId; kv.set('liveQ', m); };
 const chosen = (x) => (x.type === 'live' && x.vars ? pickVariant(x, st.maxQuality, liveQ()[x.id]) : null);
-const src = (x) => { const v = chosen(x); return v ? { ...x, id: v.id } : x; };
+const src = (x) => { const v = chosen(x); return v ? { ...x, id: v.id, arch: v.arch } : x; };
 // Écran de chargement immédiat au clic : visible dès l'appui, avant même que le lecteur démarre.
 let ldg = null;
 function showLoading(title) {
@@ -1588,6 +1589,7 @@ function saveProgress(it, t, duration, next) {
 async function startItem(resume) {
   npAt = -1; npHidden = -1;
   { const t0 = $('.tch', pv); if (t0) t0._lb = null; }
+  lv.replay = 0; lv.pausedAt = 0; lv.win = null; lv.epgAt = 0; lv.busy = false;
   const it = queue[qi];
   const video = $('video', pv);
   $('.p-err', pv).classList.add('hidden');
@@ -1648,35 +1650,88 @@ function tchSync() {
   const label = tt + (sub ? ' · ' + sub : '');
   if (ti.textContent !== label) ti.textContent = label;
   t.classList.toggle('live', !!live);
-  if (live) {
-    // Direct différé : ce que le lecteur garde en mémoire se rembobine ; « Revenir au direct » apparaît dès qu'on est en retard.
-    const r = liveRange(v), lag = r ? Math.max(0, r.end - v.currentTime) : 0;
-    t._lb = t._lb == null ? lag : Math.min(t._lb, lag);
-    const behind = !!r && lag - t._lb > 4;
-    t.classList.toggle('canrw', !!r && r.end - r.start > 12);
-    t.classList.toggle('behind', behind);
-    $('.tch-rem', t).textContent = behind ? '↦ Revenir au direct  −' + fmt(lag - t._lb) : '● EN DIRECT';
-    return;
-  }
+  if (live) { lvSync(t, v); return; }
   const d = v.duration;
   if (!d || !isFinite(d)) return;
   const f = Math.max(0, Math.min(1, v.currentTime / d));
   if (!t._drag) { $('.tch-fill', t).style.width = f * 100 + '%'; $('.tch-dot', t).style.left = f * 100 + '%'; }
   $('.tch-rem', t).textContent = fmt(d - v.currentTime);
 }
+// ---------- direct : barre de lecture sur le programme en cours, retour en arrière (cache du lecteur, puis replay du serveur), reprise après une pause ----------
+// Heure réelle (secondes Unix) de l'image affichée : l'heure actuelle moins le retard sur le direct, ou le départ du replay + position.
+const lv = { win: null, replay: 0, pausedAt: 0, pausedReal: 0, busy: false, tz: '', epgAt: 0 };
 function liveRange(v) { const n = v.seekable ? v.seekable.length : 0; return n ? { start: v.seekable.start(0), end: v.seekable.end(n - 1) } : null; }
-function goLive() {
-  const v = $('video', pv), r = liveRange(v);
-  if (r) v.currentTime = Math.max(r.start, r.end - 1);
-  v.play().catch(() => {});
-  const t = $('.tch', pv); if (t) t._lb = null;
-  tchSync(); showOsd();
+const nowSec = () => Date.now() / 1000;
+const canReplay = (it) => !!(it && it.type === 'live' && it.arch > 0);
+function lvLag(t, v) {
+  const r = lv.replay ? null : liveRange(v);
+  if (!r) return 0;
+  const lag = Math.max(0, r.end - v.currentTime);
+  t._lb = t._lb == null ? lag : Math.min(t._lb, lag);
+  return Math.max(0, lag - t._lb);
 }
+const lvWall = (t, v) => (lv.replay ? lv.replay + v.currentTime : nowSec() - lvLag(t, v));
+// Fenêtre de la barre : le programme en cours (EPG) ; sans programme, la dernière heure si la chaîne a un replay.
+function lvWindow(it) {
+  const now = nowSec(), w = lv.win;
+  if (w && w.start <= now && w.end > now) return { start: w.start, end: w.end };
+  return canReplay(it) ? { start: now - 3600, end: now } : null;
+}
+function lvEpg(it) {
+  if (lv.epgAt && nowSec() - lv.epgAt < 30) return;
+  lv.epgAt = nowSec();
+  api.shortEpg(acct, it.id).then((e) => { if (queue[qi] === it && e) lv.win = { start: e.start, end: e.end, title: e.title }; });
+}
+function lvSync(t, v) {
+  const it = queue[qi], now = nowSec();
+  if (!lv.win || lv.win.end <= now) lvEpg(it);
+  const w = lvWindow(it), lag = lvLag(t, v), wall = lvWall(t, v);
+  const behind = !!lv.replay || lag > 4;
+  const r = lv.replay ? null : liveRange(v);
+  t.classList.toggle('canrw', canReplay(it) || (!!r && r.end - r.start > 12));
+  t.classList.toggle('behind', behind);
+  t.classList.toggle('lbar', !!w);
+  $('.tch-rem', t).textContent = behind ? '↦ Revenir au direct  −' + fmt(Math.max(0, now - wall)) : '● EN DIRECT';
+  if (w && !t._drag) {
+    const span = Math.max(1, w.end - w.start), f = Math.max(0, Math.min(1, (wall - w.start) / span)), nf = Math.max(0, Math.min(1, (now - w.start) / span));
+    $('.tch-fill', t).style.width = f * 100 + '%'; $('.tch-dot', t).style.left = f * 100 + '%';
+    $('.tch-fut', t).style.left = nf * 100 + '%';
+    $('.tch-t0', t).textContent = hm(w.start);
+  }
+}
+async function playReplay(T) {
+  const it = queue[qi], t = $('.tch', pv);
+  if (!canReplay(it) || lv.busy) return;
+  lv.busy = true;
+  try {
+    lv.tz = lv.tz || (await api.serverTz(acct));
+    const web = { ...st, buffer: Math.max(st.buffer || 0, 45), liveFormat: 'ts' };
+    const url = replayUrl(api.streamUrl(acct, src(it), web), lv.tz, Math.floor(T), Math.max(30, Math.ceil((nowSec() - T) / 60) + 20));
+    if (!url) throw new Error('adresse');
+    lv.replay = Math.floor(T); lv.pausedAt = 0;
+    await P.load(url, web, false);
+  } catch { lv.replay = 0; toast('Replay indisponible pour cette chaîne'); startItem(); }
+  lv.busy = false;
+  if (t) tchSync();
+}
+// Aller à l'heure T : dans ce que le lecteur garde déjà si possible, sinon replay du serveur ; proche de l'heure actuelle = retour au direct.
+function lvSeekWall(T) {
+  const v = $('video', pv), t = $('.tch', pv), it = queue[qi];
+  if (!t || !it) return;
+  if (T >= nowSec() - 12) { startItem(); return; }
+  const r = lv.replay ? null : liveRange(v);
+  if (r) {
+    const target = v.currentTime + (T - lvWall(t, v));
+    if (target >= r.start + 1 && target <= r.end - 1) { v.currentTime = target; v.play().catch(() => {}); tchSync(); return; }
+  }
+  if (canReplay(it)) playReplay(T); else toast('Cette chaîne n\'a pas de replay');
+}
+function goLive() { startItem(); showOsd(); }
 function tchSeek(sec) {
   const v = $('video', pv);
   if (queue[qi] && queue[qi].type === 'live') {
-    const r = liveRange(v);
-    if (r) { v.currentTime = Math.max(r.start + 1, Math.min(r.end - 1, v.currentTime + sec)); tchSync(); showOsd(); }
+    const t = $('.tch', pv);
+    lvSeekWall(lvWall(t, v) + sec); showOsd();
     return;
   }
   v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + sec));
@@ -1750,6 +1805,13 @@ function tchInit() {
   btn('.tch-rem', () => { if (t.classList.contains('behind')) goLive(); });
   btn('.tch-unlock', () => tchLock(false));
   v.addEventListener('play', tchSync); v.addEventListener('pause', tchSync); v.addEventListener('progress', tchSync);
+  // Pause sur le direct : l'heure est retenue ; une pause longue (plus de 45 s) reprend là où tu t'es arrêté, grâce au replay du serveur.
+  v.addEventListener('pause', () => { const it = queue[qi]; if (it && it.type === 'live' && !lv.busy && !v.ended) { lv.pausedAt = lvWall(t, v); lv.pausedReal = Date.now(); } });
+  v.addEventListener('play', () => {
+    const it = queue[qi];
+    if (it && it.type === 'live' && lv.pausedAt && !lv.busy && Date.now() - lv.pausedReal > 45000 && canReplay(it)) playReplay(lv.pausedAt);
+    lv.pausedAt = 0;
+  });
   // Barre de progression : on fait glisser le point rouge ; la lecture se place au relâchement.
   const seek = $('.tch-seek', t), track = $('.tch-track', t);
   const at = (e) => { const r = track.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.touches[0].clientX - r.left) / Math.max(1, r.width))); };
@@ -1762,14 +1824,23 @@ function tchInit() {
     const now = performance.now();
     if (live && now - lsT > 110) { lsT = now; const x = f * v.duration; if (v.fastSeek) v.fastSeek(x); else v.currentTime = x; }
   };
-  seek.addEventListener('touchstart', (e) => { if (!v.duration || !isFinite(v.duration)) return; t._drag = true; clearTimeout(osdT); lsPlay = !v.paused; v.pause(); show(at(e), true); }, { passive: true });
-  seek.addEventListener('touchmove', (e) => { if (t._drag) show(at(e), true); }, { passive: true });
+  // Direct : on fait glisser le point sur la barre du programme ; au relâchement, retour à cette heure (cache, replay) ou au direct.
+  const liveAt = (f) => {
+    const w = lvWindow(queue[qi]); if (!w) return 0;
+    const T = w.start + f * (w.end - w.start);
+    $('.tch-fill', t).style.width = f * 100 + '%'; $('.tch-dot', t).style.left = f * 100 + '%';
+    tip.textContent = T >= nowSec() - 12 ? 'Direct' : hm(T); tip.style.left = f * 100 + '%'; tip.classList.add('on');
+    t._lt = T; return T;
+  };
+  seek.addEventListener('touchstart', (e) => { if (queue[qi] && queue[qi].type === 'live' && t.classList.contains('lbar')) { t._drag = true; t._live = true; clearTimeout(osdT); liveAt(at(e)); return; } if (!v.duration || !isFinite(v.duration)) return; t._drag = true; clearTimeout(osdT); lsPlay = !v.paused; v.pause(); show(at(e), true); }, { passive: true });
+  seek.addEventListener('touchmove', (e) => { if (t._drag) { if (t._live) liveAt(at(e)); else show(at(e), true); } }, { passive: true });
   seek.addEventListener('touchend', () => {
     if (!t._drag) return;
+    if (t._live) { t._drag = false; t._live = false; tip.classList.remove('on'); lvSeekWall(t._lt); showOsd(); return; }
     const f = parseFloat($('.tch-fill', t).style.width) / 100;
     t._drag = false; tip.classList.remove('on'); v.currentTime = f * v.duration; if (lsPlay) v.play(); showOsd();
   }, { passive: true });
-  seek.addEventListener('touchcancel', () => { t._drag = false; tip.classList.remove('on'); if (lsPlay) v.play(); showOsd(); }, { passive: true });
+  seek.addEventListener('touchcancel', () => { if (t._live) { t._drag = false; t._live = false; tip.classList.remove('on'); showOsd(); return; } t._drag = false; tip.classList.remove('on'); if (lsPlay) v.play(); showOsd(); }, { passive: true });
 }
 // Audio et sous-titres : deux colonnes, le choix ne s'applique qu'avec « Appliquer » (comme sur Netflix mobile).
 function langDialog() {

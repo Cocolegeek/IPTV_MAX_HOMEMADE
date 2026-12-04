@@ -84,7 +84,7 @@ export async function loadCatalog(a, onProgress = () => {}) {
   let done = 0;
   const track = (p) => p.then((v) => { onProgress('Chaînes, films et séries…', 0.15 + ++done * 0.25, 2); return v; });
   const [ls, vs, ss] = await Promise.all([track(call(a, 'get_live_streams')), track(call(a, 'get_vod_streams')), track(call(a, 'get_series'))]);
-  const live = (ls || []).map((x) => ({ type: 'live', id: x.stream_id, name: x.name, icon: x.stream_icon, cat: x.category_id, epg: x.epg_channel_id }));
+  const live = (ls || []).map((x) => ({ type: 'live', id: x.stream_id, name: x.name, icon: x.stream_icon, cat: x.category_id, epg: x.epg_channel_id, arch: +x.tv_archive ? Math.max(1, +x.tv_archive_duration || 1) : 0 }));
   const movies = (vs || []).map((x) => ({ type: 'movie', id: x.stream_id, name: x.name, poster: x.stream_icon, cat: x.category_id, rating: +x.rating || 0, added: +x.added || 0, ext: x.container_extension || 'mp4' }));
   const series = (ss || []).map((x) => ({ type: 'series', id: x.series_id, name: x.name, poster: x.cover, backdrop: (x.backdrop_path || [])[0], plot: x.plot, cat: x.category_id, rating: +x.rating || 0, added: +x.last_modified || 0 }));
   group(lc, live); group(vc, movies); group(sc, series);
@@ -120,6 +120,15 @@ export async function seriesInfo(a, id, bg) {
 export async function vodInfo(a, id, bg) {
   if (a.demo) return {};
   try { const j = await maybeQuiet(bg, () => call(a, 'get_vod_info', '&vod_id=' + id)); return j.info || {}; } catch { return bg ? null : {}; }
+}
+
+// Fuseau horaire du serveur (pour les adresses de replay), lu une fois.
+let tzMem = '';
+export async function serverTz(a) {
+  if (a.demo) return 'Europe/Paris';
+  if (tzMem) return tzMem;
+  try { const j = await call(a, ''); tzMem = (j.server_info && j.server_info.timezone) || 'UTC'; } catch { tzMem = 'UTC'; }
+  return tzMem;
 }
 
 export async function shortEpg(a, id) {
@@ -163,7 +172,7 @@ function withQualities(live) {
 }
 function demoCatalog() {
   return {
-    live: withQualities(mk('live', 60, ['Cinéma', 'Sport', 'Actualités', 'Enfants', 'Musique'])),
+    live: withQualities(mk('live', 60, ['Cinéma', 'Sport', 'Actualités', 'Enfants', 'Musique'])).map((x) => ({ ...x, arch: x.id % 3 === 0 ? 0 : 3 })),
     movies: mk('movie', 80, ['Action', 'Science-fiction', 'Comédie', 'Drame', 'Thriller']),
     series: mk('series', 50, ['Séries SF', 'Policier', 'Fantastique']),
   };

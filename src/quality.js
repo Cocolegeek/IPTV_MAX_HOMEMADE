@@ -66,7 +66,7 @@ export function groupLive(list) {
     const seen = {};
     const vars = v.map((e) => {
       const n = (seen[e.label] = (seen[e.label] || 0) + 1);
-      return { id: e.x.id, name: e.x.name, label: n > 1 ? e.label + ' ' + n : e.label, h: HEIGHT[e.w] || 576 };
+      return { id: e.x.id, name: e.x.name, label: n > 1 ? e.label + ' ' + n : e.label, h: HEIGHT[e.w] || 576, arch: e.x.arch };
     });
     const best = v[0].x;
     // Logo : celui de la version au nom « propre » (« TF1 »), plutôt que celui d'une variante au logo « 4K » ou « HDR ».
