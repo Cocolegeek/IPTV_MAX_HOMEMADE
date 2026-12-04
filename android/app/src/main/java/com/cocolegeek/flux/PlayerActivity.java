@@ -146,7 +146,18 @@ public class PlayerActivity extends AppCompatActivity {
         liveBusy = false;
         pumpLive();
     };
-    private final Runnable scrubCommit = () -> endScrub(true);
+    private volatile boolean frameBusy;
+    private int scrubWait;
+    /** Fin du déplacement : si une image d'aperçu est en route, on l'attend un peu (2,6 s au plus) pour qu'elle soit vue avant de sauter. */
+    private void commitScrub() {
+        if (tvScrub && !framesOff && frameBusy && scrubWait < 2600) {
+            scrubWait += 150;
+            handler.postDelayed(scrubCommit, 150);
+            return;
+        }
+        endScrub(true);
+    }
+    private final Runnable scrubCommit = this::commitScrub;
     private final Runnable frameGo = this::fetchFrame;
     private final Runnable frameRelease = this::releaseFrames;
     private int introLen;
@@ -1797,6 +1808,7 @@ public class PlayerActivity extends AppCompatActivity {
         bottom.setVisibility(View.VISIBLE);
         handler.removeCallbacks(autoHide);
         handler.removeCallbacks(scrubCommit);
+        scrubWait = 0;
         handler.postDelayed(scrubCommit, 800);
         bar.frac = scrubPos / (float) dur;
         bar.invalidate();
@@ -1823,6 +1835,7 @@ public class PlayerActivity extends AppCompatActivity {
         handler.removeCallbacks(scrubCommit);
         handler.removeCallbacks(frameGo);
         frameToken++;
+        frameBusy = false;
         tvScrub = false;
         bar.big = bar.isFocused();
         if (previewBox != null) previewBox.setVisibility(View.GONE);
@@ -1848,8 +1861,9 @@ public class PlayerActivity extends AppCompatActivity {
         frameAgent = getIntent().getStringExtra("userAgent");
         frameAt = scrubPos;
         frameToken++;
+        frameBusy = true;
         handler.removeCallbacks(frameGo);
-        handler.postDelayed(frameGo, 300);
+        handler.postDelayed(frameGo, 200);
     }
 
     private void fetchFrame() {
@@ -1871,16 +1885,30 @@ public class PlayerActivity extends AppCompatActivity {
                 final Bitmap sm = Bitmap.createScaledBitmap(b, dp(216), Math.max(1, b.getHeight() * dp(216) / Math.max(1, b.getWidth())), true);
                 frameFails = 0;
                 handler.post(() -> {
-                    if (tok == frameToken && tvScrub && previewImg != null) { previewImg.setImageBitmap(sm); previewImg.setVisibility(View.VISIBLE); }
+                    if (tok != frameToken) return;
+                    frameBusy = false;
+                    if (tvScrub && previewImg != null) {
+                        previewImg.setImageBitmap(sm);
+                        previewImg.setVisibility(View.VISIBLE);
+                        // L'image est là : on la laisse voir un instant avant de valider la position.
+                        handler.removeCallbacks(scrubCommit);
+                        handler.postDelayed(scrubCommit, 500);
+                    }
                 });
-            } catch (Throwable t) {
+            } catch (final Throwable t) {
                 frameFails++;
-                if (frameFails >= 2) {
-                    framesOff = true;
-                    handler.post(() -> {
+                try { if (mmr != null) mmr.release(); } catch (Throwable ignored) { }
+                mmr = null;
+                handler.post(() -> {
+                    if (tok != frameToken) return;
+                    frameBusy = false;
+                    if (frameFails >= 2) {
+                        framesOff = true;
                         if (previewImg != null) previewImg.setVisibility(View.GONE);
-                    });
-                }
+                        Toast.makeText(this, "Aperçus d'images indisponibles avec ce serveur (" + t.getClass().getSimpleName() + ")", Toast.LENGTH_LONG).show();
+                        if (tvScrub) scrubLiveTo(scrubPos);
+                    }
+                });
             }
         });
     }
