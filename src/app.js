@@ -23,7 +23,7 @@ let acct = account.get();
 api.setProxy((acct && acct.proxy) || api.defaultProxy());
 let cat = null;      // catalogue
 let st = settings.get();
-const tabs = [['home', 'Accueil'], ['live', 'Direct'], ['movies', 'Films'], ['series', 'Séries'], ['search', 'Recherche'], ['settings', 'Réglages']];
+const tabs = [['home', 'Accueil'], ['live', 'TV'], ['movies', 'Films'], ['series', 'Séries'], ['search', 'Recherche'], ['settings', 'Réglages']];
 let tab = 'home';
 document.documentElement.classList.toggle('low', st.lowPower);
 // Menu : barre du haut, ou barre latérale (télévision par défaut).
@@ -539,6 +539,8 @@ const LIVE_GROUPS = [
   ['Enfants', /enfant|kid|jeunesse|disney|nick|cartoon|junior|gulli|tiji|boomerang|baby/i],
   ['Musique', /music|musique|mtv|clip|\bnrj\b|trace|radio|mezzo/i],
   ['Documentaires', /docu|discovery|nat ?geo|histoire|plan[eè]te|science|voyage|animaux|\bcstar\b|ushuaia/i],
+  // Replay : chaînes dont le serveur garde les programmes passés (catch-up Xtream), et catégories / chaînes « replay » de la playlist.
+  ['Replay', (x) => x.arch > 0 || (x.vars && x.vars.some((v) => v.arch > 0)) || /re-?play|re-?diff|catch-?up/i.test((x.catName || '') + ' ' + (x.name || ''))],
 ];
 let liveGroup = null;
 let lg = null;
@@ -547,7 +549,7 @@ function liveGroups() {
   const list = [];
   LIVE_GROUPS.forEach(([name, re]) => {
     const byCatName = new Map();
-    cat.live.forEach((x) => { if (re.test(x.catName || '') || re.test(x.name || '')) { const k = cleanCat(x.catName); if (!byCatName.has(k)) byCatName.set(k, []); byCatName.get(k).push(x); } });
+    cat.live.forEach((x) => { if (typeof re === 'function' ? re(x) : (re.test(x.catName || '') || re.test(x.name || ''))) { const k = cleanCat(x.catName); if (!byCatName.has(k)) byCatName.set(k, []); byCatName.get(k).push(x); } });
     const n = [...byCatName.values()].reduce((a, v) => a + v.length, 0);
     if (n) list.push({ name, n, cats: [...byCatName] });
   });
