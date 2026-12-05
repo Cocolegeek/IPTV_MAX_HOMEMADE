@@ -498,7 +498,7 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 @keyframes dScrim{from{opacity:0}to{opacity:1}}
 @keyframes dCard{from{opacity:0;-webkit-transform:translateY(.9rem) scale(.985);transform:translateY(.9rem) scale(.985)}to{opacity:1;-webkit-transform:none;transform:none}}
 /* Affiche qui s'agrandit vers la fiche : part de la carte, grandit, puis s'efface quand la fiche est là */
-.fly{position:fixed;z-index:60;margin:0;border-radius:.5rem;background-size:cover;background-position:center;pointer-events:none;will-change:transform,opacity;-webkit-transform-origin:50% 50%;transform-origin:50% 50%;-webkit-transition:-webkit-transform .46s cubic-bezier(.32,.72,.12,1),opacity .24s linear .22s;transition:transform .46s cubic-bezier(.32,.72,.12,1),opacity .24s linear .22s}
+.fly{position:fixed;z-index:60;margin:0;border-radius:.5rem;background-size:cover;background-position:center;box-shadow:0 1.2rem 3.5rem rgba(0,0,0,.55);pointer-events:none;will-change:transform,opacity;-webkit-transform-origin:50% 50%;transform-origin:50% 50%;-webkit-transition:-webkit-transform .44s cubic-bezier(.2,.85,.25,1),opacity .2s linear .24s;transition:transform .44s cubic-bezier(.2,.85,.25,1),opacity .2s linear .24s}
 .fly.go{opacity:0}
 .modal.panel{animation:panelIn .28s cubic-bezier(.2,.8,.2,1) both}
 .hero-txt.swap{animation:heroSwap .38s cubic-bezier(.2,.8,.2,1) both}

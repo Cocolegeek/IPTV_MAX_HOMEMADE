@@ -1506,13 +1506,14 @@ function flyFrom(it) {
   const r = art.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
   if (r.width < 20 || r.height < 20 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) return null;
   const rem = parseFloat(getComputedStyle(root).fontSize) || 16, side = root.classList.contains('side');
-  // Cible : télévision = écran entier ; PC = fenêtre centrée de la fiche (62 rem de large, sous la barre du haut).
-  const tw = side ? W : Math.min(62 * rem, W * 0.94), th = side ? H : Math.min(H - 6.5 * rem, 40 * rem);
-  const tx = side ? W / 2 : W / 2, ty = side ? H / 2 : 4.9 * rem + th / 2;
-  const k = side ? Math.max(tw / r.width, th / r.height) : (th / r.height) * 0.92;
+  // Cible : l'affiche s'avance au centre (télévision : de l'écran ; PC : de la fenêtre de la fiche) sans dépasser une taille où elle resterait nette
+  // (agrandie jusqu'à couvrir l'écran, elle devenait énorme, floue et recadrée) ; elle s'efface pendant que la fiche apparaît dessous.
+  const th = side ? H : Math.min(H - 6.5 * rem, 40 * rem);
+  const tx = W / 2, ty = side ? H / 2 : 4.9 * rem + th / 2;
+  const k = Math.max(1.15, Math.min(th * 0.72 / r.height, 2.6));
   const g = document.createElement('div');
   g.className = 'fly';
-  g.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;background-image:linear-gradient(rgba(11,12,17,.3),rgba(11,12,17,.3)),' + url;
+  g.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;background-image:' + url;
   document.body.appendChild(g);
   void g.offsetWidth; // l'état de départ est dessiné avant l'état d'arrivée : la transition démarre bien
   g.style.transform = 'translate(' + (tx - (r.left + r.width / 2)) + 'px,' + (ty - (r.top + r.height / 2)) + 'px) scale(' + k + ')';

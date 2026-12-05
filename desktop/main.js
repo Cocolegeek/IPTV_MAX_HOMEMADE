@@ -136,6 +136,17 @@ ipcMain.handle('flux:install', (event) => {
   if (update.state === 'ready') autoUpdater.quitAndInstall(true, true);
 });
 
+// Retour de la fenêtre après la lecture. Windows empêche une application qui n'a plus le focus de se mettre au premier plan : sans précaution la fenêtre
+// revenait derrière les autres (ou réduite) et l'application semblait fermée. On la restaure, on la passe un instant au-dessus de tout, puis on la lâche.
+function reveal() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.setAlwaysOnTop(true);
+  win.show();
+  win.moveTop();
+  win.focus();
+  setTimeout(() => { if (win && !win.isDestroyed()) win.setAlwaysOnTop(false); }, 600);
+}
 ipcMain.handle('flux:play', async (event, options) => {
   if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
   if (playing) throw new Error('Une lecture est déjà en cours');
@@ -149,7 +160,7 @@ ipcMain.handle('flux:play', async (event, options) => {
   } finally {
     playing = false;
     clearTimeout(hideT);
-    if (win && !win.isDestroyed()) { if (!win.isVisible()) win.show(); win.focus(); }
+    reveal();
   }
 });
 

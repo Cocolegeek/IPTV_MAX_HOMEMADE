@@ -100,6 +100,10 @@ function searcher(items, names, words) {
     const out = [];
     total.forEach((s, i) => out.push([s + (names[i] === q ? 10 : names[i].lastIndexOf(q, 0) === 0 ? 4 : 0), i]));
     out.sort((a, b) => b[0] - a[0] || names[a[1]].length - names[b[1]].length);
-    return out.slice(0, limit).map(([score, i]) => ({ item: items[i], score }));
+    // Films et séries d'abord, la télévision (chaînes en direct) ensuite : chaque groupe garde l'ordre de pertinence et sa propre limite,
+    // pour que des centaines de chaînes qui contiennent le mot ne repoussent jamais un film hors de la liste.
+    const vod = [], tv = [];
+    for (let k = 0; k < out.length && (vod.length < limit || tv.length < limit); k++) (items[out[k][1]].type === 'live' ? tv : vod).push(out[k]);
+    return vod.slice(0, limit).concat(tv.slice(0, limit)).map(([score, i]) => ({ item: items[i], score }));
   };
 }
