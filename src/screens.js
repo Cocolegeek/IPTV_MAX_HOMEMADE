@@ -1,6 +1,8 @@
 // Écrans plein format : animation de démarrage avec son, installation (première préparation) et mise à jour.
 // Tout est dessiné en CSS (transform / opacity : fluide même sur une télé) ; le son est synthétisé (aucun fichier audio).
 
+import { cnSprites } from './pumpkin.js';
+
 // Logo : potimarron blanc minimaliste, bouton lecture en creux (SVG en ligne).
 // Marque : potimarron à trois nervures (dégradé rouge, filet clair) avec bouton lecture. Chaque instance a ses propres
 // identifiants de dégradé (un <svg> masqué par display:none casserait ceux d'un voisin).
@@ -88,9 +90,13 @@ const node = (cls, html) => { const e = document.createElement('div'); e.classNa
 const WORD = 'POTIMARRON';
 
 // ---------- décor commun : logo 3D sur un sol réfléchissant (animation de démarrage et écran de chargement) ----------
-// Le potimarron est dessiné en couches SVG placées à des profondeurs différentes (épaisseur, trois nervures, reflets, tige, bouton lecture) :
-// la « caméra » oscille doucement (CSS 3D) et la parallaxe donne le volume. Son reflet sur le sol est une copie inversée dont le flou et le
-// fondu sont cuits dans le dessin (rien à recalculer à chaque image). Tout est vectoriel (net en 4K) et se règle en `em` (voir `.cn-in`).
+// Deux versions du potimarron, choisies à la construction de la scène (`cnSprites.ready`, voir pumpkin.js) :
+// - en volume (par défaut) : un vrai rendu 3D calculé à l'avance (éclairage, nervures creusées, reflets, ombres). Le corps tourne vraiment : neuf vues
+//   (de -12° à +12°) se fondent l'une dans l'autre au rythme de l'orbite ; la tige et le bouton lecture sont des calques à part, le bouton glisse avec la
+//   rotation du corps ; le reflet sur le sol vient du même rendu. Peu de calques et seulement des opacités / translations : léger pour une télé.
+// - dessiné (repli si les images manquent) : couches SVG à des profondeurs différentes (épaisseur, trois nervures, reflets, tige, bouton), la
+//   « caméra » oscille (CSS 3D) et la parallaxe donne le volume ; le reflet est une copie inversée dont le flou et le fondu sont cuits dans le dessin.
+// Tout se règle en `em` (voir `.cn-in`). Seuls transform et opacity bougent (le compositeur s'en charge sans solliciter le processeur).
 // Fluidité : seuls transform et opacity bougent (le compositeur s'en charge sans solliciter le processeur), y compris l'éclat qui balaie le
 // logo (un masque découpé à sa silhouette) : le chargement qui tourne en même temps ne ralentit pas l'animation, et inversement.
 let cnId = 0;
@@ -170,16 +176,30 @@ const cnLayer = (cls, inner, z, b, o) => {
 // Épaisseur : quatre copies de la silhouette de plus en plus sombres, reculées par pas de 1,2 em (visibles sur les côtés quand le logo tourne ; à six
 // copies l'œil ne voit pas de différence, mais chaque copie est un calque que le compositeur doit mélanger à chaque image).
 const CN_DEPTH = ['#7e0812', '#5b050c', '#400308', '#290205'];
-// `extra` : décor à glisser derrière le logo (rayons de l'animation de démarrage).
-function scene3d(extra) {
-  const g = 'cn' + ++cnId + '_', B = CN_BOX;
+// Logo dessiné (repli) : épaisseur, nervures, reflets, tige, bouton, puis son reflet sur le sol.
+function vectorLogo(g) {
+  const B = CN_BOX;
   const dep = CN_DEPTH.map((f, i) => cnLayer('cn-dep', `<g fill="${f}">${CN_RIBS.map((r) => ell(r)).join('')}</g>`, -(i + 1) * 1.2, B.dep)).join('');
   const ribs = CN_RIBS.map((r, k) => cnLayer('cn-rib r' + k, cnRib(g + 'a' + k, k), 0, B.rib[k], [50, 90])).join('');
   const gl = `<div class="cn-w cn-gl" style="${cnBox(B.all)};-webkit-transform:translateZ(1.6em);transform:translateZ(1.6em)"><div class="cn-glint"><i></i></div></div>`;
+  return `<div class="cn-logo"><div class="cn-obj">${dep}${ribs}${cnLayer('cn-sp', cnShadow(g + 'u') + cnSpec(g + 'b'), 1.5, B.all)}${gl}${cnLayer('cn-st', cnStem(g + 'c'), 5, B.stem)}${cnLayer('cn-pl', cnPlay(g + 'd'), 3.4, B.play, [54, 62])}</div>
+<div class="cn-mir">${cnMirror(g + 'm')}</div></div>`;
+}
+// Logo en volume : corps (neuf vues superposées, `.cn-v0` à `.cn-v8`, dont les fondus sont réglés dans la feuille de style), éclat, tige, bouton lecture
+// (`.cn-px` le fait glisser avec la rotation) et reflet. Chaque image porte `alt=""` : décor pur.
+function spriteLogo() {
+  const S = cnSprites, img = (u, c) => `<img${c ? ` class="${c}"` : ''} src="${u}" alt="" draggable="false">`;
+  return `<div class="cn-logo"><div class="cn-obj"><div class="cn-bd">${S.views.map((u, i) => img(u, 'cn-v cn-v' + i)).join('')}</div>
+<div class="cn-gl"><div class="cn-glint"><i></i></div></div>
+<div class="cn-st2">${img(S.stem)}</div><div class="cn-pl2"><div class="cn-px">${img(S.play)}</div></div></div>
+<div class="cn-mir">${img(S.mir)}</div></div>`;
+}
+// `extra` : décor à glisser derrière le logo (rayons de l'animation de démarrage).
+function scene3d(extra) {
+  const sp = cnSprites.ready;
   // Décor de lumière : sol, flaque, reflet horizontal (fixes) puis le halo qui pulse par-dessus : un seul calque bouge.
-  return `<div class="cn-stage"><div class="cn-lit"><div class="cn-floor"></div><div class="cn-pool"></div><div class="cn-flare"></div><div class="cn-bloom"><i></i></div></div>${extra || ''}
-<div class="cn-punch"><div class="cn-logo"><div class="cn-obj">${dep}${ribs}${cnLayer('cn-sp', cnShadow(g + 'u') + cnSpec(g + 'b'), 1.5, B.all)}${gl}${cnLayer('cn-st', cnStem(g + 'c'), 5, B.stem)}${cnLayer('cn-pl', cnPlay(g + 'd'), 3.4, B.play, [54, 62])}</div>
-<div class="cn-mir">${cnMirror(g + 'm')}</div></div></div></div>`;
+  return `<div class="cn-stage${sp ? ' sp' : ''}"><div class="cn-lit"><div class="cn-floor"></div><div class="cn-pool"></div><div class="cn-flare"></div><div class="cn-bloom"><i></i></div></div>${extra || ''}
+<div class="cn-punch">${sp ? spriteLogo() : vectorLogo('cn' + ++cnId + '_')}</div></div>`;
 }
 // Faisceaux de lumière verticaux, doux (dégradé radial : ni bord ni extrémité nette) comme les rubans de l'intro Netflix, et poussière lumineuse :
 // positions fixes, calculées (jamais de hasard), tailles en vmin. Les rayons ne bougent pas (ils sont peints une fois pour toutes dans le fond) ;
@@ -196,11 +216,11 @@ const dust = (n) => Array.from({ length: n }, (_, i) => {
 // Le nom : chaque lettre se lève de derrière un cache (animation de `.cn-title .lt em`), de `from` s en `from + step` s par lettre.
 const cnWord = (from, step) => [...WORD].map((c, i) => { const d = (from + i * step).toFixed(2); return `<span class="lt"><em style="-webkit-animation-delay:${d}s;animation-delay:${d}s">${c}</em></span>`; }).join('');
 
-// ---------- animation de démarrage (≈ 4,4 s, vectoriel : net en 4K) ----------
-// Façon Netflix, calée sur le son « tudum » : écran noir, les trois nervures du potimarron se lèvent l'une après l'autre dans l'ombre (premier
-// temps, 0,5 s), puis au second temps (1,05 s) tout s'allume d'un coup : flash, rayons de lumière qui jaillissent, sol brillant et reflet, bouton
-// lecture, tige, éclat qui balaie le logo ; le nom se lève lettre par lettre, « By Coco » apparaît très discrètement et la caméra « entre » dans
-// la marque à la sortie. Le logo tourne doucement pendant tout ce temps (caméra en orbite).
+// ---------- animation de démarrage (≈ 4,4 s) ----------
+// Façon Netflix, calée sur le son « tudum » : écran noir, le potimarron se lève dans l'ombre (premier temps, 0,5 s ; version dessinée : les trois
+// nervures l'une après l'autre), puis au second temps (1,05 s) tout s'allume d'un coup : flash, rayons de lumière qui jaillissent, sol brillant et
+// reflet, bouton lecture, tige, éclat qui balaie le logo ; le nom se lève lettre par lettre, « By Coco » apparaît très discrètement et la caméra
+// « entre » dans la marque à la sortie. Le logo tourne doucement pendant tout ce temps (en volume : le corps tourne vraiment ; dessiné : la caméra orbite).
 const INTRO_MS = 4400;
 // Traînées de lumière verticales qui s'écartent du potimarron au second temps (comme les rubans de l'intro Netflix) : valeurs fixes, pas de hasard.
 const strands = (n) => Array.from({ length: n }, (_, i) => {

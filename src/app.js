@@ -8,6 +8,7 @@ import { createPlayer } from './player.js';
 import { replayUrl } from './catchup.js';
 import { findUpdate, installUpdate, watchDesktopUpdate, installDesktop, downloadDesktop, checkDesktop, releaseNotes, installedBuild } from './update.js';
 import { logoMark, wordmark, startIntro, startInstall, hideUpdateBanner, prepareAudio, fillNotes } from './screens.js';
+import { cnReady } from './pumpkin.js';
 import { focus, current, toMenu, onBack, onMenu, onKey, onLongOk } from './nav.js';
 import { idbGet, idbSet } from './cache.js';
 
@@ -180,6 +181,7 @@ async function boot() {
   pending = null; for (const k in panes) delete panes[k];
   if (!quickIntro() && st.introSound !== false) prepareAudio(); // contexte audio créé seulement si l'animation joue le son
   const cached = acct.demo ? null : await idbGet(ckey());
+  await cnReady(450); // le potimarron en volume est un jeu d'images chargé dès le démarrage ; on les attend un instant, sinon la scène prend le dessin vectoriel
   if (cached && cached.live && cached.movies && cached.series) {
     // Lancement habituel : l'animation joue pendant que l'accueil se construit ; sa barre suit le préchargement des programmes et des miniatures.
     const scr = quickIntro() ? null : startIntro({ sound: st.introSound !== false, progress: true, free: true });
@@ -2708,7 +2710,8 @@ const watchDemo = (d) => { desk = d; renderUpdate(); };
 if (new URLSearchParams(location.search).has('demoupdate')) setTimeout(() => { const f = (n) => watchDemo({ state: n < 100 ? 'downloading' : 'ready', version: '1.0.200', percent: n, loaded: n * 300000, total: 30000000 }); let n = 5; const t = setInterval(() => { f(n); n += 19; if (n > 100) { f(100); clearInterval(t); } }, 500); }, 1500);
 // Aperçu de l'ouverture en mode chargement, sans serveur ni connexion : ?demoinstall=1 (la progression avance par paliers, comme à la première connexion,
 // puis la signature et la sortie, et ça recommence). ?demoinstall=quick : l'écran d'installation seul (animation désactivée).
-if (new URLSearchParams(location.search).has('demoinstall')) setTimeout(function loop() {
+if (new URLSearchParams(location.search).has('demoinstall')) setTimeout(async function loop() {
+  await cnReady(1500);
   const quick = new URLSearchParams(location.search).get('demoinstall') === 'quick';
   const inst = quick ? startInstall() : startIntro({ sound: false, progress: true });
   const marks = [0.03, 0.09, 0.2, 0.34, 0.5, 0.56, 0.68, 0.82, 0.95];
@@ -2720,6 +2723,7 @@ if (new URLSearchParams(location.search).has('demoinstall')) setTimeout(function
   }, 1800);
 }, 300);
 // Aperçu de l'animation de démarrage, sans serveur : ?demointro=1 (elle rejoue en boucle, sans le son).
-if (new URLSearchParams(location.search).has('demointro')) setTimeout(function loop() {
+if (new URLSearchParams(location.search).has('demointro')) setTimeout(async function loop() {
+  await cnReady(1500);
   startIntro({ sound: false }).finish(new Promise((ok) => setTimeout(ok, 1200))).then(() => setTimeout(loop, 1500));
 }, 300);

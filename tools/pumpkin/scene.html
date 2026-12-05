@@ -1,0 +1,86 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body><script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const Q = new URLSearchParams(location.search);
+const yaw = (+Q.get('yaw') || 0) * Math.PI / 180, pitch = (+Q.get('pitch') || 0) * Math.PI / 180;
+const part = Q.get('part') || 'all'; // all | body | stem | play
+const W = +Q.get('w') || 900, H = +Q.get('h') || 900;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H);
+renderer.setClearColor(0x000000, 0);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = +Q.get('ex') || 0.92;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = +Q.get('env') || 0.7;
+
+const camera = new THREE.PerspectiveCamera(23, W / H, 0.1, 50);
+camera.position.set(0, 0.08, 7.2); camera.lookAt(0, 0.12, 0);
+
+// --- potimarron ---
+const N = +Q.get('n') || 6;
+const SY = +Q.get('sy') || 0.84, GV = +Q.get('gv') || 0.24;
+function bodyGeo() {
+  const g = new THREE.SphereGeometry(1, 220, 160);
+  const pos = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const d = v.clone().normalize();
+    const theta = Math.atan2(d.x, d.z), polar = Math.acos(THREE.MathUtils.clamp(d.y, -1, 1));
+    const t = Math.cos(N * theta);                      // 1 : milieu de la nervure, -1 : creux
+    const groove = Math.pow((1 - t) / 2, 2.4);          // 0 sur la nervure, 1 au creux (creux étroit)
+    let r = 1 - GV * groove * Math.pow(Math.sin(polar), 0.7);
+    r *= 1 - 0.20 * Math.exp(-Math.pow(polar / 0.36, 2)) - 0.14 * Math.exp(-Math.pow((Math.PI - polar) / 0.34, 2)); // creux de la tige, dessous
+    v.copy(d).multiplyScalar(r); v.x *= 1.16; v.y *= SY; v.z *= 1.16;
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const red = new THREE.MeshPhysicalMaterial({ color: 0xa8060f, roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.07, emissive: 0x2a0204, emissiveIntensity: 0.5, sheen: 0.35, sheenColor: new THREE.Color(0xff3a2a), sheenRoughness: 0.45 });
+const white = new THREE.MeshPhysicalMaterial({ color: 0xf1f3f8, roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 });
+
+const group = new THREE.Group();
+if (part === 'all' || part === 'body') { const b = new THREE.Mesh(bodyGeo(), red); b.castShadow = true; b.receiveShadow = true; group.add(b); }
+if (part === 'all' || part === 'stem') {
+  const sg = new THREE.Group(); sg.position.y = (SY - 0.93) * 0.8; group.add(sg);
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.80, 0), new THREE.Vector3(0.01, 0.98, 0), new THREE.Vector3(0.1, 1.2, 0.03), new THREE.Vector3(0.3, 1.34, 0.06)]);
+  const tube = new THREE.TubeGeometry(curve, 48, 0.085, 32, false);
+  const p = tube.attributes.position, tt = new THREE.Vector3();
+  const stem = new THREE.Mesh(tube, white); stem.castShadow = true; sg.add(stem);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.085, 32, 24), white); cap.position.copy(curve.getPoint(1)); cap.castShadow = true; sg.add(cap);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.16, 0.12, 40), white); base.position.set(0, 0.84, 0); base.castShadow = true; sg.add(base);
+}
+if (part === 'all' || part === 'play') {
+  const s = new THREE.Shape(); const r = 0.1; // triangle arrondi
+  const pts = [[-0.34, 0.42], [-0.34, -0.42], [0.46, 0]];
+  const rr = (a, b, c) => { const ab = new THREE.Vector2(a[0] - b[0], a[1] - b[1]).normalize(), cb = new THREE.Vector2(c[0] - b[0], c[1] - b[1]).normalize(); return [b[0] + ab.x * r, b[1] + ab.y * r, b[0] + cb.x * r, b[1] + cb.y * r, b[0], b[1]]; };
+  const A = rr(pts[2], pts[0], pts[1]), B = rr(pts[0], pts[1], pts[2]), C = rr(pts[1], pts[2], pts[0]);
+  s.moveTo(A[2], A[3]); s.lineTo(B[0], B[1]); s.quadraticCurveTo(B[4], B[5], B[2], B[3]); s.lineTo(C[0], C[1]); s.quadraticCurveTo(C[4], C[5], C[2], C[3]); s.lineTo(A[0], A[1]); s.quadraticCurveTo(A[4], A[5], A[2], A[3]);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 8, curveSegments: 24 });
+  g.center();
+  const play = new THREE.Mesh(g, white); play.position.set(0.04, -0.04, 1.17); play.scale.setScalar(0.6); play.castShadow = true; group.add(play);
+}
+group.rotation.set(pitch, yaw, 0, 'YXZ');
+scene.add(group);
+
+// lumières : principale en haut à gauche (ombres douces), appoint rouge venant du sol, contre-jour discret
+const key = new THREE.DirectionalLight(0xfff1e8, 2.3); key.position.set(-3.2, 4.2, 5.5); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 9; key.shadow.blurSamples = 20; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
+Object.assign(key.shadow.camera, { left: -2.4, right: 2.4, top: 2.4, bottom: -2.4, near: 0.5, far: 14 });
+scene.add(key);
+const bounce = new THREE.PointLight(0xff2a1c, 6, 12, 1.6); bounce.position.set(0.4, -2.6, 2.6); scene.add(bounce);
+const rim = new THREE.DirectionalLight(0xffb59a, 1.5); rim.position.set(3.5, 1.5, -2.5); scene.add(rim);
+
+renderer.render(scene, camera);
+window.__done = true;
+</script></body></html>

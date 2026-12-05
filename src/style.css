@@ -254,7 +254,7 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .cn-intro.settled .cn-rib .cn-a{-webkit-animation:none;animation:none}
 .cn-intro .cn-rib.r2 .cn-a{-webkit-animation-delay:.62s,1.05s;animation-delay:.62s,1.05s}
 @keyframes cnRibIn{from{opacity:0;-webkit-transform:translateY(11.3%) scale(.9);transform:translateY(11.3%) scale(.9)}to{opacity:.5;-webkit-transform:none;transform:none}}
-@keyframes cnRibLit{from{opacity:.5}}
+@keyframes cnRibLit{from{opacity:.5}to{opacity:1}}
 /* Puis : épaisseur et reflets, tige qui tombe, bouton lecture qui jaillit, éclat qui balaie le logo, reflet sur le sol, petit coup de zoom */
 .cn-intro .cn-dep .cn-a{-webkit-animation:cnFade .6s 1.15s ease-out backwards;animation:cnFade .6s 1.15s ease-out backwards}
 .cn-intro .cn-sp .cn-a{-webkit-animation:cnFade .8s 1.15s ease-out backwards;animation:cnFade .8s 1.15s ease-out backwards}
@@ -1210,6 +1210,53 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 .cn-glint{position:absolute;top:0;left:0;width:100%;height:100%;overflow:hidden;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='64' viewBox='6 30 88 64'%3E%3Cellipse cx='30' cy='63' rx='22' ry='25'/%3E%3Cellipse cx='70' cy='63' rx='22' ry='25'/%3E%3Cellipse cx='50' cy='62' rx='19' ry='29'/%3E%3C/svg%3E");-webkit-mask-size:100% 100%;-webkit-mask-repeat:no-repeat}
 .cn-glint i{position:absolute;top:-8%;left:0;width:34%;height:116%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.5),rgba(255,255,255,0));-webkit-transform:translateX(-140%) skewX(-16deg);transform:translateX(-140%) skewX(-16deg);-webkit-animation:cnGlint 5.4s ease-in-out 2s infinite;animation:cnGlint 5.4s ease-in-out 2s infinite}
 @keyframes cnGlint{0%{-webkit-transform:translateX(-140%) skewX(-16deg);transform:translateX(-140%) skewX(-16deg)}28%,100%{-webkit-transform:translateX(420%) skewX(-16deg);transform:translateX(420%) skewX(-16deg)}}
+/* Potimarron en volume (`.cn-stage.sp`, images de pumpkin.js) : rendu 3D calculé à l'avance, toutes les boîtes en % de la scène.
+   Corps : neuf vues superposées (de -12° à +12°). Une seule est pleine, la suivante se fond par-dessus (jamais de creux de transparence) à l'aller comme au retour :
+   cycle de 12 s (aller 0-50 %, retour 50-100 %), les instants sont ceux où l'orbite (départ et arrivée en douceur) passe par chaque angle. Le bouton lecture glisse avec
+   la rotation du corps (décalages mesurés sur les rendus). Que des opacités et des translations 2D : le compositeur s'en charge, rien pour le processeur. */
+.cn-stage.sp{-webkit-perspective:none;perspective:none}
+.cn-stage.sp .cn-punch,.cn-stage.sp .cn-logo,.cn-stage.sp .cn-obj{-webkit-transform-style:flat;transform-style:flat}
+.cn-stage.sp .cn-logo{-webkit-animation:none;animation:none}
+.cn-bd{position:absolute;top:0;left:0;width:100%;height:100%;-webkit-transform-origin:50% 90%;transform-origin:50% 90%}
+.cn-v{position:absolute;display:block;left:5.46%;top:31.56%;width:89.08%;height:60.38%;opacity:0}
+.cn-v4{opacity:1}
+.cn-v0{-webkit-animation:cnV0 12s linear infinite;animation:cnV0 12s linear infinite}
+.cn-v1{-webkit-animation:cnV1 12s linear infinite;animation:cnV1 12s linear infinite}
+.cn-v2{-webkit-animation:cnV2 12s linear infinite;animation:cnV2 12s linear infinite}
+.cn-v3{-webkit-animation:cnV3 12s linear infinite;animation:cnV3 12s linear infinite}
+.cn-v4{-webkit-animation:cnV4 12s linear infinite;animation:cnV4 12s linear infinite}
+.cn-v5{-webkit-animation:cnV5 12s linear infinite;animation:cnV5 12s linear infinite}
+.cn-v6{-webkit-animation:cnV6 12s linear infinite;animation:cnV6 12s linear infinite}
+.cn-v7{-webkit-animation:cnV7 12s linear infinite;animation:cnV7 12s linear infinite}
+.cn-v8{-webkit-animation:cnV8 12s linear infinite;animation:cnV8 12s linear infinite}
+.cn-st2{position:absolute;left:43.29%;top:7.59%;width:22.21%;height:26.5%}
+.cn-pl2{position:absolute;left:37.24%;top:53.01%;width:29.03%;height:29.58%}
+.cn-px{position:absolute;top:0;left:0;width:100%;height:100%;-webkit-animation:cnPx 12s linear infinite;animation:cnPx 12s linear infinite}
+.cn-st2 img,.cn-px img,.cn-mir img{display:block;width:100%;height:100%}
+.cn-stage.sp .cn-gl{position:absolute;left:5.46%;top:31.56%;width:89.08%;height:60.38%}
+.cn-stage.sp .cn-glint{-webkit-mask-image:url(./img/cn/v4.webp)}
+/* Sur le rendu brillant, l'éclat est un trait fin et chaud (un voile blanc large ferait du verre dépoli) */
+.cn-stage.sp .cn-glint i{width:15%;background:linear-gradient(90deg,rgba(255,214,196,0),rgba(255,236,226,.4) 50%,rgba(255,214,196,0));-webkit-transform:translateX(-260%) skewX(-16deg);transform:translateX(-260%) skewX(-16deg);-webkit-animation-name:cnGlintS;animation-name:cnGlintS}
+@keyframes cnGlintS{0%{-webkit-transform:translateX(-260%) skewX(-16deg);transform:translateX(-260%) skewX(-16deg)}28%,100%{-webkit-transform:translateX(830%) skewX(-16deg);transform:translateX(830%) skewX(-16deg)}}
+.cn-stage.sp .cn-mir{left:5.46%;top:92.27%;width:89.08%;height:24.96%;-webkit-transform:none;transform:none;-webkit-animation:cnBobS 3.8s ease-in-out infinite;animation:cnBobS 3.8s ease-in-out infinite}
+@keyframes cnBobS{0%,100%{-webkit-transform:translateY(0);transform:translateY(0)}50%{-webkit-transform:translateY(1.5em);transform:translateY(1.5em)}}
+@keyframes cnV0{0%{opacity:1}12.73%{opacity:1}13.93%{opacity:0}86.07%{opacity:0}87.27%{opacity:1}100%{opacity:1}}
+@keyframes cnV1{0%{opacity:0}12.73%{opacity:1}17.65%{opacity:1}18.85%{opacity:0}81.15%{opacity:0}82.35%{opacity:1}87.27%{opacity:1}100%{opacity:0}}
+@keyframes cnV2{0%{opacity:0}12.73%{opacity:0}17.65%{opacity:1}21.51%{opacity:1}22.71%{opacity:0}77.29%{opacity:0}78.49%{opacity:1}82.35%{opacity:1}87.27%{opacity:0}100%{opacity:0}}
+@keyframes cnV3{0%{opacity:0}17.65%{opacity:0}21.51%{opacity:1}25%{opacity:1}26.2%{opacity:0}73.8%{opacity:0}75%{opacity:1}78.49%{opacity:1}82.35%{opacity:0}100%{opacity:0}}
+@keyframes cnV4{0%{opacity:0}21.51%{opacity:0}25%{opacity:1}28.49%{opacity:1}29.69%{opacity:0}70.31%{opacity:0}71.51%{opacity:1}75%{opacity:1}78.49%{opacity:0}100%{opacity:0}}
+@keyframes cnV5{0%{opacity:0}25%{opacity:0}28.49%{opacity:1}32.35%{opacity:1}33.55%{opacity:0}66.45%{opacity:0}67.65%{opacity:1}71.51%{opacity:1}75%{opacity:0}100%{opacity:0}}
+@keyframes cnV6{0%{opacity:0}28.49%{opacity:0}32.35%{opacity:1}37.27%{opacity:1}38.47%{opacity:0}61.53%{opacity:0}62.73%{opacity:1}67.65%{opacity:1}71.51%{opacity:0}100%{opacity:0}}
+@keyframes cnV7{0%{opacity:0}32.35%{opacity:0}37.27%{opacity:1}62.73%{opacity:1}67.65%{opacity:0}100%{opacity:0}}
+@keyframes cnV8{0%{opacity:0}37.27%{opacity:0}50%{opacity:1}62.73%{opacity:0}100%{opacity:0}}
+@keyframes cnPx{0%{-webkit-transform:translateX(-37.5%);transform:translateX(-37.5%)}12.73%{-webkit-transform:translateX(-28.41%);transform:translateX(-28.41%)}17.65%{-webkit-transform:translateX(-18.94%);transform:translateX(-18.94%)}21.51%{-webkit-transform:translateX(-9.47%);transform:translateX(-9.47%)}25%{-webkit-transform:translateX(0%);transform:translateX(0%)}28.49%{-webkit-transform:translateX(9.47%);transform:translateX(9.47%)}32.35%{-webkit-transform:translateX(18.75%);transform:translateX(18.75%)}37.27%{-webkit-transform:translateX(27.65%);transform:translateX(27.65%)}50%{-webkit-transform:translateX(36.36%);transform:translateX(36.36%)}62.73%{-webkit-transform:translateX(27.65%);transform:translateX(27.65%)}67.65%{-webkit-transform:translateX(18.75%);transform:translateX(18.75%)}71.51%{-webkit-transform:translateX(9.47%);transform:translateX(9.47%)}75%{-webkit-transform:translateX(0%);transform:translateX(0%)}78.49%{-webkit-transform:translateX(-9.47%);transform:translateX(-9.47%)}82.35%{-webkit-transform:translateX(-18.94%);transform:translateX(-18.94%)}87.27%{-webkit-transform:translateX(-28.41%);transform:translateX(-28.41%)}100%{-webkit-transform:translateX(-37.5%);transform:translateX(-37.5%)}}
+/* Ouverture : le corps se lève à moitié éteint au premier temps puis s'allume au second (comme les nervures dessinées) ; tige et bouton arrivent au second temps */
+.cn-intro .cn-bd{-webkit-animation:cnBdIn .6s .38s cubic-bezier(.16,1,.3,1) both,cnRibLit .45s 1.05s ease-out forwards;animation:cnBdIn .6s .38s cubic-bezier(.16,1,.3,1) both,cnRibLit .45s 1.05s ease-out forwards}
+.cn-intro.settled .cn-bd{-webkit-animation:none;animation:none}
+@keyframes cnBdIn{from{opacity:0;-webkit-transform:translateY(7%) scale(.92);transform:translateY(7%) scale(.92)}to{opacity:.5;-webkit-transform:none;transform:none}}
+.cn-intro .cn-st2{-webkit-animation:cnStemIn .7s 1.12s cubic-bezier(.16,1,.3,1) backwards;animation:cnStemIn .7s 1.12s cubic-bezier(.16,1,.3,1) backwards}
+.cn-intro .cn-pl2{-webkit-animation:cnPlayIn .7s 1.1s cubic-bezier(.2,1.2,.3,1) backwards;animation:cnPlayIn .7s 1.1s cubic-bezier(.2,1.2,.3,1) backwards}
+.cn-intro .cn-stage.sp .cn-mir{-webkit-animation:cnBobS 3.8s ease-in-out infinite,cnFade 1s 1.05s ease-out backwards;animation:cnBobS 3.8s ease-in-out infinite,cnFade 1s 1.05s ease-out backwards}
 /* Nom : capitales larges en métal, chaque lettre se lève ; TV dans une pastille brillante */
 .cn-title{position:relative;z-index:3;display:flex;align-items:center;justify-content:center;margin:.5em 0 0;font-family:var(--display);font-weight:400;font-size:5.4em;letter-spacing:.07em;line-height:1;white-space:nowrap;-webkit-filter:drop-shadow(0 .08em .32em rgba(238,28,37,.5));filter:drop-shadow(0 .08em .32em rgba(238,28,37,.5))}
 .cn-title b{display:flex;font-weight:inherit}
