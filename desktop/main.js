@@ -67,7 +67,9 @@ function createWindow() {
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
   });
-  win.on('closed', () => { win = null; });
+  win.on('close', () => trace('fenêtre close (playing=' + playing + ')'));
+  win.on('closed', () => { trace('fenêtre closed'); win = null; });
+  win.webContents.on('render-process-gone', (e, d) => trace('rendu perdu : ' + d.reason));
   win.loadURL(home);
 }
 
@@ -136,30 +138,40 @@ ipcMain.handle('flux:install', (event) => {
   if (update.state === 'ready') autoUpdater.quitAndInstall(true, true);
 });
 
-// Retour de la fenêtre après la lecture. Windows empêche une application qui n'a plus le focus de se mettre au premier plan : sans précaution la fenêtre
-// revenait derrière les autres (ou réduite) et l'application semblait fermée. On la restaure, on la passe un instant au-dessus de tout, puis on la lâche.
+// Journal d'événements (noms seulement, jamais d'adresse ni d'identifiant) : %APPDATA%\Potimarron TV\debug.log. Sert à comprendre un « l'application s'est fermée ».
+const logFile = () => path.join(app.getPath('userData'), 'debug.log');
+function trace(what) {
+  try {
+    const fs = require('fs'), f = logFile();
+    if (fs.existsSync(f) && fs.statSync(f).size > 60000) fs.writeFileSync(f, '');
+    fs.appendFileSync(f, new Date().toISOString() + ' ' + what + '\n');
+  } catch { /* journal facultatif */ }
+}
+// Retour à l'application après la lecture : la fenêtre n'a jamais été masquée (une fenêtre masquée ne revenait pas au premier plan sous Windows : l'appli
+// semblait fermée) ; elle reste simplement sous le lecteur, sans bouton propre dans la barre des tâches, et le reprend à la fin.
 function reveal() {
-  if (!win || win.isDestroyed()) return;
+  if (!win || win.isDestroyed()) return trace('reveal sans fenêtre');
+  win.setSkipTaskbar(false);
   if (win.isMinimized()) win.restore();
-  win.setAlwaysOnTop(true);
   win.show();
-  win.moveTop();
   win.focus();
-  setTimeout(() => { if (win && !win.isDestroyed()) win.setAlwaysOnTop(false); }, 600);
+  trace('reveal');
 }
 ipcMain.handle('flux:play', async (event, options) => {
   if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
   if (playing) throw new Error('Une lecture est déjà en cours');
   playing = true;
-  // Une seule fenêtre à l'écran : le lecteur (mpv) a la sienne ; la fenêtre de l'application s'efface pendant la lecture (plus de seconde icône
-  // dans la barre des tâches) et revient dès que la lecture se termine, même sur erreur. Délai : mpv a le temps d'afficher sa fenêtre avant.
-  const hideT = setTimeout(() => { if (playing && win && !win.isDestroyed()) win.hide(); }, 900);
+  // Une seule icône dans la barre des tâches : celle du lecteur (mpv, qui a sa fenêtre plein écran). La fenêtre de l'application reste ouverte dessous
+  // mais sans bouton ; à la fin de la lecture, même sur erreur, elle est reprise (Windows la réactive tout seul : c'est la fenêtre juste en dessous).
+  trace('lecture début');
+  const hideT = setTimeout(() => { if (playing && win && !win.isDestroyed()) win.setSkipTaskbar(true); }, 900);
   try {
     const bin = path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, 'vendor'), 'mpv', 'mpv.exe');
     return await mpv.play(bin, { ...options, userAgent, ui: app.isPackaged ? path.join(process.resourcesPath, 'mpv-ui', 'potimarron.lua') : path.join(__dirname, 'mpv-ui', 'potimarron.lua') });
   } finally {
     playing = false;
     clearTimeout(hideT);
+    trace('lecture fin');
     reveal();
   }
 });
@@ -195,5 +207,7 @@ else {
     createWindow();
     watchUpdates();
   });
-  app.on('window-all-closed', () => { mpv.stop(); app.quit(); });
+  app.on('window-all-closed', () => { trace('window-all-closed'); mpv.stop(); app.quit(); });
+  app.on('before-quit', () => trace('before-quit'));
+  process.on('uncaughtException', (e) => trace('exception : ' + String((e && e.message) || e).slice(0, 200)));
 }

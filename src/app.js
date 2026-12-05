@@ -1478,55 +1478,27 @@ async function fillDetails(m, it, infoP) {
   if (d && d.reviews && d.reviews.length) {
     html += '<h3>Avis</h3>' + d.reviews.map((v) => `<div class="rev"><b>${esc(v.author || 'Anonyme')}</b>${v.rating ? `<span>★ ${esc(v.rating)}/10</span>` : ''}<p>${esc(v.text)}${v.text.length >= 420 ? '…' : ''}</p></div>`).join('');
   }
-  x.innerHTML = html;
-  const castBox = $('.cast', x);
-  if (castBox) castBox.addEventListener('click', (e) => { const c = e.target.closest ? e.target.closest('.c[data-i]') : null; if (c) actorView(d.cast[+c.dataset.i]); });
-  const near = nearInCatalog(it, d);
-  if (near.length) {
-    const row = rowEl({ title: it.type === 'series' ? 'Séries similaires' : 'Films similaires', items: near });
-    row.classList.add('near');
-    nearArrows(row);
-    row.addEventListener('click', (e) => { const c = e.target.closest ? e.target.closest('.card') : null; if (c && c._item) { m.remove(); open(c._item); } });
-    x.appendChild(row);
-  }
+  // Distribution, avis et « similaires » (beaucoup d'images) : construits une fois l'entrée de la fiche terminée, pour ne pas figer l'animation.
+  const heavy = () => {
+    if (!m.parentNode) return;
+    x.innerHTML = html;
+    const castBox = $('.cast', x);
+    if (castBox) castBox.addEventListener('click', (e) => { const c = e.target.closest ? e.target.closest('.c[data-i]') : null; if (c) actorView(d.cast[+c.dataset.i]); });
+    const near = nearInCatalog(it, d);
+    if (near.length) {
+      const row = rowEl({ title: it.type === 'series' ? 'Séries similaires' : 'Films similaires', items: near });
+      row.classList.add('near');
+      nearArrows(row);
+      row.addEventListener('click', (e) => { const c = e.target.closest ? e.target.closest('.card') : null; if (c && c._item) { m.remove(); open(c._item); } });
+      x.appendChild(row);
+    }
+  };
+  const wait = (m._enter || 0) - Date.now();
+  if (wait > 0) setTimeout(heavy, wait); else heavy();
 }
 
-// Ouverture d'une fiche : l'affiche sélectionnée s'agrandit jusqu'à devenir la fiche. Une copie de l'affiche (position fixe) part de la carte et
-// grandit vers l'écran (télévision : tout l'écran ; PC : la fenêtre de la fiche) pendant que la page s'assombrit puis que la fiche apparaît dessous.
-// Rien que `transform` et `opacity` (calculés par la carte graphique, sans recalcul de page) ; la fiche n'est construite qu'une fois le départ commencé,
-// pour que le travail de construction ne retarde pas la première image. Sans affiche chargée (ou en mode économie) : simple fondu de la fiche.
-function flyFrom(it) {
-  const root = document.documentElement;
-  if (root.classList.contains('low') || (window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches)) return null;
-  const c = current();
-  if (!c || !c.classList || !c.classList.contains('card') || c._item !== it || !c.isConnected) return null;
-  const pic = c.querySelector('.pic.on'), art = c.querySelector('.art') || c;
-  const url = pic && pic.style.backgroundImage;
-  if (!url) return null;
-  const r = art.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
-  if (r.width < 20 || r.height < 20 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) return null;
-  const rem = parseFloat(getComputedStyle(root).fontSize) || 16, side = root.classList.contains('side');
-  // Cible : l'affiche s'avance au centre (télévision : de l'écran ; PC : de la fenêtre de la fiche) sans dépasser une taille où elle resterait nette
-  // (agrandie jusqu'à couvrir l'écran, elle devenait énorme, floue et recadrée) ; elle s'efface pendant que la fiche apparaît dessous.
-  const th = side ? H : Math.min(H - 6.5 * rem, 40 * rem);
-  const tx = W / 2, ty = side ? H / 2 : 4.9 * rem + th / 2;
-  const k = Math.max(1.15, Math.min(th * 0.72 / r.height, 2.6));
-  const g = document.createElement('div');
-  g.className = 'fly';
-  g.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;background-image:' + url;
-  document.body.appendChild(g);
-  void g.offsetWidth; // l'état de départ est dessiné avant l'état d'arrivée : la transition démarre bien
-  g.style.transform = 'translate(' + (tx - (r.left + r.width / 2)) + 'px,' + (ty - (r.top + r.height / 2)) + 'px) scale(' + k + ')';
-  g.classList.add('go');
-  const done = () => { clearTimeout(t); g.remove(); };
-  const t = setTimeout(done, 1500); // sécurité si l'évènement de fin n'arrive pas
-  g.addEventListener('transitionend', (e) => { if (e.propertyName === 'opacity') done(); });
-  return g;
-}
-const afterPaint = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
 async function open(it) {
   if (it.type === 'live') { pushRecent(it); return play(it, cat.live, cat.live.indexOf(it)); }
-  if (flyFrom(it)) await afterPaint();
   const m = h(`<div class="modal detail"><div class="d-card scroll-y"><div class="d-bg"></div><div class="d-fade"></div><div class="d-body">
     <div class="d-head"><div class="d-poster"></div><div class="d-main">
     <h1>${esc(nice((it.tmdb && it.tmdb.title) || cleanTitle(it.name).title))}</h1>
@@ -1536,6 +1508,7 @@ async function open(it) {
     <p class="plot">${esc((it.tmdb && it.tmdb.plot) || it.plot || '')}</p><button data-f class="more hidden">Voir plus</button></div></div>
     <div id="eps"></div><div class="d-extra"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div></div>`);
   const lastFocus = takeOver(m);
+  m._enter = Date.now() + 420; // fin de l'animation d'entrée (voir `dRise` dans style.css)
   app.appendChild(m);
   if (!(it.tmdbPoster || it.poster)) $('.d-poster', m).classList.add('none');
   const bg = (it.tmdb && it.tmdb.backdrop) || it.backdrop;
