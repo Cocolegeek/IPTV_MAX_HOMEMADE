@@ -158,7 +158,8 @@ function watchUpdates() {
   if (!app.isPackaged) return;
   // Rien ne se télécharge sans accord : la version disponible est seulement signalée (pastille sur les Réglages), l'utilisateur choisit quand la prendre.
   autoUpdater.autoDownload = false;
-  autoUpdater.on('error', () => {});
+  // Un téléchargement qui échoue revient à « disponible » avec la raison : la carte des Réglages propose de réessayer.
+  autoUpdater.on('error', (e) => { if (update.state === 'downloading') send({ state: 'available', version: update.version, percent: 0, error: String((e && e.message) || 'erreur').slice(0, 200) }); });
   // L'état est envoyé à l'application, qui l'affiche sur son propre écran de mise à jour.
   const send = (data) => { update = data; if (win && !win.isDestroyed()) win.webContents.send('flux:update', data); };
   autoUpdater.on('update-available', (info) => { if (update.state !== 'downloading' && update.state !== 'ready') send({ state: 'available', version: info.version, percent: 0 }); });

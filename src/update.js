@@ -6,16 +6,16 @@ const build = Number(import.meta.env.VITE_BUILD) || 0;
 const updater = registerPlugin('Updater');
 const desktop = window.fluxDesktop;
 
+// Renvoie la version proposée ({ version, url }), null si on est à jour ; échoue si le serveur de mises à jour est injoignable
+// (l'appelant décide s'il le dit : jamais pour une vérification faite en arrière-plan).
 export async function findUpdate() {
   if (Capacitor.getPlatform() !== 'android' || !build) return null;
-  try {
-    const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`);
-    if (!r.ok) return null;
-    const release = await r.json();
-    const latest = Number(String(release.tag_name || '').split('.').pop());
-    const apk = (release.assets || []).filter((a) => a.name === 'flux.apk')[0];
-    return apk && latest > build ? { version: release.tag_name, url: apk.browser_download_url } : null;
-  } catch { return null; }
+  const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const release = await r.json();
+  const latest = Number(String(release.tag_name || '').split('.').pop());
+  const apk = (release.assets || []).filter((a) => a.name === 'flux.apk')[0];
+  return apk && latest > build ? { version: release.tag_name, url: apk.browser_download_url } : null;
 }
 
 // Android : onProgress({ loaded, total }) pendant le téléchargement.

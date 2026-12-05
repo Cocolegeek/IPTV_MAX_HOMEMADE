@@ -2537,6 +2537,7 @@ function readMore(m) {
 }
 // Fenêtre « Nouveautés » : ce qui a changé dans les dernières versions (notes écrites à la publication).
 async function whatsNewView() {
+  if (installedBuild) { kv.set('seenBuild', installedBuild); renderUpdate(); }
   const m = h('<div class="modal whatsnew pop"><div class="cp-in"><div class="cp-head"><h2>Nouveautés</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="upd-notes cp-list scroll-y" data-rd></div><i class="rd-fade"></i></div></div>');
   const last = current();
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
@@ -2573,6 +2574,7 @@ function settingsView(main) {
   // Écran épuré : seulement ce qui relève d'un choix personnel. Le reste a une bonne valeur par défaut (épisode suivant
   // automatique, menu selon l'appareil, tampon, format du direct…) et se règle, si besoin, dans « Avancé ».
   const v = h('<section class="settings"><h1>Réglages</h1></section>');
+  v.appendChild(updateCard());
   const section = (title) => { const d = h(`<div class="sec-box"><h2 class="sec">${title}</h2></div>`); v.appendChild(d); return d; };
   const lect = section('Lecture');
   ['audioMode', 'maxQuality'].forEach((k) => lect.appendChild(optButton(k)));
@@ -2583,20 +2585,7 @@ function settingsView(main) {
   }
   const app_ = section('Application');
   app_.appendChild(optButton('intro'));
-  const upRow = actionRow('Mise à jour', updLabel(), async (b) => {
-    // Aucune fenêtre ne s'ouvre d'elle-même : une pastille rouge signale la nouveauté, ici on choisit quand la prendre.
-    if (desk && (desk.state === 'available' || desk.state === 'downloading' || desk.state === 'ready')) return offerDesktop();
-    if (updInfo) return offerUpdate(updInfo);
-    if (updBusy) return toast('Mise à jour en cours');
-    b.querySelector('b').textContent = 'Recherche…';
-    checkDesktop();
-    await checkUpdate();
-    await new Promise((r) => setTimeout(r, desk ? 1500 : 0));
-    b.querySelector('b').textContent = updLabel();
-    toast(updInfo || (desk && desk.state && desk.state !== 'idle') ? 'Une mise à jour est disponible' : 'Tu as la dernière version');
-  });
-  upRow.classList.add('up-row'); app_.appendChild(upRow);
-  app_.appendChild(actionRow('Nouveautés', '›', whatsNewView));
+  app_.appendChild(actionRow('Nouveautés', justUpdated() ? '<i class="new-dot">Nouveau</i>' : '›', whatsNewView));
   app_.appendChild(actionRow('À propos et licences', '›', aboutView));
   const cpt = section('Compte');
   const host = acct && acct.server ? String(acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
@@ -2616,7 +2605,7 @@ function settingsView(main) {
   adv.appendChild(toggle);
   adv.appendChild(advBody);
   main.appendChild(v);
-  focus($('.opt', v), false);
+  focus($('.upc-go:not(.hidden)', v) || $('.opt', v), false);
 }
 // Touche Menu (télécommande) : réglages du lecteur = qualité de l'image, format, sous-titres activés ou non ; « Audio et sous-titres » ouvre le choix des pistes.
 function panel() {
@@ -2644,17 +2633,17 @@ function panel() {
 }
 
 // ---------- mise à jour ----------
-// Mise à jour : aucune fenêtre dédiée, juste une confirmation, puis l'installation part directement ; l'avancement s'affiche dans la ligne « Mise à jour » des Réglages.
-// Android : télécharge l'APK puis ouvre l'installateur d'Android. Windows : télécharge, puis redémarre tout seul pour installer.
-let updBusy = '', autoInstall = false;
-const setBusy = (t) => { updBusy = t; renderUpdate(); };
-const ver = (v) => 'v1.0.' + String(v || '').split('.').pop();
-function offerDesktop() {
-  const d = desk || {};
-  if (d.state === 'ready') return confirmPop('Redémarrer pour installer ?', 'L’application se ferme et se relance en quelques secondes.', 'Redémarrer', () => installDesktop(), true);
-  if (d.state === 'downloading') { autoInstall = true; return toast('Téléchargement en cours, l’installation suivra'); }
-  confirmPop('Mettre à jour vers ' + ver(d.version) + ' ?', 'Le téléchargement démarre, puis l’application redémarre pour s’installer.', 'Mettre à jour', () => { autoInstall = true; downloadDesktop(); }, true);
-}
+// Une carte en tête des Réglages dit tout : version installée, état de la vérification, ce qui change, progression, bouton. Rien ne s'ouvre tout seul ;
+// une pastille rouge sur les Réglages signale seulement qu'une version attend. Android : télécharge l'APK puis ouvre l'installateur d'Android.
+// Windows : télécharge en arrière-plan, puis « Redémarrer et installer » (sinon l'installation se fait à la fermeture de l'application).
+let updInfo = null, desk = null;                 // Android : { version, url } ; Windows : état d'electron-updater
+let updPct = -1, updLoaded = 0, updTotal = 0;    // Android : téléchargement en cours (-1 = aucun)
+let updErr = '', updPerm = false, updChecking = false, updCheckFail = false, updAt = Date.now(), upCard = null;
+const ver = (v) => '1.0.' + String(v || '').split('.').pop();
+const mo = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace('.', ',');
+const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'à l’instant' : m < 60 ? 'il y a ' + m + ' min' : 'il y a ' + Math.floor(m / 60) + ' h'; };
+const justUpdated = () => !!installedBuild && kv.get('seenBuild', 0) < installedBuild;
+if (installedBuild && !kv.get('seenBuild', 0)) kv.set('seenBuild', installedBuild); // première installation : rien à annoncer
 // Les messages d'Android sont techniques et en anglais : on les traduit en une phrase lisible.
 function updError(e) {
   const m = String((e && e.message) || e || '').replace(/^Mise à jour impossible\s*:\s*/, '');
@@ -2662,35 +2651,111 @@ function updError(e) {
   if (/resolve host|timed? ?out|connect|network|ssl|socket|reset|unreachable/i.test(m)) return 'Impossible de télécharger la mise à jour : vérifie la connexion internet de l’appareil.';
   return m || 'Le téléchargement n’a pas abouti.';
 }
-function offerUpdate({ version, url }) {
-  const go = async () => {
-    setBusy('Téléchargement 0 %');
-    try {
-      const r = await installUpdate(url, (e) => { if (e && e.total > 0) setBusy('Téléchargement ' + Math.round((e.loaded / e.total) * 100) + ' %'); });
-      // Android demande une fois l'autorisation d'installer une application : ses réglages s'ouvrent par-dessus l'application, un message passager n'y serait jamais vu.
-      // En revenant, cette fenêtre est toujours là avec la marche à suivre, et « Mettre à jour » reprend où on s'était arrêté.
-      if (r && r.needPermission) confirmPop('Autorisation nécessaire', 'Android vient d’ouvrir ses réglages : autorise Potimarron TV à installer des applications (« Autoriser depuis cette source »), puis reviens ici avec Retour et choisis « Mettre à jour ».', 'Mettre à jour', go, true);
-    } catch (e) {
-      // Une erreur reste à l'écran jusqu'à ce qu'on l'ait lue (un message passager de 2 s est illisible à distance, sur une télé).
-      confirmPop('Mise à jour impossible', updError(e), 'Réessayer', go, true);
-    }
-    setBusy('');
-  };
-  confirmPop('Mettre à jour vers ' + ver(version) + ' ?', 'Le téléchargement démarre, puis Android demande de confirmer l’installation.', 'Mettre à jour', go, true);
+function updPhase() {
+  const d = desk && desk.state && desk.state !== 'idle' ? desk.state : '';
+  if (d === 'ready') return 'ready';
+  if (d === 'downloading' || updPct >= 0) return 'downloading';
+  if (updPerm) return 'perm';
+  if (updErr || (desk && desk.error)) return 'error';
+  if (d === 'available' || updInfo) return 'available';
+  return updChecking ? 'checking' : 'idle';
 }
-// Plus de bandeau ni de fenêtre automatique : une pastille rouge sur les Réglages signale une mise à jour, et la ligne « Mise à jour » des Réglages
-// la propose (Android : confirmation, puis téléchargement et installateur d'Android ; Windows : téléchargement puis redémarrage, à la demande).
-let updInfo = null, desk = null;
-const updLabel = () => (updBusy ? updBusy : desk && desk.state === 'ready' ? 'Redémarrer pour installer' : desk && desk.state === 'downloading' ? 'Téléchargement ' + (desk.percent || 0) + ' %'
-  : (desk && desk.state === 'available') || updInfo ? 'Nouvelle version disponible' : buildLabel());
+const updTarget = () => (desk && desk.version) || (updInfo && updInfo.version) || '';
+// Ce qui change dans la version proposée : les notes de toutes les versions publiées depuis celle qui est installée, sans doublon, la ligne neutre en dernier.
+let notesFor = '', upNotes = [];
+function loadNotes() {
+  const v = updTarget();
+  if (!v || notesFor === v || !installedBuild) return;
+  notesFor = v;
+  releaseNotes(installedBuild, 12).then((l) => {
+    if (notesFor !== v) return;
+    const seen = {}, items = [];
+    l.forEach((r) => r.items.forEach((t) => { if (!seen[t]) { seen[t] = 1; items.push(t); } }));
+    const neutral = items.filter((t) => /^Optimisations et améliorations/.test(t)), real = items.filter((t) => neutral.indexOf(t) < 0);
+    const list = real.slice(0, 5);
+    if (real.length > 5) list.push('Et ' + (real.length - 5) + ' autre' + (real.length - 5 > 1 ? 's' : '') + ' nouveauté' + (real.length - 5 > 1 ? 's' : '') + '…');
+    else if (neutral.length) list.push(neutral[0]);
+    upNotes = list; renderUpdate();
+  });
+}
+async function startUpdate() {
+  const ph = updPhase();
+  if (ph === 'ready') return installDesktop();
+  if (desk && desk.state === 'available') { desk = Object.assign({}, desk, { state: 'downloading', percent: 0, error: '' }); renderUpdate(); return downloadDesktop(); }
+  if (!updInfo || updPct >= 0) return;
+  updErr = ''; updPerm = false; updPct = 0; updLoaded = updTotal = 0; renderUpdate();
+  try {
+    const r = await installUpdate(updInfo.url, (e) => { if (e && e.total > 0) { updPct = Math.min(100, Math.round((e.loaded / e.total) * 100)); updLoaded = e.loaded; updTotal = e.total; renderUpdate(); } });
+    // Android demande une fois l'autorisation d'installer une application : ses réglages s'ouvrent par-dessus l'application ; à ton retour, la carte rappelle la marche à suivre.
+    if (r && r.needPermission) updPerm = true;
+  } catch (e) { updErr = updError(e); }
+  updPct = -1; renderUpdate();
+}
+async function checkNow() {
+  if (updChecking || updPct >= 0) return;
+  updChecking = true; updCheckFail = false; renderUpdate();
+  const t0 = Date.now();
+  checkDesktop();
+  await checkUpdate(true);
+  const left = (desk ? 1600 : 900) - (Date.now() - t0); // Windows répond par un événement : on lui laisse le temps d'arriver
+  if (left > 0) await new Promise((r) => setTimeout(r, left));
+  updChecking = false; updAt = Date.now(); renderUpdate();
+  if (updPhase() === 'idle' && !updCheckFail) toast('Tu as la dernière version');
+}
+// La carte : structure créée une fois, seuls textes, barre et boutons changent (le focus n'est jamais perdu).
+function updateCard() {
+  const el = h(`<aside class="upc"><div class="upc-top"><span class="upc-ico">${logoMark()}</span><div class="upc-id"><b class="upc-t"></b><span class="upc-s"></span></div></div>
+    <div class="upd-notes hidden"></div><i class="upc-bar hidden"><u></u></i><p class="upc-i meta"></p>
+    <div class="upc-act"><button data-f class="btn primary upc-go"></button><button data-f class="btn upc-chk"></button><button data-f class="btn upc-more">Voir les nouveautés ›</button></div></aside>`);
+  const q = (c) => $('.' + c, el), t = q('upc-t'), sub = q('upc-s'), notes = q('upd-notes'), bar = q('upc-bar'), info = q('upc-i'), go = q('upc-go'), chk = q('upc-chk'), more = q('upc-more');
+  const put = (n, v) => { if (n.textContent !== v) n.textContent = v; };
+  let shownNotes = null;
+  go.onclick = () => { if (!go.classList.contains('dis')) startUpdate(); };
+  chk.onclick = checkNow;
+  more.onclick = whatsNewView;
+  const paint = () => {
+    const ph = updPhase(), tgt = ver(updTarget()), cur = buildLabel(), web = !isNative && !desk && !updInfo;
+    el.className = 'upc ph-' + ph;
+    let title = '', s = '', i = '', goL = '', chkL = '', pct = -1;
+    if (ph === 'available') { title = 'Version ' + tgt + ' disponible'; s = 'Tu as la ' + cur; goL = 'Mettre à jour'; i = window.fluxDesktop ? 'Le téléchargement se fait en arrière-plan : tu peux continuer à regarder. L’installation a lieu quand tu choisis de redémarrer.' : 'Le téléchargement dure moins d’une minute, puis Android te demande de confirmer l’installation.'; }
+    else if (ph === 'downloading') {
+      const p = desk && desk.state === 'downloading' ? desk.percent || 0 : updPct, l = desk && desk.state === 'downloading' ? desk.loaded : updLoaded, tt = desk && desk.state === 'downloading' ? desk.total : updTotal;
+      pct = p; title = 'Téléchargement de la ' + tgt; s = 'Tu as la ' + cur; goL = 'Téléchargement… ' + p + ' %';
+      i = tt > 0 ? mo(l) + ' sur ' + mo(tt) + ' Mo' : p + ' %'; if (window.fluxDesktop) i += ' · Tu peux quitter cet écran, ça continue.';
+    } else if (ph === 'ready') { pct = 100; title = 'Version ' + tgt + ' prête'; s = 'Tu as la ' + cur; goL = 'Redémarrer et installer'; i = 'L’application se ferme et se relance en quelques secondes. Sinon, elle s’installera à ta prochaine fermeture.'; }
+    else if (ph === 'perm') { title = 'Autorisation nécessaire'; s = 'Version ' + tgt; goL = 'Réessayer'; i = 'Android vient d’ouvrir ses réglages : autorise Potimarron TV à installer des applications (« Autoriser depuis cette source »), puis reviens ici avec Retour et choisis « Réessayer ».'; }
+    else if (ph === 'error') { title = 'Mise à jour impossible'; s = 'Version ' + tgt; goL = 'Réessayer'; i = updErr || (desk && desk.error ? updError(desk.error) : ''); }
+    else if (ph === 'checking') { title = 'Recherche d’une mise à jour…'; s = 'Version ' + cur; chkL = 'Recherche…'; }
+    else {
+      const jr = justUpdated();
+      title = jr ? 'Mise à jour installée' : web ? 'Version web' : 'Tu as la dernière version';
+      s = web ? (/^\d/.test(cur) ? 'Version ' + cur + ' · ' : '') + 'mise à jour à chaque ouverture' : (/^\d/.test(cur) ? 'Version ' + cur : 'Version locale') + (isNative ? ' · ' + (updCheckFail ? 'vérification impossible' : 'vérifié ' + ago(updAt)) : '');
+      i = jr ? 'Découvre ce qui a changé.' : updCheckFail ? 'Impossible de joindre le serveur de mises à jour : vérifie la connexion internet de l’appareil.' : '';
+      chkL = isNative ? (updCheckFail ? 'Réessayer' : 'Rechercher une mise à jour') : '';
+    }
+    put(t, title); put(sub, s); put(info, i); info.classList.toggle('hidden', !i);
+    go.classList.toggle('hidden', !goL); put(go, goL); go.classList.toggle('dis', ph === 'downloading');
+    chk.classList.toggle('hidden', !chkL); put(chk, chkL); chk.classList.toggle('dis', ph === 'checking');
+    more.classList.toggle('hidden', !(ph === 'idle' && justUpdated()) && !(upNotes.length && (ph === 'available' || ph === 'ready')));
+    put(more, ph === 'idle' ? 'Voir les nouveautés ›' : 'Toutes les nouveautés ›');
+    bar.classList.toggle('hidden', pct < 0); if (pct >= 0) $('u', bar).style.width = pct + '%';
+    const wantNotes = ph === 'available' || ph === 'ready' || ph === 'downloading' ? upNotes : [];
+    if (shownNotes !== wantNotes) { shownNotes = wantNotes; fillNotes(notes, wantNotes.length ? [{ items: wantNotes }] : []); }
+    // Un bouton qui disparaît ne doit pas emporter le focus.
+    const cur2 = current(); if (cur2 && cur2.classList.contains('hidden') && el.contains(cur2)) focus(go.classList.contains('hidden') ? chk.classList.contains('hidden') ? more : chk : go, false);
+  };
+  upCard = { el, paint };
+  paint();
+  return el;
+}
 function renderUpdate() {
   hideUpdateBanner();
-  const has = !!(updInfo || (desk && desk.state && desk.state !== 'idle'));
-  document.documentElement.classList.toggle('has-update', has);
-  const b = document.querySelector('.up-row b');
-  if (b && b.textContent !== 'Recherche…') b.textContent = updLabel();
+  const ph = updPhase();
+  document.documentElement.classList.toggle('has-update', ph !== 'idle' && ph !== 'checking');
+  if (ph === 'available' || ph === 'ready') loadNotes();
+  if (upCard) { if (upCard.el.isConnected) upCard.paint(); else upCard = null; }
 }
-const checkUpdate = () => findUpdate().then((u) => { updInfo = u; renderUpdate(); });
+const checkUpdate = (manual) => findUpdate().then((u) => { updInfo = u; updAt = Date.now(); updCheckFail = false; renderUpdate(); }, () => { if (manual) updCheckFail = true; renderUpdate(); });
 
 // ---------- démarrage ----------
 if (acct) boot(); else loginView();
@@ -2699,10 +2764,19 @@ setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 15 * 60000);
 setInterval(renderUpdate, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
-watchDesktopUpdate((d) => { desk = d; renderUpdate(); if (autoInstall && d.state === 'ready') { autoInstall = false; installDesktop(); } });
+watchDesktopUpdate((d) => { const was = desk && desk.state; desk = d; renderUpdate(); if (d.state === 'ready' && was !== 'ready') toast('Mise à jour prête : redémarre pour l’installer'); });
 // Aperçu de l'écran de mise à jour (mode démo seulement) : ?demo=1&demoupdate=1
 const watchDemo = (d) => { desk = d; renderUpdate(); };
-if (new URLSearchParams(location.search).has('demoupdate')) setTimeout(() => { const f = (n) => watchDemo({ state: n < 100 ? 'downloading' : 'ready', version: '1.0.200', percent: n, loaded: n * 300000, total: 30000000 }); let n = 5; const t = setInterval(() => { f(n); n += 19; if (n > 100) { f(100); clearInterval(t); } }, 500); }, 1500);
+// ?demo=1&demoupdate=1 : téléchargement simulé puis « prête » ; =avail : version proposée ; =error : téléchargement échoué ; =new : « mise à jour installée ».
+const demoUp = new URLSearchParams(location.search).get('demoupdate');
+if (demoUp) setTimeout(() => {
+  notesFor = '1.0.200'; upNotes = ['La recherche retrouve aussi les chaînes par nom d’émission.', 'Sur PC, la barre des tâches montre l’icône du potimarron pendant la lecture.', 'Le volume ne s’ouvre plus que sur le bouton volume.', 'Optimisations et améliorations diverses.'];
+  if (demoUp === 'new') { kv.set('seenBuild', 0); return renderUpdate(); }
+  if (demoUp === 'avail') return watchDemo({ state: 'available', version: '1.0.200', percent: 0 });
+  if (demoUp === 'error') return watchDemo({ state: 'available', version: '1.0.200', percent: 0, error: 'net::ERR_CONNECTION_RESET' });
+  const f = (n) => watchDemo({ state: n < 100 ? 'downloading' : 'ready', version: '1.0.200', percent: n, loaded: n * 300000, total: 30000000 });
+  let n = 5; const t = setInterval(() => { f(n); n += 19; if (n > 100) { f(100); clearInterval(t); } }, 500);
+}, 1500);
 // Aperçu de l'ouverture en mode chargement, sans serveur ni connexion : ?demoinstall=1 (la progression avance par paliers, comme à la première connexion,
 // puis la signature et la sortie, et ça recommence). ?demoinstall=quick : l'écran d'installation seul (animation désactivée).
 if (new URLSearchParams(location.search).has('demoinstall')) setTimeout(async function loop() {
