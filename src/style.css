@@ -617,7 +617,10 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 @media (min-width:641px){
   .side .topbar{top:0;bottom:0;right:auto;left:0;height:auto;width:5.2rem;padding:1.6rem 0;flex-direction:column;align-items:flex-start;justify-content:flex-start;background:#0b0c11;border:0;border-right:1px solid rgba(255,255,255,.07);box-shadow:none;overflow:hidden;z-index:8;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;transition:width .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s}
   .side .topbar.solid{background:#0b0c11}
-  .side.railopen .topbar,.side .topbar:hover{width:17rem;box-shadow:12px 0 40px rgba(0,0,0,.55)}
+  .side.railopen .topbar,.side .topbar:hover{width:17rem;border-right-color:transparent}
+  /* Comme sur Netflix : le menu se superpose à la page (rien ne se décale, aucun recalcul de mise en page) ; la page s'assombrit en dégradé à droite du menu pour qu'il se lise bien. */
+  html.side #app::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40rem;z-index:7;pointer-events:none;opacity:0;background:-webkit-linear-gradient(left,rgba(11,12,17,.97) 0,rgba(11,12,17,.97) 42.5%,rgba(11,12,17,.7) 60%,rgba(11,12,17,.28) 82%,rgba(11,12,17,0) 100%);background:linear-gradient(to right,rgba(11,12,17,.97) 0,rgba(11,12,17,.97) 42.5%,rgba(11,12,17,.7) 60%,rgba(11,12,17,.28) 82%,rgba(11,12,17,0) 100%);-webkit-transition:opacity .3s;transition:opacity .3s}
+  html.side.railopen #app::after{opacity:1}
   .side .logo{margin:0 0 1.6rem;padding-left:1.35rem;white-space:nowrap}
   .side .logo span{opacity:0;white-space:nowrap;-webkit-transition:opacity .22s;transition:opacity .22s}
   .side.railopen .logo span,.side .topbar:hover .logo span{opacity:1}
