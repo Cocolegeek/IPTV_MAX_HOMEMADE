@@ -2,6 +2,7 @@
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://example.com/flux" version="0.1.0" viewmodes="maximized">
   <tizen:application id="FluxPlay0.Flux" package="FluxPlay0" required_version="5.0"/>
   <content src="index.html"/>
+  <icon src="icon.png"/>
   <feature name="http://tizen.org/feature/screen.size.all"/>
   <name>Potimarron TV</name>
   <tizen:privilege name="http://developer.samsung.com/privilege/avplay"/>

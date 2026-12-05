@@ -1,6 +1,6 @@
 // Potimarron en volume : images calculées à l'avance (rendu 3D, voir MEMORY.md) pour l'animation de démarrage et l'écran de chargement.
 // Neuf vues du corps (de -12° à +12°, de 3° en 3°), la tige, le bouton lecture et son ombre, le reflet sur le sol : une vingtaine de Ko chacune,
-// 284 Ko en tout. Elles sont chargées dès le démarrage du programme ; si elles tardent ou manquent, la scène retombe sur le dessin vectoriel.
+// 290 Ko en tout. Elles sont chargées dès le démarrage du programme ; si elles tardent ou manquent, la scène retombe sur le dessin vectoriel.
 import v0 from './img/cn/v0.webp';
 import v1 from './img/cn/v1.webp';
 import v2 from './img/cn/v2.webp';
@@ -13,6 +13,10 @@ import v8 from './img/cn/v8.webp';
 import stem from './img/cn/stem.webp';
 import play from './img/cn/play.webp';
 import mir from './img/cn/mir.webp';
+import mark from './img/cn/mark.webp';
+
+// Marque carrée (192 px, 9 Ko) : le même potimarron, pour les barres, la connexion et la mise à jour.
+export const markUrl = mark;
 
 export const cnSprites = { ready: false, views: [v0, v1, v2, v3, v4, v5, v6, v7, v8], stem, play, mir, held: [] };
 

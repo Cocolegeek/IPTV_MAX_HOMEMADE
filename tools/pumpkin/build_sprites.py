@@ -11,6 +11,8 @@ from PIL import Image, ImageFilter, ImageChops
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import droplets  # noqa: E402
 SRC = os.environ.get('PUMPKIN_RENDERS') or os.path.join(HERE, 'prod')
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', '..', 'src', 'img', 'cn')
 Q = int(os.environ.get('Q', '82'))
@@ -20,8 +22,10 @@ K = len(YAWS)
 MID = YAWS.index(0)
 
 
-def load(name):
+def load(name, yaw=None):
     im = Image.open(os.path.join(SRC, name)).convert('RGBA')
+    if yaw is not None:  # gouttelettes sur le corps, peintes en pleine résolution (voir droplets.py)
+        im = droplets.paint(im, yaw, droplets.PITCH)
     return im.resize((im.width // 2, im.height // 2), Image.LANCZOS)  # suréchantillonnage 2x : bords lisses
 
 
@@ -41,8 +45,8 @@ def save(im, name, quality=Q):
     return os.path.getsize(p)
 
 
-body = [load(f'p-body-{y}.png') for y in YAWS]
-allv = load('p-all-0.png')
+body = [load(f'p-body-{y}.png', y) for y in YAWS]
+allv = load('p-all-0.png', 0)
 stem = load('p-stem-0.png')
 play = [load(f'p-play-{y}.png') for y in YAWS]
 

@@ -2,65 +2,189 @@
 <html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}canvas{display:block}</style>
 <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
 </head><body><script type="module">
+// Potimarron « à la FL Studio » : fruit lisse et lumineux (dégradé jaune-orangé -> rouge), feuilles et tige verts, reflets larges et doux
+// (les gouttelettes sont peintes ensuite, voir droplets.py). Rendu en une fois (voir README.md) ; l'application n'embarque que les images.
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const Q = new URLSearchParams(location.search);
 const yaw = (+Q.get('yaw') || 0) * Math.PI / 180, pitch = (+Q.get('pitch') || 0) * Math.PI / 180;
-const part = Q.get('part') || 'all'; // all | body | stem | play
+const part = Q.get('part') || 'all'; // all | body (corps + feuilles : tourne) | bodyonly | leaves | stem | play
 const W = +Q.get('w') || 900, H = +Q.get('h') || 900;
+const want = (p) => part === 'all' || part === p;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1); renderer.setSize(W, H);
 renderer.setClearColor(0x000000, 0);
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = +Q.get('ex') || 0.92;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = +Q.get('ex') || 0.85;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const pm = new THREE.PMREMGenerator(renderer);
-scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = +Q.get('env') || 0.7;
+
+// --- environnement doux : dôme dégradé chaud + grands diffuseurs (reflets larges, sans arêtes vives) ---
+function softEnv() {
+  const s = new THREE.Scene();
+  const g = new THREE.SphereGeometry(30, 64, 40);
+  const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
+  const zen = new THREE.Color(0.55, 0.42, 0.34), hor = new THREE.Color(0.20, 0.11, 0.08), flo = new THREE.Color(0.06, 0.025, 0.02);
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i) / 30;
+    if (y >= 0) c.copy(hor).lerp(zen, Math.pow(y, 0.8)); else c.copy(hor).lerp(flo, Math.pow(-y, 0.6));
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const panel = (w, h, color, k, pos) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(pos[0], pos[1], pos[2]); m.lookAt(0, 0, 0); s.add(m);
+  };
+  panel(16, 10, 0xfff1dc, 6.5, [-11, 9, 11]);  // grand diffuseur en haut à gauche, devant
+  panel(4, 14, 0xffa860, 3.5, [13, 1, 5]);      // bandeau chaud à droite
+  panel(12, 5, 0xffeedd, 3.0, [4, 9, -12]);     // contre-jour
+  return new THREE.PMREMGenerator(renderer).fromScene(s, 0.07).texture;
+}
+scene.environment = softEnv();
+scene.environmentIntensity = +Q.get('env') || 0.8;
 
 const camera = new THREE.PerspectiveCamera(23, W / H, 0.1, 50);
 camera.position.set(0, 0.08, 7.2); camera.lookAt(0, 0.12, 0);
 
-// --- potimarron ---
+// --- palettes : rampes de couleurs (sRGB -> linéaire) évaluées selon l'éclairage (lumière en haut à gauche, devant) ---
+const Ldir = new THREE.Vector3(-0.55, 0.62, 0.56).normalize();
+const ramp = (stops) => {
+  const cs = stops.map((s) => [s[0], new THREE.Color(s[1])]);
+  const out = new THREE.Color();
+  return (t) => {
+    t = Math.min(1, Math.max(0, t));
+    for (let i = 1; i < cs.length; i++) if (t <= cs[i][0]) return out.copy(cs[i - 1][1]).lerp(cs[i][1], (t - cs[i - 1][0]) / (cs[i][0] - cs[i - 1][0]));
+    return out.copy(cs[cs.length - 1][1]);
+  };
+};
+const bodyRamp = ramp([[0, '#480510'], [0.28, '#930e1a'], [0.48, '#cc2a1b'], [0.68, '#ee5f17'], [0.86, '#ff9420'], [1, '#ffb832']]);
+const leafRamp = ramp([[0, '#031510'], [0.28, '#093a18'], [0.52, '#14632a'], [0.76, '#3c9830'], [1, '#98d243']]);
+const stemRamp = ramp([[0, '#2b6a20'], [0.6, '#6aa92c'], [1, '#c4e04a']]);
+
+// --- corps : sphère aplatie à nervures creusées (mêmes formules qu'avant), couleur par sommet ---
 const N = +Q.get('n') || 6;
 const SY = +Q.get('sy') || 0.84, GV = +Q.get('gv') || 0.24;
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function bodyPoint(theta, polar) {
+  const d = new THREE.Vector3(Math.sin(polar) * Math.sin(theta), Math.cos(polar), Math.sin(polar) * Math.cos(theta));
+  const groove = Math.pow((1 - Math.cos(N * theta)) / 2, 2.4);
+  let r = 1 - GV * groove * Math.pow(Math.sin(polar), 0.7);
+  r *= 1 - 0.20 * Math.exp(-Math.pow(polar / 0.36, 2)) - 0.14 * Math.exp(-Math.pow((Math.PI - polar) / 0.34, 2));
+  d.multiplyScalar(r); d.x *= 1.16; d.y *= SY; d.z *= 1.16;
+  return { p: d, groove };
+}
 function bodyGeo() {
   const g = new THREE.SphereGeometry(1, 220, 160);
   const pos = g.attributes.position, v = new THREE.Vector3();
+  const grooves = new Float32Array(pos.count), pols = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
     const d = v.clone().normalize();
     const theta = Math.atan2(d.x, d.z), polar = Math.acos(THREE.MathUtils.clamp(d.y, -1, 1));
-    const t = Math.cos(N * theta);                      // 1 : milieu de la nervure, -1 : creux
-    const groove = Math.pow((1 - t) / 2, 2.4);          // 0 sur la nervure, 1 au creux (creux étroit)
-    let r = 1 - GV * groove * Math.pow(Math.sin(polar), 0.7);
-    r *= 1 - 0.20 * Math.exp(-Math.pow(polar / 0.36, 2)) - 0.14 * Math.exp(-Math.pow((Math.PI - polar) / 0.34, 2)); // creux de la tige, dessous
-    v.copy(d).multiplyScalar(r); v.x *= 1.16; v.y *= SY; v.z *= 1.16;
-    pos.setXYZ(i, v.x, v.y, v.z);
+    const b = bodyPoint(theta, polar);
+    pos.setXYZ(i, b.p.x, b.p.y, b.p.z);
+    grooves[i] = b.groove; pols[i] = polar;
   }
   g.computeVertexNormals();
+  const nrm = g.attributes.normal, col = new Float32Array(pos.count * 3), n = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    n.fromBufferAttribute(nrm, i);
+    let s = 0.5 + 0.5 * n.dot(Ldir);
+    s *= 1 - 0.30 * grooves[i] * Math.sin(pols[i]);                 // creux entre nervures plus sombres
+    s *= 1 - 0.30 * smooth(2.2, 3.1, pols[i]);                       // dessous dans l'ombre
+    const c = bodyRamp(s);
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;
 }
-const red = new THREE.MeshPhysicalMaterial({ color: 0xa8060f, roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.07, emissive: 0x2a0204, emissiveIntensity: 0.5, sheen: 0.35, sheenColor: new THREE.Color(0xff3a2a), sheenRoughness: 0.45 });
-const white = new THREE.MeshPhysicalMaterial({ color: 0xf1f3f8, roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 });
+const bodyMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.36, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.2, sheen: 0.2, sheenColor: new THREE.Color(0xff8a2a), sheenRoughness: 0.5 });
+
+// --- feuilles : lambeaux posés sur le haut du fruit (coordonnées sphériques : p depuis le haut, ph depuis +x vers +z) ---
+function surf(p, ph, off) {
+  const r = 1 - 0.20 * Math.exp(-Math.pow(p / 0.36, 2));
+  const x = 1.16 * r * Math.sin(p) * Math.cos(ph), y = SY * r * Math.cos(p), z = 1.16 * r * Math.sin(p) * Math.sin(ph);
+  const n = new THREE.Vector3(x / (1.16 * 1.16), y / (SY * SY), z / (1.16 * 1.16)).normalize();
+  return new THREE.Vector3(x, y, z).addScaledVector(n, off);
+}
+function leaf({ ph0, A, p1, o0 = 0.05, arch = 0.10, fold = 0.07, curl = 0.08 }) {
+  const NU = 56, NV = 20, pos = [], meta = [], idx = [];
+  for (let i = 0; i <= NU; i++) {
+    const u = i / NU;
+    const half = A * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.7)), 0.85);
+    const p = 0.13 + u * (p1 - 0.13);
+    for (let j = 0; j <= NV; j++) {
+      const v = j / NV * 2 - 1;
+      const off = o0 + arch * Math.sin(Math.PI * Math.min(u * 1.1, 1)) + fold * Math.pow(Math.abs(v), 1.6) * Math.sin(Math.PI * Math.pow(u, 0.7)) + curl * Math.pow(u, 3.5);
+      const P = surf(p, ph0 + v * half, off);
+      pos.push(P.x, P.y, P.z); meta.push(u, v);
+    }
+  }
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+    const a = i * (NV + 1) + j, b = a + 1, c = a + NV + 1, d = c + 1;
+    idx.push(a, c, b, b, c, d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  const nrm = g.attributes.normal, col = new Float32Array(pos.length), n = new THREE.Vector3();
+  for (let i = 0; i < pos.length / 3; i++) {
+    n.fromBufferAttribute(nrm, i);
+    if (n.y < 0) n.negate();
+    const u = meta[i * 2], v = meta[i * 2 + 1];
+    let s = 0.5 + 0.5 * n.dot(Ldir);
+    s = Math.min(1, Math.max(0, (s - 0.36) * 1.85));
+    s = s * 0.85 + 0.15 * u + 0.10 * smooth(0.7, 1.0, Math.abs(v)) * u;
+    s *= 1 - 0.20 * Math.exp(-Math.pow(v / 0.07, 2));             // nervure centrale plus sombre
+    s *= 0.78 + 0.22 * smooth(0, 0.22, u);                        // base à l'ombre du centre
+    const c = leafRamp(s);
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const m = new THREE.Mesh(g, leafMat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+const leafMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: new THREE.Color(0.58, 0.66, 0.6), roughness: 0.55, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.14, envMapIntensity: 0.5, side: THREE.DoubleSide });
 
 const group = new THREE.Group();
-if (part === 'all' || part === 'body') { const b = new THREE.Mesh(bodyGeo(), red); b.castShadow = true; b.receiveShadow = true; group.add(b); }
-if (part === 'all' || part === 'stem') {
+if (want('body') || part === 'bodyonly') {
+  const b = new THREE.Mesh(bodyGeo(), bodyMat); b.castShadow = true; b.receiveShadow = true; group.add(b);
+}
+if (want('body') || part === 'leaves') {
+  for (const L of [{ ph0: 2.40, A: 0.52, p1: 1.16, arch: 0.10 },   // devant à gauche
+                   { ph0: 0.78, A: 0.50, p1: 1.10, arch: 0.10 },   // devant à droite
+                   { ph0: 1.60, A: 0.60, p1: 1.24, arch: 0.12 }]) { // devant, la plus grande
+    group.add(leaf(L));
+  }
+}
+if (want('stem')) {
   const sg = new THREE.Group(); sg.position.y = (SY - 0.93) * 0.8; group.add(sg);
   const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.80, 0), new THREE.Vector3(0.01, 0.98, 0), new THREE.Vector3(0.1, 1.2, 0.03), new THREE.Vector3(0.3, 1.34, 0.06)]);
-  const tube = new THREE.TubeGeometry(curve, 48, 0.085, 32, false);
-  const p = tube.attributes.position, tt = new THREE.Vector3();
-  const stem = new THREE.Mesh(tube, white); stem.castShadow = true; sg.add(stem);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.085, 32, 24), white); cap.position.copy(curve.getPoint(1)); cap.castShadow = true; sg.add(cap);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.16, 0.12, 40), white); base.position.set(0, 0.84, 0); base.castShadow = true; sg.add(base);
+  const NT = 64, NR = 28, R0 = 0.080;
+  const tube = new THREE.TubeGeometry(curve, NT, R0, NR, false);
+  const p = tube.attributes.position, col = new Float32Array(p.count * 3), v = new THREE.Vector3(), cen = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    const seg = Math.floor(i / (NR + 1)), u = seg / NT;
+    curve.getPointAt(u, cen);
+    v.fromBufferAttribute(p, i).sub(cen).multiplyScalar(1 - 0.30 * u).add(cen);   // fine vers le bout
+    p.setXYZ(i, v.x, v.y, v.z);
+    const c = stemRamp(u);
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  tube.setAttribute('color', new THREE.BufferAttribute(col, 3)); tube.computeVertexNormals();
+  const sm = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.2, sheen: 0.4, sheenColor: new THREE.Color(0xe0ff8a), sheenRoughness: 0.5 });
+  const stem = new THREE.Mesh(tube, sm); stem.castShadow = true; sg.add(stem);
+  const tipC = stemRamp(1);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(R0 * 0.70, 32, 24), new THREE.MeshPhysicalMaterial({ color: tipC, roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.2 }));
+  cap.position.copy(curve.getPoint(1)); cap.castShadow = true; sg.add(cap);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(R0, 0.15, 0.12, 40), new THREE.MeshPhysicalMaterial({ color: stemRamp(0.1), roughness: 0.4, clearcoat: 0.5 })); base.position.set(0, 0.84, 0); base.castShadow = true; sg.add(base);
 }
-if (part === 'all' || part === 'play') {
+if (want('play')) {
+  const white = new THREE.MeshPhysicalMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.42, roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 });
   const s = new THREE.Shape(); const r = 0.1; // triangle arrondi
   const pts = [[-0.34, 0.42], [-0.34, -0.42], [0.46, 0]];
   const rr = (a, b, c) => { const ab = new THREE.Vector2(a[0] - b[0], a[1] - b[1]).normalize(), cb = new THREE.Vector2(c[0] - b[0], c[1] - b[1]).normalize(); return [b[0] + ab.x * r, b[1] + ab.y * r, b[0] + cb.x * r, b[1] + cb.y * r, b[0], b[1]]; };
@@ -73,13 +197,14 @@ if (part === 'all' || part === 'play') {
 group.rotation.set(pitch, yaw, 0, 'YXZ');
 scene.add(group);
 
-// lumières : principale en haut à gauche (ombres douces), appoint rouge venant du sol, contre-jour discret
-const key = new THREE.DirectionalLight(0xfff1e8, 2.3); key.position.set(-3.2, 4.2, 5.5); key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 9; key.shadow.blurSamples = 20; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
+// lumières : principale en haut à gauche (ombres douces), appoint chaud à droite, reflet orangé venant du sol, contre-jour
+const key = new THREE.DirectionalLight(0xfff0e0, 2.2); key.position.set(-3.2, 4.2, 5.5); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 8; key.shadow.blurSamples = 20; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
 Object.assign(key.shadow.camera, { left: -2.4, right: 2.4, top: 2.4, bottom: -2.4, near: 0.5, far: 14 });
 scene.add(key);
-const bounce = new THREE.PointLight(0xff2a1c, 6, 12, 1.6); bounce.position.set(0.4, -2.6, 2.6); scene.add(bounce);
-const rim = new THREE.DirectionalLight(0xffb59a, 1.5); rim.position.set(3.5, 1.5, -2.5); scene.add(rim);
+const fill = new THREE.DirectionalLight(0xffc690, 0.7); fill.position.set(4, 0.5, 4); scene.add(fill);
+const bounce = new THREE.PointLight(0xff7a2a, 5, 12, 1.6); bounce.position.set(0.4, -2.6, 2.6); scene.add(bounce);
+const rim = new THREE.DirectionalLight(0xffd2a8, 1.6); rim.position.set(3.5, 1.5, -2.5); scene.add(rim);
 
 renderer.render(scene, camera);
 window.__done = true;

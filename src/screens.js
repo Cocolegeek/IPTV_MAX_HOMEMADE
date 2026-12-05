@@ -1,23 +1,11 @@
 // Écrans plein format : animation de démarrage avec son, installation (première préparation) et mise à jour.
 // Tout est dessiné en CSS (transform / opacity : fluide même sur une télé) ; le son est synthétisé (aucun fichier audio).
 
-import { cnSprites } from './pumpkin.js';
+import { cnSprites, markUrl } from './pumpkin.js';
 
-// Logo : potimarron blanc minimaliste, bouton lecture en creux (SVG en ligne).
-// Marque : potimarron à trois nervures (dégradé rouge, filet clair) avec bouton lecture. Chaque instance a ses propres
-// identifiants de dégradé (un <svg> masqué par display:none casserait ceux d'un voisin).
-let markId = 0;
-// `sweep` (intro seulement) : ajoute un reflet de lumière qui balaie la marque.
-export const logoMark = (sweep) => {
-  const g = 'pm' + ++markId;
-  return `<svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><defs>
-<linearGradient id="${g}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a52"/><stop offset=".5" stop-color="#ee1c25"/><stop offset="1" stop-color="#9c0a12"/></linearGradient>
-<linearGradient id="${g}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a6e"/><stop offset=".45" stop-color="#ff3b33"/><stop offset="1" stop-color="#b60e19"/></linearGradient></defs>
-<g stroke="#fff" stroke-opacity=".42" stroke-width="1.3"><ellipse class="rib" cx="30" cy="63" rx="22" ry="25" fill="url(#${g}a)"/><ellipse class="rib" cx="70" cy="63" rx="22" ry="25" fill="url(#${g}a)"/><ellipse class="rib" cx="50" cy="62" rx="19" ry="29" fill="url(#${g}b)"/></g>
-<ellipse class="gl" cx="41" cy="46" rx="4.2" ry="10" fill="#fff" opacity=".2" transform="rotate(16 41 46)"/>
-<path class="stem" d="M47 34C45.5 25 49 18 57 14l3 4.6c-5.4 3-6.6 8-5.6 15.4z" fill="#fff"/>
-<path class="play" d="M45.5 51.5v21l18-10.5z" fill="#fff" stroke="#fff" stroke-width="4.4" stroke-linejoin="round"/>${sweep ? `<defs><mask id="${g}m" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><g fill="#fff"><ellipse cx="30" cy="63" rx="22" ry="25"/><ellipse cx="70" cy="63" rx="22" ry="25"/><ellipse cx="50" cy="62" rx="19" ry="29"/></g></mask><linearGradient id="${g}s" x1="0" y1="0" x2="1" y2="0" gradientTransform="rotate(16 .5 .5)"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><g mask="url(#${g}m)"><rect class="sweep" x="-60" y="0" width="60" height="100" fill="url(#${g}s)"/></g>` : ''}</svg>`;
-};
+// Marque : le potimarron brillant de l'animation de démarrage, en image carrée calculée à l'avance (voir tools/pumpkin).
+// Même image partout (barres, connexion, mise à jour) : elle n'est téléchargée qu'une fois.
+export const logoMark = () => `<img class="mark" src="${markUrl}" alt="" aria-hidden="true" width="192" height="192" draggable="false">`;
 // Mot-symbole : POTIMARRON en capitales larges, TV dans une pastille rouge.
 export const wordmark = () => '<b>POTIMARRON</b><i>TV</i>';
 

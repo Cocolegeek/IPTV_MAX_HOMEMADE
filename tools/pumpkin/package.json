@@ -1,0 +1,6 @@
+{
+  "name": "potimarron-rendu",
+  "private": true,
+  "type": "commonjs",
+  "description": "Outils de rendu 3D du potimarron (non livrés avec l'application) : voir README.md"
+}

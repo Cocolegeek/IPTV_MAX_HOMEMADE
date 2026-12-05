@@ -27,9 +27,7 @@ button,input{font:inherit;color:inherit;border:0;outline:0;background:none;curso
 .wm b{font-weight:inherit;position:relative;top:.055em}
 .wm i{font-style:normal;margin-left:.55em;padding:.41em .55em .13em;border-radius:.42em;background:linear-gradient(135deg,#ff4b3a,#c10f1a);font-size:.58em;letter-spacing:.1em;box-shadow:0 .1em .7em rgba(238,28,37,.38)}
 .logo .wm{font-size:1.02rem}
-.mark{width:2rem;height:2rem;margin-right:.6rem;flex:0 0 auto;filter:drop-shadow(0 .1rem .3rem rgba(0,0,0,.45))}
-/* À côté du texte, on centre sur le bouton lecture (y=62/100) et non sur la tige : l'icône remonte de 12 % */
-.logo .mark,.brand .mark{-webkit-transform:translateY(-12%);transform:translateY(-12%)}
+.mark{display:block;width:2rem;height:2rem;margin-right:.6rem;flex:0 0 auto;filter:drop-shadow(0 .1rem .3rem rgba(0,0,0,.45))}
 nav{display:flex}
 .tab{padding:.45rem 1.1rem;margin-right:.35rem;border-radius:2rem;color:var(--mut);font-weight:500;white-space:nowrap;transition:background .15s,color .15s}
 .tab:hover{color:var(--fg)}
@@ -327,7 +325,7 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .ubar{position:fixed;left:50%;bottom:1.5rem;z-index:40;width:94%;max-width:38rem;margin-left:-19rem;display:flex;align-items:center;padding:.8rem 1rem;border-radius:1rem;background:rgba(24,25,34,.78);border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.55),0 0 30px rgba(238,28,37,.18);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);opacity:0;-webkit-transform:translateY(1.5rem);transform:translateY(1.5rem);transition:opacity .35s,transform .35s}
 .ubar.on{opacity:1;-webkit-transform:none;transform:none}
 .ubar-ico{width:2.4rem;height:2.4rem;flex:none;margin-right:.9rem}
-.ubar-ico svg{width:100%;height:100%;display:block}
+.ubar-ico .mark{width:100%;height:100%;margin:0}
 .ubar-txt{flex:1;min-width:0}
 .ubar-txt b{display:block;font-size:.95rem}
 .ubar-txt span{display:block;font-size:.8rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1218,7 +1216,7 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 .cn-stage.sp .cn-punch,.cn-stage.sp .cn-logo,.cn-stage.sp .cn-obj{-webkit-transform-style:flat;transform-style:flat}
 .cn-stage.sp .cn-logo{-webkit-animation:none;animation:none}
 .cn-bd{position:absolute;top:0;left:0;width:100%;height:100%;-webkit-transform-origin:50% 90%;transform-origin:50% 90%}
-.cn-v{position:absolute;display:block;left:5.46%;top:31.56%;width:89.08%;height:60.38%;opacity:0}
+.cn-v{position:absolute;display:block;left:5.02%;top:23.03%;width:89.53%;height:68.91%;opacity:0}
 .cn-v4{opacity:1}
 .cn-v0{-webkit-animation:cnV0 12s linear infinite;animation:cnV0 12s linear infinite}
 .cn-v1{-webkit-animation:cnV1 12s linear infinite;animation:cnV1 12s linear infinite}
@@ -1229,16 +1227,16 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 .cn-v6{-webkit-animation:cnV6 12s linear infinite;animation:cnV6 12s linear infinite}
 .cn-v7{-webkit-animation:cnV7 12s linear infinite;animation:cnV7 12s linear infinite}
 .cn-v8{-webkit-animation:cnV8 12s linear infinite;animation:cnV8 12s linear infinite}
-.cn-st2{position:absolute;left:43.29%;top:7.59%;width:22.21%;height:26.5%}
-.cn-pl2{position:absolute;left:37.24%;top:53.01%;width:29.03%;height:29.58%}
+.cn-st2{position:absolute;left:43.49%;top:7.04%;width:21.28%;height:26.24%}
+.cn-pl2{position:absolute;left:37.32%;top:58.2%;width:28.89%;height:29.33%}
 .cn-px{position:absolute;top:0;left:0;width:100%;height:100%;-webkit-animation:cnPx 12s linear infinite;animation:cnPx 12s linear infinite}
 .cn-st2 img,.cn-px img,.cn-mir img{display:block;width:100%;height:100%}
-.cn-stage.sp .cn-gl{position:absolute;left:5.46%;top:31.56%;width:89.08%;height:60.38%}
+.cn-stage.sp .cn-gl{position:absolute;left:5.02%;top:23.03%;width:89.53%;height:68.91%}
 .cn-stage.sp .cn-glint{-webkit-mask-image:url(./img/cn/v4.webp)}
 /* Sur le rendu brillant, l'éclat est un trait fin et chaud (un voile blanc large ferait du verre dépoli) */
 .cn-stage.sp .cn-glint i{width:15%;background:linear-gradient(90deg,rgba(255,214,196,0),rgba(255,236,226,.4) 50%,rgba(255,214,196,0));-webkit-transform:translateX(-260%) skewX(-16deg);transform:translateX(-260%) skewX(-16deg);-webkit-animation-name:cnGlintS;animation-name:cnGlintS}
 @keyframes cnGlintS{0%{-webkit-transform:translateX(-260%) skewX(-16deg);transform:translateX(-260%) skewX(-16deg)}28%,100%{-webkit-transform:translateX(830%) skewX(-16deg);transform:translateX(830%) skewX(-16deg)}}
-.cn-stage.sp .cn-mir{left:5.46%;top:92.27%;width:89.08%;height:24.96%;-webkit-transform:none;transform:none;-webkit-animation:cnBobS 3.8s ease-in-out infinite;animation:cnBobS 3.8s ease-in-out infinite}
+.cn-stage.sp .cn-mir{left:5.02%;top:92.27%;width:89.53%;height:28.45%;-webkit-transform:none;transform:none;-webkit-animation:cnBobS 3.8s ease-in-out infinite;animation:cnBobS 3.8s ease-in-out infinite}
 @keyframes cnBobS{0%,100%{-webkit-transform:translateY(0);transform:translateY(0)}50%{-webkit-transform:translateY(1.5em);transform:translateY(1.5em)}}
 @keyframes cnV0{0%{opacity:1}12.73%{opacity:1}13.93%{opacity:0}86.07%{opacity:0}87.27%{opacity:1}100%{opacity:1}}
 @keyframes cnV1{0%{opacity:0}12.73%{opacity:1}17.65%{opacity:1}18.85%{opacity:0}81.15%{opacity:0}82.35%{opacity:1}87.27%{opacity:1}100%{opacity:0}}
@@ -1249,7 +1247,7 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 @keyframes cnV6{0%{opacity:0}28.49%{opacity:0}32.35%{opacity:1}37.27%{opacity:1}38.47%{opacity:0}61.53%{opacity:0}62.73%{opacity:1}67.65%{opacity:1}71.51%{opacity:0}100%{opacity:0}}
 @keyframes cnV7{0%{opacity:0}32.35%{opacity:0}37.27%{opacity:1}62.73%{opacity:1}67.65%{opacity:0}100%{opacity:0}}
 @keyframes cnV8{0%{opacity:0}37.27%{opacity:0}50%{opacity:1}62.73%{opacity:0}100%{opacity:0}}
-@keyframes cnPx{0%{-webkit-transform:translateX(-37.5%);transform:translateX(-37.5%)}12.73%{-webkit-transform:translateX(-28.41%);transform:translateX(-28.41%)}17.65%{-webkit-transform:translateX(-18.94%);transform:translateX(-18.94%)}21.51%{-webkit-transform:translateX(-9.47%);transform:translateX(-9.47%)}25%{-webkit-transform:translateX(0%);transform:translateX(0%)}28.49%{-webkit-transform:translateX(9.47%);transform:translateX(9.47%)}32.35%{-webkit-transform:translateX(18.75%);transform:translateX(18.75%)}37.27%{-webkit-transform:translateX(27.65%);transform:translateX(27.65%)}50%{-webkit-transform:translateX(36.36%);transform:translateX(36.36%)}62.73%{-webkit-transform:translateX(27.65%);transform:translateX(27.65%)}67.65%{-webkit-transform:translateX(18.75%);transform:translateX(18.75%)}71.51%{-webkit-transform:translateX(9.47%);transform:translateX(9.47%)}75%{-webkit-transform:translateX(0%);transform:translateX(0%)}78.49%{-webkit-transform:translateX(-9.47%);transform:translateX(-9.47%)}82.35%{-webkit-transform:translateX(-18.94%);transform:translateX(-18.94%)}87.27%{-webkit-transform:translateX(-28.41%);transform:translateX(-28.41%)}100%{-webkit-transform:translateX(-37.5%);transform:translateX(-37.5%)}}
+@keyframes cnPx{0%{-webkit-transform:translateX(-37.21%);transform:translateX(-37.21%)}12.73%{-webkit-transform:translateX(-28.05%);transform:translateX(-28.05%)}17.65%{-webkit-transform:translateX(-18.7%);transform:translateX(-18.7%)}21.51%{-webkit-transform:translateX(-9.54%);transform:translateX(-9.54%)}25%{-webkit-transform:translateX(0%);transform:translateX(0%)}28.49%{-webkit-transform:translateX(9.35%);transform:translateX(9.35%)}32.35%{-webkit-transform:translateX(17.94%);transform:translateX(17.94%)}37.27%{-webkit-transform:translateX(26.53%);transform:translateX(26.53%)}50%{-webkit-transform:translateX(34.92%);transform:translateX(34.92%)}62.73%{-webkit-transform:translateX(26.53%);transform:translateX(26.53%)}67.65%{-webkit-transform:translateX(17.94%);transform:translateX(17.94%)}71.51%{-webkit-transform:translateX(9.35%);transform:translateX(9.35%)}75%{-webkit-transform:translateX(0%);transform:translateX(0%)}78.49%{-webkit-transform:translateX(-9.54%);transform:translateX(-9.54%)}82.35%{-webkit-transform:translateX(-18.7%);transform:translateX(-18.7%)}87.27%{-webkit-transform:translateX(-28.05%);transform:translateX(-28.05%)}100%{-webkit-transform:translateX(-37.21%);transform:translateX(-37.21%)}}
 /* Ouverture : le corps se lève à moitié éteint au premier temps puis s'allume au second (comme les nervures dessinées) ; tige et bouton arrivent au second temps */
 .cn-intro .cn-bd{-webkit-animation:cnBdIn .6s .38s cubic-bezier(.16,1,.3,1) both,cnRibLit .45s 1.05s ease-out forwards;animation:cnBdIn .6s .38s cubic-bezier(.16,1,.3,1) both,cnRibLit .45s 1.05s ease-out forwards}
 .cn-intro.settled .cn-bd{-webkit-animation:none;animation:none}

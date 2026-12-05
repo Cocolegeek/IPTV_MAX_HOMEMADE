@@ -50,12 +50,12 @@ Garder une copie du fichier et du mot de passe : sans eux, il faudra désinstall
     npm run build        # sortie dans dist/ (transpilé pour Chromium 53+ : vieilles TV OK)
 
 ## Samsung (Tizen)
-1. Copier `platforms/tizen/config.xml` dans `dist/`.
+1. Copier `platforms/tizen/config.xml` et `platforms/tizen/icon.png` dans `dist/`.
 2. Tizen Studio : créer un certificat Samsung, activer le mode développeur sur la TV (Apps > 12345 > ON, IP du PC).
 3. `tizen package -t wgt -s <profil> -- dist` puis `tizen install -n Flux.wgt -t <TV>`.
 
 ## LG (webOS)
-1. Copier `platforms/webos/appinfo.json` + une icône `icon.png` dans `dist/`.
+1. Copier `platforms/webos/appinfo.json`, `icon.png` et `largeIcon.png` (même dossier) dans `dist/`.
 2. Installer l'app « Developer Mode » sur la TV, puis `ares-setup-device`, `ares-package dist`, `ares-install`.
 3. La session développeur doit être prolongée tous les ~50 jours (ou Homebrew Channel si TV rootée).
 
