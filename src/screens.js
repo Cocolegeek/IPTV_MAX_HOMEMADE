@@ -74,6 +74,8 @@ export function tudum() {
 }
 
 const mount = (el) => { document.body.appendChild(el); return el; };
+// Tant qu'une scène plein écran joue, l'accueil construit derrière n'est pas dessiné (`.cn-hold`) : le compositeur n'a que la scène à recomposer à chaque image.
+const holdHome = (on) => document.documentElement.classList.toggle('cn-hold', on);
 const node = (cls, html) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; return e; };
 const WORD = 'POTIMARRON';
 
@@ -173,33 +175,27 @@ function vectorLogo(g) {
   return `<div class="cn-logo"><div class="cn-obj">${dep}${ribs}${cnLayer('cn-sp', cnShadow(g + 'u') + cnSpec(g + 'b'), 1.5, B.all)}${gl}${cnLayer('cn-st', cnStem(g + 'c'), 5, B.stem)}${cnLayer('cn-pl', cnPlay(g + 'd'), 3.4, B.play, [54, 62])}</div>
 <div class="cn-mir">${cnMirror(g + 'm')}</div></div>`;
 }
-// Logo en volume : corps (neuf vues superposées, `.cn-v0` à `.cn-v8`, dont les fondus sont réglés dans la feuille de style), éclat, tige, bouton lecture
-// (`.cn-px` le fait glisser avec la rotation) et reflet. Chaque image porte `alt=""` : décor pur.
+// Logo en volume : corps (neuf vues superposées, `.cn-v0` à `.cn-v8`, dont les fondus sont réglés dans la feuille de style), tige, bouton lecture
+// (`.cn-px` le fait glisser avec la rotation) et reflet (le rendu brille déjà de lui-même : pas d'éclat par-dessus, un masque coûte une passe de dessin). Chaque image porte `alt=""` : décor pur.
 function spriteLogo() {
   const S = cnSprites, img = (u, c) => `<img${c ? ` class="${c}"` : ''} src="${u}" alt="" draggable="false">`;
   return `<div class="cn-logo"><div class="cn-obj"><div class="cn-bd">${S.views.map((u, i) => img(u, 'cn-v cn-v' + i)).join('')}</div>
-<div class="cn-gl"><div class="cn-glint"><i></i></div></div>
 <div class="cn-st2">${img(S.stem)}</div><div class="cn-pl2"><div class="cn-px">${img(S.play)}</div></div></div>
 <div class="cn-mir">${img(S.mir)}</div></div>`;
 }
 // `extra` : décor à glisser derrière le logo (rayons de l'animation de démarrage).
 function scene3d(extra) {
   const sp = cnSprites.ready;
-  // Décor de lumière : sol, flaque, reflet horizontal (fixes) puis le halo qui pulse par-dessus : un seul calque bouge.
-  return `<div class="cn-stage${sp ? ' sp' : ''}"><div class="cn-lit"><div class="cn-floor"></div><div class="cn-pool"></div><div class="cn-flare"></div><div class="cn-bloom"><i></i></div></div>${extra || ''}
+  // Décor de lumière qui suit la scène : sol, flaque, trait horizontal (le halo, lui, est peint dans le fond de l'écran, avec les rayons).
+  return `<div class="cn-stage${sp ? ' sp' : ''}"><div class="cn-lit"><div class="cn-floor"></div><div class="cn-pool"></div><div class="cn-flare"></div></div>${extra || ''}
 <div class="cn-punch">${sp ? spriteLogo() : vectorLogo('cn' + ++cnId + '_')}</div></div>`;
 }
-// Faisceaux de lumière verticaux, doux (dégradé radial : ni bord ni extrémité nette) comme les rubans de l'intro Netflix, et poussière lumineuse :
-// positions fixes, calculées (jamais de hasard), tailles en vmin. Les rayons ne bougent pas (ils sont peints une fois pour toutes dans le fond) ;
-// seule la poussière monte, grain par grain.
+// Faisceaux de lumière verticaux, doux (dégradé radial : ni bord ni extrémité nette) comme les rubans de l'intro Netflix : positions fixes, calculées
+// (jamais de hasard), tailles en vmin. Ils ne bougent pas : ils sont peints une fois pour toutes dans le fond (qui s'allume d'un bloc).
 const beams = (n) => Array.from({ length: n }, (_, i) => {
   const u = (i + .5) / n, edge = 1 - Math.abs(u - .5) * 1.3;
   const w = 7 + ((i * 37) % 5) * 3.4, a = (edge * (0.5 + ((i * 53) % 5) * 0.12)).toFixed(2);
   return `<i${i % 3 === 1 ? ' class="w"' : ''} style="left:${(u * 100).toFixed(1)}%;width:${w.toFixed(1)}vmin;margin-left:${(-w / 2).toFixed(2)}vmin;opacity:${a}"></i>`;
-}).join('');
-const dust = (n) => Array.from({ length: n }, (_, i) => {
-  const x = (i * 61 + 17) % 100, sz = 0.28 + ((i * 13) % 6) * 0.13, d = 11 + ((i * 7) % 9) * 1.7, dl = -((i * 23) % 17);
-  return `<i style="left:${x}%;width:${sz.toFixed(2)}vmin;height:${sz.toFixed(2)}vmin;-webkit-animation-duration:${d.toFixed(1)}s;animation-duration:${d.toFixed(1)}s;-webkit-animation-delay:${dl}s;animation-delay:${dl}s"></i>`;
 }).join('');
 // Le nom : chaque lettre se lève de derrière un cache (animation de `.cn-title .lt em`), de `from` s en `from + step` s par lettre.
 const cnWord = (from, step) => [...WORD].map((c, i) => { const d = (from + i * step).toFixed(2); return `<span class="lt"><em style="-webkit-animation-delay:${d}s;animation-delay:${d}s">${c}</em></span>`; }).join('');
@@ -225,23 +221,28 @@ export function startIntro({ sound, progress, free }) {
   // habituel), puis « By Coco » signe quand tout est prêt. `free` : lancement avec cache, tout est déjà prêt, un toucher ou OK passe la scène à tout moment.
   const sig = Array.from('By Coco').map((c, i) => `<span style="animation-delay:${(progress ? 0.15 + i * 0.07 : 2.6 + i * 0.09).toFixed(2)}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
   const el = mount(node('intro film cine cn-intro' + (progress ? ' prog' : ''), `<div class="cn-bg"><div class="cn-beams">${beams(7)}</div><div class="vig"></div><div class="cn-haze"></div></div>
+    <div class="flash"></div>
     <div class="cn-in">${scene3d(`<div class="strands">${strands(22)}</div><div class="streak"></div>`)}
       <div class="cn-title"><b>${cnWord(1.55, 0.05)}</b><i>TV</i></div>${progress ? `<div class="cn-under">${progHTML()}</div>` : ''}<div class="rule"></div>
       <div class="by">${sig}</div></div>
-    <div class="cn-dust">${dust(12)}</div><div class="wait"><i></i><i></i><i></i></div><div class="flash"></div>`));
+    <div class="wait"><i></i><i></i><i></i></div>`));
+  // L'accueil se construit derrière : on ne le dessine pas tant que la scène joue (voir `.cn-hold` dans la feuille de style).
+  holdHome(true);
   // La barre ne bouge qu'à partir de 2 s : elle apparaît à 2,3 s, on la voit partir de zéro au lieu de la découvrir à moitié pleine.
   const ui = progress ? progressUI(el, 2000) : null;
   const t0 = Date.now();
   const minMs = free ? 4200 : 4800, hold = free ? 1700 : 2600; // durée mini avant la signature ; temps où « By Coco » reste affiché
   // Les nervures sont posées à 1,5 s : on retire alors leurs animations (même rendu), le compositeur libère leurs calques.
   setTimeout(() => el.classList.add('settled'), 1700);
+  // Traînées, reflet et flash ont fini de jouer à 3,4 s : on les retire pour de bon (un élément animé, même invisible, garde son propre calque).
+  setTimeout(() => el.querySelectorAll('.strands,.streak,.flash').forEach((n) => n.remove()), 3600);
   let skip, signed = false; const skipped = new Promise((ok) => (skip = ok));
   // Tant que le catalogue n'est pas là (première connexion), un toucher n'écourte rien : seule la signature finale peut être passée.
   el.onclick = () => { if (!progress || free || signed) skip(); };
   // Le son part avec la première image affichée, pas à la création : pendant que l'accueil se construit, le fil principal peut rester occupé un
   // moment, et l'image arriverait en retard sur le son.
   if (sound) requestAnimationFrame(() => requestAnimationFrame(tudum));
-  const leave = () => { el.classList.add('out'); setTimeout(() => el.remove(), 900); };
+  const leave = () => { holdHome(false); el.classList.add('out'); setTimeout(() => el.remove(), 900); };
   return {
     el, skip,
     progress(frac) { if (ui) ui.progress(frac); },
@@ -258,6 +259,7 @@ export function startIntro({ sound, progress, free }) {
         ui.stop();
         if (go) {
           signed = true;
+          holdHome(false); // l'accueil est dessiné (et prêt) sous la scène, qui n'a plus que la signature à jouer
           el.classList.add('sign'); // la barre s'efface, « By Coco » signe
           await Promise.race([wait(hold), skipped]);
         }
@@ -282,10 +284,11 @@ export function startInstall() {
       <h1 class="cn-title"><b>${cnWord(0.95, 0.06)}</b><i>TV</i></h1>
       ${progHTML()}
       </div>
-    <div class="cn-dust">${dust(18)}</div><div class="cn-flash"></div>`));
+    <div class="cn-flash"></div>`));
+  holdHome(true);
   const ui = progressUI(el);
   // Fermée une fois tout chargé, la barre finit à 100 % pendant le fondu.
-  const close = () => { ui.stop(); el.classList.add('out'); setTimeout(() => el.remove(), 800); };
+  const close = () => { holdHome(false); ui.stop(); el.classList.add('out'); setTimeout(() => el.remove(), 800); };
   return {
     el, close, cancel: close, progress: ui.progress,
     async finish(ready) { await ready; ui.progress(1); await wait(450); close(); },
@@ -307,7 +310,7 @@ const progHTML = () => `<div class="cn-prog" role="progressbar" aria-valuemin="0
 // `delay` : la barre ne se met en mouvement qu'au bout de ce délai (ms) ; les valeurs annoncées avant sont gardées.
 function progressUI(el, delay) {
   const fill = el.querySelector('.cn-fill'), pct = el.querySelector('.cn-pct'), phase = el.querySelector('.cn-phase'),
-    prog = el.querySelector('.cn-prog'), bloom = el.querySelector('.cn-bloom'), li = el.querySelectorAll('.cn-steps li');
+    prog = el.querySelector('.cn-prog'), li = el.querySelectorAll('.cn-steps li');
   // La barre rejoint doucement la valeur annoncée, puis continue d'avancer très lentement tant que le serveur travaille (jamais au-delà de
   // 12 points de la prochaine étape, ni de 97 %) : elle ne reste jamais figée. Elle ne recule jamais : une barre qui recule inquiète.
   let target = 0, shown = 0, lastStage = -1, lastPct = -1;
@@ -317,7 +320,6 @@ function progressUI(el, delay) {
     fill.style.width = (shown * 100).toFixed(2) + '%';
     const v = Math.min(100, Math.floor(shown * 100 + 0.0001));
     if (v !== lastPct) { lastPct = v; pct.innerHTML = v + '<small>%</small>'; prog.setAttribute('aria-valuenow', v); }
-    bloom.style.opacity = (0.5 + shown * 0.5).toFixed(2);
     const g = stage();
     if (g !== lastStage) { lastStage = g; phase.textContent = PROG_PHASES[Math.min(g, 3)]; li.forEach((x, i) => { x.className = i < g ? 'done' : i === g ? 'now' : ''; }); }
   };

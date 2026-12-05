@@ -176,6 +176,9 @@ function prebuild(t) {
   if (first && hr && !p.el._feat) updateHero(first._item, hr);
 }
 const quickIntro = () => new URLSearchParams(location.search).has('nointro') || st.lowPower || st.intro === false;
+// Laisse la scène d'ouverture afficher sa première image avant la construction de l'accueil (qui occupe le fil principal un moment) : les animations,
+// jouées par le compositeur, continuent ensuite sans lui. Pas d'attente si l'onglet est en arrière-plan (pas d'image à afficher).
+const firstFrame = () => Promise.race([new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0))), new Promise((ok) => setTimeout(ok, 150))]);
 
 async function boot() {
   pending = null; for (const k in panes) delete panes[k];
@@ -185,6 +188,7 @@ async function boot() {
   if (cached && cached.live && cached.movies && cached.series) {
     // Lancement habituel : l'animation joue pendant que l'accueil se construit ; sa barre suit le préchargement des programmes et des miniatures.
     const scr = quickIntro() ? null : startIntro({ sound: st.introSound !== false, progress: true, free: true });
+    if (scr) await firstFrame();
     app.innerHTML = '';
     if (!(cached.q >= 1)) cached.live = groupLive(cached.live); // ancien cache : regrouper les qualités des chaînes…
     if (!(cached.q >= 2)) cached.movies = groupMovies(cached.movies); // …et les versions des films
@@ -195,6 +199,7 @@ async function boot() {
   }
   if (acct.demo) {
     const scr = quickIntro() ? null : startIntro({ sound: st.introSound !== false, progress: true, free: true });
+    if (scr) await firstFrame();
     app.innerHTML = '';
     cat = await api.loadCatalog(acct); shell(); showTab('home'); warmUp();
     if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 2200)); }
