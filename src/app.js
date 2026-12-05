@@ -2647,3 +2647,15 @@ watchDesktopUpdate((d) => { desk = d; renderUpdate(); if (autoInstall && d.state
 // Aperçu de l'écran de mise à jour (mode démo seulement) : ?demo=1&demoupdate=1
 const watchDemo = (d) => { desk = d; renderUpdate(); };
 if (new URLSearchParams(location.search).has('demoupdate')) setTimeout(() => { const f = (n) => watchDemo({ state: n < 100 ? 'downloading' : 'ready', version: '1.0.200', percent: n, loaded: n * 300000, total: 30000000 }); let n = 5; const t = setInterval(() => { f(n); n += 19; if (n > 100) { f(100); clearInterval(t); } }, 500); }, 1500);
+// Aperçu de l'écran de chargement, sans serveur ni connexion : ?demoinstall=1 (la progression avance par paliers, comme au premier lancement, puis recommence).
+if (new URLSearchParams(location.search).has('demoinstall')) setTimeout(function loop() {
+  const inst = startInstall();
+  const marks = [[0.04, 0], [0.15, 2], [0.4, 2], [0.65, 2], [0.9, 2], [0.93, 3], [1, 4]];
+  let i = 0;
+  inst.progress(0, 0);
+  const t = setInterval(() => {
+    if (i < marks.length) { inst.progress(marks[i][0], marks[i][1]); i++; return; }
+    clearInterval(t);
+    setTimeout(() => { inst.close(); setTimeout(loop, 1500); }, 1500);
+  }, 3200);
+}, 300);
