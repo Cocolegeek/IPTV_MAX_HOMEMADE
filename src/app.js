@@ -170,10 +170,10 @@ async function boot() {
     cat = await api.loadCatalog(acct, (m, frac, step) => inst.progress(frac, step));
   } catch (e) { inst.close(); return loginView('Impossible de charger : ' + e.message); }
   { const c0 = cat, k0 = ckey(); setTimeout(() => idbSet(k0, c0), 2500); } markCat(); // l'écriture (copie du catalogue entier) attend que l'accueil soit affiché
-  inst.progress(0.93, 3);
+  inst.progress(0.93, 2);
   shell(); showTab('home'); warmUp();
   await idleImages(3500);
-  inst.progress(1, 4);
+  inst.progress(1, 4); // 4 = toutes les étapes faites
   await new Promise((ok) => setTimeout(ok, 450));
   inst.close();
   if (!quickIntro()) { const intro = startIntro({ sound: st.introSound !== false }); await intro.finish(Promise.resolve()); }
@@ -2650,7 +2650,7 @@ if (new URLSearchParams(location.search).has('demoupdate')) setTimeout(() => { c
 // Aperçu de l'écran de chargement, sans serveur ni connexion : ?demoinstall=1 (la progression avance par paliers, comme au premier lancement, puis recommence).
 if (new URLSearchParams(location.search).has('demoinstall')) setTimeout(function loop() {
   const inst = startInstall();
-  const marks = [[0.04, 0], [0.15, 2], [0.4, 2], [0.65, 2], [0.9, 2], [0.93, 3], [1, 4]];
+  const marks = [[0.04, 0], [0.15, 1], [0.4, 1], [0.65, 1], [0.9, 1], [0.93, 2], [1, 4]];
   let i = 0;
   inst.progress(0, 0);
   const t = setInterval(() => {

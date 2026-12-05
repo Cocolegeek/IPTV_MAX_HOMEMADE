@@ -245,8 +245,10 @@ export function startIntro({ sound }) {
 // Écran plein format façon Netflix : logo 3D sur un sol réfléchissant, faisceaux de lumière, nom en capitales, barre lumineuse dont la tête
 // reste collée au bout de la barre, étapes et astuces. Tout se règle sur la plus petite dimension de l'écran (télé, ordinateur, téléphone).
 export function startInstall() {
-  const steps = ['Connexion', 'Catégories', 'Catalogue', 'Accueil'];
-  const phases = ['Connexion au serveur…', 'Lecture des catégories…', 'Chargement des chaînes, films et séries…', 'Préparation de ton accueil…', 'C’est prêt !'];
+  // Le chargement raconté comme une recette de potimarron : découpage (connexion, catégories), cuisson (les grosses listes : le plus long),
+  // épices (l'accueil se prépare), dégustation (tout est prêt). Une phrase par étape ; `progress(…, 4)` (tout est fait) garde la dernière.
+  const steps = ['Découpage', 'Cuisson', 'Épices', 'Dégustation'];
+  const phases = ['Découpage du potimarron…', 'Cuisson à feu doux…', 'Ajout de petites épices…', 'Bonne dégustation !'];
   const tips = [
     'Le logo, en haut, te ramène toujours à l’accueil.',
     'Le lecteur retient ta langue : VO sous-titrée quand le film n’est pas en français.',
@@ -283,7 +285,8 @@ export function startInstall() {
   };
   const tick = setInterval(() => {
     if (!el.isConnected) return clearInterval(tick);
-    if (shown < target) shown = Math.min(target, shown + Math.max(0.003, (target - shown) * 0.1));
+    // Une fois tout chargé, la barre rattrape vite : « Bonne dégustation ! » ne doit pas s'afficher à 60 %.
+    if (shown < target) shown = Math.min(target, shown + (target >= 1 ? Math.max(0.012, (target - shown) * 0.3) : Math.max(0.003, (target - shown) * 0.1)));
     else if (target < 1) shown = Math.min(Math.min(0.97, target + 0.12), shown + 0.0015);
     paint();
   }, 120);
@@ -295,7 +298,8 @@ export function startInstall() {
       li.forEach((x, i) => { x.className = i < step ? 'done' : i === step ? 'now' : ''; });
       if (target >= 1) el.classList.add('full');
     },
-    close() { clearInterval(timer); clearInterval(tick); el.classList.add('out'); setTimeout(() => el.remove(), 800); },
+    // Fermée une fois tout chargé, la barre finit à 100 % pendant le fondu (la minuterie s'arrête ici, elle ne l'aurait pas atteint).
+    close() { clearInterval(timer); clearInterval(tick); if (target >= 1) { shown = 1; paint(); } el.classList.add('out'); setTimeout(() => el.remove(), 800); },
   };
 }
 

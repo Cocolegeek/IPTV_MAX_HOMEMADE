@@ -77,12 +77,12 @@ const group = (cats, items) => {
 export async function loadCatalog(a, onProgress = () => {}) {
   if (a.demo) { const d = demoCatalog(); return { ...d, live: groupLive(d.live), movies: groupMovies(d.movies), q: 2 }; }
   // Deux vagues : les trois petites listes de catégories, puis les trois grosses listes en parallèle (ni 6 d'un coup, ni 3 à la suite).
-  // onProgress(message, fraction 0-1, étape) alimente l'écran d'installation.
+  // onProgress(message, fraction 0-1, étape) alimente l'écran d'installation (étapes : 0 connexion et catégories, 1 grosses listes, 2 accueil : voir `startInstall`).
   onProgress('Connexion au serveur…', 0.04, 0);
   const [lc, vc, sc] = await Promise.all([call(a, 'get_live_categories'), call(a, 'get_vod_categories'), call(a, 'get_series_categories')]);
-  onProgress('Chaînes, films et séries…', 0.15, 2);
+  onProgress('Chaînes, films et séries…', 0.15, 1);
   let done = 0;
-  const track = (p) => p.then((v) => { onProgress('Chaînes, films et séries…', 0.15 + ++done * 0.25, 2); return v; });
+  const track = (p) => p.then((v) => { onProgress('Chaînes, films et séries…', 0.15 + ++done * 0.25, 1); return v; });
   const [ls, vs, ss] = await Promise.all([track(call(a, 'get_live_streams')), track(call(a, 'get_vod_streams')), track(call(a, 'get_series'))]);
   const live = (ls || []).map((x) => ({ type: 'live', id: x.stream_id, name: x.name, icon: x.stream_icon, cat: x.category_id, epg: x.epg_channel_id, arch: +x.tv_archive ? Math.max(1, +x.tv_archive_duration || 1) : 0 }));
   const movies = (vs || []).map((x) => ({ type: 'movie', id: x.stream_id, name: x.name, poster: x.stream_icon, cat: x.category_id, rating: +x.rating || 0, added: +x.added || 0, ext: x.container_extension || 'mp4' }));
