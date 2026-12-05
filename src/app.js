@@ -163,20 +163,17 @@ async function boot() {
     if (intro) await intro.finish(idleImages(2500));
     return;
   }
-  // Première fois (ou cache vidé) : écran d'installation avec progression, puis l'animation de démarrage.
-  const inst = startInstall();
+  // Première fois (ou cache vidé, ou reconnexion) : une seule scène. L'animation d'ouverture sert aussi d'écran de chargement (la barre se glisse
+  // sous le nom, « By Coco » signe quand tout est prêt) ; sans animation (réglage, économie d'énergie), l'écran d'installation seul.
+  const scr = quickIntro() ? startInstall() : startIntro({ sound: st.introSound !== false, progress: true });
   app.innerHTML = '';
   try {
-    cat = await api.loadCatalog(acct, (m, frac, step) => inst.progress(frac, step));
-  } catch (e) { inst.close(); return loginView('Impossible de charger : ' + e.message); }
+    cat = await api.loadCatalog(acct, (m, frac, step) => scr.progress(frac, step));
+  } catch (e) { scr.cancel(); return loginView('Impossible de charger : ' + e.message); }
   { const c0 = cat, k0 = ckey(); setTimeout(() => idbSet(k0, c0), 2500); } markCat(); // l'écriture (copie du catalogue entier) attend que l'accueil soit affiché
-  inst.progress(0.93, 2);
+  scr.progress(0.93, 2);
   shell(); showTab('home'); warmUp();
-  await idleImages(3500);
-  inst.progress(1, 4); // 4 = toutes les étapes faites
-  await new Promise((ok) => setTimeout(ok, 450));
-  inst.close();
-  if (!quickIntro()) { const intro = startIntro({ sound: st.introSound !== false }); await intro.finish(Promise.resolve()); }
+  await scr.finish(idleImages(3500)); // 4 = toutes les étapes faites, puis la sortie
 }
 // Mise à jour du catalogue en arrière-plan : au plus une fois toutes les 3 h (le téléchargement pèse des dizaines de Mo et le serveur IPTV
 // n'aime pas les rafales). « Vider le cache » ou une première installation repart de zéro.
@@ -2670,16 +2667,18 @@ watchDesktopUpdate((d) => { desk = d; renderUpdate(); if (autoInstall && d.state
 // Aperçu de l'écran de mise à jour (mode démo seulement) : ?demo=1&demoupdate=1
 const watchDemo = (d) => { desk = d; renderUpdate(); };
 if (new URLSearchParams(location.search).has('demoupdate')) setTimeout(() => { const f = (n) => watchDemo({ state: n < 100 ? 'downloading' : 'ready', version: '1.0.200', percent: n, loaded: n * 300000, total: 30000000 }); let n = 5; const t = setInterval(() => { f(n); n += 19; if (n > 100) { f(100); clearInterval(t); } }, 500); }, 1500);
-// Aperçu de l'écran de chargement, sans serveur ni connexion : ?demoinstall=1 (la progression avance par paliers, comme au premier lancement, puis recommence).
+// Aperçu de l'ouverture en mode chargement, sans serveur ni connexion : ?demoinstall=1 (la progression avance par paliers, comme à la première connexion,
+// puis la signature et la sortie, et ça recommence). ?demoinstall=quick : l'écran d'installation seul (animation désactivée).
 if (new URLSearchParams(location.search).has('demoinstall')) setTimeout(function loop() {
-  const inst = startInstall();
-  const marks = [[0.04, 0], [0.15, 1], [0.4, 1], [0.65, 1], [0.9, 1], [0.93, 2], [1, 4]];
+  const quick = new URLSearchParams(location.search).get('demoinstall') === 'quick';
+  const inst = quick ? startInstall() : startIntro({ sound: false, progress: true });
+  const marks = [[0.04, 0], [0.15, 1], [0.4, 1], [0.65, 1], [0.9, 1], [0.93, 2]];
   let i = 0;
   inst.progress(0, 0);
   const t = setInterval(() => {
     if (i < marks.length) { inst.progress(marks[i][0], marks[i][1]); i++; return; }
     clearInterval(t);
-    setTimeout(() => { inst.close(); setTimeout(loop, 1500); }, 1500);
+    inst.finish(Promise.resolve()).then(() => setTimeout(loop, 1500));
   }, 3200);
 }, 300);
 // Aperçu de l'animation de démarrage, sans serveur : ?demointro=1 (elle rejoue en boucle, sans le son).

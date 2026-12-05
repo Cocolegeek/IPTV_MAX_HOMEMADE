@@ -211,32 +211,51 @@ const strands = (n) => Array.from({ length: n }, (_, i) => {
   const d = 1.05 + Math.abs(u) * 0.4 + ((i * 29) % 5) * 0.02;
   return `<i class="s${1 + ((i * 7) % 4)}" style="left:${x.toFixed(2)}em;width:${w.toFixed(2)}em;height:${h}em;margin-top:${-h / 2}em;animation-delay:${d.toFixed(2)}s"></i>`;
 }).join('');
-export function startIntro({ sound }) {
-  const el = mount(node('intro film cine cn-intro', `<div class="cn-bg"><div class="cn-beams">${beams(7)}</div><div class="vig"></div><div class="cn-haze"></div></div>
+export function startIntro({ sound, progress }) {
+  // `progress` : première connexion (ou cache vidé). L'ouverture sert alors aussi d'écran de chargement, dans la même scène (pas deux animations à la
+  // suite) : la barre et les étapes se glissent sous le nom pendant que le catalogue arrive, puis « By Coco » signe quand tout est prêt.
+  const sig = Array.from('By Coco').map((c, i) => `<span style="animation-delay:${(progress ? 0.15 + i * 0.09 : 2.6 + i * 0.09).toFixed(2)}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+  const el = mount(node('intro film cine cn-intro' + (progress ? ' prog' : ''), `<div class="cn-bg"><div class="cn-beams">${beams(7)}</div><div class="vig"></div><div class="cn-haze"></div></div>
     <div class="cn-in">${scene3d(`<div class="strands">${strands(22)}</div><div class="streak"></div>`)}
-      <div class="cn-title"><b>${cnWord(1.55, 0.05)}</b><i>TV</i></div><div class="rule"></div>
-      <div class="by">${Array.from('By Coco').map((c, i) => `<span style="animation-delay:${(2.55 + i * 0.1).toFixed(2)}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</div></div>
+      <div class="cn-title"><b>${cnWord(1.55, 0.05)}</b><i>TV</i></div>${progress ? `<div class="cn-under">${progHTML()}</div>` : ''}<div class="rule"></div>
+      <div class="by">${sig}</div></div>
     <div class="cn-dust">${dust(12)}</div><div class="wait"><i></i><i></i><i></i></div><div class="flash"></div>`));
+  const ui = progress ? progressUI(el) : null;
   const t0 = Date.now();
   // Les nervures sont posées à 1,5 s : on retire alors leurs animations (même rendu), le compositeur libère leurs calques.
   setTimeout(() => el.classList.add('settled'), 1700);
-  let skip; const skipped = new Promise((ok) => (skip = ok));
-  el.onclick = () => skip();
+  let skip, signed = false; const skipped = new Promise((ok) => (skip = ok));
+  // En mode chargement, un toucher n'écourte rien tant que le catalogue n'est pas là : seule la signature finale peut être passée.
+  el.onclick = () => { if (!progress || signed) skip(); };
   // Le son part avec la première image affichée, pas à la création : pendant que l'accueil se construit, le fil principal peut rester occupé un
   // moment, et l'image arriverait en retard sur le son.
   if (sound) requestAnimationFrame(() => requestAnimationFrame(tudum));
+  const leave = () => { el.classList.add('out'); setTimeout(() => el.remove(), 900); };
   return {
     el, skip,
-    // `ready` : promesse du chargement en cours (catalogue, images). L'animation joue au moins 3,8 s et au plus 6 s.
+    progress(frac, step) { if (ui) ui.progress(frac, step); },
+    // Échec du chargement : l'écran se retire tout de suite (la page de connexion reparaît dessous).
+    cancel() { if (ui) ui.stop(); leave(); },
+    // `ready` : promesse du chargement en cours (catalogue, images). L'animation joue au moins 3,8 s et au plus 6 s ; en mode chargement elle attend
+    // la fin du chargement, sans limite de durée (la barre dit où on en est).
     async finish(ready) {
       const used = Date.now() - t0;
+      if (ui) {
+        await Promise.resolve(ready).catch(() => {});
+        ui.progress(1, 4); // « Bonne dégustation ! » : la barre rattrape jusqu'à 100 %
+        await wait(Math.max(800, INTRO_MS - (Date.now() - t0)));
+        ui.stop();
+        signed = true;
+        el.classList.add('sign'); // la barre s'efface, « By Coco » signe
+        await Promise.race([wait(2400), skipped]);
+        return leave();
+      }
       // Si le chargement dure plus que l'animation, trois points pulsent sous le nom au lieu d'un écran figé.
       let done = false;
       Promise.resolve(ready).then(() => { done = true; }, () => { done = true; });
       setTimeout(() => { if (!done && el.isConnected) el.classList.add('waiting'); }, Math.max(0, INTRO_MS - used) + 200);
       await Promise.race([Promise.all([wait(Math.max(0, INTRO_MS - used)), ready]), wait(Math.max(0, 6000 - used)), skipped]);
-      el.classList.add('out');
-      setTimeout(() => el.remove(), 900);
+      leave();
     },
   };
 }
@@ -245,20 +264,33 @@ export function startIntro({ sound }) {
 // Écran plein format façon Netflix : logo 3D sur un sol réfléchissant, faisceaux de lumière, nom en capitales, barre lumineuse dont la tête
 // reste collée au bout de la barre, et les quatre étapes. Tout se règle sur la plus petite dimension de l'écran (télé, ordinateur, téléphone).
 export function startInstall() {
-  // Le chargement raconté comme une recette de potimarron : découpage (connexion, catégories), cuisson (les grosses listes : le plus long),
-  // épices (l'accueil se prépare), dégustation (tout est prêt). Une phrase par étape ; `progress(…, 4)` (tout est fait) garde la dernière.
-  const steps = ['Découpage', 'Cuisson', 'Épices', 'Dégustation'];
-  const phases = ['Découpage du potimarron…', 'Cuisson à feu doux…', 'Ajout de petites épices…', 'Bonne dégustation !'];
   const el = mount(node('intro inst film cine', `<div class="cn-bg"><div class="cn-beams">${beams(9)}</div><div class="vig"></div><div class="cn-haze"></div></div>
     <div class="cn-in">${scene3d()}
       <h1 class="cn-title"><b>${cnWord(0.95, 0.06)}</b><i>TV</i></h1>
-      <div class="cn-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <div class="cn-bar"><div class="cn-fill"><i class="cn-shim"></i><b class="cn-dot"></b></div></div>
-        <div class="cn-info"><span class="cn-phase">${phases[0]}</span><span class="cn-pct">0<small>%</small></span></div>
-        <ol class="cn-steps">${steps.map((t) => `<li><span class="dot"></span>${t}</li>`).join('')}</ol>
-      </div>
+      ${progHTML()}
       </div>
     <div class="cn-dust">${dust(18)}</div><div class="cn-flash"></div>`));
+  const ui = progressUI(el);
+  // Fermée une fois tout chargé, la barre finit à 100 % pendant le fondu.
+  const close = () => { ui.stop(); el.classList.add('out'); setTimeout(() => el.remove(), 800); };
+  return {
+    el, close, cancel: close, progress: ui.progress,
+    async finish(ready) { await ready; ui.progress(1, 4); await wait(450); close(); },
+  };
+}
+
+// Barre de progression commune à l'écran d'installation (animation désactivée) et à l'ouverture en mode chargement : logique de la barre, du
+// pourcentage, de la phrase et des quatre étapes. Le chargement raconté comme une recette de potimarron : découpage (connexion, catégories),
+// cuisson (les grosses listes : le plus long), épices (l'accueil se prépare), dégustation (tout est prêt). Une phrase par étape ; `progress(…, 4)`
+// (tout est fait) garde la dernière.
+const PROG_STEPS = ['Découpage', 'Cuisson', 'Épices', 'Dégustation'];
+const PROG_PHASES = ['Découpage du potimarron…', 'Cuisson à feu doux…', 'Ajout de petites épices…', 'Bonne dégustation !'];
+const progHTML = () => `<div class="cn-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="cn-bar"><div class="cn-fill"><i class="cn-shim"></i><b class="cn-dot"></b></div></div>
+        <div class="cn-info"><span class="cn-phase">${PROG_PHASES[0]}</span><span class="cn-pct">0<small>%</small></span></div>
+        <ol class="cn-steps">${PROG_STEPS.map((t) => `<li><span class="dot"></span>${t}</li>`).join('')}</ol>
+      </div>`;
+function progressUI(el) {
   const fill = el.querySelector('.cn-fill'), pct = el.querySelector('.cn-pct'), phase = el.querySelector('.cn-phase'),
     prog = el.querySelector('.cn-prog'), bloom = el.querySelector('.cn-bloom'), li = el.querySelectorAll('.cn-steps li');
   // La barre rejoint doucement la valeur annoncée, puis continue d'avancer très lentement tant que le serveur travaille (jamais au-delà de
@@ -278,15 +310,14 @@ export function startInstall() {
     paint();
   }, 120);
   return {
-    el,
     progress(frac, step) {
       target = Math.max(target, Math.min(1, frac || 0));
-      if (step !== lastStep) { lastStep = step; phase.textContent = phases[Math.min(step, phases.length - 1)]; }
+      if (step !== lastStep) { lastStep = step; phase.textContent = PROG_PHASES[Math.min(step, PROG_PHASES.length - 1)]; }
       li.forEach((x, i) => { x.className = i < step ? 'done' : i === step ? 'now' : ''; });
       if (target >= 1) el.classList.add('full');
     },
-    // Fermée une fois tout chargé, la barre finit à 100 % pendant le fondu (la minuterie s'arrête ici, elle ne l'aurait pas atteint).
-    close() { clearInterval(tick); if (target >= 1) { shown = 1; paint(); } el.classList.add('out'); setTimeout(() => el.remove(), 800); },
+    // Arrêt de la minuterie ; tout chargé, la barre finit à 100 % (la minuterie ne l'aurait pas atteint).
+    stop() { clearInterval(tick); if (target >= 1) { shown = 1; paint(); } },
   };
 }
 

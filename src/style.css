@@ -238,10 +238,11 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
    Calée sur le son : premier temps à 0,5 s (les trois nervures se lèvent dans l'ombre), second temps à 1,05 s (flash, allumage du décor, rayons,
    bouton lecture, tige, éclat) ; le nom se lève à 1,55 s. Seuls transform et opacity bougent : le compositeur les joue sans le fil principal,
    donc l'accueil qui se construit derrière ne la fait pas saccader. */
-.cn-intro .cn-in{transition:transform .85s cubic-bezier(.55,0,.9,.45);-webkit-animation:introShift .9s 1.35s cubic-bezier(.45,0,.2,1) backwards;animation:introShift .9s 1.35s cubic-bezier(.45,0,.2,1) backwards}
+.cn-intro .cn-in{transition:transform .85s cubic-bezier(.55,0,.9,.45),opacity .45s ease-in;-webkit-animation:introShift .9s 1.35s cubic-bezier(.45,0,.2,1) backwards;animation:introShift .9s 1.35s cubic-bezier(.45,0,.2,1) backwards}
 /* Au début le logo est seul, au centre de l'écran ; l'ensemble remonte quand le nom arrive */
 @keyframes introShift{from{-webkit-transform:translateY(11em);transform:translateY(11em)}to{-webkit-transform:none;transform:none}}
-.cn-intro.out .cn-in{-webkit-transform:scale(1.6);transform:scale(1.6)}
+/* Sortie : la caméra plonge dans le logo, qui s'éteint en 0,45 s, avant le fond (0,85 s) : l'accueil apparaît sur le décor sombre, sans fantôme du logo par-dessus l'affiche */
+.cn-intro.out .cn-in{-webkit-transform:scale(1.6);transform:scale(1.6);opacity:0}
 /* Caméra qui recule doucement, logo en orbite (de la gauche vers la droite) pendant toute l'animation */
 .cn-intro .cn-stage{width:62em;height:62em;margin-top:-7em;-webkit-animation:cnPush 5s cubic-bezier(.2,.6,.2,1) backwards;animation:cnPush 5s cubic-bezier(.2,.6,.2,1) backwards}
 @keyframes cnPush{from{-webkit-transform:scale(1.1);transform:scale(1.1)}}
@@ -292,18 +293,32 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 @keyframes strSpread{to{-webkit-transform:scaleX(1.35);transform:scaleX(1.35)}}
 @keyframes strIn{0%{opacity:0;-webkit-transform:scaleY(.05);transform:scaleY(.05)}16%{opacity:.9;-webkit-transform:scaleY(1);transform:scaleY(1)}100%{opacity:0;-webkit-transform:scaleY(1);transform:scaleY(1)}}
 @keyframes streakGo{0%{opacity:0;-webkit-transform:scaleX(.05);transform:scaleX(.05)}14%{opacity:1}100%{opacity:0;-webkit-transform:scaleX(1);transform:scaleX(1)}}
-/* Signature discrète, tout à la fin */
-.intro .by{margin-top:1.1em;font-size:3.6em;font-weight:800;letter-spacing:.04em;color:#fff;white-space:nowrap;line-height:1;-webkit-transform:rotate(-4deg);transform:rotate(-4deg);text-shadow:0 .06em .5em rgba(238,28,37,.55)}
-.intro .by span{display:inline-block;opacity:0;-webkit-transform-origin:50% 100%;transform-origin:50% 100%;animation:byHop .8s cubic-bezier(.3,1.4,.5,1) forwards}
+/* Signature, tout à la fin : petites capitales très espacées, droites ; chaque lettre se pose en montant doucement (ni rebond, ni inclinaison, ni changement de taille).
+   Le retrait à gauche égale l'espace laissé après la dernière lettre : le mot est centré tel qu'on le voit. */
+.intro .by{margin-top:1.5em;padding-left:.55em;font-size:2.6em;font-weight:600;letter-spacing:.55em;text-transform:uppercase;color:rgba(255,255,255,.92);white-space:nowrap;line-height:1;text-shadow:0 0 .9em rgba(238,28,37,.6)}
+.intro .by span{display:inline-block;opacity:0;-webkit-animation:byIn 1s cubic-bezier(.2,.8,.2,1) forwards;animation:byIn 1s cubic-bezier(.2,.8,.2,1) forwards}
 /* Flash plein écran au second temps du son */
 .intro .flash{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;opacity:0;background:radial-gradient(circle 80vmin at 50% 44%,rgba(255,196,180,.4),rgba(238,28,37,.34) 34%,rgba(238,28,37,0) 72%);animation:flashGo .9s 1.05s ease-out forwards,cnGone 0s 1.95s forwards}
 @keyframes flashGo{0%{opacity:0}12%{opacity:.95}100%{opacity:0}}
-@keyframes byHop{0%{opacity:0;-webkit-transform:translateY(1.6em) scale(.3) rotate(-25deg);transform:translateY(1.6em) scale(.3) rotate(-25deg)}45%{opacity:1;-webkit-transform:translateY(-.55em) scale(1.3) rotate(10deg);transform:translateY(-.55em) scale(1.3) rotate(10deg)}70%{-webkit-transform:translateY(.1em) scale(.92) rotate(-4deg);transform:translateY(.1em) scale(.92) rotate(-4deg)}100%{opacity:1;-webkit-transform:none;transform:none}}
+@keyframes byIn{from{opacity:0;-webkit-transform:translateY(.6em);transform:translateY(.6em)}to{opacity:1;-webkit-transform:none;transform:none}}
 @keyframes ruleIn{0%{opacity:0;-webkit-transform:scaleX(.1);transform:scaleX(.1)}40%{opacity:1}100%{opacity:.8;-webkit-transform:scaleX(1);transform:scaleX(1)}}
+/* Ouverture en mode chargement (première connexion, reconnexion) : la barre et les étapes se glissent sous le nom (en dehors de la mise en page : la scène ne bouge pas),
+   le filet et « By Coco » restent éteints jusqu'à la fin du chargement, puis la barre s'efface et la signature se pose à sa place. */
+.cn-under{position:relative;z-index:3;width:100%;height:0}
+.cn-under .cn-prog{position:absolute;left:0;right:0;top:2.8em;margin:0 auto;-webkit-animation-delay:2.7s;animation-delay:2.7s;-webkit-transition:opacity .5s ease;transition:opacity .5s ease}
+.cn-intro.prog .rule,.cn-intro.prog .by span{-webkit-animation:none;animation:none}
+.cn-intro.sign .cn-prog{opacity:0}
+.cn-intro.prog.sign .rule{-webkit-animation:ruleIn 1.2s .15s cubic-bezier(.16,1,.3,1) forwards;animation:ruleIn 1.2s .15s cubic-bezier(.16,1,.3,1) forwards}
+.cn-intro.prog.sign .by span{-webkit-animation:byIn 1s cubic-bezier(.2,.8,.2,1) forwards;animation:byIn 1s cubic-bezier(.2,.8,.2,1) forwards}
+/* Sortie : le nom, le filet et la signature s'éteignent vite, avant que l'accueil ne transparaisse (sinon on les verrait grossir par-dessus) ; le logo, lui, continue de plonger vers l'écran */
+.cn-intro .cn-title,.cn-intro .by,.cn-intro .cn-under{-webkit-transition:opacity .28s ease-out;transition:opacity .28s ease-out}
+.cn-intro.out .cn-title,.cn-intro.out .by,.cn-intro.out .cn-under{opacity:0}
+.cn-intro.out .rule,.cn-intro.prog.sign.out .rule{-webkit-animation:ruleOut .28s ease-out forwards;animation:ruleOut .28s ease-out forwards}
+@keyframes ruleOut{from{opacity:.8}to{opacity:0}}
 /* Tailles d'écran de l'animation : un peu plus grande que le chargement (rien d'autre sous le nom), réduite quand l'écran est bas */
-@media (orientation:portrait){.cn-intro .cn-stage{width:54em;height:54em;margin-top:-6em}.intro .by{font-size:3em}.intro .wait{font-size:1.4vmin}}
+@media (orientation:portrait){.cn-intro .cn-stage{width:54em;height:54em;margin-top:-6em}.intro .wait{font-size:1.4vmin}}
 @media (orientation:landscape) and (max-height:620px){.cn-intro .cn-stage{width:50em;height:50em;margin-top:-6em}}
-@media (orientation:landscape) and (max-height:470px){.cn-intro .cn-stage{width:34em;height:34em;margin-top:-4em}.intro .rule{margin-top:1.8em}}
+@media (orientation:landscape) and (max-height:470px){.cn-intro .cn-stage{width:34em;height:34em;margin-top:-4em}.intro .rule{margin-top:1.8em}.cn-intro.prog .cn-stage{width:25em;height:25em;margin-top:-3em}.cn-under .cn-prog{top:2.2em}}
 @media (orientation:landscape) and (max-height:340px){.cn-intro .cn-stage{width:26em;height:26em;margin-top:-3em}.intro .by,.intro .rule{display:none}}
 
 /* Barre de progression (affiches) et bandeau de mise à jour */
