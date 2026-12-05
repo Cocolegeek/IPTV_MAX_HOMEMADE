@@ -961,6 +961,8 @@ html.touch *::-webkit-scrollbar{display:none;width:0;height:0}
 .progscan{padding:.5rem 4vw 2rem}
 .a-rest li{cursor:pointer}
 @media (max-width:640px){.row.grid .card.wide{width:43vw}}
+/* PC : l'onglet TV affiche 4 chaînes par ligne, sur toute la largeur (la télé garde ses vignettes de taille fixe, au pas de la télécommande) */
+@media (min-width:641px){html:not(.side) .row.grid .card.wide{width:calc(25% - .76rem)}}
 
 /* Chargement immédiat au clic (avant le lecteur) et pendant la mise en mémoire de la vidéo */
 @-webkit-keyframes ldgspin{to{-webkit-transform:rotate(360deg);transform:rotate(360deg)}}

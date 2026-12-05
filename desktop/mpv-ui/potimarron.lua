@@ -366,26 +366,21 @@ local function open_langs(col, parent, mode)
     if not groups['a' .. d.lang] then add('a' .. d.lang, d.it, 0); d.it.label = d.lang .. ' (audiodescription)' else groups['a' .. d.lang].it.check = groups['a' .. d.lang].it.check or d.it.check end
   end
   for _, k in ipairs(order) do au[#au + 1] = groups[k].it end
-  groups, order = {}, {}
-  local subs = {}
+  -- Sous-titres : chaque piste a sa ligne (plusieurs pistes de la même langue ne sont plus fusionnées : une seule fonctionne parfois bien).
+  -- Deuxième ligne : titre, format, « forcés », « malentendants » ; deux pistes identiques en tout point sont numérotées.
+  local seen = {}
   for i, t in ipairs(tracks('sub')) do
     local lang = lang_name(t, i)
     local kind = (t.forced or has(t, 'forc')) and 'f' or (t['hearing-impaired'] or has(t, 'sdh') or has(t, '%f[%w]cc%f[%W]') or has(t, 'malentend') or has(t, 'hearing') or has(t, 'sourd')) and 'h' or 'n'
-    subs[#subs + 1] = { lang = lang, kind = kind, t = t }
+    local suffix = kind == 'f' and ' (forcés)' or kind == 'h' and ' (malentendants)' or ''
+    local label, detail = lang .. suffix, track_detail(t)
+    local key = label .. '|' .. detail
+    seen[key] = (seen[key] or 0) + 1
+    if seen[key] > 1 then detail = detail .. (detail ~= '' and ' · ' or '') .. 'n° ' .. seen[key] end
+    local on = t.selected and visible
+    su[#su + 1] = { label = label, detail = detail, check = on, id = t.id }
+    if on then su[1].check = false end
   end
-  local normal = {}
-  for _, x in ipairs(subs) do if x.kind == 'n' then normal[x.lang] = true end end
-  for _, x in ipairs(subs) do
-    if x.kind ~= 'h' or not normal[x.lang] then
-      local on = x.t.selected and visible
-      local suffix = x.kind == 'f' and ' (forcés)' or x.kind == 'h' and ' (malentendants)' or ''
-      add('s' .. x.kind .. x.lang, { label = x.lang .. suffix, detail = '', check = on, id = x.t.id }, 0)
-    else
-      -- piste masquée : si elle est active, la coche passe à la ligne normale de la même langue
-      if x.t.selected and visible and groups['sn' .. x.lang] then groups['sn' .. x.lang].it.check = true end
-    end
-  end
-  for _, k in ipairs(order) do su[#su + 1] = groups[k].it; if groups[k].it.check then su[1].check = false end end
   local q
   if o.live and S.vlabels and #S.vlabels > 1 then
     q = {}
@@ -685,7 +680,11 @@ local function draw_bottom()
   -- volume : la pastille ne bouge pas ; un curseur vertical apparaît au-dessus au survol ou après un réglage
   local vl = S.mute and 0 or S.vol
   local vh, vtop = 150 * s, cy - size / 2 - 8 * s - 150 * s
-  local vopen = over(x - 4 * s, vtop - 6 * s, x + size + 4 * s, cy + size / 2) or S.vdrag or now() < S.vol_until
+  -- Le curseur s'ouvre quand la souris est SUR le bouton volume (pas sur la barre de lecture qu'il surplombe) ; une fois ouvert, il reste tant qu'elle est sur lui.
+  local on_btn = over(x - 4 * s, cy - size / 2 - 4 * s, x + size + 4 * s, cy + size / 2 + 4 * s)
+  local on_zone = over(x - 4 * s, vtop - 6 * s, x + size + 4 * s, cy + size / 2)
+  local vopen = on_btn or (S.vopen and on_zone) or S.vdrag or now() < S.vol_until
+  S.vopen = vopen
   pill(x, x + size)
   button(x + size / 2, cy, size, 'volume', function() mp.commandv('cycle', 'mute') end, 'mute', vl, S.mute)
   if vopen then
