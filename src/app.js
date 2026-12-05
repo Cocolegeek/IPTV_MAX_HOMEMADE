@@ -679,7 +679,7 @@ const SPORT_BRANDS = [['beIN SPORTS', /bein/i], ['Canal+ Sport', /canal\s*\+?\s*
 // Faux « chaînes » du serveur qui servent d'intertitre (« ▼|bein|-bein.sports-fr-ar|bein|▼ », « ##### SPORT ##### ») : jamais montrées dans les rangées (restent trouvables par la recherche).
 const isSep = (n) => /[▼▲▽△◆◇■□═━─★☆►◄]|[#=~_*\-–—]{3,}|^\s*[|\[(][^|\])]{1,24}[|\])]\s*[-–]\s*\S+\s*[|\[(][^|\])]{1,24}[|\])]\s*$/.test(String(n || ''));
 // Une chaîne par nom affiché dans une rangée : les doublons (même chaîne servie deux fois) sont écartés, la première version (française d'abord) est gardée.
-const uniqRows = (items, key) => { const k = new Set(); return items.filter((x) => { const n = norm(key(x)); if (k.has(n)) return false; k.add(n); return true; }); };
+const uniqRows = (items, key) => { const k = new Set(); return items.filter((x) => { const n = norm(key(x)).replace(/ /g, ''); if (k.has(n)) return false; k.add(n); return true; }); }; // « MY Sports 1 » et « Mysports 1 » : la même chaîne
 function brandRows(g) {
   const seen = new Set(), by = new Map(), top = SPORT_BRANDS.map(() => []);
   g.cats.forEach(([, v]) => v.forEach((x) => {
@@ -688,7 +688,7 @@ function brandRows(g) {
     if (b < 0) b = SPORT_BRANDS.findIndex(([, re]) => re.test(x.catName || ''));
     if (b >= 0) { top[b].push(x); return; }
     const w = norm(chBase(x.name).replace(CTRY, '')).split(' ').filter(Boolean);
-    const k = w.length > 1 && w[0].length <= 2 ? w[0] + ' ' + w[1] : (w[0] || '?');
+    const k = w.length > 1 && w[0].length <= 2 ? w[0] + w[1] : (w[0] || '?'); // « my sports » et « mysports » : la même marque
     if (!by.has(k)) by.set(k, []);
     by.get(k).push(x);
   }));
@@ -701,7 +701,14 @@ function brandRows(g) {
     const words = (x) => nm(x).trim().split(/\s+/);
     let pre = words(arr[0]);
     arr.forEach((x) => { const w = words(x); let i = 0; while (i < pre.length && i < w.length && norm(pre[i]) === norm(w[i])) i++; pre = pre.slice(0, i); });
-    const t = pre.join(' ') || words(arr[0])[0];
+    let t = pre.join(' ') || words(arr[0])[0];
+    // Écritures différentes de la même marque (« MY Sports », « Mysports ») : on garde la plus courante.
+    const compact = (z) => norm(z).replace(/ /g, '');
+    if (compact(t).indexOf(key) !== 0) {
+      const cnt = new Map();
+      arr.forEach((x) => { const w = words(x); let d = w[0]; if (w.length > 1 && compact(d).length < key.length) d += ' ' + w[1]; const k2 = norm(d), e = cnt.get(k2) || { d, n: 0 }; e.n++; cnt.set(k2, e); });
+      t = Array.from(cnt.values()).sort((a, b) => b.n - a.n)[0].d;
+    }
     const title = BRANDS[key] && norm(t).indexOf(key) === 0 ? BRANDS[key] : t.split(/\s+/).map((w, i) => casing(w, i === 0)).join(' ');
     // Chaînes françaises (ou sans pays) d'abord, puis les plus fournies.
     const fr = arr.filter((x) => { const c = ccOf(x.name).cc; return c === 'FR' || c === ''; }).length * 2 >= arr.length;

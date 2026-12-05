@@ -12,18 +12,25 @@ const TAGS = [
 const CODEC = 'HEVC|H\\.?26[45]|50 ?FPS|60 ?FPS|R[ée]solution Exclu\\w*';
 // HDR : une variante à part (plus haute que la 4K de même nom), souvent annoncée « HDR » ou « HDR10+ ».
 const HDR = 'HDR10\\+?|HDR|DOLBY ?VISION';
+// Flux allégé (« Canal+ Foot Low ») et flux de secours (« beIN SPORTS 1 Bkp ») : la même chaîne, rangés comme qualités dans le lecteur.
+// Réservés aux chaînes en direct : un film peut très bien s'appeler « Low ».
+const LOWQ = 'LOW|360P?';
+const BKP = 'BKP|BACK ?UP|SECOURS';
 const BOUND = '(^|[^A-Za-z0-9])';
 const AHEAD = '(?![A-Za-z0-9])';
 const reOf = (alt) => new RegExp(BOUND + '(?:' + alt + ')' + AHEAD, 'i');
 const TIER_RE = TAGS.map((t) => [t[0], t[1], reOf(t[2])]);
-const STRIP_RE = new RegExp(BOUND + '(?:' + TAGS.map((t) => t[2]).join('|') + '|' + HDR + '|' + CODEC + ')' + AHEAD, 'gi');
+const STRIP_RE = new RegExp(BOUND + '(?:' + TAGS.map((t) => t[2]).join('|') + '|' + HDR + '|' + CODEC + '|' + LOWQ + '|' + BKP + ')' + AHEAD, 'gi');
+const LOW_RE = reOf(LOWQ);
+const BKP_RE = reOf(BKP);
 const HEVC_RE = reOf('HEVC|H\\.?265');
 const HDR_RE = reOf(HDR);
-const HEIGHT = { 1: 480, 1.5: 576, 2: 720, 3: 1080, 4: 2160, 4.5: 2160, 3.5: 1080, 2.5: 720 };
+const HEIGHT = { 0.5: 360, 1: 480, 1.5: 576, 2: 720, 3: 1080, 4: 2160, 4.5: 2160, 3.5: 1080, 2.5: 720 };
 
 // Qualité annoncée par le nom : { w: poids, label }. Sans étiquette : « Standard » (entre SD et HD).
 export function qualityOf(name) {
   const n = String(name || '');
+  if (LOW_RE.test(n)) return { w: 0.5, label: 'Basse' };
   // HDR : classé au-dessus de la 4K ; sans autre indication, on le suppose en ultra haute définition.
   const hdr = HDR_RE.test(n);
   for (const t of TIER_RE) if (t[2].test(n)) return hdr && t[0] >= 2 ? { w: t[0] + 0.5, label: t[1] + ' HDR' } : { w: t[0], label: t[1] };
@@ -40,7 +47,7 @@ export function baseName(name) {
     .trim();
 }
 const norm = (s) => { let t = s.toLowerCase(); if (/[^\x00-\x7f]/.test(t)) t = t.normalize('NFD').replace(/[̀-ͯ]/g, ''); return t.replace(/[^a-z0-9+]+/g, ' ').trim(); };
-export const groupKey = (name) => norm(baseName(name));
+export const groupKey = (name) => norm(baseName(name)).replace(/ /g, ''); // sans espaces : « MY Sports 1 » = « Mysports 1 »
 
 // Ordre stable de deux identifiants (numériques le plus souvent) : pas de localeCompare, 50 fois plus lent sur un gros catalogue.
 const idCmp = (a, b) => { const x = +a, y = +b; return x === x && y === y ? x - y : a < b ? -1 : a > b ? 1 : 0; };
@@ -60,8 +67,8 @@ export function groupLive(list) {
   return order.map((g) => {
     if (!Array.isArray(g)) return g;
     if (g.length < 2) return g[0];
-    const v = g.map((x) => { const q = qualityOf(x.name); return { x, w: q.w, label: q.label + (HEVC_RE.test(x.name) ? ' HEVC' : '') }; });
-    v.sort((a, b) => b.w - a.w || idCmp(a.x.id, b.x.id));
+    const v = g.map((x) => { const q = qualityOf(x.name), bk = BKP_RE.test(x.name); return { x, w: q.w, sw: q.w - (bk ? 0.2 : 0), label: q.label + (HEVC_RE.test(x.name) ? ' HEVC' : '') + (bk ? ' secours' : '') }; });
+    v.sort((a, b) => b.sw - a.sw || idCmp(a.x.id, b.x.id)); // à qualité égale, le flux de secours passe après
     // deux flux de même qualité : « HD », « HD 2 »…
     const seen = {};
     const vars = v.map((e) => {
