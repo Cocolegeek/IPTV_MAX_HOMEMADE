@@ -1189,7 +1189,6 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 @keyframes cnLetter{from{-webkit-transform:translateY(175%);transform:translateY(175%)}}
 .cn-title i{margin-left:.5em;padding:.4em .55em .14em;border-radius:.42em;font-style:normal;font-size:.56em;letter-spacing:.1em;color:#fff;background:linear-gradient(135deg,#ff5a46,#c10f1a);box-shadow:inset 0 .09em 0 rgba(255,255,255,.42),0 0 1.4em rgba(238,28,37,.6);-webkit-animation:cnPill .8s 1.65s cubic-bezier(.16,1,.3,1) backwards;animation:cnPill .8s 1.65s cubic-bezier(.16,1,.3,1) backwards}
 @keyframes cnPill{from{opacity:0;-webkit-transform:translateX(-1.4em) scale(.85);transform:translateX(-1.4em) scale(.85)}}
-.cn-sub{margin:1em 0 0;color:rgba(255,255,255,.6);font-size:1.9em;font-weight:600;letter-spacing:.2em;text-transform:uppercase;-webkit-animation:cnFade .8s 1.7s ease-out backwards;animation:cnFade .8s 1.7s ease-out backwards}
 @keyframes cnFade{from{opacity:0}}
 /* Barre lumineuse : tube de verre, reflet sur le dessus, éclat qui court dedans, tête blanche collée au bout (enfant de la partie remplie) */
 .cn-prog{width:80em;max-width:86vw;margin:3em 0 0;-webkit-animation:cnFade .8s 1.9s ease-out backwards;animation:cnFade .8s 1.9s ease-out backwards}
@@ -1215,8 +1214,6 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 .cn-steps li.done .dot{background:#ee1c25;border-color:#ff6a50;box-shadow:0 0 .9em rgba(238,28,37,.8)}
 .cn-steps li.now .dot{border-color:#ff6a50;background:rgba(238,28,37,.4);-webkit-animation:cnNow 1.2s ease-in-out infinite;animation:cnNow 1.2s ease-in-out infinite}
 @keyframes cnNow{50%{-webkit-transform:scale(1.35);transform:scale(1.35)}}
-.cn-tip{min-height:2.6em;max-width:60em;margin:1.8em 0 0;color:rgba(255,255,255,.5);font-size:1.8em;line-height:1.4;-webkit-transition:opacity .35s;transition:opacity .35s;-webkit-animation:cnFade .8s 2.1s ease-out backwards;animation:cnFade .8s 2.1s ease-out backwards}
-.cn-tip.off{opacity:0}
 /* Flashs : à l'apparition du logo, et quand tout est prêt */
 .cn-flash{position:absolute;top:0;right:0;bottom:0;left:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(circle 70vmin at 50% 40%,rgba(255,214,200,.38),rgba(238,28,37,.3) 36%,rgba(238,28,37,0) 72%);-webkit-animation:cnFlash .9s .55s ease-out backwards,cnGone 0s 1.45s forwards;animation:cnFlash .9s .55s ease-out backwards,cnGone 0s 1.45s forwards}
 .cine.full .cn-flash{-webkit-animation:cnFlash2 .9s ease-out backwards,cnGone 0s .9s forwards;animation:cnFlash2 .9s ease-out backwards,cnGone 0s .9s forwards}
@@ -1229,14 +1226,13 @@ html:not(.side) .modal.detail .d-back{left:1rem}
   .cn-in{font-size:1.75vmin}
   .cn-stage{width:54em;height:54em}
   .cn-title{font-size:4.3em;margin-top:.5em}
-  .cn-sub{font-size:1.7em}
   .cn-steps li{font-size:1.9em}
   .cn-prog{width:64em}
 }
 @media (orientation:portrait) and (min-aspect-ratio:3/5){.cn-in{font-size:1.4vmin}}
-@media (orientation:portrait) and (max-height:600px){.cn-in{font-size:1.5vmin}.cn-tip{display:none}}
-@media (orientation:landscape) and (max-height:620px){.cn-in{font-size:1.2vmin}.cn-stage{width:38em;height:38em}.cn-title{margin-top:.4em}.cn-prog{margin-top:2.4em}.cn-steps{margin-top:1.6em}.cn-tip{margin-top:1.6em}}
-@media (orientation:landscape) and (max-height:470px){.cn-in{font-size:1.7vmin}.cn-stage{width:28em;height:28em}.cn-steps li{font-size:2em}.cn-phase{font-size:2.3em}.cn-sub,.cn-tip{display:none}.cn-title{margin-top:.3em}.cn-prog{margin-top:2em}.cn-info{margin-top:1em}.cn-steps{margin-top:1.2em}}
+@media (orientation:portrait) and (max-height:600px){.cn-in{font-size:1.5vmin}}
+@media (orientation:landscape) and (max-height:620px){.cn-in{font-size:1.2vmin}.cn-stage{width:38em;height:38em}.cn-title{margin-top:.4em}.cn-prog{margin-top:2.4em}.cn-steps{margin-top:1.6em}}
+@media (orientation:landscape) and (max-height:470px){.cn-in{font-size:1.7vmin}.cn-stage{width:28em;height:28em}.cn-steps li{font-size:2em}.cn-phase{font-size:2.3em}.cn-title{margin-top:.3em}.cn-prog{margin-top:2em}.cn-info{margin-top:1em}.cn-steps{margin-top:1.2em}}
 @media (orientation:landscape) and (max-height:340px){.cn-steps{display:none}}
 /* Mode économie d'énergie : décor figé (rien ne boucle), sans poussière ni faisceaux */
 .low .cn-logo,.low .cn-obj,.low .cn-mir,.low .cn-bloom i,.low .cn-glint i,.low .cn-shim::after{-webkit-animation:none;animation:none}

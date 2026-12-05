@@ -243,37 +243,24 @@ export function startIntro({ sound }) {
 
 // ---------- installation : première préparation, avec progression ----------
 // Écran plein format façon Netflix : logo 3D sur un sol réfléchissant, faisceaux de lumière, nom en capitales, barre lumineuse dont la tête
-// reste collée au bout de la barre, étapes et astuces. Tout se règle sur la plus petite dimension de l'écran (télé, ordinateur, téléphone).
+// reste collée au bout de la barre, et les quatre étapes. Tout se règle sur la plus petite dimension de l'écran (télé, ordinateur, téléphone).
 export function startInstall() {
   // Le chargement raconté comme une recette de potimarron : découpage (connexion, catégories), cuisson (les grosses listes : le plus long),
   // épices (l'accueil se prépare), dégustation (tout est prêt). Une phrase par étape ; `progress(…, 4)` (tout est fait) garde la dernière.
   const steps = ['Découpage', 'Cuisson', 'Épices', 'Dégustation'];
   const phases = ['Découpage du potimarron…', 'Cuisson à feu doux…', 'Ajout de petites épices…', 'Bonne dégustation !'];
-  const tips = [
-    'Le logo, en haut, te ramène toujours à l’accueil.',
-    'Le lecteur retient ta langue : VO sous-titrée quand le film n’est pas en français.',
-    'Une pastille rouge sur les Réglages signale une mise à jour : tu choisis quand l’installer.',
-  ];
   const el = mount(node('intro inst film cine', `<div class="cn-bg"><div class="cn-beams">${beams(9)}</div><div class="vig"></div><div class="cn-haze"></div></div>
     <div class="cn-in">${scene3d()}
       <h1 class="cn-title"><b>${cnWord(0.95, 0.06)}</b><i>TV</i></h1>
-      <p class="cn-sub">Première préparation, une seule fois.</p>
       <div class="cn-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div class="cn-bar"><div class="cn-fill"><i class="cn-shim"></i><b class="cn-dot"></b></div></div>
         <div class="cn-info"><span class="cn-phase">${phases[0]}</span><span class="cn-pct">0<small>%</small></span></div>
         <ol class="cn-steps">${steps.map((t) => `<li><span class="dot"></span>${t}</li>`).join('')}</ol>
       </div>
-      <p class="cn-tip">${tips[0]}</p></div>
+      </div>
     <div class="cn-dust">${dust(18)}</div><div class="cn-flash"></div>`));
-  const fill = el.querySelector('.cn-fill'), pct = el.querySelector('.cn-pct'), phase = el.querySelector('.cn-phase'), tip = el.querySelector('.cn-tip'),
+  const fill = el.querySelector('.cn-fill'), pct = el.querySelector('.cn-pct'), phase = el.querySelector('.cn-phase'),
     prog = el.querySelector('.cn-prog'), bloom = el.querySelector('.cn-bloom'), li = el.querySelectorAll('.cn-steps li');
-  // Une astuce toutes les 4,5 s, en fondu.
-  let n = 0;
-  const timer = setInterval(() => {
-    if (!el.isConnected) return clearInterval(timer);
-    tip.classList.add('off');
-    setTimeout(() => { n = (n + 1) % tips.length; tip.textContent = tips[n]; tip.classList.remove('off'); }, 350);
-  }, 4500);
   // La barre rejoint doucement la valeur annoncée, puis continue d'avancer très lentement tant que le serveur travaille (jamais au-delà de
   // 12 points de la prochaine étape, ni de 97 %) : elle ne reste jamais figée. Elle ne recule jamais : une barre qui recule inquiète.
   let target = 0, shown = 0, lastStep = -1, lastPct = -1;
@@ -299,7 +286,7 @@ export function startInstall() {
       if (target >= 1) el.classList.add('full');
     },
     // Fermée une fois tout chargé, la barre finit à 100 % pendant le fondu (la minuterie s'arrête ici, elle ne l'aurait pas atteint).
-    close() { clearInterval(timer); clearInterval(tick); if (target >= 1) { shown = 1; paint(); } el.classList.add('out'); setTimeout(() => el.remove(), 800); },
+    close() { clearInterval(tick); if (target >= 1) { shown = 1; paint(); } el.classList.add('out'); setTimeout(() => el.remove(), 800); },
   };
 }
 
