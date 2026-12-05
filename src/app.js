@@ -112,6 +112,7 @@ function warmUp() {
   [...first].slice(0, 10).forEach((c) => enrich(c._item));
   ['movies', 'series', 'live'].forEach((t) => later(() => prebuild(t)));
   setTimeout(prepareIndex, 4000);
+  setTimeout(() => { const c = cat; if (c) warmTitles(c.movies, () => { if (cat === c) warmTitles(c.series); }); }, 9000);
   // Pendant l'animation de démarrage : tout ce qui rend la suite instantanée est préparé en arrière-plan, par petites touches.
   // 1) Moteurs de lecture du navigateur (version web) : le premier clic sur Lecture n'attend plus leur téléchargement.
   if (!isNative) setTimeout(() => { import('hls.js').catch(() => {}); import('mpegts.js').catch(() => {}); }, 1200);
@@ -168,7 +169,7 @@ async function boot() {
   try {
     cat = await api.loadCatalog(acct, (m, frac, step) => inst.progress(frac, step));
   } catch (e) { inst.close(); return loginView('Impossible de charger : ' + e.message); }
-  idbSet(ckey(), cat); markCat();
+  { const c0 = cat, k0 = ckey(); setTimeout(() => idbSet(k0, c0), 2500); } markCat(); // l'écriture (copie du catalogue entier) attend que l'accueil soit affiché
   inst.progress(0.93, 3);
   shell(); showTab('home'); warmUp();
   await idleImages(3500);
@@ -347,7 +348,7 @@ function buildCatalogPane(t, pane) {
 // Bannière : un film (ou une série) récent bien noté avec son visuel TMDB, au lieu du premier élément venu.
 async function featureHero(t, pane) {
   const list = t === 'series' ? cat.series : cat.movies;
-  const recent = [...list].filter((x) => x.added).sort((a, b) => b.added - a.added).slice(0, 14);
+  const recent = top(list.filter((x) => x.added), 14, byAdded);
   if (!recent.length) return;
   const found = [];
   for (const it of recent) {
@@ -458,7 +459,9 @@ const cleanCat = (n) => {
   return v;
 };
 // Un film en plusieurs versions apparaît dans la catégorie de chacune de ses versions (`cats`).
-const byCat = (list) => { const m = new Map(); list.forEach((i) => { (i.cats || [i.catName]).forEach((cn, n, all) => { const k = cleanCat(cn); if (all.slice(0, n).some((p) => cleanCat(p) === k)) return; if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); }); return [...m]; };
+const bcMem = new WeakMap(); // catalogue (liste) -> catégories : calculé une seule fois par catalogue (50 000 titres parcourus à chaque ouverture d'onglet sinon)
+const byCat = (list) => { let r = bcMem.get(list); if (!r) bcMem.set(list, (r = byCat0(list))); return r.slice(); };
+const byCat0 = (list) => { const m = new Map(); list.forEach((i) => { (i.cats || [i.catName]).forEach((cn, n, all) => { const k = cleanCat(cn); if (all.slice(0, n).some((p) => cleanCat(p) === k)) return; if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); }); return [...m]; };
 const prog = () => kv.get('prog', {});
 // « J'aime » : films et séries mis de côté, affichés dans la rangée « Mes favoris » (stockage local, comme la reprise de lecture).
 const likes = () => kv.get('likes', {});
@@ -785,9 +788,9 @@ function buildRows(t) {
     return rows;
   }
   if (t === 'home') {
-    add('Films récemment ajoutés', [...cat.movies].sort((a, b) => b.added - a.added));
-    add('Séries à suivre', [...cat.series].sort((a, b) => b.added - a.added));
-    add('Mieux notés', [...cat.movies, ...cat.series].sort((a, b) => b.rating - a.rating));
+    add('Films récemment ajoutés', top(cat.movies, 40, byAdded));
+    add('Séries à suivre', top(cat.series, 40, byAdded));
+    add('Mieux notés', top([...cat.movies, ...cat.series], 40, byRating));
     byCat(cat.movies).slice(0, 4).forEach(([k, v]) => add(k, v));
     byCat(cat.series).slice(0, 3).forEach(([k, v]) => add('Séries · ' + k, v));
   } else if (t === 'live') {
@@ -1192,15 +1195,36 @@ function updateHero(it, root) {
 
 // ---------- ouverture d'un élément ----------
 // Titres proches : ceux que TMDB suggère et que ton catalogue contient ; à défaut, les mieux notés de la même catégorie.
-let nearIdx = null;
-// Titre normalisé -> éléments du catalogue qui le portent (plusieurs s'il y a des refaits : l'année départage).
-function titleMap(list) {
-  if (!nearIdx || nearIdx.list !== list) {
-    const map = new Map();
-    list.forEach((x) => { const k = norm(cleanTitle(x.name).title); if (!k) return; const l = map.get(k); if (l) l.push(x); else map.set(k, [x]); });
-    nearIdx = { list, map };
+// Les n premiers selon `cmp`, comme « trier puis garder n » mais sans trier 50 000 titres (une seule passe) ; à égalité l'ordre d'origine est conservé.
+function top(list, n, cmp) {
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i];
+    if (out.length === n && cmp(x, out[n - 1]) >= 0) continue;
+    let j = out.length;
+    if (j < n) out.push(x); else j = n - 1;
+    while (j > 0 && cmp(x, out[j - 1]) < 0) { out[j] = out[j - 1]; j--; }
+    out[j] = x;
   }
-  return nearIdx.map;
+  return out;
+}
+const byAdded = (a, b) => b.added - a.added, byRating = (a, b) => b.rating - a.rating;
+const titleSt = new WeakMap(); // liste -> { map, at } : dictionnaire des titres, un par liste (films / séries)
+function titleState(list) { let t = titleSt.get(list); if (!t) titleSt.set(list, (t = { list, map: new Map(), at: 0, t: 0 })); return t; }
+function fillTitles(t, to) {
+  const list = t.list, map = t.map;
+  for (; t.at < to; t.at++) { const x = list[t.at], k = norm(cleanTitle(x.name).title); if (!k) continue; const l = map.get(k); if (l) l.push(x); else map.set(k, [x]); }
+}
+// Construit en arrière-plan par tranches (la première fiche ouverte n'attend plus 50 000 titres) ; terminé d'un coup si on en a besoin avant.
+function titleMap(list) {
+  const t = titleState(list);
+  if (t.at < list.length) { clearTimeout(t.t); t.t = 0; fillTitles(t, list.length); }
+  return t.map;
+}
+function warmTitles(list, then) {
+  const t = titleState(list);
+  const run = () => { t.t = 0; fillTitles(t, Math.min(list.length, t.at + 700)); if (t.at < list.length) t.t = setTimeout(run, 20); else if (then) then(); };
+  if (t.at < list.length) { if (!t.t) t.t = setTimeout(run, 20); } else if (then) then();
 }
 function nearInCatalog(it, d) {
   const list = it.type === 'series' ? cat.series : cat.movies;
@@ -1211,7 +1235,7 @@ function nearInCatalog(it, d) {
     const x = l && l[0];
     if (x && !seen.has(x)) { seen.add(x); out.push(x); }
   }));
-  if (out.length < 8) list.filter((x) => cleanCat(x.catName) === cleanCat(it.catName) && !seen.has(x)).sort((a, b) => b.rating - a.rating).slice(0, 14 - out.length).forEach((x) => out.push(x));
+  if (out.length < 8) (() => { const l = list.filter((x) => cleanCat(x.catName) === cleanCat(it.catName) && !seen.has(x)); return top(l, 14 - out.length, byRating); })().forEach((x) => out.push(x));
   return out.slice(0, 20);
 }
 // Défilement latéral (rangées d'affiches, puces de groupes, similaires) : fondu sur le bord qui cache la suite, et petite flèche pour avancer
@@ -2239,7 +2263,7 @@ function searchView(main) {
   let wait = 0, remote = 0, ctrl = null, shown = [], base = [];
   const ps = progSearch((q) => q === lastQuery && v.isConnected, () => draw(base, true));
   // Sans recherche : « Séries et films suggérés » (derniers ajouts du catalogue), pour que la page ne soit jamais vide.
-  const suggested = () => { const l = [].concat(cat.movies, cat.series), n = l.filter((x) => x.added).sort((a, b) => b.added - a.added); return (n.length >= 12 ? n : l).slice(0, 24); };
+  const suggested = () => { const l = [].concat(cat.movies, cat.series), n = l.filter((x) => x.added); return n.length >= 12 ? top(n, 24, byAdded) : l.slice(0, 24); };
   const sub = $('.s-sub', v);
   const draw = (items0, done) => {
     base = items0;
@@ -2307,7 +2331,7 @@ function searchViewTv(main) {
   const keepQ = () => { const t = q.trim(); if (t.length < 2) return; kv.set('recentQ', [t].concat(recentQ().filter((x) => x !== t)).slice(0, 8)); };
   grid.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.card')) keepQ(); });
   // Sans recherche : les derniers ajouts du catalogue, pour que la page ne soit jamais vide.
-  const fresh = () => [].concat(cat.movies, cat.series).filter((x) => x.added).sort((a, b) => b.added - a.added).slice(0, 24);
+  const fresh = () => top([].concat(cat.movies, cat.series).filter((x) => x.added), 24, byAdded);
   const draw = (items0, done) => {
     const idle = q.trim().length < 2;
     ttl.textContent = idle ? 'Ajoutés récemment' : 'Résultats';

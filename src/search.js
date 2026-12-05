@@ -1,7 +1,11 @@
 // Recherche locale légère : index construit une seule fois, fautes de frappe tolérées.
 // La comparaison approximative porte sur le vocabulaire (mots uniques), pas sur chaque titre.
-export const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  .replace(/œ/g, 'oe').replace(/&/g, ' et ').replace(/[^a-z0-9\u0370-\u1fff\u3040-\u9fff]+/g, ' ').trim();
+export const norm = (s) => {
+  let t = String(s || '').toLowerCase();
+  if (/[^\x00-\x7f]/.test(t)) t = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe'); // accents : seulement si le titre en contient
+  if (t.indexOf('&') >= 0) t = t.replace(/&/g, ' et ');
+  return t.replace(/[^a-z0-9\u0370-\u1fff\u3040-\u9fff]+/g, ' ').trim();
+};
 
 // Distance d'édition (inversions comprises) bornée à max ; renvoie max + 1 au-delà.
 function distance(a, b, max) {
@@ -46,7 +50,7 @@ export function createIndex(items, title = (i) => i.name) {
 }
 // Même index, construit en arrière-plan : une tranche de `step` titres, puis la main est rendue (`pause` ms) à l'affichage et au défilement.
 // `promise` donne la fonction de recherche ; `now()` termine aussitôt ce qui reste (si on cherche avant la fin) et la renvoie.
-export function indexBuilder(items, title = (i) => i.name, step = 3000, pause = 12) {
+export function indexBuilder(items, title = (i) => i.name, step = 1000, pause = 8) {
   const b = builder(items, title);
   let at = 0, timer = 0, ok;
   const promise = new Promise((r) => (ok = r));

@@ -39,7 +39,7 @@ export function baseName(name) {
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
-const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9+]+/g, ' ').trim();
+const norm = (s) => { let t = s.toLowerCase(); if (/[^\x00-\x7f]/.test(t)) t = t.normalize('NFD').replace(/[̀-ͯ]/g, ''); return t.replace(/[^a-z0-9+]+/g, ' ').trim(); };
 export const groupKey = (name) => norm(baseName(name));
 
 // Ordre stable de deux identifiants (numériques le plus souvent) : pas de localeCompare, 50 fois plus lent sur un gros catalogue.
@@ -105,7 +105,7 @@ export function movieKey(name) {
   let t = String(name || '').replace(/^[\s|[(]*[A-Z]{2,3}[\s|\])]*[-:|]\s*/, ' ');
   t = t.replace(/[._]/g, ' ');
   // On retire d'abord les étiquettes en passes répétées (deux étiquettes collées partagent un séparateur)
-  for (let i = 0; i < 3; i++) t = t.replace(MOVIE_STRIP_RE, '$1');
+  for (let i = 0; i < 3; i++) { const u = t.replace(MOVIE_STRIP_RE, '$1'); if (u === t) break; t = u; } // plus rien à retirer : inutile de repasser
   t = t.replace(/[(\[]\s*[)\]]/g, ' ');
   let year = '', m, last = null;
   YEAR_RE.lastIndex = 0;
