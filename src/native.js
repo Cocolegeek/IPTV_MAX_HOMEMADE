@@ -5,7 +5,12 @@ import { App } from '@capacitor/app';
 const desktop = window.fluxDesktop;
 export const isNative = !!desktop || Capacitor.isNativePlatform();
 // Télévision (Google TV, Android TV, Fire TV, Samsung, LG…) : Android sans écran tactile, ou nom d'appareil connu.
-export const isTv = (Capacitor.getPlatform() === 'android' && navigator.maxTouchPoints === 0) || /\bTV\b|BRAVIA|\bAFT[A-Z]+|Chromecast|SHIELD|SmartTV|Tizen|Web0S|HbbTV|Viera/i.test(navigator.userAgent);
+const TV_UA = /\bTV\b|BRAVIA|\bAFT[A-Z]+|Chromecast|SHIELD|SmartTV|Tizen|Web0S|HbbTV|Viera/i;
+export const isTv = (Capacitor.getPlatform() === 'android' && navigator.maxTouchPoints === 0) || TV_UA.test(navigator.userAgent);
+// Téléphone : écran tactile et appareil « Mobile » (ou tactile de petite taille). Un téléphone n'a jamais la barre latérale ni le clavier de télécommande,
+// quel que soit le réglage « Menu » : un boîtier sans écran tactile ou une télé reconnue ne sont jamais pris pour un téléphone.
+export const isPhone = !TV_UA.test(navigator.userAgent) && navigator.maxTouchPoints > 0
+  && (/\bMobile\b|iPhone|iPod/i.test(navigator.userAgent) || (!!window.matchMedia && matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) <= 640));
 const player = desktop || registerPlugin('NativePlayer');
 // Identifiant demandé par le fournisseur (voir aussi capacitor.config.json et worker/wrangler.toml).
 const userAgent = 'VLC/3.0.20 LibVLC/3.0.20';

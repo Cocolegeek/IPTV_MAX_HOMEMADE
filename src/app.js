@@ -3,7 +3,7 @@ import * as api from './api.js';
 import { enrich, details, person, programArt, cleanTitle, nice, altTitles, searchPeople, episodeStills } from './tmdb.js';
 import { pickVariant, groupLive, groupMovies, baseName } from './quality.js';
 import { createIndex, indexBuilder, norm } from './search.js';
-import { isNative, isTv, playNative, onNativeBack } from './native.js';
+import { isNative, isTv, isPhone, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
 import { replayUrl } from './catchup.js';
 import { findUpdate, installUpdate, watchDesktopUpdate, installDesktop, downloadDesktop, checkDesktop, releaseNotes, installedBuild } from './update.js';
@@ -26,8 +26,8 @@ let st = settings.get();
 const tabs = [['home', 'Accueil'], ['live', 'TV'], ['movies', 'Films'], ['series', 'Séries'], ['search', 'Recherche'], ['settings', 'Réglages']];
 let tab = 'home';
 document.documentElement.classList.toggle('low', st.lowPower);
-// Menu : barre du haut, ou barre latérale (télévision par défaut).
-const applyMenu = () => document.documentElement.classList.toggle('side', st.menu === 'side' || ((st.menu || 'auto') === 'auto' && isTv));
+// Menu : barre du haut, ou barre latérale (télévision par défaut). Jamais sur téléphone : il garde sa barre du bas et sa recherche en liste.
+const applyMenu = () => document.documentElement.classList.toggle('side', !isPhone && (st.menu === 'side' || ((st.menu || 'auto') === 'auto' && isTv)));
 applyMenu();
 if (window.matchMedia && matchMedia('(pointer:coarse)').matches && !isTv) {
   document.documentElement.classList.add('touch');
@@ -2561,7 +2561,7 @@ function settingsView(main) {
   // Réglages techniques : repliés par défaut pour garder l'écran net.
   const adv = section('');
   const advBody = h('<div class="adv hidden"></div>');
-  ['menu', 'lowPower', 'buffer', 'liveFormat'].concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
+  (isPhone ? [] : ['menu']).concat(['lowPower', 'buffer', 'liveFormat']).concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
   // Le catalogue se met à jour seul au plus toutes les 3 h ; ce bouton force la vérification (visible à l'onglet suivant ouvert).
   if (!(acct && acct.demo)) advBody.appendChild(actionRow('Actualiser le catalogue', 'Nouveautés du serveur', (b) => {
     const m = kv.get('catAt', {}); delete m[ckey()]; kv.set('catAt', m);
