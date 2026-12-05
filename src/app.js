@@ -1484,8 +1484,41 @@ async function fillDetails(m, it, infoP) {
   }
 }
 
+// Ouverture d'une fiche : l'affiche sélectionnée s'agrandit jusqu'à devenir la fiche. Une copie de l'affiche (position fixe) part de la carte et
+// grandit vers l'écran (télévision : tout l'écran ; PC : la fenêtre de la fiche) pendant que la page s'assombrit puis que la fiche apparaît dessous.
+// Rien que `transform` et `opacity` (calculés par la carte graphique, sans recalcul de page) ; la fiche n'est construite qu'une fois le départ commencé,
+// pour que le travail de construction ne retarde pas la première image. Sans affiche chargée (ou en mode économie) : simple fondu de la fiche.
+function flyFrom(it) {
+  const root = document.documentElement;
+  if (root.classList.contains('low') || (window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches)) return null;
+  const c = current();
+  if (!c || !c.classList || !c.classList.contains('card') || c._item !== it || !c.isConnected) return null;
+  const pic = c.querySelector('.pic.on'), art = c.querySelector('.art') || c;
+  const url = pic && pic.style.backgroundImage;
+  if (!url) return null;
+  const r = art.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
+  if (r.width < 20 || r.height < 20 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) return null;
+  const rem = parseFloat(getComputedStyle(root).fontSize) || 16, side = root.classList.contains('side');
+  // Cible : télévision = écran entier ; PC = fenêtre centrée de la fiche (62 rem de large, sous la barre du haut).
+  const tw = side ? W : Math.min(62 * rem, W * 0.94), th = side ? H : Math.min(H - 6.5 * rem, 40 * rem);
+  const tx = side ? W / 2 : W / 2, ty = side ? H / 2 : 4.9 * rem + th / 2;
+  const k = side ? Math.max(tw / r.width, th / r.height) : (th / r.height) * 0.92;
+  const g = document.createElement('div');
+  g.className = 'fly';
+  g.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;background-image:linear-gradient(rgba(11,12,17,.3),rgba(11,12,17,.3)),' + url;
+  document.body.appendChild(g);
+  void g.offsetWidth; // l'état de départ est dessiné avant l'état d'arrivée : la transition démarre bien
+  g.style.transform = 'translate(' + (tx - (r.left + r.width / 2)) + 'px,' + (ty - (r.top + r.height / 2)) + 'px) scale(' + k + ')';
+  g.classList.add('go');
+  const done = () => { clearTimeout(t); g.remove(); };
+  const t = setTimeout(done, 1500); // sécurité si l'évènement de fin n'arrive pas
+  g.addEventListener('transitionend', (e) => { if (e.propertyName === 'opacity') done(); });
+  return g;
+}
+const afterPaint = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
 async function open(it) {
   if (it.type === 'live') { pushRecent(it); return play(it, cat.live, cat.live.indexOf(it)); }
+  if (flyFrom(it)) await afterPaint();
   const m = h(`<div class="modal detail"><div class="d-card scroll-y"><div class="d-bg"></div><div class="d-fade"></div><div class="d-body">
     <div class="d-head"><div class="d-poster"></div><div class="d-main">
     <h1>${esc(nice((it.tmdb && it.tmdb.title) || cleanTitle(it.name).title))}</h1>

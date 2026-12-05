@@ -489,7 +489,17 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 #main .rows > .row:nth-child(2){animation-delay:.07s}
 #main .rows > .row:nth-child(3){animation-delay:.14s}
 .settings,.search{animation:fadeIn .35s ease-out both}
-.modal.detail,.modal.about,.modal.pickopt{animation:modalIn .32s cubic-bezier(.2,.8,.2,1) both}
+.modal.about,.modal.pickopt{animation:modalIn .32s cubic-bezier(.2,.8,.2,1) both}
+/* Fiche film / acteur : le fond (voile) apparaît d'abord, puis la fiche monte par-dessus (le fondu d'un bloc opaque laissait voir la page à travers).
+   Une couche chacun, opacité et translation seulement. Le voile n'est plus flouté (le flou était recalculé à chaque image). */
+.modal.detail{background:transparent}
+.modal.detail::before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:#0b0c11;pointer-events:none;animation:dScrim .22s ease-out both}
+.modal.detail .d-card{animation:dCard .36s cubic-bezier(.2,.8,.2,1) .09s both}
+@keyframes dScrim{from{opacity:0}to{opacity:1}}
+@keyframes dCard{from{opacity:0;-webkit-transform:translateY(.9rem) scale(.985);transform:translateY(.9rem) scale(.985)}to{opacity:1;-webkit-transform:none;transform:none}}
+/* Affiche qui s'agrandit vers la fiche : part de la carte, grandit, puis s'efface quand la fiche est là */
+.fly{position:fixed;z-index:60;margin:0;border-radius:.5rem;background-size:cover;background-position:center;pointer-events:none;will-change:transform,opacity;-webkit-transform-origin:50% 50%;transform-origin:50% 50%;-webkit-transition:-webkit-transform .46s cubic-bezier(.32,.72,.12,1),opacity .24s linear .22s;transition:transform .46s cubic-bezier(.32,.72,.12,1),opacity .24s linear .22s}
+.fly.go{opacity:0}
 .modal.panel{animation:panelIn .28s cubic-bezier(.2,.8,.2,1) both}
 .hero-txt.swap{animation:heroSwap .38s cubic-bezier(.2,.8,.2,1) both}
 .hero-txt.soft{animation:heroSoft .4s ease-out both}
@@ -1108,7 +1118,8 @@ html:not(.side).has-detail .topbar{z-index:25}
 .modal.detail{overflow:hidden}
 .d-card{position:absolute;top:0;right:0;bottom:0;left:0}
 @media (min-width:641px){
-  html:not(.side) .modal.detail{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;padding:4.9rem 3vw 1.6rem;background:rgba(5,6,9,.4);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  html:not(.side) .modal.detail{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;padding:4.9rem 3vw 1.6rem;}
+  html:not(.side) .modal.detail::before{background:rgba(5,6,9,.62)}
   html:not(.side) .modal.detail .d-card{position:relative;top:auto;right:auto;bottom:auto;left:auto;-webkit-flex:0 1 auto;flex:0 1 auto;width:62rem;max-width:100%;max-height:100%;border-radius:1.2rem;background:#0b0c11;box-shadow:0 30px 90px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.07)}
   html:not(.side) .modal.actor .d-card{width:56rem}
   html:not(.side) .modal.detail .d-bg,html:not(.side) .modal.detail .d-fade{height:27rem}
