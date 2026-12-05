@@ -8,7 +8,7 @@ import { createPlayer } from './player.js';
 import { replayUrl } from './catchup.js';
 import { findUpdate, installUpdate, watchDesktopUpdate, installDesktop, downloadDesktop, checkDesktop, releaseNotes, installedBuild } from './update.js';
 import { logoMark, wordmark, startIntro, startInstall, hideUpdateBanner, prepareAudio, fillNotes } from './screens.js';
-import { focus, current, onBack, onMenu, onKey, onLongOk } from './nav.js';
+import { focus, current, toMenu, onBack, onMenu, onKey, onLongOk } from './nav.js';
 import { idbGet, idbSet } from './cache.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -2174,7 +2174,7 @@ const goBack = () => {
     if (tab !== 'home') { showTab('home'); const mn = $('#main'); if (mn) mn.scrollTop = 0; return; }
     return 'exit';
   }
-  const t = document.querySelector('.tab.focus'); if (!t && $('.topbar')) focus($('.tab.active') || $('.tab'));
+  const t = document.querySelector('.tab.focus'); if (!t && $('.topbar') && !toMenu()) focus($('.tab.active') || $('.tab'));
 };
 onBack(goBack);
 onNativeBack(goBack);

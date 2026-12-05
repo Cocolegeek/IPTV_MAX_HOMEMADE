@@ -61,6 +61,8 @@ export function focus(el, smooth = true, still = false) {
   el.dispatchEvent(new CustomEvent('focusitem', { bubbles: true }));
 }
 export const current = () => cur;
+// Retour (télécommande) depuis la page : le focus passe au menu latéral, et « droite » ramène exactement à l'élément quitté.
+export const toMenu = () => (cur && cur.isConnected && !inRail(cur) ? toRail() : false);
 // Souris : survoler une affiche la sélectionne (zoom comme au clavier) ; les flèches repartent ensuite de là, pas de l'ancienne sélection.
 let mx = -1, my = -1;
 addEventListener('mousemove', (e) => {
@@ -149,6 +151,8 @@ function railMove(dir) {
 function pageEntry(topmost) {
   const hp = document.querySelector('#hplay');
   let t = topmost ? null : hp && hp.offsetParent !== null ? hp : document.querySelector('#main .rows .card');
+  // Recherche TV : on entre toujours par le clavier (première touche), jamais par les filtres au-dessus des résultats.
+  if (!t) { const k = document.querySelector('#main .tvs .key'); if (k && k.offsetParent !== null) t = k; }
   if (!t) {
     // Page sans affiches (réglages, recherche…) : l'élément le plus haut, puis le plus à gauche.
     let bt = Infinity, bl = Infinity;
