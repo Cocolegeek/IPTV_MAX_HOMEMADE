@@ -2494,23 +2494,32 @@ function actionRow(label, value, fn, cls) {
   return b;
 }
 const buildLabel = () => (Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale');
+// Fenêtre de lecture (texte `data-rd` qui défile aux flèches haut / bas, voir nav.js) : un dégradé et une flèche en bas signalent une suite tant que le texte n'est pas au bout.
+function readMore(m) {
+  const box = $('[data-rd]', m), card = box.parentNode;
+  const upd = () => card.classList.toggle('rd-more', box.scrollTop + box.clientHeight < box.scrollHeight - 4);
+  box.addEventListener('scroll', upd);
+  upd();
+  return upd;
+}
 // Fenêtre « Nouveautés » : ce qui a changé dans les dernières versions (notes écrites à la publication).
 async function whatsNewView() {
-  const m = h('<div class="modal whatsnew pop"><div class="cp-in"><div class="cp-head"><h2>Nouveautés</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="upd-notes cp-list scroll-y"></div></div></div>');
+  const m = h('<div class="modal whatsnew pop"><div class="cp-in"><div class="cp-head"><h2>Nouveautés</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="upd-notes cp-list scroll-y" data-rd></div><i class="rd-fade"></i></div></div>');
   const last = current();
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
   app.appendChild(m);
   $('.d-close', m).onclick = m._close;
   outsideClose(m);
   focus($('.d-close', m));
-  const box = $('.upd-notes', m);
+  const box = $('.upd-notes', m), more = readMore(m);
   box.classList.remove('hidden'); box.textContent = 'Chargement…';
   const l = await releaseNotes(0, 10);
   if (!m.parentNode) return;
   if (l.length) fillNotes(box, l); else box.textContent = 'Aucune note de version pour l’instant.';
+  more();
 }
 function aboutView() {
-  const m = h(`<div class="modal about pop"><div class="ab-in"><div class="cp-head"><h1 class="wm">${wordmark()}</h1><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>
+  const m = h(`<div class="modal about pop"><div class="ab-in"><div class="cp-head"><h1 class="wm">${wordmark()}</h1><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="ab-body scroll-y" data-rd>
     <p>Potimarron TV est un lecteur. Il ne fournit, n’héberge et ne recommande aucun contenu : tu dois disposer des droits sur les flux que tu lis.</p>
     <p>Version ${Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale'}. Logiciel libre sous licence GPL-3.0, code source sur GitHub (Cocolegeek/IPTV_MAX_HOMEMADE).</p>
     <h3>Données</h3>
@@ -2518,8 +2527,9 @@ function aboutView() {
     <p>Vignettes d’épisodes et de programmes : TVmaze (tvmaze.com, licence CC BY-SA).</p>
     <h3>Composants</h3>
     <p>ExoPlayer / Media3 (Apache-2.0), FFmpeg (GPL-3.0), VLC / libVLC (LGPL-2.1+), mpv (GPL-2.0+), Capacitor et Electron (MIT), hls.js et mpegts.js (Apache-2.0), polices Plus Jakarta Sans et Audiowide (SIL OFL 1.1). Détail dans NOTICE.md du dépôt.</p>
-    </div></div>`);
+    </div><i class="rd-fade"></i></div></div>`);
   app.appendChild(m);
+  readMore(m);
   const last = current();
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
   $('.d-close', m).onclick = m._close;
@@ -2612,18 +2622,31 @@ function offerDesktop() {
   if (d.state === 'downloading') { autoInstall = true; return toast('Téléchargement en cours, l’installation suivra'); }
   confirmPop('Mettre à jour vers ' + ver(d.version) + ' ?', 'Le téléchargement démarre, puis l’application redémarre pour s’installer.', 'Mettre à jour', () => { autoInstall = true; downloadDesktop(); }, true);
 }
+// Les messages d'Android sont techniques et en anglais : on les traduit en une phrase lisible.
+function updError(e) {
+  const m = String((e && e.message) || e || '').replace(/^Mise à jour impossible\s*:\s*/, '');
+  if (/^HTTP \d+/.test(m)) return 'Le serveur de mises à jour a répondu « ' + m + ' ». Réessaie dans un moment.';
+  if (/resolve host|timed? ?out|connect|network|ssl|socket|reset|unreachable/i.test(m)) return 'Impossible de télécharger la mise à jour : vérifie la connexion internet de l’appareil.';
+  return m || 'Le téléchargement n’a pas abouti.';
+}
 function offerUpdate({ version, url }) {
-  confirmPop('Mettre à jour vers ' + ver(version) + ' ?', 'Le téléchargement démarre, puis Android demande de confirmer l’installation.', 'Mettre à jour', async () => {
+  const go = async () => {
     setBusy('Téléchargement 0 %');
     try {
       const r = await installUpdate(url, (e) => { if (e && e.total > 0) setBusy('Téléchargement ' + Math.round((e.loaded / e.total) * 100) + ' %'); });
-      if (r && r.needPermission) toast('Autorise Potimarron TV à installer des applications, puis relance la mise à jour');
-    } catch (e) { toast('Mise à jour impossible : ' + e.message); }
+      // Android demande une fois l'autorisation d'installer une application : ses réglages s'ouvrent par-dessus l'application, un message passager n'y serait jamais vu.
+      // En revenant, cette fenêtre est toujours là avec la marche à suivre, et « Mettre à jour » reprend où on s'était arrêté.
+      if (r && r.needPermission) confirmPop('Autorisation nécessaire', 'Android vient d’ouvrir ses réglages : autorise Potimarron TV à installer des applications (« Autoriser depuis cette source »), puis reviens ici avec Retour et choisis « Mettre à jour ».', 'Mettre à jour', go, true);
+    } catch (e) {
+      // Une erreur reste à l'écran jusqu'à ce qu'on l'ait lue (un message passager de 2 s est illisible à distance, sur une télé).
+      confirmPop('Mise à jour impossible', updError(e), 'Réessayer', go, true);
+    }
     setBusy('');
-  }, true);
+  };
+  confirmPop('Mettre à jour vers ' + ver(version) + ' ?', 'Le téléchargement démarre, puis Android demande de confirmer l’installation.', 'Mettre à jour', go, true);
 }
 // Plus de bandeau ni de fenêtre automatique : une pastille rouge sur les Réglages signale une mise à jour, et la ligne « Mise à jour » des Réglages
-// la propose (Android : écran de téléchargement avec « Mettre à jour » / « Plus tard » ; Windows : téléchargement puis redémarrage, à la demande).
+// la propose (Android : confirmation, puis téléchargement et installateur d'Android ; Windows : téléchargement puis redémarrage, à la demande).
 let updInfo = null, desk = null;
 const updLabel = () => (updBusy ? updBusy : desk && desk.state === 'ready' ? 'Redémarrer pour installer' : desk && desk.state === 'downloading' ? 'Téléchargement ' + (desk.percent || 0) + ' %'
   : (desk && desk.state === 'available') || updInfo ? 'Nouvelle version disponible' : buildLabel());

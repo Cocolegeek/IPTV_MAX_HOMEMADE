@@ -252,6 +252,17 @@ function move(dir) {
   }
   if (best) focus(best);
   else if (dir === 'left' && railTab()) toRail();
+  else if (dir === 'up' || dir === 'down') readScroll(scope, dir);
+}
+// Fenêtre de lecture (Nouveautés, À propos…) : le texte n'a rien à sélectionner, donc « haut » / « bas » le font défiler, par tiers de hauteur.
+// Le texte à faire défiler porte l'attribut `data-rd` ; la flèche ne fait rien quand le texte est déjà au bout.
+function readScroll(scope, dir) {
+  const box = scope && scope !== document ? scope.querySelector('[data-rd]') : null;
+  if (!box) return false;
+  const max = box.scrollHeight - box.clientHeight, y = box.scrollTop;
+  if (max <= 1 || (dir === 'down' ? y >= max - 1 : y <= 0)) return false;
+  scrollAxis(box, 'y', Math.max(0, Math.min(max, y + (dir === 'down' ? 1 : -1) * Math.max(48, box.clientHeight / 3))), true);
+  return true;
 }
 
 const map = { 37: 'left', 39: 'right', 38: 'up', 40: 'down', 13: 'ok', 8: 'back', 27: 'back', 10009: 'back', 461: 'back', 415: 'play', 19: 'pause', 413: 'stop', 417: 'ff', 412: 'rw', 77: 'menu', 82: 'menu', 457: 'menu', 10: 'ok', 460: 'cc', 10221: 'cc', 175: 'cc' };

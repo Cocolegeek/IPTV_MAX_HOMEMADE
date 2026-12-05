@@ -362,9 +362,14 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .cp-in h2{font-size:1.6rem;margin-bottom:1rem}
 /* Petites fenêtres (catégories, choix d'un réglage, menu d'une affiche, à propos) : centrées sur l'image assombrie ; un clic à côté les referme. */
 .modal.pop{display:flex;align-items:center;justify-content:center;padding:4vh 4vw;background:rgba(5,6,9,.62);overflow:hidden;animation:fadeIn .18s ease-out both}
-.pop .cp-in,.pop .ab-in{display:flex;flex-direction:column;width:100%;max-width:30rem;max-height:84vh;margin:0;padding:1.1rem 1.1rem .7rem;border-radius:1.3rem;background:#14161d;border:1px solid rgba(255,255,255,.1);box-shadow:0 24px 60px rgba(0,0,0,.6)}
-.pop .ab-in{max-width:36rem;overflow-y:auto;scrollbar-width:none;padding-bottom:1.2rem}
-.pop .ab-in::-webkit-scrollbar{display:none}
+.pop .cp-in,.pop .ab-in{position:relative;display:flex;flex-direction:column;width:100%;max-width:30rem;max-height:84vh;margin:0;padding:1.1rem 1.1rem .7rem;border-radius:1.3rem;background:#14161d;border:1px solid rgba(255,255,255,.1);box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.pop .ab-in{max-width:36rem;overflow:hidden;padding-bottom:0}
+.ab-body{flex:1 1 auto;min-height:0;padding-bottom:1.2rem}
+/* Texte long dans une petite fenêtre (Nouveautés, À propos) : il défile aux flèches haut / bas (nav.js, attribut data-rd) ; un dégradé et une flèche en bas signalent la suite. */
+.rd-fade{position:absolute;left:1.1rem;right:1.1rem;bottom:.7rem;height:3.6rem;background:-webkit-linear-gradient(top,rgba(20,22,29,0),#14161d 82%);background:linear-gradient(180deg,rgba(20,22,29,0),#14161d 82%);opacity:0;pointer-events:none;-webkit-transition:opacity .2s;transition:opacity .2s}
+.ab-in .rd-fade{left:0;right:0;bottom:0}
+.rd-fade::after{content:"";position:absolute;left:50%;bottom:.65rem;width:.55rem;height:.55rem;margin-left:-.3rem;border-right:2px solid #c9ccd8;border-bottom:2px solid #c9ccd8;-webkit-transform:rotate(45deg);transform:rotate(45deg)}
+.rd-more .rd-fade{opacity:1}
 .pop .cp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:.8rem}
 .pop .cp-head h2,.pop .cp-head h1{margin:0;font-size:1.3rem}
 .pop .cp-head h1.wm{font-size:1.2rem}
