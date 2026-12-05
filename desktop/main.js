@@ -138,12 +138,16 @@ ipcMain.handle('flux:play', async (event, options) => {
   if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
   if (playing) throw new Error('Une lecture est déjà en cours');
   playing = true;
+  // Une seule fenêtre à l'écran : le lecteur (mpv) a la sienne ; la fenêtre de l'application s'efface pendant la lecture (plus de seconde icône
+  // dans la barre des tâches) et revient dès que la lecture se termine, même sur erreur. Délai : mpv a le temps d'afficher sa fenêtre avant.
+  const hideT = setTimeout(() => { if (playing && win && !win.isDestroyed()) win.hide(); }, 900);
   try {
     const bin = path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, 'vendor'), 'mpv', 'mpv.exe');
     return await mpv.play(bin, { ...options, userAgent, ui: app.isPackaged ? path.join(process.resourcesPath, 'mpv-ui', 'potimarron.lua') : path.join(__dirname, 'mpv-ui', 'potimarron.lua') });
   } finally {
     playing = false;
-    if (win) win.focus();
+    clearTimeout(hideT);
+    if (win && !win.isDestroyed()) { if (!win.isVisible()) win.show(); win.focus(); }
   }
 });
 
