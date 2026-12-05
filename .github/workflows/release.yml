@@ -150,11 +150,10 @@ jobs:
           merge-multiple: true
       - name: Notes de version
         run: |
-          # Les sujets des commits (une ligne, en français courant) deviennent les nouveautés affichées dans l'application.
+          # Nouveautés affichées dans l'application : seulement ce qui change l'usage ; le reste tient en une ligne neutre (règles dans le script).
           PREV=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
           if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="HEAD~15..HEAD"; fi
-          git log "$RANGE" --no-merges --pretty='- %s' | grep -viE '^- (merge|ci|docs|chore|mémoire|memory)' | head -40 > notes.md || true
-          [ -s notes.md ] || echo '- Améliorations diverses' > notes.md
+          python3 .github/scripts/release_notes.py "$RANGE" > notes.md
           cat notes.md
       - name: Publier la version
         env:

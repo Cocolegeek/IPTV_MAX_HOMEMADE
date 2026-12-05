@@ -130,6 +130,41 @@ function warmUp() {
     ['movies', 'series'].forEach((t) => { const p = panes[t]; if (p) [...p.el.querySelectorAll('.card')].slice(0, 10).forEach((c) => c._item && enrich(c._item)); });
   }, 3200);
 }
+// Préchargement pendant l'écran de chargement (au plus `budget` ms, jamais bloquant) : programmes en cours des chaînes les plus regardées et miniatures
+// de la tête de chaque onglet (TV, Films, Séries), pour que ces pages s'ouvrent déjà complètes. `report(0..1)` fait avancer la barre ; la promesse se
+// résout quand tout est là, ou à la fin du temps imparti (le reste continue alors en arrière-plan, comme `warmUp`).
+// Politesse envers le serveur : les programmes passent par `epgNow` (un appel à la fois, espacés ; un serveur IPTV qui reçoit trop de requêtes
+// d'un coup peut bloquer l'adresse) ; les images passent par la file commune (6 à la fois) et ne s'y ajoutent que quand elle est vide, donc les
+// affiches de l'accueil, déjà demandées, passent toujours devant.
+function preloadWarm(report, budget) {
+  return new Promise((done) => {
+    const t0 = Date.now();
+    let epgN = 0, epgDone = 0, imgN = 0, imgDone = 0, fed = 0, list = null, over = false;
+    const seen = new Set(), chans = [];
+    const add = (x) => { if (x && !seen.has(x)) { seen.add(x); chans.push(x); } };
+    if (cat && cat.live) { liveRecent().forEach(add); liveFlat().slice(0, 30).forEach(add); }
+    chans.slice(0, 12).forEach((x) => { epgN++; epgNow(x).then(() => { epgDone++; }, () => { epgDone++; }); });
+    // Les premières affiches de chaque onglet, à tour de rôle (si le temps manque, chaque onglet en a eu sa part).
+    const collect = () => {
+      const cols = ['movies', 'series', 'live'].map((t) => {
+        const p = panes[t], out = [];
+        if (p) [...p.el.querySelectorAll('.card')].slice(0, 36).forEach((c) => { const it = c._item, u = it && (it.tmdbPoster || it.poster || it.icon); if (u && !imgOk.has(u) && !imgBad.has(u) && !out.includes(u)) out.push(u); });
+        return out;
+      });
+      const all = [], seenU = new Set();
+      for (let i = 0; i < 36; i++) cols.forEach((c) => { if (c[i] && !seenU.has(c[i])) { seenU.add(c[i]); all.push(c[i]); } });
+      return all;
+    };
+    const tick = setInterval(() => {
+      const el = Date.now() - t0;
+      if (!list && ((panes.movies && panes.series && panes.live) || el > 3000)) { list = collect(); imgN = list.length; }
+      if (list) while (fed < list.length && !imgQ.length && imgActive < 4) { getImage(list[fed++], () => { imgDone++; }, () => { imgDone++; }); }
+      report(Math.min(0.99, (epgN ? epgDone / epgN : 1) * 0.35 + (list ? (imgN ? imgDone / imgN : 1) : 0) * 0.65));
+      const idle = list && imgDone >= imgN && epgDone >= epgN && !imgActive && !imgQ.length && el > 600;
+      if ((idle || el > budget) && !over) { over = true; clearInterval(tick); report(1); done(); }
+    }, 120);
+  });
+}
 function prebuild(t) {
   if (panes[t] || !cat) return;
   const p = { el: h(`<div class="pane p-${t}"></div>`), scroll: 0, rows: null, focusEl: null };
@@ -146,34 +181,35 @@ async function boot() {
   if (!quickIntro() && st.introSound !== false) prepareAudio(); // contexte audio créé seulement si l'animation joue le son
   const cached = acct.demo ? null : await idbGet(ckey());
   if (cached && cached.live && cached.movies && cached.series) {
-    // Lancement habituel : l'animation joue pendant que l'accueil se construit et que les images arrivent.
-    const intro = quickIntro() ? null : startIntro({ sound: st.introSound !== false });
+    // Lancement habituel : l'animation joue pendant que l'accueil se construit ; sa barre suit le préchargement des programmes et des miniatures.
+    const scr = quickIntro() ? null : startIntro({ sound: st.introSound !== false, progress: true, free: true });
     app.innerHTML = '';
     if (!(cached.q >= 1)) cached.live = groupLive(cached.live); // ancien cache : regrouper les qualités des chaînes…
     if (!(cached.q >= 2)) cached.movies = groupMovies(cached.movies); // …et les versions des films
     cached.q = 2;
     cat = cached; shell(); showTab('home'); refreshCatalog(); warmUp();
-    if (intro) await intro.finish(idleImages(3500));
+    if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 2800)); }
     return;
   }
   if (acct.demo) {
-    const intro = quickIntro() ? null : startIntro({ sound: st.introSound !== false });
+    const scr = quickIntro() ? null : startIntro({ sound: st.introSound !== false, progress: true, free: true });
     app.innerHTML = '';
     cat = await api.loadCatalog(acct); shell(); showTab('home'); warmUp();
-    if (intro) await intro.finish(idleImages(2500));
+    if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 2200)); }
     return;
   }
   // Première fois (ou cache vidé, ou reconnexion) : une seule scène. L'animation d'ouverture sert aussi d'écran de chargement (la barre se glisse
-  // sous le nom, « By Coco » signe quand tout est prêt) ; sans animation (réglage, économie d'énergie), l'écran d'installation seul.
+  // sous le nom, « By Coco » signe quand tout est prêt) ; sans animation (réglage, économie d'énergie), l'écran d'installation seul. La barre compte le
+  // catalogue (jusqu'à 55 %), puis le préchargement des programmes et des miniatures (jusqu'à 97 %, au plus 7 s) : on en profite pour que tout soit prêt.
   const scr = quickIntro() ? startInstall() : startIntro({ sound: st.introSound !== false, progress: true });
   app.innerHTML = '';
   try {
-    cat = await api.loadCatalog(acct, (m, frac, step) => scr.progress(frac, step));
+    cat = await api.loadCatalog(acct, (m, frac) => scr.progress(frac * 0.55));
   } catch (e) { scr.cancel(); return loginView('Impossible de charger : ' + e.message); }
   { const c0 = cat, k0 = ckey(); setTimeout(() => idbSet(k0, c0), 2500); } markCat(); // l'écriture (copie du catalogue entier) attend que l'accueil soit affiché
-  scr.progress(0.93, 2);
+  scr.progress(0.55);
   shell(); showTab('home'); warmUp();
-  await scr.finish(idleImages(3500)); // 4 = toutes les étapes faites, puis la sortie
+  await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 7000));
 }
 // Mise à jour du catalogue en arrière-plan : au plus une fois toutes les 3 h (le téléchargement pèse des dizaines de Mo et le serveur IPTV
 // n'aime pas les rafales). « Vider le cache » ou une première installation repart de zéro.
@@ -905,11 +941,12 @@ function setPic(art, src) {
 }
 // Sans image du serveur (ou image cassée), on prend l'affiche TMDB si une clé est disponible.
 // Programme en cours d'une chaîne : titre sous le nom, et affiche du film ou de la série si elle est trouvée.
-const epgMem = new Map(); let epgBusy = 0; const epgWait = [];
+const epgMem = new Map(); let epgBusy = 0; const epgWait = []; const epgLive = new Map();
 function epgNow(it) {
   const hit = epgMem.get(it.id);
   if (hit && Date.now() - hit.at < 600000) return Promise.resolve(hit.v);
-  return new Promise((resolve) => {
+  if (epgLive.has(it.id)) return epgLive.get(it.id); // déjà demandé (écran de chargement, puis préparation d'arrière-plan) : jamais deux appels pour la même chaîne
+  const p = new Promise((resolve) => {
     const go = async () => {
       epgBusy++;
       const v = await api.shortEpg(acct, it.id);
@@ -919,6 +956,8 @@ function epgNow(it) {
     };
     if (epgBusy < 2) go(); else epgWait.push(go);
   });
+  epgLive.set(it.id, p); p.then(() => epgLive.delete(it.id));
+  return p;
 }
 const hm = (ts) => new Date(ts * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 async function liveNow(c, it) {
@@ -2672,14 +2711,13 @@ if (new URLSearchParams(location.search).has('demoupdate')) setTimeout(() => { c
 if (new URLSearchParams(location.search).has('demoinstall')) setTimeout(function loop() {
   const quick = new URLSearchParams(location.search).get('demoinstall') === 'quick';
   const inst = quick ? startInstall() : startIntro({ sound: false, progress: true });
-  const marks = [[0.04, 0], [0.15, 1], [0.4, 1], [0.65, 1], [0.9, 1], [0.93, 2]];
+  const marks = [0.03, 0.09, 0.2, 0.34, 0.5, 0.56, 0.68, 0.82, 0.95];
   let i = 0;
-  inst.progress(0, 0);
   const t = setInterval(() => {
-    if (i < marks.length) { inst.progress(marks[i][0], marks[i][1]); i++; return; }
+    if (i < marks.length) { inst.progress(marks[i]); i++; return; }
     clearInterval(t);
     inst.finish(Promise.resolve()).then(() => setTimeout(loop, 1500));
-  }, 3200);
+  }, 1800);
 }, 300);
 // Aperçu de l'animation de démarrage, sans serveur : ?demointro=1 (elle rejoue en boucle, sans le son).
 if (new URLSearchParams(location.search).has('demointro')) setTimeout(function loop() {

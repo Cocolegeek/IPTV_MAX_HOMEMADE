@@ -17,6 +17,9 @@ Lecteur IPTV (Xtream) personnel, nommé Potimarron TV (anciens noms : Flux, Koko
 
 ## Vérifier
 `npm ci && npm run build`. Java/Gradle et electron-builder ne sont vérifiés que par GitHub Actions.
-Notes de version : le sujet de chaque commit est repris tel quel dans les « Nouveautés » de l’app — une phrase française claire pour l’utilisateur.
+Notes de version (« Nouveautés » de l’app, produites par `.github/scripts/release_notes.py`) : n’y figure que ce qui change l’expérience de l’utilisateur, en phrases courtes et claires.
+- Changement visible : le sujet du commit est la phrase (français courant, sans jargon), ou une ou plusieurs lignes `Notes: <phrase>` dans le message si le sujet doit rester technique.
+- Technique, interne ou petit réglage : sujet libre (pour l’historique git) **et** une ligne `Notes: -` ; l’app affiche alors, une seule fois par version, « Optimisations et améliorations diverses. ». Une phrase neutre précise est possible : `Notes: Optimisation du cache.`
+- Oublier `Notes:` sur un commit technique publie son sujet tel quel : toujours y penser avant de pousser.
 `release.yml` ne se lance sur push que si un fichier de ses `paths` change ; sinon, *Run workflow*.
 Un push réussi ne prouve pas une construction réussie : vérifier le résultat de l'exécution.
