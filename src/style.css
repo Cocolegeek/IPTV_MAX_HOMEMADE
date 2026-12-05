@@ -409,7 +409,6 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 
 .catbar{display:flex;align-items:center}
 .catq{flex:1 1 0;min-width:0;max-width:24rem;margin:0;padding:.6rem 1.1rem;border-radius:2rem;font-size:.98rem;text-overflow:ellipsis}
-.catbar .meta.empty,.rows .meta.empty{padding:2rem 4vw;color:var(--mut)}
 
 /* Favoris et reprise */
 .card .pbar{position:absolute;left:0;right:0;bottom:0;z-index:2;height:.28rem;background:rgba(255,255,255,.28)}
@@ -558,11 +557,6 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .catbar .cat-pick{max-width:24rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 0 auto}
 @media (max-width:640px){.catbar .cl{display:none}.catbar .cs{display:inline}.catbar .cat-pick{max-width:55%}.hero-actions .btn{margin-bottom:.5rem}}
 /* Recherche dans l'onglet : on ne garde que la barre et les résultats */
-.pane.searching .hero{height:auto;min-height:0;max-height:none;padding-top:5.4rem}
-.pane.searching .hero-bgs,.pane.searching .hero-fade,.pane.searching .hero-pic,.pane.searching .hero-txt{display:none}
-.pane.searching .catbar.on-hero{position:static;top:auto}
-.pane.searching .hero + .rows{margin-top:0;padding-top:1rem}
-@media (max-width:640px){.pane.searching .hero{padding-top:calc(1.4rem + env(safe-area-inset-top,0px))}.d-close{top:calc(1rem + env(safe-area-inset-top,0px))}}
 
 /* ===== Barre principale sur PC / TV : logo à gauche, onglets centrés en pastilles, recherche et réglages en icônes (façon Netflix) ===== */
 @media (min-width:641px){
@@ -598,7 +592,6 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .gbar .g.sel{background:#fff;color:#000;border-color:#fff}
 .gbar .g.focus{background:#fff;color:#000;box-shadow:0 4px 16px rgba(0,0,0,.45)}
 .catbar.solo + .gb-host + .rows{margin-top:.2rem}
-.pane.searching .gb-host{display:none}
 @media (max-width:640px){.card.wide{width:12.5rem}.gbar .g{font-size:.9rem;padding:.55rem 1rem}}
 
 /* ===== Barre latérale (télévision, ou réglage « Menu ») : rail d'icônes à gauche qui s'ouvre quand il a le focus ===== */
@@ -958,7 +951,6 @@ html.touch *::-webkit-scrollbar{display:none;width:0;height:0}
 .row.grid .row-scroll::after{display:none}
 .row.grid .card{margin-bottom:.9rem}
 .row.grid{margin-bottom:0}
-.progscan{padding:.5rem 4vw 2rem}
 .a-rest li{cursor:pointer}
 @media (max-width:640px){.row.grid .card.wide{width:43vw}}
 /* PC : l'onglet TV affiche 4 chaînes par ligne, sur toute la largeur (la télé garde ses vignettes de taille fixe, au pas de la télécommande) */
@@ -1104,6 +1096,7 @@ html:not(.side).has-detail .topbar{z-index:25}
   html:not(.side) .modal.actor .d-body{padding-top:3rem}
   html:not(.side) .modal.detail .d-body h1{font-size:2.7rem}
   html:not(.side) .modal.detail .d-close{top:1rem;right:1rem;z-index:2}
+@media (max-width:640px){.d-close{top:calc(1rem + env(safe-area-inset-top,0px))}}
 }
 
 /* Croix de fermeture : juste la croix blanche, sans cadre ni fond ; un rond clair apparaît seulement au survol ou à la sélection (clavier, télécommande). */

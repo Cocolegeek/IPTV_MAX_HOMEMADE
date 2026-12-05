@@ -120,6 +120,17 @@ jobs:
           cp mpv-full/mpv.exe desktop/vendor/mpv/
           find mpv-full -maxdepth 1 -name '*.dll' -exec cp {} desktop/vendor/mpv/ \;
           cp -r dist desktop/app
+      # Pendant la lecture, la barre des tâches montre la fenêtre de mpv : on lui met l'icône du potimarron.
+      # Étape facultative : si mpv ne démarre plus après le changement d'icône, on remet l'exécutable d'origine.
+      - name: Icône de mpv
+        shell: bash
+        continue-on-error: true
+        run: |
+          cp desktop/vendor/mpv/mpv.exe mpv-orig.exe
+          npm install --prefix "$RUNNER_TEMP/rce" rcedit@5.0.2 --no-audit --no-fund
+          RCE=$(find "$RUNNER_TEMP/rce/node_modules/rcedit" -name 'rcedit-x64.exe' | head -n 1)
+          "$RCE" desktop/vendor/mpv/mpv.exe --set-icon desktop/icon.ico || { cp mpv-orig.exe desktop/vendor/mpv/mpv.exe; exit 1; }
+          desktop/vendor/mpv/mpv.exe --version > /dev/null || { cp mpv-orig.exe desktop/vendor/mpv/mpv.exe; echo "mpv ne démarre plus : exécutable d'origine remis"; exit 1; }
       - run: npm ci
         working-directory: desktop
       - run: npx electron-builder --win --publish never -c.extraMetadata.version=1.0.${{ needs.version.outputs.build }}

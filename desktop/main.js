@@ -16,6 +16,8 @@ let update = { state: 'idle' };
 
 // Le son de l'animation de démarrage doit jouer sans clic préalable.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Même identifiant que l'installeur : la barre des tâches rattache la fenêtre au raccourci et à l'icône du potimarron.
+app.setAppUserModelId('com.cocolegeek.flux');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'flux', privileges: { standard: true, secure: false, supportFetchAPI: true, corsEnabled: true } }]);
 

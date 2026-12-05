@@ -347,24 +347,14 @@ function buildCatalogPane(t, pane) {
   pane._pin = renderPin;
   renderPin();
   more();
-  // Recherche dans l'onglet : les rangées sont remplacées par les résultats, sans reconstruire la page (le clavier reste ouvert).
-  const rerender = (keep) => {
+  // Changement de groupe ou de catégorie : les rangées sont remplacées sans reconstruire la page.
+  const rerender = () => {
     host.innerHTML = '';
     rows = buildRows(t);
     n = 0;
     renderPin();
-    searching(keep === true);
-    const waiting = t === 'live' && scanning && tabQ[t].length >= 3;
-    if (!rows.length && tabQ[t].length >= 2 && !waiting) host.appendChild(h('<p class="meta empty">Aucun résultat dans cet onglet.</p>')); else more();
-    if (waiting) host.appendChild(h('<p class="meta progscan">Recherche dans les programmes en cours…</p>'));
+    more();
   };
-  // Pendant une recherche : plus de bannière, uniquement la liste des résultats.
-  const searching = (keep) => {
-    const on = (tabQ[t] || '').length >= 2;
-    pane.classList.toggle('searching', on);
-    if (on && !keep) { const mainEl = $('#main'); if (mainEl && mainEl.contains(pane)) mainEl.scrollTop = 0; }
-  };
-  searching();
   if (t === 'live') {
     // Puces de groupes (Tout, Sport, Cinéma…) sous la barre de recherche.
     const gs = liveGroups();
@@ -611,7 +601,7 @@ const progPct = (it) => { const p = prog()[progKey(it)]; return p && p.d ? Math.
 const progSub = (it) => { const p = it.type === 'series' ? prog()['series' + it.id] : null; return p && p.ep && p.ep.season != null ? 'S' + p.ep.season + ' · E' + p.ep.num : ''; };
 // Rangées épinglées en tête d'un onglet : Poursuivre la lecture (absente pendant une recherche ou une catégorie).
 function pinRows(t) {
-  if ((tabQ[t] && tabQ[t].length >= 2) || catSel[t] || (t === 'live' && liveGroup)) return [];
+  if (catSel[t] || (t === 'live' && liveGroup)) return [];
   const types = t === 'movies' ? ['movie'] : t === 'series' ? ['series'] : t === 'live' ? ['live'] : ['movie', 'series'];
   const rows = [];
   const resume = t === 'live' ? [] : Object.values(prog()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).slice(0, 20).map((p) => fresh(p.item));
@@ -805,33 +795,8 @@ function pushRecent(it) {
   kv.set('liveRecent', l.slice(0, 16));
   const pn = panes.live; if (pn && pn.el && pn.el._pin) pn.el._pin();
 }
-const tabQ = { movies: '', series: '', live: '' };
-const tabIdx = {};
-// Index de recherche de l'onglet (limité à la catégorie choisie le cas échéant), refait seulement si le catalogue ou la catégorie change.
-function tabSearch(t) {
-  const key = String(catSel[t]);
-  const c = tabIdx[t];
-  if (c && c.cat === cat && c.key === key) return c.search;
-  const found = catSel[t] ? byCat(cat[t]).find(([k]) => k === catSel[t]) : null;
-  const list = found ? found[1] : cat[t];
-  const search = createIndex(list, (i) => cleanTitle(i.name).title || i.name);
-  tabIdx[t] = { cat, key, search };
-  return search;
-}
 function buildRows(t) {
   const rows = [];
-  if (tabQ[t] && tabQ[t].length >= 2) {
-    const items = tabSearch(t)(tabQ[t], 120).map((r) => r.item);
-    if (t === 'live') {
-      // Chaînes d'abord, puis (autre catégorie) les chaînes dont le programme en cours correspond.
-      for (let i = 0; i < items.length; i += 24) rows.push({ title: i ? '' : 'Chaînes', items: items.slice(i, i + 24), wide: true, grid: true });
-      const have = new Set(items), hits = progHits(tabQ[t]).filter((x) => !have.has(x)).slice(0, 120);
-      for (let i = 0; i < hits.length; i += 24) rows.push({ title: i ? '' : 'Programmes en cours', items: hits.slice(i, i + 24), wide: true, grid: true });
-      return rows;
-    }
-    for (let i = 0; i < items.length; i += 12) rows.push({ title: i ? '' : 'Résultats pour « ' + tabQ[t] + ' »', items: items.slice(i, i + 12), wide: false });
-    return rows;
-  }
   if (catSel[t]) {
     // Une seule catégorie : toutes ses entrées, en rangées successives.
     const found = byCat(cat[t]).find(([k]) => k === catSel[t]);
@@ -1105,7 +1070,7 @@ function bindHeroSwipe(hero) {
   const snap = () => { move(0, 1, 'transform .25s ease-out, opacity .2s'); setTimeout(() => move(0, null), 300); };
   hero.addEventListener('touchstart', (e) => {
     mode = 0;
-    if (e.touches.length !== 1 || !hero._list || hero._list.length < 2 || $('.pane.searching')) return;
+    if (e.touches.length !== 1 || !hero._list || hero._list.length < 2) return;
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; mode = 1; t0 = Date.now();
   }, { passive: true });
   hero.addEventListener('touchmove', (e) => {
@@ -1156,7 +1121,6 @@ function hover(c, it) {
   clearTimeout(heroT); clearTimeout(warmT);
   warmT = setTimeout(() => { if (heroItem === it && !$('.modal') && !playerOpen()) warmInfo(it); }, 700);
   heroT = setTimeout(async () => {
-    if ($('.pane.searching')) return;
     heroItem = it; updateHero(it);
     const e = await fullInfo(it);
     // L'affiche de la carte ne change pas au survol : seule la bannière se met à jour.
