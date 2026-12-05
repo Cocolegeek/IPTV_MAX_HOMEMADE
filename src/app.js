@@ -2659,3 +2659,7 @@ if (new URLSearchParams(location.search).has('demoinstall')) setTimeout(function
     setTimeout(() => { inst.close(); setTimeout(loop, 1500); }, 1500);
   }, 3200);
 }, 300);
+// Aperçu de l'animation de démarrage, sans serveur : ?demointro=1 (elle rejoue en boucle, sans le son).
+if (new URLSearchParams(location.search).has('demointro')) setTimeout(function loop() {
+  startIntro({ sound: false }).finish(new Promise((ok) => setTimeout(ok, 1200))).then(() => setTimeout(loop, 1500));
+}, 300);

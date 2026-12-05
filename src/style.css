@@ -234,55 +234,77 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 /* ---------- Écrans : démarrage, installation, mise à jour ---------- */
 .intro{position:fixed;top:0;right:0;bottom:0;left:0;z-index:100;background:radial-gradient(100% 80% at 50% 42%,#14070b,#050507 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;opacity:1;transition:opacity .85s ease-in}
 .intro.out{opacity:0;pointer-events:none}
-.intro-in{font-size:1.1vmin;position:relative;display:flex;flex-direction:column;align-items:center;transition:transform .85s cubic-bezier(.55,0,.9,.45);animation:introShift .9s 1.35s cubic-bezier(.45,0,.2,1) backwards}
-/* Au début la marque est seule, au centre de l'écran ; elle remonte quand le nom arrive */
-@keyframes introShift{from{-webkit-transform:translateY(15.5em);transform:translateY(15.5em)}to{-webkit-transform:none;transform:none}}
-.intro.out .intro-in{-webkit-transform:scale(1.6);transform:scale(1.6)}
-.intro .mark{width:39em;height:39em;margin:0 0 4.42em;filter:none;flex:0 0 auto;overflow:visible;-webkit-transform-origin:50% 62%;transform-origin:50% 62%;animation:punch .9s 1.05s ease-out}
-.intro .glow{position:absolute;left:50%;top:19.5em;width:130em;height:130em;margin:-65em 0 0 -65em;border-radius:50%;background:radial-gradient(circle,rgba(238,28,37,.36),rgba(238,28,37,.1) 38%,rgba(238,28,37,0) 66%);opacity:0;-webkit-transform:scale(.5);transform:scale(.5);animation:glowIn 2.4s 1s cubic-bezier(.16,1,.3,1) forwards}
-.intro .word{display:flex;align-items:center;font-family:var(--display);font-weight:400;font-size:6.24em;letter-spacing:.07em;color:#fff;white-space:nowrap;line-height:1}
-.intro .word .lt{display:block;overflow:hidden;padding:.2em .015em .24em;margin:-.2em 0 -.24em}
-.intro .word .lt em{display:block;font-style:normal;-webkit-transform:translateY(175%);transform:translateY(175%);animation:ltIn .9s cubic-bezier(.16,1,.3,1) forwards}
-.intro .word .tv{margin-left:.6em;padding:.41em .55em .13em;border-radius:.42em;font-size:.58em;letter-spacing:.1em;background:linear-gradient(135deg,#ff4b3a,#c10f1a);box-shadow:0 0 5.2em rgba(238,28,37,.5);opacity:0;-webkit-transform:translateX(-1.82em) scale(.86);transform:translateX(-1.82em) scale(.86);animation:tvIn .8s 2.25s cubic-bezier(.16,1,.3,1) forwards}
-.intro .rule{width:44.2em;height:1px;margin-top:4.42em;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.5),rgba(255,255,255,0));opacity:0;-webkit-transform:scaleX(.1);transform:scaleX(.1);animation:ruleIn 1.4s 2.3s cubic-bezier(.16,1,.3,1) forwards}
+/* ---------- Animation de démarrage : même décor 3D que l'écran de chargement (`.cn-*`, plus bas) ----------
+   Calée sur le son : premier temps à 0,5 s (les trois nervures se lèvent dans l'ombre), second temps à 1,05 s (flash, allumage du décor, rayons,
+   bouton lecture, tige, éclat) ; le nom se lève à 1,55 s. Seuls transform et opacity bougent : le compositeur les joue sans le fil principal,
+   donc l'accueil qui se construit derrière ne la fait pas saccader. */
+.cn-intro .cn-in{transition:transform .85s cubic-bezier(.55,0,.9,.45);-webkit-animation:introShift .9s 1.35s cubic-bezier(.45,0,.2,1) backwards;animation:introShift .9s 1.35s cubic-bezier(.45,0,.2,1) backwards}
+/* Au début le logo est seul, au centre de l'écran ; l'ensemble remonte quand le nom arrive */
+@keyframes introShift{from{-webkit-transform:translateY(11em);transform:translateY(11em)}to{-webkit-transform:none;transform:none}}
+.cn-intro.out .cn-in{-webkit-transform:scale(1.6);transform:scale(1.6)}
+/* Caméra qui recule doucement, logo en orbite (de la gauche vers la droite) pendant toute l'animation */
+.cn-intro .cn-stage{width:62em;height:62em;margin-top:-7em;-webkit-animation:cnPush 5s cubic-bezier(.2,.6,.2,1) backwards;animation:cnPush 5s cubic-bezier(.2,.6,.2,1) backwards}
+@keyframes cnPush{from{-webkit-transform:scale(1.1);transform:scale(1.1)}}
+.cn-intro .cn-logo{-webkit-animation:introTilt 8s cubic-bezier(.4,0,.3,1) infinite alternate;animation:introTilt 8s cubic-bezier(.4,0,.3,1) infinite alternate}
+@keyframes introTilt{from{-webkit-transform:rotateX(4deg) rotateY(-17deg);transform:rotateX(4deg) rotateY(-17deg)}to{-webkit-transform:rotateX(2deg) rotateY(15deg);transform:rotateX(2deg) rotateY(15deg)}}
+/* Premier temps : les nervures se lèvent l'une après l'autre, à moitié éteintes ; second temps : elles s'allument */
+.cn-intro .cn-rib .cn-a{-webkit-animation:cnRibIn .6s .38s cubic-bezier(.16,1,.3,1) both,cnRibLit .45s 1.05s ease-out forwards;animation:cnRibIn .6s .38s cubic-bezier(.16,1,.3,1) both,cnRibLit .45s 1.05s ease-out forwards}
+.cn-intro .cn-rib.r1 .cn-a{-webkit-animation-delay:.5s,1.05s;animation-delay:.5s,1.05s}
+.cn-intro.settled .cn-rib .cn-a{-webkit-animation:none;animation:none}
+.cn-intro .cn-rib.r2 .cn-a{-webkit-animation-delay:.62s,1.05s;animation-delay:.62s,1.05s}
+@keyframes cnRibIn{from{opacity:0;-webkit-transform:translateY(11.3%) scale(.9);transform:translateY(11.3%) scale(.9)}to{opacity:.5;-webkit-transform:none;transform:none}}
+@keyframes cnRibLit{from{opacity:.5}}
+/* Puis : épaisseur et reflets, tige qui tombe, bouton lecture qui jaillit, éclat qui balaie le logo, reflet sur le sol, petit coup de zoom */
+.cn-intro .cn-dep .cn-a{-webkit-animation:cnFade .6s 1.15s ease-out backwards;animation:cnFade .6s 1.15s ease-out backwards}
+.cn-intro .cn-sp .cn-a{-webkit-animation:cnFade .8s 1.15s ease-out backwards;animation:cnFade .8s 1.15s ease-out backwards}
+.cn-intro .cn-st .cn-a{-webkit-animation:cnStemIn .7s 1.12s cubic-bezier(.16,1,.3,1) backwards;animation:cnStemIn .7s 1.12s cubic-bezier(.16,1,.3,1) backwards}
+@keyframes cnStemIn{from{opacity:0;-webkit-transform:translateY(-33.3%);transform:translateY(-33.3%)}}
+.cn-intro .cn-pl .cn-a{-webkit-animation:cnPlayIn .7s 1.1s cubic-bezier(.2,1.2,.3,1) backwards;animation:cnPlayIn .7s 1.1s cubic-bezier(.2,1.2,.3,1) backwards}
+@keyframes cnPlayIn{from{opacity:0;-webkit-transform:scale(.4);transform:scale(.4)}}
+.cn-intro .cn-glint i{-webkit-animation:cnGlint 4.8s ease-in-out 1.15s infinite;animation:cnGlint 4.8s ease-in-out 1.15s infinite}
+.cn-intro .cn-mir{-webkit-animation:cnBobR 3.8s ease-in-out infinite,cnFade 1s 1.05s ease-out backwards;animation:cnBobR 3.8s ease-in-out infinite,cnFade 1s 1.05s ease-out backwards}
+.cn-intro .cn-punch{-webkit-animation:cnPunch .9s 1.05s ease-out;animation:cnPunch .9s 1.05s ease-out}
+@keyframes cnPunch{0%{-webkit-transform:scale(1);transform:scale(1)}30%{-webkit-transform:scale(1.06);transform:scale(1.06)}100%{-webkit-transform:scale(1);transform:scale(1)}}
+/* Au second temps le décor s'allume : sol, flaque de lumière, halo, puis rayons et poussière */
+.cn-intro .cn-floor,.cn-intro .cn-pool,.cn-intro .cn-flare{-webkit-animation:cnFade 1.3s 1.05s ease-out backwards;animation:cnFade 1.3s 1.05s ease-out backwards}
+.cn-intro .cn-bloom{-webkit-animation:cnGlow 2.4s 1s cubic-bezier(.16,1,.3,1) backwards;animation:cnGlow 2.4s 1s cubic-bezier(.16,1,.3,1) backwards}
+/* L'ouverture est courte : le halo s'allume puis reste fixe (il ne pulse que sur l'écran de chargement, qui peut durer), un grand calque de moins à recomposer */
+.cn-intro .cn-bloom i{-webkit-animation:none;animation:none}
+@keyframes cnGlow{from{opacity:0;-webkit-transform:scale(.5);transform:scale(.5)}}
+.cn-intro .cn-haze{-webkit-animation-duration:1.8s;animation-duration:1.8s;-webkit-animation-delay:1s;animation-delay:1s}
+.cn-intro .cn-beams i{-webkit-animation:cnFade 2s 1.2s ease-out backwards;animation:cnFade 2s 1.2s ease-out backwards}
+.cn-intro .cn-dust{-webkit-animation:cnShow .01s 1.2s backwards;animation:cnShow .01s 1.2s backwards}
+@keyframes cnShow{from{visibility:hidden}}
+@keyframes cnGone{to{visibility:hidden}}
+/* Le nom : lettres chromées (voir `.cn-title`), pastille TV, filet, signature */
+.cn-intro .cn-title{margin-top:.4em}
+.cn-intro .cn-title i{-webkit-animation-delay:2.25s;animation-delay:2.25s}
+.intro .rule{width:44.2em;height:1px;margin-top:2.6em;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.5),rgba(255,255,255,0));opacity:0;-webkit-transform:scaleX(.1);transform:scaleX(.1);animation:ruleIn 1.4s 2.3s cubic-bezier(.16,1,.3,1) forwards}
 /* Traînées de lumière façon Netflix : elles jaillissent du potimarron au second temps, puis s'écartent et s'éteignent */
-.intro .strands{position:absolute;left:50%;top:19.5em;width:0;height:0;-webkit-transform:scaleX(.5);transform:scaleX(.5);animation:strSpread 2.3s 1.05s cubic-bezier(.2,.6,.2,1) both}
+.intro .strands{position:absolute;left:50%;top:50%;width:0;height:0;-webkit-transform:scaleX(.5);transform:scaleX(.5);animation:strSpread 2.3s 1.05s cubic-bezier(.2,.6,.2,1) both}
 .intro .strands i{position:absolute;top:0;display:block;border-radius:1.3em;opacity:0;animation:strIn 1.4s cubic-bezier(.2,.7,.2,1)}
 .intro .strands .s1{background:linear-gradient(180deg,rgba(238,28,37,0),#ee1c25 24%,#ff5a3c 50%,#ee1c25 76%,rgba(238,28,37,0))}
 .intro .strands .s2{background:linear-gradient(180deg,rgba(255,122,47,0),#ff7a2f 24%,#ffb347 50%,#ff7a2f 76%,rgba(255,122,47,0))}
 .intro .strands .s3{background:linear-gradient(180deg,rgba(255,59,111,0),#ff3b6f 24%,#ff8fa8 50%,#c1117a 76%,rgba(193,17,122,0))}
 .intro .strands .s4{background:linear-gradient(180deg,rgba(255,217,204,0),#ffd9cc 26%,#fff 50%,#ffd9cc 74%,rgba(255,217,204,0))}
 /* Reflet horizontal très fin, à l'instant du flash */
-.intro .streak{position:absolute;left:50%;top:19.5em;width:156em;height:0.91em;margin:-0.45em 0 0 -78em;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,214,200,.95) 50%,rgba(255,255,255,0));opacity:0;-webkit-transform:scaleX(.05);transform:scaleX(.05);animation:streakGo 1.1s 1.05s cubic-bezier(.2,.8,.2,1) forwards}
+.intro .streak{position:absolute;left:50%;top:50%;width:156em;height:0.91em;margin:-0.45em 0 0 -78em;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,214,200,.95) 50%,rgba(255,255,255,0));opacity:0;-webkit-transform:scaleX(.05);transform:scaleX(.05);animation:streakGo 1.1s 1.05s cubic-bezier(.2,.8,.2,1) forwards}
 @keyframes strSpread{to{-webkit-transform:scaleX(1.35);transform:scaleX(1.35)}}
 @keyframes strIn{0%{opacity:0;-webkit-transform:scaleY(.05);transform:scaleY(.05)}16%{opacity:.9;-webkit-transform:scaleY(1);transform:scaleY(1)}100%{opacity:0;-webkit-transform:scaleY(1);transform:scaleY(1)}}
 @keyframes streakGo{0%{opacity:0;-webkit-transform:scaleX(.05);transform:scaleX(.05)}14%{opacity:1}100%{opacity:0;-webkit-transform:scaleX(1);transform:scaleX(1)}}
 /* Signature discrète, tout à la fin */
-.intro .by{margin-top:2.6em;font-size:4em;font-weight:800;letter-spacing:.04em;color:#fff;white-space:nowrap;line-height:1;-webkit-transform:rotate(-4deg);transform:rotate(-4deg);text-shadow:0 .06em .5em rgba(238,28,37,.55)}
+.intro .by{margin-top:1.1em;font-size:3.6em;font-weight:800;letter-spacing:.04em;color:#fff;white-space:nowrap;line-height:1;-webkit-transform:rotate(-4deg);transform:rotate(-4deg);text-shadow:0 .06em .5em rgba(238,28,37,.55)}
 .intro .by span{display:inline-block;opacity:0;-webkit-transform-origin:50% 100%;transform-origin:50% 100%;animation:byHop .8s cubic-bezier(.3,1.4,.5,1) forwards}
 /* Flash plein écran au second temps du son */
-.intro .flash{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;opacity:0;background:radial-gradient(circle 80vmin at 50% 44%,rgba(255,196,180,.4),rgba(238,28,37,.34) 34%,rgba(238,28,37,0) 72%);animation:flashGo .9s 1.05s ease-out forwards}
-/* Les nervures se lèvent l'une après l'autre (sombres, comme avant le coup), puis s'allument au second temps ; tige, reflet et lecture suivent */
-.intro .mark .rib{opacity:0;-webkit-transform-origin:50px 90px;transform-origin:50px 90px;-webkit-transform:translateY(7px) scale(.9);transform:translateY(7px) scale(.9);animation:ribIn .6s .38s cubic-bezier(.16,1,.3,1) forwards,ribLit .45s 1.05s ease-out forwards}
-.intro .mark .rib:nth-of-type(2){animation-delay:.5s,1.05s}
-.intro .mark .rib:nth-of-type(3){animation-delay:.62s,1.05s}
-.intro .mark .stem{opacity:0;animation:fadeIn .6s 1.12s ease-out forwards}
-.intro .mark .gl{opacity:0;animation:glIn .8s 1.2s ease-out forwards}
-.intro .mark .play{opacity:0;-webkit-transform-origin:54px 62px;transform-origin:54px 62px;-webkit-transform:scale(.4);transform:scale(.4);animation:playIn .7s 1.1s cubic-bezier(.2,1.2,.3,1) forwards}
-.intro .mark .sweep{opacity:0;animation:sweepGo .95s 1.1s cubic-bezier(.35,.1,.25,1) forwards}
-@keyframes ribIn{to{opacity:.5;-webkit-transform:none;transform:none}}
-@keyframes ribLit{from{opacity:.5}to{opacity:1}}
-@keyframes punch{0%{-webkit-transform:scale(1);transform:scale(1)}30%{-webkit-transform:scale(1.07);transform:scale(1.07)}100%{-webkit-transform:scale(1);transform:scale(1)}}
+.intro .flash{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;opacity:0;background:radial-gradient(circle 80vmin at 50% 44%,rgba(255,196,180,.4),rgba(238,28,37,.34) 34%,rgba(238,28,37,0) 72%);animation:flashGo .9s 1.05s ease-out forwards,cnGone 0s 1.95s forwards}
 @keyframes flashGo{0%{opacity:0}12%{opacity:.95}100%{opacity:0}}
-@keyframes sweepGo{0%{opacity:1;-webkit-transform:translateX(0);transform:translateX(0)}80%{opacity:1}100%{opacity:0;-webkit-transform:translateX(190px);transform:translateX(190px)}}
 @keyframes byHop{0%{opacity:0;-webkit-transform:translateY(1.6em) scale(.3) rotate(-25deg);transform:translateY(1.6em) scale(.3) rotate(-25deg)}45%{opacity:1;-webkit-transform:translateY(-.55em) scale(1.3) rotate(10deg);transform:translateY(-.55em) scale(1.3) rotate(10deg)}70%{-webkit-transform:translateY(.1em) scale(.92) rotate(-4deg);transform:translateY(.1em) scale(.92) rotate(-4deg)}100%{opacity:1;-webkit-transform:none;transform:none}}
-@keyframes glIn{to{opacity:.2}}
-@keyframes playIn{to{opacity:1;-webkit-transform:none;transform:none}}
-@keyframes glowIn{to{opacity:1;-webkit-transform:scale(1);transform:scale(1)}}
-@keyframes ltIn{to{-webkit-transform:none;transform:none}}
-@keyframes tvIn{to{opacity:1;-webkit-transform:none;transform:none}}
 @keyframes ruleIn{0%{opacity:0;-webkit-transform:scaleX(.1);transform:scaleX(.1)}40%{opacity:1}100%{opacity:.8;-webkit-transform:scaleX(1);transform:scaleX(1)}}
-@media (orientation:portrait){.intro-in{font-size:1.2vmin}}
+/* Tailles d'écran de l'animation : un peu plus grande que le chargement (rien d'autre sous le nom), réduite quand l'écran est bas */
+@media (orientation:portrait){.cn-intro .cn-stage{width:54em;height:54em;margin-top:-6em}.intro .by{font-size:3em}.intro .wait{font-size:1.4vmin}}
+@media (orientation:landscape) and (max-height:620px){.cn-intro .cn-stage{width:50em;height:50em;margin-top:-6em}}
+@media (orientation:landscape) and (max-height:470px){.cn-intro .cn-stage{width:34em;height:34em;margin-top:-4em}.intro .rule{margin-top:1.8em}}
+@media (orientation:landscape) and (max-height:340px){.cn-intro .cn-stage{width:26em;height:26em;margin-top:-3em}.intro .by,.intro .rule{display:none}}
 
 /* Barre de progression (affiches) et bandeau de mise à jour */
 .pbar{width:100%;height:.5rem;border-radius:.5rem;background:rgba(255,255,255,.12);overflow:hidden}
@@ -300,7 +322,6 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .ubar-act .btn{margin:0 0 0 .5rem;padding:.55rem 1rem;white-space:nowrap}
 .ubar-act .ubar-x{padding:.55rem .8rem;background:rgba(255,255,255,.12)}
 @media (max-width:640px){.ubar{bottom:5.2rem;left:3%;margin-left:0;width:94%}.ubar-ico{display:none}}
-.low .intro .intro-in,.low .intro .strands,.low .intro .strands i,.low .intro .streak,.low .intro .mark,.low .intro .mark *,.low .intro .glow,.low .intro .flash,.low .intro .rule,.low .intro .by span,.low .intro .word em,.low .intro .word .tv{animation-duration:.01s;animation-delay:0s}
 
 .intro.film .vig{background:radial-gradient(120% 95% at 50% 44%,rgba(0,0,0,0) 50%,rgba(0,0,0,.7))}
 .vig{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none}
@@ -388,7 +409,7 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 
 
 /* Animation de démarrage : points d'attente si le chargement dépasse l'animation */
-.intro .wait{display:flex;margin-top:4.16em;height:1.56em;opacity:0;transition:opacity .5s}
+.intro .wait{position:absolute;left:0;right:0;bottom:6vmin;display:flex;justify-content:center;height:1.56em;font-size:1.1vmin;opacity:0;transition:opacity .5s}
 .intro.waiting .wait{opacity:1}
 .intro .wait i{width:1.43em;height:1.43em;margin:0 .91em;border-radius:50%;background:#ee1c25;box-shadow:0 0 1.8em rgba(238,28,37,.8);animation:dots 1.1s ease-in-out infinite}
 .intro .wait i:nth-child(2){animation-delay:.18s}
@@ -1123,53 +1144,55 @@ html:not(.side) .modal.detail .d-back{left:1rem}
    Les apparitions ne partent que de `from{}` : si les animations sont coupées (mode économie), tout reste visible. Mouvements : transform / opacity seulement. */
 .inst{background:#030305}
 .cn-bg{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;pointer-events:none}
-.cn-haze{position:absolute;top:0;right:0;bottom:0;left:0;background:radial-gradient(70% 58% at 50% 38%,rgba(170,14,26,.36),rgba(88,8,16,.15) 46%,rgba(0,0,0,0) 74%),radial-gradient(130% 46% at 50% 104%,rgba(238,28,37,.13),rgba(0,0,0,0) 70%);-webkit-animation:cnFade 1.2s ease-out both;animation:cnFade 1.2s ease-out both}
-.cn-beams i{position:absolute;top:-12%;height:124%;background:radial-gradient(closest-side,rgba(255,84,62,.5),rgba(238,28,37,.2) 48%,rgba(238,28,37,0));-webkit-animation:cnSway 16s ease-in-out infinite alternate;animation:cnSway 16s ease-in-out infinite alternate}
+.cn-haze{position:absolute;top:0;right:0;bottom:0;left:0;background:radial-gradient(70% 58% at 50% 38%,rgba(170,14,26,.36),rgba(88,8,16,.15) 46%,rgba(0,0,0,0) 74%),radial-gradient(130% 46% at 50% 104%,rgba(238,28,37,.13),rgba(0,0,0,0) 70%);-webkit-animation:cnFade 1.2s ease-out backwards;animation:cnFade 1.2s ease-out backwards}
+.cn-beams i{position:absolute;top:-12%;height:124%;background:radial-gradient(closest-side,rgba(255,84,62,.5),rgba(238,28,37,.2) 48%,rgba(238,28,37,0))}
 .cn-beams i.w{background:radial-gradient(closest-side,rgba(255,206,190,.55),rgba(255,120,96,.18) 50%,rgba(255,120,96,0))}
-@keyframes cnSway{from{-webkit-transform:translateX(-2.4vw) scaleY(.92);transform:translateX(-2.4vw) scaleY(.92)}to{-webkit-transform:translateX(2.4vw) scaleY(1);transform:translateX(2.4vw) scaleY(1)}}
+/* La poussière passe devant la scène : posée dessous, ses trajectoires (tout l'écran) obligeraient le navigateur à mettre en calque tout ce qui la recouvre */
+.cn-dust{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;pointer-events:none;z-index:3}
 .cn-dust i{position:absolute;bottom:-3%;border-radius:50%;background:radial-gradient(circle,rgba(255,214,196,.95),rgba(255,90,64,.5) 45%,rgba(255,90,64,0) 72%);-webkit-animation:cnRise 14s linear infinite;animation:cnRise 14s linear infinite}
 @keyframes cnRise{0%{opacity:0;-webkit-transform:translate3d(0,0,0);transform:translate3d(0,0,0)}12%{opacity:.9}70%{opacity:.55}100%{opacity:0;-webkit-transform:translate3d(3vw,-92vh,0);transform:translate3d(3vw,-92vh,0)}}
 .cn-in{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;padding:1vmin 4vw;font-size:1.05vmin;text-align:center}
 /* Scène 3D : le logo oscille autour de son axe vertical, sa copie inversée sert de reflet sur le sol (à 92 % de la hauteur) */
-.cn-stage{position:relative;flex:0 0 auto;width:50em;height:50em;-webkit-perspective:150em;perspective:150em;-webkit-perspective-origin:50% 45%;perspective-origin:50% 45%;-webkit-animation:cnEnter 1.8s cubic-bezier(.16,1,.3,1) both;animation:cnEnter 1.8s cubic-bezier(.16,1,.3,1) both}
+.cn-stage{position:relative;flex:0 0 auto;width:50em;height:50em;-webkit-perspective:150em;perspective:150em;-webkit-perspective-origin:50% 45%;perspective-origin:50% 45%;-webkit-animation:cnEnter 1.8s cubic-bezier(.16,1,.3,1) backwards;animation:cnEnter 1.8s cubic-bezier(.16,1,.3,1) backwards}
 @keyframes cnEnter{from{opacity:0;-webkit-transform:translateY(3em) scale(.8);transform:translateY(3em) scale(.8)}}
-.cn-bloom{position:absolute;left:50%;top:46%;width:130em;height:130em;margin:-65em 0 0 -65em;opacity:.5;-webkit-transition:opacity .8s;transition:opacity .8s}
-.cn-bloom i{display:block;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle,rgba(255,74,54,.46),rgba(238,28,37,.2) 30%,rgba(238,28,37,0) 62%);-webkit-animation:cnPulse 4.4s ease-in-out infinite alternate;animation:cnPulse 4.4s ease-in-out infinite alternate}
+.cn-bloom{position:absolute;left:50%;top:46%;width:114em;height:114em;margin:-57em 0 0 -57em;opacity:.5;-webkit-transition:opacity .8s;transition:opacity .8s}
+.cn-bloom i{display:block;width:100%;height:100%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,74,54,.46),rgba(238,28,37,.2) 48%,rgba(238,28,37,0));-webkit-animation:cnPulse 4.4s ease-in-out infinite alternate;animation:cnPulse 4.4s ease-in-out infinite alternate}
 @keyframes cnPulse{from{-webkit-transform:scale(.9);transform:scale(.9);opacity:.75}to{-webkit-transform:scale(1.06);transform:scale(1.06);opacity:1}}
 /* Sol : bande brillante sous la ligne d'horizon, flaque de lumière rouge sous le logo, trait de lumière horizontal à hauteur du logo */
-.cn-floor{position:absolute;left:50%;top:92%;width:300em;height:70em;margin-left:-150em;background:linear-gradient(rgba(255,110,90,.1),rgba(255,255,255,.022) 16%,rgba(255,255,255,0) 62%)}
+.cn-floor{position:absolute;left:50%;top:92%;width:300em;height:15em;margin-left:-150em;background:linear-gradient(rgba(255,110,90,.1),rgba(255,255,255,.022) 76%,rgba(255,255,255,0))}
 .cn-floor::before{content:"";position:absolute;left:0;right:0;top:-2em;height:4em;background:radial-gradient(closest-side,rgba(255,176,152,.4),rgba(255,100,80,.13) 46%,rgba(255,90,70,0))}
 .cn-floor::after{content:"";position:absolute;left:36%;right:36%;top:-.06em;height:.12em;background:radial-gradient(closest-side,rgba(255,226,214,.55),rgba(255,170,150,0))}
-.cn-pool{position:absolute;left:50%;top:92%;width:96em;height:19em;margin:-5.5em 0 0 -48em;background:radial-gradient(closest-side,rgba(255,66,48,.46),rgba(238,28,37,.17) 52%,rgba(238,28,37,0));-webkit-animation:cnPool 4.4s ease-in-out infinite alternate;animation:cnPool 4.4s ease-in-out infinite alternate}
-@keyframes cnPool{from{opacity:.7}to{opacity:1}}
-.cn-flare{position:absolute;left:50%;top:50%;width:230em;height:7em;margin:-3.5em 0 0 -115em;background:radial-gradient(closest-side,rgba(255,150,128,.34),rgba(255,90,70,.1) 42%,rgba(255,90,70,0));-webkit-animation:cnFlare 6s ease-in-out infinite alternate;animation:cnFlare 6s ease-in-out infinite alternate}
+.cn-pool{position:absolute;left:50%;top:92%;width:96em;height:19em;margin:-5.5em 0 0 -48em;background:radial-gradient(closest-side,rgba(255,66,48,.4),rgba(238,28,37,.15) 52%,rgba(238,28,37,0))}
+.cn-flare{position:absolute;left:50%;top:50%;width:230em;height:7em;margin:-3.5em 0 0 -115em;background:radial-gradient(closest-side,rgba(255,150,128,.3),rgba(255,90,70,.09) 42%,rgba(255,90,70,0))}
 .cn-flare::after{content:"";position:absolute;left:31%;right:31%;top:50%;height:.16em;margin-top:-.08em;background:radial-gradient(closest-side,rgba(255,224,212,.4),rgba(255,170,150,0))}
-@keyframes cnFlare{from{opacity:.45;-webkit-transform:scaleX(.8);transform:scaleX(.8)}to{opacity:1;-webkit-transform:scaleX(1);transform:scaleX(1)}}
 .cn-logo,.cn-obj{position:absolute;top:0;left:0;width:100%;height:100%;-webkit-transform-style:preserve-3d;transform-style:preserve-3d}
 .cn-logo{-webkit-animation:cnTilt 9s ease-in-out infinite alternate;animation:cnTilt 9s ease-in-out infinite alternate}
 @keyframes cnTilt{from{-webkit-transform:rotateX(5deg) rotateY(-17deg);transform:rotateX(5deg) rotateY(-17deg)}to{-webkit-transform:rotateX(2deg) rotateY(17deg);transform:rotateX(2deg) rotateY(17deg)}}
 .cn-obj{-webkit-animation:cnBob 3.8s ease-in-out infinite;animation:cnBob 3.8s ease-in-out infinite}
-.cn-mir{position:absolute;left:0;top:84%;width:100%;height:100%;opacity:.62;-webkit-filter:blur(.3em);filter:blur(.3em);-webkit-mask-image:-webkit-linear-gradient(bottom,rgba(0,0,0,.95) 0,rgba(0,0,0,.4) 26%,rgba(0,0,0,0) 62%);-webkit-transform:scaleY(-1);transform:scaleY(-1);-webkit-animation:cnBobR 3.8s ease-in-out infinite;animation:cnBobR 3.8s ease-in-out infinite}
+.cn-mir{position:absolute;left:6%;top:90%;width:88%;height:58%;-webkit-transform:scaleY(-1);transform:scaleY(-1);-webkit-animation:cnBobR 3.8s ease-in-out infinite;animation:cnBobR 3.8s ease-in-out infinite}
 @keyframes cnBob{0%,100%{-webkit-transform:translateY(0);transform:translateY(0)}50%{-webkit-transform:translateY(-1.5em);transform:translateY(-1.5em)}}
 @keyframes cnBobR{0%,100%{-webkit-transform:translateY(0) scaleY(-1);transform:translateY(0) scaleY(-1)}50%{-webkit-transform:translateY(1.5em) scaleY(-1);transform:translateY(1.5em) scaleY(-1)}}
-.cn-l{position:absolute;top:0;left:0;width:100%;height:100%;overflow:visible}
-.cn-l.cn-spec{-webkit-transform:translateZ(1.5em);transform:translateZ(1.5em)}
-.cn-l.cn-play{-webkit-transform:translateZ(3.4em);transform:translateZ(3.4em)}
-.cn-l.cn-stem{-webkit-transform:translateZ(5em);transform:translateZ(5em)}
-.cn-sw{-webkit-animation:cnSweep 5.4s ease-in-out 2s infinite;animation:cnSweep 5.4s ease-in-out 2s infinite}
-@keyframes cnSweep{0%{-webkit-transform:translateX(0);transform:translateX(0)}28%,100%{-webkit-transform:translateX(215px);transform:translateX(215px)}}
+.cn-lit,.cn-punch{position:absolute;top:0;left:0;width:100%;height:100%}
+.cn-punch{-webkit-transform-style:preserve-3d;transform-style:preserve-3d;-webkit-transform-origin:50% 62%;transform-origin:50% 62%}
+.cn-w{position:absolute;top:0;left:0;width:100%;height:100%}
+.cn-a{position:absolute;top:0;left:0;width:100%;height:100%;overflow:hidden}
+/* Éclat qui balaie le logo de temps en temps : une bande de lumière dans un cadre découpé à la silhouette du potimarron (masque), animée par le compositeur */
+.cn-gl{pointer-events:none}
+.cn-glint{position:absolute;top:0;left:0;width:100%;height:100%;overflow:hidden;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='64' viewBox='6 30 88 64'%3E%3Cellipse cx='30' cy='63' rx='22' ry='25'/%3E%3Cellipse cx='70' cy='63' rx='22' ry='25'/%3E%3Cellipse cx='50' cy='62' rx='19' ry='29'/%3E%3C/svg%3E");-webkit-mask-size:100% 100%;-webkit-mask-repeat:no-repeat}
+.cn-glint i{position:absolute;top:-8%;left:0;width:34%;height:116%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.5),rgba(255,255,255,0));-webkit-transform:translateX(-140%) skewX(-16deg);transform:translateX(-140%) skewX(-16deg);-webkit-animation:cnGlint 5.4s ease-in-out 2s infinite;animation:cnGlint 5.4s ease-in-out 2s infinite}
+@keyframes cnGlint{0%{-webkit-transform:translateX(-140%) skewX(-16deg);transform:translateX(-140%) skewX(-16deg)}28%,100%{-webkit-transform:translateX(420%) skewX(-16deg);transform:translateX(420%) skewX(-16deg)}}
 /* Nom : capitales larges en métal, chaque lettre se lève ; TV dans une pastille brillante */
 .cn-title{position:relative;z-index:3;display:flex;align-items:center;justify-content:center;margin:.5em 0 0;font-family:var(--display);font-weight:400;font-size:5.4em;letter-spacing:.07em;line-height:1;white-space:nowrap;-webkit-filter:drop-shadow(0 .08em .32em rgba(238,28,37,.5));filter:drop-shadow(0 .08em .32em rgba(238,28,37,.5))}
 .cn-title b{display:flex;font-weight:inherit}
 .cn-title .lt{display:block;overflow:hidden;padding:.2em .02em .26em;margin:-.2em 0 -.26em}
-.cn-title .lt em{display:block;font-style:normal;color:#fff;background:-webkit-linear-gradient(top,#fff 0,#fff 44%,#aeb5c6 52%,#f1f3f8 100%);background:linear-gradient(180deg,#fff 0,#fff 44%,#aeb5c6 52%,#f1f3f8 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;-webkit-animation:cnLetter .9s cubic-bezier(.16,1,.3,1) both;animation:cnLetter .9s cubic-bezier(.16,1,.3,1) both}
+.cn-title .lt em{display:block;font-style:normal;color:#fff;background:-webkit-linear-gradient(top,#fff 0,#fff 44%,#aeb5c6 52%,#f1f3f8 100%);background:linear-gradient(180deg,#fff 0,#fff 44%,#aeb5c6 52%,#f1f3f8 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;-webkit-animation:cnLetter .9s cubic-bezier(.16,1,.3,1) backwards;animation:cnLetter .9s cubic-bezier(.16,1,.3,1) backwards}
 @keyframes cnLetter{from{-webkit-transform:translateY(175%);transform:translateY(175%)}}
-.cn-title i{margin-left:.5em;padding:.4em .55em .14em;border-radius:.42em;font-style:normal;font-size:.56em;letter-spacing:.1em;color:#fff;background:linear-gradient(135deg,#ff5a46,#c10f1a);box-shadow:inset 0 .09em 0 rgba(255,255,255,.42),0 0 1.4em rgba(238,28,37,.6);-webkit-animation:cnPill .8s 1.65s cubic-bezier(.16,1,.3,1) both;animation:cnPill .8s 1.65s cubic-bezier(.16,1,.3,1) both}
+.cn-title i{margin-left:.5em;padding:.4em .55em .14em;border-radius:.42em;font-style:normal;font-size:.56em;letter-spacing:.1em;color:#fff;background:linear-gradient(135deg,#ff5a46,#c10f1a);box-shadow:inset 0 .09em 0 rgba(255,255,255,.42),0 0 1.4em rgba(238,28,37,.6);-webkit-animation:cnPill .8s 1.65s cubic-bezier(.16,1,.3,1) backwards;animation:cnPill .8s 1.65s cubic-bezier(.16,1,.3,1) backwards}
 @keyframes cnPill{from{opacity:0;-webkit-transform:translateX(-1.4em) scale(.85);transform:translateX(-1.4em) scale(.85)}}
-.cn-sub{margin:1em 0 0;color:rgba(255,255,255,.6);font-size:1.9em;font-weight:600;letter-spacing:.2em;text-transform:uppercase;-webkit-animation:cnFade .8s 1.7s ease-out both;animation:cnFade .8s 1.7s ease-out both}
+.cn-sub{margin:1em 0 0;color:rgba(255,255,255,.6);font-size:1.9em;font-weight:600;letter-spacing:.2em;text-transform:uppercase;-webkit-animation:cnFade .8s 1.7s ease-out backwards;animation:cnFade .8s 1.7s ease-out backwards}
 @keyframes cnFade{from{opacity:0}}
 /* Barre lumineuse : tube de verre, reflet sur le dessus, éclat qui court dedans, tête blanche collée au bout (enfant de la partie remplie) */
-.cn-prog{width:80em;max-width:86vw;margin:3em 0 0;-webkit-animation:cnFade .8s 1.9s ease-out both;animation:cnFade .8s 1.9s ease-out both}
+.cn-prog{width:80em;max-width:86vw;margin:3em 0 0;-webkit-animation:cnFade .8s 1.9s ease-out backwards;animation:cnFade .8s 1.9s ease-out backwards}
 .cn-bar{position:relative;height:1.1em;border-radius:.6em;background:rgba(255,255,255,.09);box-shadow:inset 0 .14em .32em rgba(0,0,0,.7),0 0 0 .08em rgba(255,255,255,.07),0 .6em 2.4em rgba(0,0,0,.5)}
 .cn-fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:.5em;background:linear-gradient(90deg,#7c0610,#ee1c25 62%,#ff6a3a);box-shadow:0 0 1.5em rgba(238,28,37,.65),0 0 4.5em rgba(238,28,37,.3);-webkit-transition:width .26s linear;transition:width .26s linear}
 .cn-fill::before{content:"";position:absolute;left:.3em;right:.3em;top:.12em;height:36%;border-radius:.4em;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,0))}
@@ -1192,11 +1215,11 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 .cn-steps li.done .dot{background:#ee1c25;border-color:#ff6a50;box-shadow:0 0 .9em rgba(238,28,37,.8)}
 .cn-steps li.now .dot{border-color:#ff6a50;background:rgba(238,28,37,.4);-webkit-animation:cnNow 1.2s ease-in-out infinite;animation:cnNow 1.2s ease-in-out infinite}
 @keyframes cnNow{50%{-webkit-transform:scale(1.35);transform:scale(1.35)}}
-.cn-tip{min-height:2.6em;max-width:60em;margin:1.8em 0 0;color:rgba(255,255,255,.5);font-size:1.8em;line-height:1.4;-webkit-transition:opacity .35s;transition:opacity .35s;-webkit-animation:cnFade .8s 2.1s ease-out both;animation:cnFade .8s 2.1s ease-out both}
+.cn-tip{min-height:2.6em;max-width:60em;margin:1.8em 0 0;color:rgba(255,255,255,.5);font-size:1.8em;line-height:1.4;-webkit-transition:opacity .35s;transition:opacity .35s;-webkit-animation:cnFade .8s 2.1s ease-out backwards;animation:cnFade .8s 2.1s ease-out backwards}
 .cn-tip.off{opacity:0}
 /* Flashs : à l'apparition du logo, et quand tout est prêt */
-.cn-flash{position:absolute;top:0;right:0;bottom:0;left:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(circle 70vmin at 50% 40%,rgba(255,214,200,.38),rgba(238,28,37,.3) 36%,rgba(238,28,37,0) 72%);-webkit-animation:cnFlash .9s .55s ease-out both;animation:cnFlash .9s .55s ease-out both}
-.cine.full .cn-flash{-webkit-animation:cnFlash2 .9s ease-out both;animation:cnFlash2 .9s ease-out both}
+.cn-flash{position:absolute;top:0;right:0;bottom:0;left:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(circle 70vmin at 50% 40%,rgba(255,214,200,.38),rgba(238,28,37,.3) 36%,rgba(238,28,37,0) 72%);-webkit-animation:cnFlash .9s .55s ease-out backwards,cnGone 0s 1.45s forwards;animation:cnFlash .9s .55s ease-out backwards,cnGone 0s 1.45s forwards}
+.cine.full .cn-flash{-webkit-animation:cnFlash2 .9s ease-out backwards,cnGone 0s .9s forwards;animation:cnFlash2 .9s ease-out backwards,cnGone 0s .9s forwards}
 @keyframes cnFlash{0%{opacity:0}14%{opacity:.8}100%{opacity:0}}
 @keyframes cnFlash2{0%{opacity:0}14%{opacity:.95}100%{opacity:0}}
 .cine.full .cn-fill{background:linear-gradient(90deg,#ee1c25,#ff6a3a 60%,#fff)}
@@ -1216,5 +1239,5 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 @media (orientation:landscape) and (max-height:470px){.cn-in{font-size:1.7vmin}.cn-stage{width:28em;height:28em}.cn-steps li{font-size:2em}.cn-phase{font-size:2.3em}.cn-sub,.cn-tip{display:none}.cn-title{margin-top:.3em}.cn-prog{margin-top:2em}.cn-info{margin-top:1em}.cn-steps{margin-top:1.2em}}
 @media (orientation:landscape) and (max-height:340px){.cn-steps{display:none}}
 /* Mode économie d'énergie : décor figé (rien ne boucle), sans poussière ni faisceaux */
-.low .cn-logo,.low .cn-obj,.low .cn-mir,.low .cn-bloom i,.low .cn-pool,.low .cn-flare,.low .cn-sw,.low .cn-shim::after{-webkit-animation:none;animation:none}
+.low .cn-logo,.low .cn-obj,.low .cn-mir,.low .cn-bloom i,.low .cn-glint i,.low .cn-shim::after{-webkit-animation:none;animation:none}
 .low .cn-dust,.low .cn-beams{display:none}
