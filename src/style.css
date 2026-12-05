@@ -776,8 +776,9 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 }
 
 /* ===== Recherche sur télévision : clavier AZERTY à gauche, résultats à droite ===== */
-.tvs{display:flex;align-items:flex-start;padding:1.8rem 2.5vw 2rem 1.6rem}
-.tvs-left{flex:0 0 22rem;width:22rem;margin-right:1.8rem}
+/* Page figée à la taille de l'écran : le clavier (gauche) ne bouge pas, seuls les résultats (droite) défilent. */
+.tvs{position:fixed;top:0;bottom:0;right:0;left:5.2rem;box-sizing:border-box;display:flex;align-items:stretch;padding:2.4rem 2.5vw 0 1.6rem;overflow:hidden}
+.tvs-left{flex:0 0 22rem;width:22rem;margin-right:1.8rem;padding-bottom:1.5rem}
 .tvs-field{display:flex;align-items:center;height:3.2rem;margin-bottom:.8rem;padding:0 1.1rem;border-radius:.7rem;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:1.25rem;font-weight:600}
 .tvs-q{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tvs-q.ph{color:var(--mut);font-weight:500}
@@ -790,7 +791,8 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .tvs-sugg h3{margin:0 0 .3rem;padding:0 .4rem;font-size:.9rem;letter-spacing:.01em;color:var(--mut);font-weight:700}
 .tvs .sg{display:block;width:100%;padding:.55rem .8rem;border-radius:.5rem;text-align:left;font-size:1.02rem;color:#d6d9e2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tvs .sg.focus,.tvs .sg:hover{background:#fff;color:#0b0c11}
-.tvs-right{flex:1 1 auto;min-width:0}
+.tvs-right{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.tvs-res{flex:1 1 auto;min-height:0;padding:.9rem 1rem 3rem;margin:0 -1rem}
 .tvs-head{display:flex;align-items:center;flex-wrap:wrap;min-height:3.2rem;margin-bottom:.6rem}
 .tvs-title{font-size:1.4rem;font-weight:700;margin:0 1.2rem 0 0}
 .tvs-filters{display:flex;flex-wrap:wrap}

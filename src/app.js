@@ -2287,9 +2287,9 @@ function searchView(main) {
 // ---------- recherche sur télévision : clavier AZERTY à gauche (télécommande), suggestions dessous, résultats à droite ----------
 const TV_KEYS = ['AZERTYUIOP', 'QSDFGHJKLM', "WXCVBN'-.:", '1234567890'];
 function searchViewTv(main) {
-  const v = h(`<section class="search tvs"><aside class="tvs-left"><div class="tvs-field"><span class="tvs-q"></span><i class="tvs-caret"></i></div>
+  const v = h(`<section class="search tvs"><aside class="tvs-left scroll-y"><div class="tvs-field"><span class="tvs-q"></span><i class="tvs-caret"></i></div>
     <div class="tvs-keys"></div><div class="tvs-sugg"></div></aside>
-    <div class="tvs-right"><div class="tvs-head"><h2 class="tvs-title"></h2><div class="tvs-filters"></div></div><p class="meta"></p><div class="grid"></div></div></section>`);
+    <div class="tvs-right"><div class="tvs-head"><h2 class="tvs-title"></h2><div class="tvs-filters"></div></div><div class="tvs-res scroll-y"><p class="meta"></p><div class="grid"></div></div></div></section>`);
   main.appendChild(v);
   const field = $('.tvs-q', v), keysBox = $('.tvs-keys', v), sugg = $('.tvs-sugg', v), info = $('.meta', v), grid = $('.grid', v), ttl = $('.tvs-title', v);
   wireCards(grid);
