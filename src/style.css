@@ -1154,5 +1154,8 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 *:focus{outline:0}
 [data-f]:focus{outline:0}
 .card:focus,.card:active{outline:0;box-shadow:none}
-/* Bouton principal (blanc au repos) : sélectionné, il passe au rouge, avec une lueur douce et un très léger zoom. */
-.btn.primary.focus,.hero-actions .btn.primary.focus,.d-main .actions .btn.primary.focus,html.side .hero-actions .btn.primary.focus{background:#ee1c25;color:#fff;border-color:#ee1c25;box-shadow:0 6px 18px rgba(238,28,37,.28);-webkit-transform:scale(1.03);transform:scale(1.03)}
+/* Bouton principal (blanc au repos) : sélectionné, il passe au rouge avec un très léger zoom (aucune ombre ni lueur). */
+.btn.primary.focus,.hero-actions .btn.primary.focus,.d-main .actions .btn.primary.focus,html.side .hero-actions .btn.primary.focus{background:#ee1c25;color:#fff;border-color:#ee1c25;box-shadow:none;-webkit-transform:scale(1.03);transform:scale(1.03)}
+
+/* Boutons : au survol / à la sélection, seulement un changement de couleur et un léger zoom, jamais d'ombre ni de lueur autour. */
+.btn.focus,.btn:hover,.btn.primary.focus,.d-main .actions .btn.focus,.segb.focus,.segb:hover,.gbar .g.focus,.gbar .g:hover,.sn-bar .g.focus,.sn-bar .g.sel.focus,.tab:hover,.tab.focus,.opt:hover,.ep:hover,.opt.focus,.ep.focus,.d-close.focus,.d-back.focus{box-shadow:none !important}
