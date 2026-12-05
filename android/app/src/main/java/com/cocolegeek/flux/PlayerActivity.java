@@ -229,6 +229,8 @@ public class PlayerActivity extends AppCompatActivity {
     private static class Icon extends View {
         static final int PLAY = 0, PAUSE = 1, PREV = 2, NEXT = 3, BACK = 4, SEEK_BACK = 5, SEEK_FWD = 6, GEAR = 7, CC = 8, ASPECT = 9, LIST = 10, REPLAY = 11, FORWARD = 12, LOCK = 13;
         int kind;
+        boolean sel;
+        int ink = Color.WHITE;
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Path path = new Path();
         final RectF r = new RectF();
@@ -238,6 +240,13 @@ public class PlayerActivity extends AppCompatActivity {
             this.kind = kind;
             setFocusable(true);
             setClickable(true);
+        }
+
+        @Override
+        protected void onFocusChanged(boolean gained, int direction, android.graphics.Rect previouslyFocusedRect) {
+            super.onFocusChanged(gained, direction, previouslyFocusedRect);
+            animate().scaleX(gained ? 1.14f : 1f).scaleY(gained ? 1.14f : 1f).setDuration(110).start();
+            invalidate();
         }
 
         void set(int k) {
@@ -272,12 +281,15 @@ public class PlayerActivity extends AppCompatActivity {
             c.save();
             c.translate((getWidth() - 24 * s) / 2f, (getHeight() - 24 * s) / 2f);
             c.scale(s, s);
-            if (isFocused() || isPressed()) {
-                p.setColor(0x44FFFFFF);
+            // Sélection très lisible à la télécommande : disque blanc plein, pictogramme sombre (et léger zoom).
+            sel = isFocused() || isPressed();
+            if (sel) {
+                p.setColor(Color.WHITE);
                 fill();
                 c.drawCircle(12, 12, 12, p);
             }
-            p.setColor(Color.WHITE);
+            ink = sel ? 0xFF0B0C11 : Color.WHITE;
+            p.setColor(ink);
             fill();
             path.reset();
             switch (kind) {
@@ -333,7 +345,7 @@ public class PlayerActivity extends AppCompatActivity {
                     c.drawRoundRect(r, 2.6f, 2.6f, p);
                     path.moveTo(6, 15.5f); path.lineTo(6, 20.6f); path.lineTo(11.2f, 15.5f); path.close();
                     c.drawPath(path, p);
-                    p.setColor(0xFF111111);
+                    p.setColor(sel ? Color.WHITE : 0xFF111111);
                     stroke(1.7f);
                     path.reset();
                     path.moveTo(6.2f, 8); path.lineTo(10.4f, 8);
@@ -341,7 +353,7 @@ public class PlayerActivity extends AppCompatActivity {
                     path.moveTo(6.2f, 11.6f); path.lineTo(8.8f, 11.6f);
                     path.moveTo(10.8f, 11.6f); path.lineTo(17.8f, 11.6f);
                     c.drawPath(path, p);
-                    p.setColor(Color.WHITE);
+                    p.setColor(ink);
                     fill();
                     break;
                 case LIST:

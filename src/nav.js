@@ -17,8 +17,11 @@ function scrollAxis(box, axis, v, smooth) {
 // Vrai pendant un déplacement aux flèches : seul ce cas ramène la page en haut quand on remonte sur la première rangée.
 let keyNav = false;
 // `still` : sélection par la souris (survol) — même apparence que le clavier, mais sans défilement ni prise du focus du navigateur (un champ de recherche en cours de saisie le garde).
+let lastMove = 0;
 export function focus(el, smooth = true, still = false) {
   if (!el) return;
+  // Appuis rapprochés (touche maintenue ou clics rapides) : défilement immédiat, sinon chaque animation douce repart de zéro et la page a du retard.
+  if (!still) { const now = Date.now(); if (now - lastMove < 320) smooth = false; lastMove = now; }
   const prev = cur;
   if (cur) cur.classList.remove('focus');
   cur = el; el.classList.add('focus');

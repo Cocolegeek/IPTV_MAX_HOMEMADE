@@ -13,6 +13,7 @@ La caméra est relevée de 14° (`PITCH` dans `droplets.py`, lu par `runall.sh`)
 | --- | --- |
 | `scene.html`, `render.js` | scène three.js 0.170 rendue dans Chromium sans carte graphique (SwiftShader) ; `part` = `body` (corps + feuilles), `bodyonly`, `leaves`, `stem`, `play`, `all` |
 | `droplets.py` | gouttelettes peintes en 2D avec la projection exacte de la caméra : elles suivent la rotation du corps et disparaissent quand la surface tourne le dos |
+| `runvideo.sh`, `build_video.py` | **rotation continue** : 97 rendus (de -12° à +12°, tous les quarts de degré) assemblés en `spin.webm` (VP8 + transparence, 12 s, 30 i/s, 736 px, ≈1,4 Mo, bouton lecture inclus) ; `spin.json` donne la boîte en % de la scène pour `.cn-vid` dans `src/style.css`. Les neuf vues restent le repli si le navigateur ne lit pas la vidéo (`probeVideo` dans `src/pumpkin.js`) |
 | `runall.sh` | tous les rendus 2000 × 2000 dans `prod/` (ignoré par git) |
 | `build_sprites.py`, `gencss.py` | animation : réduit, recadre, ajoute ombres et reflet → WebP dans `src/img/cn` + `sprites.json` ; imprime les `@keyframes` et les boîtes CSS |
 | `build_brand.py`, `wordmark.js` | logos : icônes de tous les supports, écrites directement dans le dépôt ; `wordmark.js` rend le nom (mêmes styles que `.cn-title`) pour la bannière |

@@ -217,7 +217,7 @@ print(f'potimarron : silhouette {HERO.bw} x {HERO.bh}, cercle englobant de diam�
 
 
 # ---------- Android : icône adaptative (108 dp, zone sûre de 66 dp), icône héritée, icône ronde, monochrome ----------
-SAFE = 66 / 108  # diamètre de la zone sûre, fraction du calque de 108 dp
+SAFE = 70 / 108  # diamètre de la zone utilisée, fraction du calque de 108 dp (le disque visible d'un masque rond fait 72 dp ; fond transparent : le fruit seul)
 
 
 def tile_with_pumpkin(size, diam, glow_cy=0.46):

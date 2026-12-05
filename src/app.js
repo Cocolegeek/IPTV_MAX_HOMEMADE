@@ -137,31 +137,50 @@ function warmUp() {
 // Politesse envers le serveur : les programmes passent par `epgNow` (un appel à la fois, espacés ; un serveur IPTV qui reçoit trop de requêtes
 // d'un coup peut bloquer l'adresse) ; les images passent par la file commune (6 à la fois) et ne s'y ajoutent que quand elle est vide, donc les
 // affiches de l'accueil, déjà demandées, passent toujours devant.
-function preloadWarm(report, budget) {
+function preloadWarm(report, budget, minMs) {
   return new Promise((done) => {
     const t0 = Date.now();
-    let epgN = 0, epgDone = 0, imgN = 0, imgDone = 0, fed = 0, list = null, over = false;
+    let epgN = 0, epgDone = 0, fed = 0, list = null, over = false, shown = 0;
+    let enN = 0, enDone = 0, idx = 0, tit = 0; // idx / tit : 0 = pas commencé, 1 = en cours, 2 = fini
     const seen = new Set(), chans = [];
     const add = (x) => { if (x && !seen.has(x)) { seen.add(x); chans.push(x); } };
     if (cat && cat.live) { liveRecent().forEach(add); liveFlat().slice(0, 30).forEach(add); }
-    chans.slice(0, 12).forEach((x) => { epgN++; epgNow(x).then(() => { epgDone++; }, () => { epgDone++; }); });
+    chans.slice(0, 18).forEach((x) => { epgN++; epgNow(x).then(() => { epgDone++; }, () => { epgDone++; }); });
+    const hdBg = (u) => (u && !st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
     // Les premières affiches de chaque onglet, à tour de rôle (si le temps manque, chaque onglet en a eu sa part).
     const collect = () => {
-      const cols = ['movies', 'series', 'live'].map((t) => {
+      const cols = ['home', 'movies', 'series', 'live'].map((t) => {
         const p = panes[t], out = [];
-        if (p) [...p.el.querySelectorAll('.card')].slice(0, 36).forEach((c) => { const it = c._item, u = it && (it.tmdbPoster || it.poster || it.icon); if (u && !imgOk.has(u) && !imgBad.has(u) && !out.includes(u)) out.push(u); });
+        if (p) [...p.el.querySelectorAll('.card')].slice(0, 40).forEach((c) => { const it = c._item, u = it && (it.tmdbPoster || it.poster || it.icon); if (u && !imgOk.has(u) && !imgBad.has(u) && !out.includes(u)) out.push(u); });
         return out;
       });
       const all = [], seenU = new Set();
-      for (let i = 0; i < 36; i++) cols.forEach((c) => { if (c[i] && !seenU.has(c[i])) { seenU.add(c[i]); all.push(c[i]); } });
+      for (let i = 0; i < 40; i++) cols.forEach((c) => { if (c[i] && !seenU.has(c[i])) { seenU.add(c[i]); all.push(c[i]); } });
       return all;
+    };
+    // Fiches TMDB des premiers titres : leurs grandes images de fond (bannière des pages) arrivent avant qu'on ouvre la page.
+    const fiches = () => {
+      ['home', 'movies', 'series'].forEach((t) => {
+        const pn = panes[t]; if (!pn) return;
+        [...pn.el.querySelectorAll('.card')].slice(0, 8).forEach((c) => {
+          if (!c._item) return;
+          enN++;
+          enrich(c._item).then((e) => { enDone++; if (e && list) [hdBg(e.backdrop), e.poster].forEach((u) => { if (u && !imgOk.has(u) && !imgBad.has(u) && !list.includes(u)) list.push(u); }); }, () => { enDone++; });
+        });
+      });
     };
     const tick = setInterval(() => {
       const el = Date.now() - t0;
-      if (!list && ((panes.movies && panes.series && panes.live) || el > 3000)) { list = collect(); imgN = list.length; }
-      if (list) while (fed < list.length && !imgQ.length && imgActive < 4) { getImage(list[fed++], () => { imgDone++; }, () => { imgDone++; }); }
-      report(Math.min(0.99, (epgN ? epgDone / epgN : 1) * 0.35 + (list ? (imgN ? imgDone / imgN : 1) : 0) * 0.65));
-      const idle = list && imgDone >= imgN && epgDone >= epgN && !imgActive && !imgQ.length && el > 600;
+      if (!list && ((panes.movies && panes.series && panes.live) || el > 3500)) { list = collect(); fiches(); }
+      if (list) while (fed < list.length && !imgQ.length && imgActive < 4) { getImage(list[fed++], () => {}, () => {}); }
+      // Recherche prête (index) puis titres du catalogue, tranche par tranche : la première recherche et les premières fiches sont instantanées.
+      if (list && !idx && el > 800) { idx = 1; indexReady().then(() => { idx = 2; }); }
+      if (idx === 2 && !tit && cat) { tit = 1; const c = cat; warmTitles(c.movies, () => warmTitles(c.series, () => { tit = 2; })); }
+      const imgsDone = list ? (fed >= list.length && !imgActive && !imgQ.length ? 1 : Math.min(0.97, fed / Math.max(1, list.length) * 0.85)) : 0;
+      const target = (epgN ? epgDone / epgN : 1) * 0.15 + imgsDone * 0.45 + (list ? (enN ? enDone / enN : 1) : 0) * 0.15 + (idx === 2 ? 0.15 : idx ? 0.05 : 0) + (tit === 2 ? 0.1 : tit ? 0.04 : 0);
+      shown += (target - shown) * 0.3; // la barre avance sans à-coups
+      report(Math.min(0.99, shown));
+      const idle = list && imgsDone === 1 && epgDone >= epgN && enDone >= enN && idx === 2 && tit === 2 && el > minMs;
       if ((idle || el > budget) && !over) { over = true; clearInterval(tick); report(1); done(); }
     }, 120);
   });
@@ -184,7 +203,7 @@ async function boot() {
   pending = null; for (const k in panes) delete panes[k];
   if (!quickIntro() && st.introSound !== false) prepareAudio(); // contexte audio créé seulement si l'animation joue le son
   const cached = acct.demo ? null : await idbGet(ckey());
-  await cnReady(450); // le potimarron en volume est un jeu d'images chargé dès le démarrage ; on les attend un instant, sinon la scène prend le dessin vectoriel
+  await cnReady(800); // le potimarron en volume est un jeu d'images chargé dès le démarrage ; on les attend un instant, sinon la scène prend le dessin vectoriel
   if (cached && cached.live && cached.movies && cached.series) {
     // Lancement habituel : l'animation joue pendant que l'accueil se construit ; sa barre suit le préchargement des programmes et des miniatures.
     const scr = quickIntro() ? null : startIntro({ sound: st.introSound !== false, progress: true, free: true });
@@ -194,7 +213,7 @@ async function boot() {
     if (!(cached.q >= 2)) cached.movies = groupMovies(cached.movies); // …et les versions des films
     cached.q = 2;
     cat = cached; shell(); showTab('home'); refreshCatalog(); warmUp();
-    if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 2800)); }
+    if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 6500, 3200)); }
     return;
   }
   if (acct.demo) {
@@ -202,7 +221,7 @@ async function boot() {
     if (scr) await firstFrame();
     app.innerHTML = '';
     cat = await api.loadCatalog(acct); shell(); showTab('home'); warmUp();
-    if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 2200)); }
+    if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 4500, 3200)); }
     return;
   }
   // Première fois (ou cache vidé, ou reconnexion) : une seule scène. L'animation d'ouverture sert aussi d'écran de chargement (la barre se glisse
@@ -216,7 +235,7 @@ async function boot() {
   { const c0 = cat, k0 = ckey(); setTimeout(() => idbSet(k0, c0), 2500); } markCat(); // l'écriture (copie du catalogue entier) attend que l'accueil soit affiché
   scr.progress(0.55);
   shell(); showTab('home'); warmUp();
-  await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 7000));
+  await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 9500, 3500));
 }
 // Mise à jour du catalogue en arrière-plan : au plus une fois toutes les 3 h (le téléchargement pèse des dizaines de Mo et le serveur IPTV
 // n'aime pas les rafales). « Vider le cache » ou une première installation repart de zéro.
@@ -250,7 +269,7 @@ function shell() {
     <button data-f class="logo" aria-label="Accueil">${logoMark()}<span class="wm">${wordmark()}</span></button>
     <nav>${tabs.map(([k, l]) => `<button data-f data-tab="${k}" class="tab" aria-label="${l}">${tabIcon(k)}<span>${k === 'search' ? '<b class="lg">Recherche</b><b class="sh">Recherche</b>' : l}</span></button>`).join('')}</nav>
   </header><main class="view scroll-y" id="main"></main>`;
-  app.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { dropDetails(); showTab(b.dataset.tab); }));
+  app.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { dropDetails(); showTab(b.dataset.tab, true); }));
   app.querySelector('.logo').onclick = () => { dropDetails(); goHome(); };
   app.querySelector('.ph-set').onclick = () => { dropDetails(); showTab('settings'); };
   app.querySelector('.ph-mark').onclick = () => { dropDetails(); goHome(); };
@@ -272,7 +291,7 @@ function goHome() {
   const main = $('#main'); if (main) main.scrollTop = 0;
 }
 
-function showTab(t) {
+function showTab(t, enter) {
   if (pending) { cat = pending; pending = null; for (const k in panes) delete panes[k]; setTimeout(prepareIndex, 3000); }
   const main = $('#main');
   // On range l'onglet quitté tel quel (défilement, rangées, sélection) pour y revenir instantanément.
@@ -284,8 +303,8 @@ function showTab(t) {
   }
   tab = t;
   { const ph = app.querySelector('#phtitle'); if (ph) ph.textContent = (tabs.find((x) => x[0] === t) || [0, ''])[1]; }
-  // Barre latérale : choisir un onglet laisse le focus dans le menu (flèche droite pour entrer dans la page).
-  const cur0 = current(), inRail = document.documentElement.classList.contains('side') && cur0 && cur0.closest && cur0.closest('.topbar');
+  // Barre latérale : choisir un onglet (OK) ouvre la page et referme le menu, le focus passe sur la page ; un rafraîchissement automatique, lui, ne vole pas le focus du menu.
+  const cur0 = current(), inRail = !enter && document.documentElement.classList.contains('side') && cur0 && cur0.closest && cur0.closest('.topbar');
   const fcs = (el, sm) => { if (!inRail) focus(el, sm); };
   app.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
   while (main.firstChild) main.removeChild(main.firstChild);
@@ -2280,6 +2299,13 @@ function prepareIndex() {
     if (cat === c && searchCat !== c) { searchCat = c; searchIdx = idx; }
   });
 }
+// Résolue quand l'index de recherche du catalogue courant est prêt (le construit en arrière-plan s'il ne l'est pas encore).
+function indexReady() {
+  prepareIndex();
+  const c = cat;
+  if (searchCat === c) return Promise.resolve();
+  return building && building.cat === c ? building.job.promise.then(() => {}, () => {}) : Promise.resolve();
+}
 // Résultats de recherche : acteurs et réalisateurs trouvés, dans une catégorie sous les titres ; un appui ouvre sa filmographie.
 function peopleSection(host, people) {
   let box = $('.people', host);
@@ -2411,7 +2437,7 @@ function searchViewTv(main) {
     clearTimeout(remote); if (ctrl) ctrl.abort();
     lastQuery = q.trim();
     ps.start(lastQuery);
-    if (lastQuery.length < 2) { peopleSection($('.tvs-right', v), null); draw([]); return suggest([]); }
+    if (lastQuery.length < 2) { peopleSection($('.tvs-res', v), null); draw([]); return suggest([]); }
     const search = index();
     const local = search(lastQuery);
     const online = !!tmdbKey.get() && lastQuery.length >= 3;
@@ -2423,7 +2449,7 @@ function searchViewTv(main) {
       ctrl = window.AbortController ? new AbortController() : null;
       const [alts, people] = await Promise.all([altTitles(mine, ctrl && ctrl.signal), searchPeople(mine, ctrl && ctrl.signal)]);
       if (mine !== lastQuery || !v.isConnected) return;
-      peopleSection($('.tvs-right', v), people);
+      peopleSection($('.tvs-res', v), people);
       const found = local.map((r) => r.item);
       alts.forEach((alt) => search(alt.title, 10).forEach(({ item }) => {
         if (item.type === alt.type && norm(cleanTitle(item.name).title) === norm(alt.title) && found.indexOf(item) < 0) found.push(item);

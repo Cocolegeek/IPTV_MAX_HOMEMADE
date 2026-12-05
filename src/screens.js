@@ -73,7 +73,12 @@ export function tudum() {
   } catch { /* le son est un bonus : jamais bloquant */ }
 }
 
-const mount = (el) => { document.body.appendChild(el); return el; };
+const mount = (el) => {
+  document.body.appendChild(el);
+  // Vidéo du potimarron : muette (attribut ignoré quand elle est écrite dans le HTML par endroits) et lancée sans attendre ; refusée = reste sur sa première image.
+  el.querySelectorAll('video').forEach((v) => { v.muted = true; v.defaultMuted = true; const r = v.play && v.play(); if (r && r.catch) r.catch(() => {}); });
+  return el;
+};
 // Tant qu'une scène plein écran joue, l'accueil construit derrière n'est pas dessiné (`.cn-hold`) : le compositeur n'a que la scène à recomposer à chaque image.
 const holdHome = (on) => document.documentElement.classList.toggle('cn-hold', on);
 const node = (cls, html) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; return e; };
@@ -179,8 +184,12 @@ function vectorLogo(g) {
 // (`.cn-px` le fait glisser avec la rotation) et reflet (le rendu brille déjà de lui-même : pas d'éclat par-dessus, un masque coûte une passe de dessin). Chaque image porte `alt=""` : décor pur.
 function spriteLogo() {
   const S = cnSprites, img = (u, c) => `<img${c ? ` class="${c}"` : ''} src="${u}" alt="" draggable="false">`;
-  return `<div class="cn-logo"><div class="cn-obj"><div class="cn-bd">${S.views.map((u, i) => img(u, 'cn-v cn-v' + i)).join('')}</div>
-<div class="cn-st2">${img(S.stem)}</div><div class="cn-pl2"><div class="cn-px">${img(S.play)}</div></div></div>
+  // Vidéo (rotation continue, bouton lecture compris) si elle est prête ; sinon neuf vues qui se fondent et un bouton qui glisse.
+  const body = S.video
+    ? `<video class="cn-vid" src="${S.spin}" muted loop autoplay playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>`
+    : S.views.map((u, i) => img(u, 'cn-v cn-v' + i)).join('');
+  return `<div class="cn-logo"><div class="cn-obj"><div class="cn-bd">${body}</div>
+<div class="cn-st2">${img(S.stem)}</div>${S.video ? '' : `<div class="cn-pl2"><div class="cn-px">${img(S.play)}</div></div>`}</div>
 <div class="cn-mir">${img(S.mir)}</div></div>`;
 }
 // `extra` : décor à glisser derrière le logo (rayons de l'animation de démarrage).

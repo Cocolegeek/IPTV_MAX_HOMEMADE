@@ -1208,6 +1208,8 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 .cn-bd{position:absolute;top:0;left:0;width:100%;height:100%;-webkit-transform-origin:50% 90%;transform-origin:50% 90%}
 .cn-v{position:absolute;display:block;left:5.02%;top:23.03%;width:89.53%;height:68.91%;opacity:0}
 .cn-v4{opacity:1}
+/* Vidéo transparente (rotation continue) : même cadre que les vues, le bouton lecture est dedans */
+.cn-vid{position:absolute;display:block;left:5.22%;top:23.26%;width:89.06%;height:68.48%;pointer-events:none;background:transparent}
 .cn-v0{-webkit-animation:cnV0 12s linear infinite;animation:cnV0 12s linear infinite}
 .cn-v1{-webkit-animation:cnV1 12s linear infinite;animation:cnV1 12s linear infinite}
 .cn-v2{-webkit-animation:cnV2 12s linear infinite;animation:cnV2 12s linear infinite}
