@@ -23,3 +23,5 @@ Notes de version (« Nouveautés » de l’app, produites par `.github/scripts/r
 - Oublier `Notes:` sur un commit technique publie son sujet tel quel : toujours y penser avant de pousser.
 `release.yml` ne se lance sur push que si un fichier de ses `paths` change ; sinon, *Run workflow*.
 Un push réussi ne prouve pas une construction réussie : vérifier le résultat de l'exécution.
+Après un push : surveiller les deux exécutions du commit (Pages + « Applications (Android et Windows) ») avec `gh api repos/…/actions/runs?head_sha=…` ; `release.yml` met les exécutions en file (pas d'annulation), on peut donc pousser sans attendre la précédente.
+Animation d'ouverture : la mesurer avant et après toute retouche (trace Chromium, coût de dessin « tout l'écran redessiné ») ; le potimarron est la vidéo `src/img/cn/spin.webm` (refaite avec `tools/pumpkin/runvideo.sh` puis `build_video.py`, voir son README), les neuf vues ne sont que le repli. Lua (`desktop/mpv-ui`) : syntaxe vérifiable avec `pip install lupa` ; le reste (mpv, Electron, Java) seulement par Actions ou sur l'appareil de l'utilisateur, à dire honnêtement.

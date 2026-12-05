@@ -94,6 +94,12 @@
 5. Avant l'installation définitive : décider si le dépôt reste public. En privé, les mises à jour et le site gratuit
    cessent de fonctionner (alternative : second dépôt public réservé aux Releases).
 
+## Reprise de session (5 déc. 2026, nuit) — à lire en premier
+- Dernières versions : v1.0.252 (vidéo du potimarron, préchargement, retours TV), v1.0.253 (volume PC, sous-titres séparés, 4 chaînes par ligne). Le commit `9f96955` (fenêtre de l'application masquée pendant la lecture sur PC) était **en cours de construction** : vérifier d'abord que « Applications (Android et Windows) » est passé (`gh api "repos/Cocolegeek/IPTV_MAX_HOMEMADE/actions/runs?head_sha=…"`) et que la dernière Release porte bien sa note.
+- Attendu des retours de l'utilisateur, tous **non vérifiés sur appareil** : fluidité de l'ouverture sur sa télé (Samsung ancienne, 2012-2013 d'après sa photo, probablement via un boîtier) et son téléphone ; décodage de `spin.webm` (VP8 + alpha, logiciel) sur petit boîtier ; disque blanc du lecteur Android (`PlayerActivity.Icon`) ; fermeture du ruban TV ; recherche TV ; volume et sous-titres du lecteur mpv ; masquage de la fenêtre pendant la lecture PC (sinon : vraie intégration `--wid`).
+- Si l'animation saccade encore : le moment le plus lourd est le fondu de sortie (0,85 s, accueil dessous) ; essayer de le raccourcir. Si la vidéo ne passe pas sur un appareil : `probeVideo()` bascule seule sur les neuf vues.
+- Non fait : « logo en PNG sur PC » (l'icône Windows est déjà un .ico transparent ; à reprendre si l'utilisateur précise où il le voit).
+
 ## Jamais vérifié
 Son et miniatures sur appareil, logiciel Windows et vrai mpv, mise à jour automatique, Google TV,
 recherche français/anglais (plus vrai depuis le 3 déc. : clé par défaut dans `src/store.js`).
