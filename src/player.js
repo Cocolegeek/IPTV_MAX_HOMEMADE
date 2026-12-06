@@ -78,15 +78,12 @@ export function createPlayer(video) {
     } else {
       const A = video.audioTracks, T = video.textTracks;
       if (A) for (let i = 0; i < A.length; i++) audio.push({ i, name: nm(A[i], i), on: !!A[i].enabled });
-      if (T) for (let i = 0; i < T.length; i++) if (!isExt(T[i]) && (T[i].kind === 'subtitles' || T[i].kind === 'captions')) subs.push({ i, name: nm(T[i], i), on: T[i].mode === 'showing' });
+      if (T) for (let i = 0; i < T.length; i++) if (T[i].kind === 'subtitles' || T[i].kind === 'captions') subs.push({ i, name: nm(T[i], i), on: T[i].mode === 'showing' });
     }
-    ext.forEach((x, k) => subs.push({ i: 1000 + k, name: x.el.label, on: x.el.track.mode === 'showing' }));
     return { audio, subs };
   };
   // a : indice de la piste audio (ou null : inchangée) ; s : indice des sous-titres (ou -1 : désactivés).
   api.setTracks = (a, s) => {
-    ext.forEach((x, k) => { x.el.track.mode = s === 1000 + k ? 'showing' : 'disabled'; });
-    if (s >= 1000) { if (hls) hls.subtitleDisplay = false; s = -1; }
     if (hls) {
       if (a != null && hls.audioTrack !== a) hls.audioTrack = a;
       hls.subtitleDisplay = s >= 0;
@@ -95,31 +92,8 @@ export function createPlayer(video) {
     }
     const A = video.audioTracks, T = video.textTracks;
     if (A && a != null) for (let i = 0; i < A.length; i++) A[i].enabled = i === a;
-    if (T) for (let i = 0; i < T.length; i++) if (!isExt(T[i]) && (T[i].kind === 'subtitles' || T[i].kind === 'captions')) T[i].mode = i === s ? 'showing' : 'disabled';
+    if (T) for (let i = 0; i < T.length; i++) if (T[i].kind === 'subtitles' || T[i].kind === 'captions') T[i].mode = i === s ? 'showing' : 'disabled';
   };
-  // Sous-titres en ligne (OpenSubtitles) : SRT récupéré puis converti en WebVTT, ajouté comme pistes « (en ligne) ». Silencieux si le serveur refuse l'accès.
-  const NAMES = { fr: 'Français', en: 'Anglais', es: 'Espagnol' };
-  let ext = [];
-  const isExt = (t) => ext.some((x) => x.el.track === t);
-  const vtt = (srt) => 'WEBVTT\n\n' + String(srt).replace(/\r/g, '').replace(/^\uFEFF/, '').replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g, '$1.$2');
-  api.addSubtitles = async (list, keep) => {
-    if (!keep) { ext.forEach((x) => { try { x.el.remove(); URL.revokeObjectURL(x.src); } catch { /* déjà retirée */ } }); ext = []; }
-    let added = 0;
-    for (const { l, u } of list) {
-      try {
-        const r = await fetch(u);
-        if (!r.ok) continue;
-        const src = URL.createObjectURL(new Blob([vtt(await r.text())], { type: 'text/vtt' }));
-        const el = document.createElement('track');
-        el.kind = 'subtitles'; el.label = (NAMES[l] || l) + ' (en ligne)'; el.srclang = l; el.src = src;
-        video.appendChild(el);
-        el.track.mode = 'disabled';
-        ext.push({ el, src });
-        added++;
-      } catch { /* hors ligne ou refusé : on continue sans */ }
-    }
-    return added;
-  };
-  api.stop = () => { ext.forEach((x) => { try { x.el.remove(); URL.revokeObjectURL(x.src); } catch { /* ok */ } }); ext = []; destroy(); };
+  api.stop = destroy;
   return api;
 }

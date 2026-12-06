@@ -127,9 +127,6 @@ public class PlayerActivity extends AppCompatActivity {
     private boolean tvVod;
     /** Télévision, direct : écran épuré (titre, « EN DIRECT » et trois icônes) ; haut / bas changent de chaîne, OK affiche les icônes. */
     private boolean tvLive;
-    /** OpenSubtitles : {clé, identifiant, mot de passe} et référence TMDB de chaque élément ({id, s, e} en JSON) ; vides si le compte n'est pas configuré. */
-    private String[] osubAuth, subRefs;
-    private String osubMsg = "";
     private boolean seriesMode;
     private TextView epiView;
     private TextView topLabel;
@@ -576,8 +573,6 @@ public class PlayerActivity extends AppCompatActivity {
         String[] queued0 = getIntent().getStringArrayExtra("titles");
         seriesMode = !live && queued0 != null && queued0.length > 1;
         heads = getIntent().getStringArrayExtra("heads");
-        osubAuth = getIntent().getStringArrayExtra("osub");
-        subRefs = getIntent().getStringArrayExtra("subrefs");
         epis = getIntent().getStringArrayExtra("epis");
         // Haut : retour, titre, réglages
         FrameLayout t = new FrameLayout(this);
@@ -1485,74 +1480,6 @@ public class PlayerActivity extends AppCompatActivity {
                 .setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), track)).build());
     }
 
-    /** Référence TMDB (id, saison, épisode) de l'élément n° i, ou null si le compte OpenSubtitles n'est pas configuré ou le titre inconnu. */
-    private JSONObject subRefAt(int i) {
-        if (live || osubAuth == null || osubAuth.length < 3 || osubAuth[0].isEmpty() || subRefs == null || i < 0 || i >= subRefs.length) return null;
-        String raw = subRefs[i];
-        if (raw == null || raw.isEmpty()) return null;
-        try {
-            return new JSONObject(raw);
-        } catch (JSONException e) {
-            return null;
-        }
-    }
-
-    /** Télécharge à la demande un sous-titre (une seule requête de téléchargement) puis l'ajoute à l'élément en cours. */
-    private void fetchOnlineSub(String lang, String name) {
-        final int at = player.getCurrentMediaItemIndex();
-        final JSONObject ref = subRefAt(at);
-        if (ref == null) return;
-        osubMsg = "Recherche en cours…";
-        refreshOnline();
-        new Thread(() -> {
-            String link = null;
-            String err = null;
-            try {
-                link = OpenSubtitles.link(osubAuth[0], osubAuth[1], osubAuth[2], ref.optInt("tmdbId"), ref.has("season") ? ref.optInt("season") : -1,
-                        ref.has("episode") ? ref.optInt("episode") : -1, lang);
-                if (link == null) err = "Aucun sous-titre " + name.toLowerCase(Locale.FRENCH) + " trouvé";
-            } catch (OpenSubtitles.Failure f) {
-                err = f.getMessage();
-            } catch (Exception e) {
-                err = "Sous-titres en ligne indisponibles";
-            }
-            final String fl = link, fe = err;
-            runOnUiThread(() -> {
-                if (player == null) return;
-                if (fl == null) {
-                    osubMsg = fe == null ? "" : fe;
-                    refreshOnline();
-                    return;
-                }
-                osubMsg = "";
-                addOnlineSub(at, lang, name, fl);
-            });
-        }).start();
-    }
-
-    private void addOnlineSub(int at, String lang, String name, String url) {
-        if (at < 0 || at >= player.getMediaItemCount()) return;
-        MediaItem old = player.getMediaItemAt(at);
-        List<MediaItem.SubtitleConfiguration> cfgs = new ArrayList<>();
-        if (old.localConfiguration != null) cfgs.addAll(old.localConfiguration.subtitleConfigurations);
-        cfgs.add(new MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(url))
-                .setMimeType(androidx.media3.common.MimeTypes.APPLICATION_SUBRIP).setLanguage(lang).setLabel(name + " (en ligne)")
-                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build());
-        long pos = player.getCurrentPosition();
-        boolean wasPlaying = player.getPlayWhenReady();
-        player.replaceMediaItem(at, old.buildUpon().setSubtitleConfigurations(cfgs).build());
-        player.seekTo(at, pos);
-        player.prepare();
-        player.setPlayWhenReady(wasPlaying);
-        // Le sous-titre ajouté devient le choix actif.
-        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setPreferredTextLanguages(lang).build());
-        modeChosen = audioIsFrench() ? "vf" : "vostfr";
-        say(name + " (en ligne)");
-        if (langDlg.getVisibility() == View.VISIBLE) closeLangs();
-        if (panel.getVisibility() == View.VISIBLE) buildPanel();
-    }
-
     private void buildPanel() {
         if (player == null) return;
         if (episodesView) {
@@ -1634,21 +1561,6 @@ public class PlayerActivity extends AppCompatActivity {
                     Format tf = g.getTrackFormat(i);
                     String extra = (tf.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 ? "  ·  forcés" : (tf.roleFlags & C.ROLE_FLAG_CAPTION) != 0 ? "  ·  sourds et malentendants" : "";
                     row(language(tf, s) + extra, subsOn && g.isTrackSelected(i), () -> choose(C.TRACK_TYPE_TEXT, gg, ti));
-                }
-            }
-            JSONObject sref = subRefAt(player.getCurrentMediaItemIndex());
-            if (sref != null) {
-                header("En ligne");
-                for (String[] lg : new String[][] {{"fr", "Français"}, {"en", "Anglais"}, {"es", "Espagnol"}}) {
-                    final String code = lg[0], nm = lg[1];
-                    row("Charger : " + nm, false, () -> fetchOnlineSub(code, nm));
-                }
-                if (!osubMsg.isEmpty()) {
-                    TextView note = text(14, 0xFFB8B8C0, false);
-                    note.setShadowLayer(0, 0, 0, 0);
-                    note.setText(osubMsg);
-                    note.setPadding(dp(14), dp(8), dp(14), dp(8));
-                    target.addView(note);
                 }
             }
             View keepAv = keep >= 0 && keep < panelRows.size() ? panelRows.get(keep) : null;
@@ -2099,19 +2011,6 @@ public class PlayerActivity extends AppCompatActivity {
             }
         }
         if (s == 0) langNote(langSubs, "Aucun sous-titre sur ce flux.");
-        // Sous-titres téléchargés à la demande (OpenSubtitles) : un seul téléchargement, au choix de la langue.
-        if (subRefAt(player.getCurrentMediaItemIndex()) != null) {
-            for (String[] lg : new String[][] {{"fr", "Français"}, {"en", "Anglais"}, {"es", "Espagnol"}}) {
-                final String code = lg[0], nm = lg[1];
-                langRow(langSubs, "Charger en ligne : " + nm, false, () -> fetchOnlineSub(code, nm));
-            }
-            if (!osubMsg.isEmpty()) langNote(langSubs, osubMsg);
-        }
-    }
-
-    private void refreshOnline() {
-        if (panel.getVisibility() == View.VISIBLE) buildPanel();
-        if (langDlg.getVisibility() == View.VISIBLE) buildLangs();
     }
 
     private void applyLangs() {

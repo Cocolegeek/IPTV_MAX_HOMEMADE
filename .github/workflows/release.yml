@@ -1,7 +1,6 @@
 name: Applications (Android et Windows)
 # (Relance : la publication v1.0.264 avait échoué avec une erreur 403 passagère.)
 # (Relance après nouvelle clé de signature.)
-# (Relance : prise en compte de la variable OSUB_KEY.)
 # Sur main : construit l'APK et le logiciel Windows puis publie une version, que les applications installées récupèrent.
 # Sur app-android : construit seulement (vérification), sans rien publier.
 on:
@@ -72,7 +71,6 @@ jobs:
       - run: npm run build
         env:
           VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
-          VITE_OSUB_KEY: ${{ vars.OSUB_KEY }}
           VITE_BUILD: ${{ needs.version.outputs.build }}
       - run: npx cap sync android
       - run: ./gradlew assembleDebug --no-daemon
@@ -104,7 +102,6 @@ jobs:
       - run: npm run build
         env:
           VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
-          VITE_OSUB_KEY: ${{ vars.OSUB_KEY }}
           VITE_BUILD: ${{ needs.version.outputs.build }}
       - uses: actions/cache@v4
         id: mpv

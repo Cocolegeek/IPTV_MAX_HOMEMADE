@@ -1,5 +1,4 @@
 import { account, settings, tmdbKey, kv, m3u } from './store.js';
-import { osub, osubReady, osubAccount, testLogin, onlineSubtitle, SUB_LANGS } from './subs.js';
 import * as api from './api.js';
 import { enrich, details, person, programArt, cleanTitle, nice, altTitles, searchPeople, episodeStills } from './tmdb.js';
 import { pickVariant, groupLive, groupMovies, baseName } from './quality.js';
@@ -1704,15 +1703,6 @@ function showLoading(title) {
   void ldg.offsetWidth; ldg.classList.add('on');
 }
 function hideLoading() { if (ldg) { ldg.style.transition = ''; ldg.classList.remove('on'); const e = ldg; setTimeout(() => { if (!e.classList.contains('on') && e.parentNode) e.remove(); }, 220); } }
-// Référence TMDB d'un film ou épisode pour OpenSubtitles : { tmdbId, season, episode } (ou null). Les sous-titres ne sont téléchargés qu'à la demande, depuis le lecteur.
-async function subRef(it) {
-  if (it.type === 'live') return null;
-  const base = it.type === 'ep' ? it.parent : it;
-  let m = base.tmdb;
-  if (!m || !m.id) { try { m = await Promise.race([enrich(base), new Promise((ok) => setTimeout(() => ok(null), 1500))]); } catch { m = null; } }
-  if (!m || !m.id) return null;
-  return it.type === 'ep' ? { tmdbId: m.id, season: it.season, episode: it.num } : { tmdbId: m.id };
-}
 async function playOnDevice(q, i, resume) {
   if (playing) return;
   playing = true;
@@ -1722,17 +1712,15 @@ async function playOnDevice(q, i, resume) {
   const auto = st.liveFormat === 'auto', isLive = q[i].type === 'live';
   // Langue d'origine (TMDB) : sert à choisir VO / VF et les sous-titres selon le réglage.
   const base = q[i].type === 'ep' ? q[i].parent : q[i];
-  let origLang = '', tmdbId = 0;
+  let origLang = '';
   // Sans attendre le réseau : la langue connue sert tout de suite ; sinon on lui laisse au plus 0,15 s (le lecteur doit démarrer sans délai).
   if (!isLive && base) {
-    if (base.tmdb && base.tmdb.lang) { origLang = base.tmdb.lang; tmdbId = base.tmdb.id || 0; }
+    if (base.tmdb && base.tmdb.lang) origLang = base.tmdb.lang;
     else {
-      const look = (async () => { try { const e = await enrich(base); return e ? { lang: e.lang || '', id: e.id || 0 } : null; } catch { return null; } })();
-      const got = await Promise.race([look, new Promise((ok) => setTimeout(() => ok(null), 150))]);
-      if (got) { origLang = got.lang; tmdbId = got.id; }
+      const look = (async () => { try { const e = await enrich(base); return (e && e.lang) || ''; } catch { return ''; } })();
+      origLang = await Promise.race([look, new Promise((ok) => setTimeout(() => ok(''), 150))]);
     }
   }
-  const refs = !isLive && osubReady() ? await Promise.all(list.map((x, k) => (k === i - from ? subRef(x) : null))) : [];
   try {
     const r = await playNative({
       urls: list.map((x) => api.streamUrl(acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...st, liveFormat: 'm3u8' } : st)),
@@ -1740,8 +1728,6 @@ async function playOnDevice(q, i, resume) {
       // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
       variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...st, liveFormat: 'm3u8' } : st), a: x.type === 'live' && auto ? api.streamUrl(acct, { type: 'live', id: v.id }, { ...st, liveFormat: 'ts' }) : '' })) }) : '')),
       titles: list.map(titleOf),
-      // OpenSubtitles : identifiants et référence TMDB du titre en cours ; le lecteur télécharge à la demande (menu « Sous-titres en ligne »).
-      subrefs: list.map((x, k) => (refs[k] ? JSON.stringify(refs[k]) : '')), osub: osubReady() ? [osub.get().key, osub.get().user || '', osub.get().pass || ''] : [],
       // Télévision : nom de la série en haut à droite, « S1 : E1 « titre » » dessous.
       heads: list.map((x) => (x.type === 'ep' && x.parent ? titleOf(x.parent) : '')),
       epis: list.map((x) => (x.type === 'ep' ? `S${x.season} : E${x.num}${x.ept ? ` « ${x.ept} »` : ''}` : '')),
@@ -1797,7 +1783,6 @@ async function startItem(resume) {
   const url = api.streamUrl(acct, it.type === 'ep' ? { ...it, type: 'series' } : src(it), web);
   await P.load(url, web, it.type === 'live');
   if (resume) video.currentTime = resume;
-  P.addSubtitles([]);
 }
 function go(d) {
   // Épisode suivant demandé avant la fin, sans la carte : le reste est considéré comme le générique de fin.
@@ -2132,26 +2117,6 @@ function avPanel() {
     row('Désactivés', sOn < 0, () => { P.setTracks(null, -1); draw(true); });
     if (!tr.subs.length) box.appendChild(h('<p class="pn-none">Aucun sous-titre sur ce flux.</p>'));
     tr.subs.forEach((x, i) => row(x.name, i === sOn, () => { P.setTracks(null, x.i); draw(true); }));
-    if (osubReady() && queue[qi] && queue[qi].type !== 'live') {
-      box.appendChild(h('<h3 class="pn-h">Sous-titres en ligne</h3>'));
-      const msg = h('<p class="pn-none"></p>');
-      SUB_LANGS.forEach(([l, nm]) => {
-        const b = h(`<button data-f class="opt"><span>Charger : ${esc(nm)}</span></button>`);
-        b.onclick = async () => {
-          msg.textContent = 'Recherche en cours…';
-          const ref = await subRef(queue[qi]);
-          const r = ref ? await onlineSubtitle(ref, l) : { msg: 'Titre non reconnu : pas de sous-titre en ligne' };
-          if (r.u) {
-            if (!(await P.addSubtitles([{ l, u: r.u }], true))) { msg.textContent = 'Le navigateur n’a pas pu récupérer ce fichier (accès refusé par le serveur)'; return; }
-            const t2 = P.tracks(), k = t2.subs.findIndex((x) => /en ligne/.test(x.name) && x.name.indexOf(nm) === 0);
-            if (k >= 0) P.setTracks(null, t2.subs[k].i);
-            draw(false);
-          } else msg.textContent = r.msg;
-        };
-        box.appendChild(b);
-      });
-      box.appendChild(msg);
-    }
     const rows = box.querySelectorAll('.opt');
     focus((idx >= 0 && rows[idx]) || box.querySelector('.choice.on') || rows[0], false);
   };
@@ -2632,26 +2597,6 @@ function aboutView() {
   outsideClose(m);
   focus($('.d-close', m));
 }
-// Compte OpenSubtitles (gratuit) : clé d'API, identifiant, mot de passe, gardés seulement sur cet appareil.
-function osubDialog(done) {
-  const c = osub.custom();
-  const f = (id, label, type, val, ph) => `<label class="os-l">${label}</label><input data-f class="cp-q os-${id}" type="${type}" value="${esc(val || '')}" placeholder="${esc(ph || '')}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
-  const m = h(`<div class="modal confirm pop"><div class="cp-in"><div class="cp-head"><h2>Sous-titres en ligne</h2></div>
-    <p class="meta cf-t">Dans le lecteur, « Sous-titres en ligne » charge un sous-titre français, anglais ou espagnol à la demande. Il faut une clé d’API OpenSubtitles (gratuite, opensubtitles.com → Consumers) sauf si l’application en contient déjà une. Identifiant et mot de passe sont facultatifs : ils relèvent le quota quotidien.</p>
-    ${f('key', 'Clé d’API', 'text', c.key, osub.get().key && !c.key ? 'Clé de l’application' : '')}${f('user', 'Identifiant (facultatif)', 'text', c.user)}${f('pass', 'Mot de passe (facultatif)', 'password', c.pass)}
-    <p class="meta os-msg" style="min-height:1.4em"></p>
-    <div class="cf-b"><button data-f class="btn os-rm">Effacer</button><button data-f class="btn os-test">Tester</button><button data-f class="btn cf-ok os-ok">Enregistrer</button></div></div></div>`);
-  const last = current();
-  app.appendChild(m);
-  const val = (k) => $('.os-' + k, m).value.trim();
-  const save = () => osub.set({ key: val('key'), user: val('user'), pass: $('.os-pass', m).value });
-  m._close = () => { m.remove(); if (last && last.isConnected) focus(last, false); };
-  $('.os-ok', m).onclick = () => { save(); m._close(); done(last); };
-  $('.os-rm', m).onclick = () => { osub.set({}); m._close(); done(last); };
-  $('.os-test', m).onclick = async () => { const msg = $('.os-msg', m); save(); msg.textContent = 'Test en cours…'; const r = await testLogin(); msg.textContent = r.ok ? 'Connexion réussie ✓' : '✗ ' + r.msg; };
-  outsideClose(m);
-  focus($('.os-key', m), false);
-}
 function settingsView(main) {
   // Écran épuré : seulement ce qui relève d'un choix personnel. Le reste a une bonne valeur par défaut (épisode suivant
   // automatique, menu selon l'appareil, tampon, format du direct…) et se règle, si besoin, dans « Avancé ».
@@ -2660,7 +2605,6 @@ function settingsView(main) {
   const section = (title) => { const d = h(`<div class="sec-box"><h2 class="sec">${title}</h2></div>`); v.appendChild(d); return d; };
   const lect = section('Lecture');
   ['audioMode', 'maxQuality'].forEach((k) => lect.appendChild(optButton(k)));
-  lect.appendChild(actionRow('Sous-titres en ligne (OpenSubtitles)', osubReady() ? (osubAccount() ? 'Compte relié ✓' : 'Activé ✓') : 'Clé à saisir ›', (btn) => osubDialog(() => { $('b', btn).textContent = osubReady() ? (osubAccount() ? 'Compte relié ✓' : 'Activé ✓') : 'Clé à saisir ›'; })));
   // Sous-titres : seulement là où l'application les affiche elle-même (Android et Windows).
   if (isNative || window.fluxDesktop) {
     const sb = section('Sous-titres');
