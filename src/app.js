@@ -2742,19 +2742,20 @@ function updateCard() {
     } else if (ph === 'ready') { pct = 100; title = 'Version ' + tgt + ' prête'; s = 'Tu as la ' + cur; goL = 'Redémarrer et installer'; i = 'L’application se ferme et se relance en quelques secondes. Sinon, elle s’installera à ta prochaine fermeture.'; }
     else if (ph === 'perm') { title = 'Autorisation nécessaire'; s = 'Version ' + tgt; goL = 'Réessayer'; i = 'Android vient d’ouvrir ses réglages : autorise Potimarron TV à installer des applications (« Autoriser depuis cette source »), puis reviens ici avec Retour et choisis « Réessayer ».'; }
     else if (ph === 'error') { title = 'Mise à jour impossible'; s = 'Version ' + tgt; goL = 'Réessayer'; i = updErr || (desk && desk.error ? updError(desk.error) : ''); }
-    else if (ph === 'checking') { title = 'Recherche d’une mise à jour…'; s = 'Version ' + cur; chkL = 'Recherche…'; }
     else {
       const jr = justUpdated();
       title = jr ? 'Mise à jour installée' : web ? 'Version web' : 'Tu as la dernière version';
-      s = web ? (/^\d/.test(cur) ? 'Version ' + cur + ' · ' : '') + 'mise à jour à chaque ouverture' : (/^\d/.test(cur) ? 'Version ' + cur : 'Version locale') + (isNative ? ' · ' + (updCheckFail ? 'vérification impossible' : 'vérifié ' + ago(updAt)) : '');
+      s = web ? (/^\d/.test(cur) ? 'Version ' + cur + ' · ' : '') + 'mise à jour à chaque ouverture' : (/^\d/.test(cur) ? 'Version ' + cur : 'Version locale') + (isNative ? ' · ' + (updCheckFail ? 'vérification impossible' : ph === 'checking' ? 'recherche en cours…' : 'vérifié ' + ago(updAt)) : '');
       i = jr ? 'Découvre ce qui a changé.' : updCheckFail ? 'Impossible de joindre le serveur de mises à jour : vérifie la connexion internet de l’appareil.' : '';
-      chkL = isNative ? (updCheckFail ? 'Réessayer' : 'Rechercher une mise à jour') : '';
+      // Pendant la recherche la carte garde exactement le même contenu (titre, ligne d'infos, boutons) : seule la ligne d'état et le bouton changent, la case ne bouge pas.
+      chkL = isNative ? (ph === 'checking' ? 'Recherche…' : updCheckFail ? 'Réessayer' : 'Rechercher une mise à jour') : '';
     }
     put(t, title); put(sub, s); put(info, i); info.classList.toggle('hidden', !i);
     go.classList.toggle('hidden', !goL); put(go, goL); go.classList.toggle('dis', ph === 'downloading');
     chk.classList.toggle('hidden', !chkL); put(chk, chkL); chk.classList.toggle('dis', ph === 'checking');
-    more.classList.toggle('hidden', !(ph === 'idle' && justUpdated()) && !(upNotes.length && (ph === 'available' || ph === 'ready')));
-    put(more, ph === 'idle' ? 'Voir les nouveautés ›' : 'Toutes les nouveautés ›');
+    const quiet = ph === 'idle' || ph === 'checking';
+    more.classList.toggle('hidden', !(quiet && justUpdated()) && !(upNotes.length && (ph === 'available' || ph === 'ready')));
+    put(more, quiet ? 'Voir les nouveautés ›' : 'Toutes les nouveautés ›');
     bar.classList.toggle('hidden', pct < 0); if (pct >= 0) $('u', bar).style.width = pct + '%';
     const wantNotes = ph === 'available' || ph === 'ready' || ph === 'downloading' ? upNotes : [];
     if (shownNotes !== wantNotes) { shownNotes = wantNotes; fillNotes(notes, wantNotes.length ? [{ items: wantNotes }] : []); }

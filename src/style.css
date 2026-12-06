@@ -1073,6 +1073,12 @@ html.has-update .up-row b{color:var(--acc)}
 .upc-i{margin:.75rem 0 0;line-height:1.4}
 .upc-act{margin-top:.9rem}
 .upc-act .btn{margin-bottom:0}
+/* Écran étroit (téléphone) : boutons toujours l'un sous l'autre, sinon la carte change de hauteur selon la longueur du libellé (« Recherche… » tient à côté de l'autre bouton, « Rechercher une mise à jour » non). */
+@media (max-width:640px){
+  .upc-act{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:flex-start;align-items:flex-start}
+  .upc-act .btn{margin-right:0}
+  .upc-act .btn:not(.hidden)~.btn:not(.hidden){margin-top:.6rem}
+}
 .upc .btn.dis{opacity:.6;cursor:default}
 .opt b i.new-dot{font-style:normal;padding:.15rem .6rem;border-radius:1rem;background:var(--acc);color:#fff;font-size:.8rem;font-weight:800}
 
