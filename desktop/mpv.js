@@ -152,7 +152,15 @@ function play(bin, o, launch = spawn) {
       socket = s;
       const send = (...command) => { if (!socket.destroyed) socket.write(JSON.stringify({ command }) + '\n'); };
       // Titres de la liste (épisodes) pour le menu « Épisodes » et la carte « Épisode suivant ».
-      const sendTitles = () => { if (o.ui) send('script-message-to', 'potimarron', 'flux-titles', JSON.stringify(urls.map((_, i) => String(titles[i] || '')))); };
+      const sendTitles = () => {
+        if (!o.ui) return;
+        send('script-message-to', 'potimarron', 'flux-titles', JSON.stringify(urls.map((_, i) => String(titles[i] || ''))));
+        // Film / série : nom de la série et « S1 : E2 « titre » » de chaque élément (en-tête du lecteur).
+        if (!o.live) {
+          const clean = (a) => urls.map((_, i) => String((Array.isArray(a) && a[i]) || ''));
+          send('script-message-to', 'potimarron', 'flux-heads', JSON.stringify({ heads: clean(o.heads), epis: clean(o.epis) }));
+        }
+      };
       sendTitles();
       // Qualités de la chaîne en cours, pour le bouton et le menu « Qualité » du lecteur.
       const sendVariants = () => {

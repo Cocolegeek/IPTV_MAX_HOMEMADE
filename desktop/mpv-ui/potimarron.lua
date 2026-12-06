@@ -25,6 +25,7 @@ local S = {
   aid = 'auto', sid = 'auto', title = '', aspect = 1,
   regions = {}, seek_sent = 0, click = nil, dbl = 0,
   titles = {}, next_hidden = -1, np_at = -1, intro_done = -1, skip_last = nil, seeking = false, skip_own = false,
+  heads = {}, epis = {}, -- nom de la série et « S1 : E2 « titre » » de chaque élément de la liste
   vlabels = nil, vcur = 0, -- qualités de la chaîne en cours (HD, Full HD, 4K…)
 }
 
@@ -237,6 +238,12 @@ function ICON.aspect(cx, cy, z, c, op)
   stroke(rrect(cx - 9.2 * u, cy - 6.4 * u, cx + 9.2 * u, cy + 6.4 * u, 2.6 * u), c, op, sw(z, 2))
   stroke(P(cx, cy, z, 'M 9.3 9.4 L 6.7 12 L 9.3 14.6', true), c, op, sw(z, 2))
   stroke(P(cx, cy, z, 'M 14.7 9.4 L 17.3 12 L 14.7 14.6', true), c, op, sw(z, 2))
+end
+-- Reculer de 10 s : flèche circulaire (pointe en haut, vers la gauche) avec « 10 » au centre.
+function ICON.replay(cx, cy, z, c, op)
+  stroke(P(cx, cy, z, 'M 5.6 7.4 C 3.8 10 3.8 14 6 16.8 C 8.4 19.8 12.8 20.6 16 18.6 C 19.4 16.4 20.6 12 18.6 8.6 C 17.2 6.2 14.6 5 12 5', true), c, op, sw(z, 2))
+  stroke(P(cx, cy, z, 'M 15.2 2.2 L 12 5 L 15.2 7.8', true), c, op, sw(z, 2))
+  text('10', cx, cy + z * 0.04, z * 0.36, c, op, 5, true)
 end
 function ICON.dots(cx, cy, z, c, op) for i = -1, 1 do fill(circ(cx + i * z * 0.3, cy, z * 0.08), c, op) end end
 
@@ -739,6 +746,166 @@ local function draw_bottom()
   end
 end
 
+
+-- ---------- film / série : commandes façon Netflix (le direct garde la barre ci-dessus) ----------
+local function text_w(str, size) return (select(2, tostring(str):gsub('[^\128-\191]', '')) * 0.5 + 0.3) * size end
+
+local function is_fr(lang) lang = (lang or ''):lower(); return lang == 'fr' or lang == 'fra' or lang == 'fre' end
+local function sub_is_on() return mp.get_property_bool('sub-visibility') ~= false and (mp.get_property('sid') or 'no') ~= 'no' end
+-- Choix rapides : une entrée par langue d'audio, avec ou sans sous-titres français, le français en premier.
+local function av_options()
+  local subs_on = sub_is_on()
+  local frsub
+  local ntext = 0
+  for _, t in ipairs(tracks('sub')) do
+    ntext = ntext + 1
+    if not frsub and is_fr(t.lang) and not t.forced then frsub = t end
+  end
+  local seen, list, n = {}, {}, 0
+  for i, t in ipairs(tracks('audio')) do
+    n = n + 1
+    local key = (t.lang and t.lang ~= '' and t.lang ~= 'und') and t.lang:lower():sub(1, 2) or ('#' .. i)
+    if is_fr(t.lang) then key = 'fr' end
+    local e = seen[key]
+    if not e then e = { t = t, i = i, fr = key == 'fr' }; seen[key] = e; list[#list + 1] = e
+    elseif t.selected and not e.t.selected then e.t, e.i = t, i end
+  end
+  table.sort(list, function(a, b) if a.fr ~= b.fr then return a.fr end return a.i < b.i end)
+  local opts = {}
+  for _, e in ipairs(list) do
+    local name = lang_name(e.t, e.i)
+    opts[#opts + 1] = { label = name, aid = e.t.id, active = e.t.selected and not subs_on }
+    if not e.fr and frsub then opts[#opts + 1] = { label = name .. ' + sous-titres', aid = e.t.id, sid = frsub.id, active = e.t.selected and subs_on } end
+  end
+  return opts, (n > 1 or ntext > 0)
+end
+local function av_apply(op)
+  mp.set_property('aid', tostring(op.aid))
+  if op.sid then mp.set_property('sid', tostring(op.sid)); mp.set_property('sub-visibility', 'yes')
+  else mp.set_property('sid', 'no') end
+end
+
+local function draw_top_vod()
+  local s, W = S.s, S.W
+  gradient(0, 170 * s, true, 0.62)
+  local m, sz = 48 * s, 58 * s
+  local cy = 62 * s
+  local label
+  local function ib(i, icon, fn, tag, name)
+    local cx = m + sz / 2 + (i - 1) * (sz + 12 * s)
+    fill(circ(cx, cy, sz / 2), '000000', 0.45)
+    if over(cx - sz / 2, cy - sz / 2, cx + sz / 2, cy + sz / 2) then label = name end
+    button(cx, cy, sz, icon, fn, tag)
+  end
+  ib(1, 'back', function() mp.commandv('quit') end, 'back', 'Retour')
+  ib(2, 'replay', function() seek_rel(-10) end, 'rew10', 'Reculer de 10 s')
+  if S.count > 1 and S.idx < S.count - 1 then ib(3, 'next', function() learn_early(); channel(1) end, 'nextep', 'Épisode suivant') end
+  text(string.upper(label or 'Options'), m + 6 * s, cy + sz / 2 + 22 * s, 17 * s, WHITE, 0.85, 4, true)
+  -- titre à droite : la série (ou le film) puis « S1 : E2 « titre » »
+  local head = S.heads[S.idx + 1] or ''
+  local epi = S.epis[S.idx + 1] or ''
+  local title = head ~= '' and head or (S.title ~= '' and S.title or mp.get_property('media-title') or '')
+  local x = W - m
+  local clip = { 3 * m + 3 * sz, 0, W, 170 * s }
+  text(title, x, cy - (epi ~= '' and 14 or 0) * s, 34 * s, WHITE, 1, 6, true, clip)
+  if epi ~= '' then text(epi, x, cy + 24 * s, 25 * s, WHITE, 0.85, 6, false, clip) end
+end
+
+local function draw_bottom_vod()
+  local s, W, H = S.s, S.W, S.H
+  gradient(H - 260 * s, H, false, 0.72)
+  local m = 48 * s
+  local by = H - 138 * s
+  local psz = 80 * s
+  -- ligne 1 : lecture / pause · temps écoulé · barre rouge · temps restant
+  fill(circ(m + psz / 2, by, psz / 2), '000000', 0.45)
+  button(m + psz / 2, by, psz, S.pause and 'play' or 'pause', toggle_pause, 'pp')
+  local fsz = 23 * s
+  local tx = m + psz + 20 * s
+  local dur = S.dur or 0
+  local pos = S.drag or shown_pos() or 0
+  text(fmt(pos), tx, by, fsz, WHITE, 1, 4, false)
+  local bx1, bx2 = tx + 96 * s, W - m - 96 * s
+  local hover = over(bx1 - 10 * s, by - 24 * s, bx2 + 10 * s, by + 24 * s) or S.drag ~= nil
+  local th = (hover and 9 or 6) * s
+  local frac = dur > 0 and clamp(pos / dur, 0, 1) or 0
+  fill(rrect(bx1, by - th / 2, bx2, by + th / 2, th / 2), WHITE, 0.28)
+  if S.buf and dur > 0 then fill(rrect(bx1, by - th / 2, bx1 + (bx2 - bx1) * clamp(S.buf / dur, 0, 1), by + th / 2, th / 2), WHITE, 0.42) end
+  if frac > 0 then fill(rrect(bx1, by - th / 2, bx1 + (bx2 - bx1) * frac, by + th / 2, th / 2), RED, 1) end
+  fill(circ(bx1 + (bx2 - bx1) * frac, by, (hover and 12 or 9) * s), RED, 1)
+  text(fmt(math.max(0, dur - pos)), W - m, by, fsz, WHITE, 1, 6, false)
+  if hover then
+    local px0 = S.drag and (bx1 + (bx2 - bx1) * frac) or S.mx
+    local tf = clamp((px0 - bx1) / (bx2 - bx1), 0, 1)
+    local tt = fmt(tf * dur)
+    local w = text_w(tt, 21 * s) + 28 * s
+    local px = clamp(px0, bx1 + w / 2, bx2 - w / 2)
+    fill(rrect(px - w / 2, by - 76 * s, px + w / 2, by - 36 * s, 10 * s), '000000', 0.78)
+    text(tt, px, by - 56 * s, 21 * s, WHITE, 1, 5, true)
+  end
+  region(bx1 - 10 * s, by - 24 * s, bx2 + 10 * s, by + 24 * s, nil, 'seek', { x1 = bx1, x2 = bx2 })
+
+  -- ligne 2 : choix de langue en pastilles · épisodes ... volume · image · réglages · plein écran
+  local cy, h = H - 52 * s, 52 * s
+  local function pill_btn(x, label, active, fn, tag)
+    local fs = 20 * s
+    local w = text_w(label, fs) + 40 * s + (active and 28 * s or 0)
+    fill(rrect(x, cy - h / 2, x + w, cy + h / 2, h / 2), active and WHITE or '000000', active and 0.92 or 0.45)
+    if over(x, cy - h / 2, x + w, cy + h / 2) then fill(rrect(x, cy - h / 2, x + w, cy + h / 2, h / 2), active and '000000' or WHITE, active and 0.1 or 0.2) end
+    local lx = x + 20 * s
+    if active then ICON.check(lx + 10 * s, cy, 24 * s, DARK, 1); lx = lx + 28 * s end
+    text(label, lx, cy, fs, active and DARK or WHITE, 1, 4, true)
+    region(x, cy - h / 2, x + w, cy + h / 2, fn, tag)
+    return x + w + 14 * s
+  end
+  -- côté droit d'abord (sa largeur limite la rangée de gauche)
+  local rx = W - m
+  local size = 52 * s
+  local function round(icon, fn, tag, a1, a2_)
+    fill(circ(rx - size / 2, cy, size / 2), '000000', 0.45)
+    button(rx - size / 2, cy, size, icon, fn, tag, a1, a2_)
+    local c = rx - size / 2
+    rx = rx - size - 10 * s
+    return c
+  end
+  round('fullscreen', toggle_fs, 'fs', nil, S.fs)
+  round('gear', toggle_menu, 'gear')
+  round('aspect', cycle_aspect, 'aspect')
+  local vl = S.mute and 0 or S.vol
+  local vx = round('volume', function() mp.commandv('cycle', 'mute') end, 'mute', vl, S.mute)
+  local vh, vtop = 160 * s, cy - h / 2 - 10 * s - 160 * s
+  local on_btn = over(vx - size / 2 - 4 * s, cy - size / 2 - 4 * s, vx + size / 2 + 4 * s, cy + size / 2 + 4 * s)
+  local on_zone = over(vx - size / 2 - 4 * s, vtop - 6 * s, vx + size / 2 + 4 * s, cy + size / 2)
+  local vopen = on_btn or (S.vopen and on_zone) or S.vdrag or now() < S.vol_until
+  S.vopen = vopen
+  if vopen then
+    local pw = size
+    fill(rrect(vx - pw / 2, vtop, vx + pw / 2, vtop + vh, pw / 2), '000000', 0.6)
+    local vy1, vy2 = vtop + 20 * s, vtop + vh - 20 * s
+    local pct = clamp(vl / 100, 0, 1)
+    fill(rrect(vx - 2.5 * s, vy1, vx + 2.5 * s, vy2, 2.5 * s), WHITE, 0.3)
+    fill(rrect(vx - 2.5 * s, vy2 - (vy2 - vy1) * pct, vx + 2.5 * s, vy2, 2.5 * s), WHITE, 1)
+    fill(circ(vx, vy2 - (vy2 - vy1) * pct, 8 * s), WHITE, 1)
+    region(vx - pw / 2, vtop, vx + pw / 2, vtop + vh, nil, 'vol', { y1 = vy1, y2 = vy2 })
+  end
+  if S.count > 1 then round('list', function() open_episodes(nil) end, 'eps') end
+  local limit = rx - 8 * s
+  local x = m + psz + 20 * s
+  local opts, has_av = av_options()
+  local other_w = text_w('Autres…', 20 * s) + 40 * s
+  if has_av then
+    if #opts > 1 then
+      for i = 1, math.min(3, #opts) do
+        local o_ = opts[i]
+        -- « Autres… » garde sa place : une pastille de langue ne s'ajoute que s'il en reste après elle
+        if x + text_w(o_.label, 20 * s) + 40 * s + (o_.active and 28 * s or 0) + 14 * s + other_w > limit then break end
+        x = pill_btn(x, o_.label, o_.active, function() av_apply(o_) end, 'av' .. i)
+      end
+    end
+    if x + other_w <= limit then x = pill_btn(x, 'Autres…', false, toggle_av, 'cc') end
+  end
+end
+
 local function draw_center()
   local s, W, H = S.s, S.W, S.H
   local t = now()
@@ -1041,7 +1208,9 @@ function redraw()
   out = {}
   S.regions = {}
   -- Panneau Audio et sous-titres ouvert : la vidéo seule derrière, sans barres (comme sur Netflix)
-  if S.visible and not (S.menu and S.menu.kind == 'langs') then draw_top(); draw_bottom() end
+  if S.visible and not (S.menu and S.menu.kind == 'langs') then
+    if o.live then draw_top(); draw_bottom() else draw_top_vod(); draw_bottom_vod() end
+  end
   draw_center()
   draw_next()
   if S.menu then if S.menu.kind == 'langs' then draw_langs() else draw_menu() end end
@@ -1270,6 +1439,10 @@ mp.register_event('end-file', function() S.loading = false; S.loaded = false; re
 mp.register_script_message('flux-titles', function(json)
   local t = utils.parse_json(json)
   if type(t) == 'table' then S.titles = t end
+end)
+mp.register_script_message('flux-heads', function(json)
+  local t = utils.parse_json(json)
+  if type(t) == 'table' then S.heads, S.epis = t.heads or {}, t.epis or {} end
 end)
 mp.register_script_message('flux-variants', function(json)
   local t = (json and json ~= '') and utils.parse_json(json) or nil
