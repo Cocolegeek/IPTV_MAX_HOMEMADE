@@ -1,7 +1,10 @@
 name: Aperçu du lecteur TV (émulateur)
-# Lancement à la main seulement : construit l'APK de test (x86) et prend des captures du lecteur sur un émulateur Android TV. Ne publie rien.
+# Lancement à la main, ou à chaque modification de ce fichier ou du script d'aperçu : construit l'APK de test (x86) et prend des captures du lecteur sur un émulateur Android TV. Ne publie rien.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tv-preview.yml', '.github/scripts/tv_preview.sh']
 permissions:
   contents: read
 jobs:
