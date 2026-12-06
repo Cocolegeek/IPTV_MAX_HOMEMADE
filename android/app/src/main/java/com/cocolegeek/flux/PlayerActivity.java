@@ -574,6 +574,7 @@ public class PlayerActivity extends AppCompatActivity {
             // Télévision (film / série) : retour, -10 s et épisode suivant en haut à gauche (le nom de l'icône sélectionnée dessous), titre en haut à droite.
             t.setPadding(dp(40), dp(26), dp(40), dp(60));
             t.setClipChildren(false);
+            t.setClipToPadding(false);
             LinearLayout left = new LinearLayout(this);
             left.setOrientation(LinearLayout.VERTICAL);
             left.setClipChildren(false);
@@ -774,6 +775,7 @@ public class PlayerActivity extends AppCompatActivity {
             bar.knob = 9;
             bar.knobBig = 12;
             b.setClipChildren(false);
+            b.setClipToPadding(false);
             LinearLayout line = new LinearLayout(this);
             line.setOrientation(LinearLayout.HORIZONTAL);
             line.setGravity(Gravity.CENTER_VERTICAL);
