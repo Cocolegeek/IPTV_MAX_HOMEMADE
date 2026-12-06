@@ -1,4 +1,5 @@
 name: Aperçu du lecteur TV (émulateur)
+# (Dernière vérification : boutons du haut non rognés.)
 # Lancement à la main, ou à chaque modification de ce fichier ou du script d'aperçu : construit l'APK de test (x86) et prend des captures du lecteur sur un émulateur Android TV. Ne publie rien.
 on:
   workflow_dispatch:
