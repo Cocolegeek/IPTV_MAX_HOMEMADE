@@ -123,6 +123,16 @@ public class PlayerActivity extends AppCompatActivity {
     // Générique : durée de l'intro et début du générique de fin appris par série (valeurs reçues de l'application, renvoyées à la fermeture).
     /** Télévision : bouton où atterrit « bas » (Audio et sous-titres) quand on passe des touches de lecture aux boutons. */
     private View tvTool;
+    // Télévision, film ou série : commandes façon Netflix (icônes en haut à gauche, titre en haut à droite, lecture + barre en bas, choix de langue en boutons).
+    private boolean tvVod;
+    private boolean seriesMode;
+    private TextView epiView;
+    private TextView topLabel;
+    private Icon topNext;
+    private LinearLayout pills;
+    private String pillSig = "";
+    private String[] heads;
+    private String[] epis;
     /** Panneau latéral : true = « Audio et sous-titres » (pistes seulement) ; false = réglages (qualité de l'image, sous-titres activés ou non…). */
     private boolean panelAv;
     // Télécommande : déplacement sur la barre de progression (position visée, validée au bout d'un instant ou par OK) + aperçu image.
@@ -551,24 +561,84 @@ public class PlayerActivity extends AppCompatActivity {
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(dp(54), dp(54), Gravity.CENTER);
         root.addView(spinner, sp);
 
+        tvVod = !phone && !live;
+        String[] queued0 = getIntent().getStringArrayExtra("titles");
+        seriesMode = !live && queued0 != null && queued0.length > 1;
+        heads = getIntent().getStringArrayExtra("heads");
+        epis = getIntent().getStringArrayExtra("epis");
         // Haut : retour, titre, réglages
         FrameLayout t = new FrameLayout(this);
         t.setBackground(fade(true));
-        t.setPadding(dp(16), dp(12), dp(16), dp(36));
-        Icon back = new Icon(this, Icon.BACK);
-        back.setOnClickListener(v -> finish());
-        t.addView(back, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.START | Gravity.CENTER_VERTICAL));
-        titleView = text(18, Color.WHITE, true);
-        titleView.setSingleLine(true);
-        titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        if (phone) titleView.setGravity(Gravity.CENTER_HORIZONTAL);
-        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL);
-        tp.leftMargin = dp(60);
-        tp.rightMargin = dp(60);
-        t.addView(titleView, tp);
-        Icon gear = new Icon(this, Icon.GEAR);
-        gear.setOnClickListener(v -> openPanel());
-        t.addView(gear, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END | Gravity.CENTER_VERTICAL));
+        if (tvVod) {
+            // Télévision (film / série) : retour, -10 s et épisode suivant en haut à gauche (le nom de l'icône sélectionnée dessous), titre en haut à droite.
+            t.setPadding(dp(40), dp(26), dp(40), dp(60));
+            LinearLayout left = new LinearLayout(this);
+            left.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout icons = new LinearLayout(this);
+            icons.setOrientation(LinearLayout.HORIZONTAL);
+            topLabel = text(13, 0xCCFFFFFF, true);
+            topLabel.setLetterSpacing(0.14f);
+            topLabel.setText("OPTIONS");
+            Icon back = new Icon(this, Icon.BACK);
+            back.setOnClickListener(v -> finish());
+            Icon rew = new Icon(this, Icon.REPLAY);
+            rew.setOnClickListener(v -> {
+                skip(-10000);
+                showControls(true);
+            });
+            icons.addView(back, topIconParams());
+            icons.addView(rew, topIconParams());
+            labelOnFocus(back, "Retour");
+            labelOnFocus(rew, "Reculer de 10 s");
+            if (seriesMode) {
+                topNext = new Icon(this, Icon.NEXT);
+                topNext.setOnClickListener(v -> {
+                    if (player != null && player.hasNextMediaItem()) { learnCreditsIfEarly(); player.seekToNextMediaItem(); }
+                    showControls(true);
+                });
+                icons.addView(topNext, topIconParams());
+                labelOnFocus(topNext, "Épisode suivant");
+            }
+            left.addView(icons, new LinearLayout.LayoutParams(-2, -2));
+            LinearLayout.LayoutParams tl0 = new LinearLayout.LayoutParams(-2, -2);
+            tl0.topMargin = dp(2);
+            tl0.leftMargin = dp(6);
+            left.addView(topLabel, tl0);
+            t.addView(left, new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.TOP));
+            LinearLayout right = new LinearLayout(this);
+            right.setOrientation(LinearLayout.VERTICAL);
+            right.setGravity(Gravity.END);
+            titleView = text(22, Color.WHITE, true);
+            titleView.setSingleLine(true);
+            titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            titleView.setGravity(Gravity.END);
+            titleView.setMaxWidth(dp(460));
+            epiView = text(16, 0xCCFFFFFF, false);
+            epiView.setSingleLine(true);
+            epiView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            epiView.setGravity(Gravity.END);
+            epiView.setMaxWidth(dp(460));
+            epiView.setVisibility(View.GONE);
+            right.addView(titleView, new LinearLayout.LayoutParams(-2, -2));
+            right.addView(epiView, new LinearLayout.LayoutParams(-2, -2));
+            t.addView(right, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.TOP));
+        } else {
+            t.setPadding(dp(16), dp(12), dp(16), dp(36));
+            Icon back = new Icon(this, Icon.BACK);
+            back.setOnClickListener(v -> finish());
+            t.addView(back, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.START | Gravity.CENTER_VERTICAL));
+            titleView = text(18, Color.WHITE, true);
+            titleView.setSingleLine(true);
+            titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            if (phone) titleView.setGravity(Gravity.CENTER_HORIZONTAL);
+            FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL);
+            tp.leftMargin = dp(60);
+            tp.rightMargin = dp(60);
+            t.addView(titleView, tp);
+            Icon gear = new Icon(this, Icon.GEAR);
+            gear.setOnClickListener(v -> openPanel());
+            t.addView(gear, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END | Gravity.CENTER_VERTICAL));
+        }
         top = t;
         root.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
@@ -606,7 +676,7 @@ public class PlayerActivity extends AppCompatActivity {
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(phone ? 92 : 80), dp(phone ? 92 : 80));
         pl.leftMargin = dp(phone ? 40 : 18);
         pl.rightMargin = dp(phone ? 40 : 18);
-        centerRow.addView(playIcon, pl);
+        if (!tvVod) centerRow.addView(playIcon, pl); // film / série sur télévision : le bouton est dans la rangée du bas
         {
             Icon fwd = new Icon(this, phone ? Icon.FORWARD : Icon.SEEK_FWD);
             fwd.setOnClickListener(v -> {
@@ -634,6 +704,7 @@ public class PlayerActivity extends AppCompatActivity {
             prevIcon.setVisibility(View.GONE);
             nextIcon.setVisibility(View.GONE);
         }
+        if (tvVod) centerRow.setVisibility(View.GONE);
         root.addView(centerRow, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
         // Bas. Téléphone : barre rouge avec temps restant, puis boutons légendés (Netflix mobile).
@@ -655,8 +726,7 @@ public class PlayerActivity extends AppCompatActivity {
             if (behindLive()) goLive();
             showControls(true);
         });
-        String[] queued = getIntent().getStringArrayExtra("titles");
-        final boolean series = !live && queued != null && queued.length > 1;
+        final boolean series = seriesMode;
         bar = new Bar(this);
         if (!phone) {
             // Télécommande : la barre de progression se sélectionne comme un bouton (gauche / droite avancent, OK met en pause).
@@ -691,6 +761,32 @@ public class PlayerActivity extends AppCompatActivity {
                 }), new LinearLayout.LayoutParams(0, dp(44), 1f));
             }
             b.addView(row, new LinearLayout.LayoutParams(-1, dp(48)));
+        } else if (tvVod) {
+            // Télévision, film / série : [lecture] [temps écoulé] [barre rouge] [temps restant], puis les boutons de langue et d'options.
+            b.setPadding(dp(40), dp(44), dp(40), dp(22));
+            bar.red = true;
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(62), dp(62));
+            plp.rightMargin = dp(14);
+            line.addView(playIcon, plp);
+            timeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            timeView.setMinWidth(dp(64));
+            line.addView(timeView, new LinearLayout.LayoutParams(-2, -2));
+            line.addView(bar, new LinearLayout.LayoutParams(0, dp(40), 1f));
+            durView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            durView.setTextColor(Color.WHITE);
+            durView.setMinWidth(dp(64));
+            durView.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+            durView.setVisibility(View.VISIBLE);
+            line.addView(durView, new LinearLayout.LayoutParams(-2, -2));
+            b.addView(line, new LinearLayout.LayoutParams(-1, dp(62)));
+            pills = new LinearLayout(this);
+            pills.setOrientation(LinearLayout.HORIZONTAL);
+            pills.setGravity(Gravity.CENTER_VERTICAL);
+            pills.setPadding(dp(76), dp(6), 0, 0);
+            b.addView(pills, new LinearLayout.LayoutParams(-1, dp(52)));
         } else {
             FrameLayout info = new FrameLayout(this);
             info.addView(timeView, new FrameLayout.LayoutParams(-2, -1, Gravity.START));
@@ -749,7 +845,7 @@ public class PlayerActivity extends AppCompatActivity {
             previewBox.addView(previewTime, ptp);
             previewBox.setVisibility(View.GONE);
             FrameLayout.LayoutParams pbp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
-            pbp.bottomMargin = dp(124);
+            pbp.bottomMargin = dp(tvVod ? 150 : 124);
             root.addView(previewBox, pbp);
         }
 
@@ -834,7 +930,7 @@ public class PlayerActivity extends AppCompatActivity {
         nextCard.setVisibility(View.GONE);
         FrameLayout.LayoutParams ncp = new FrameLayout.LayoutParams(dp(300), -2, Gravity.END | Gravity.BOTTOM);
         ncp.rightMargin = dp(28);
-        ncp.bottomMargin = dp(112);
+        ncp.bottomMargin = dp(tvVod ? 190 : 112);
         root.addView(nextCard, ncp);
 
         if (live) {
@@ -1071,6 +1167,141 @@ public class PlayerActivity extends AppCompatActivity {
         setContentView(root);
         // Télécommande : la sélection démarre sur lecture / pause (et non sur le bouton retour, premier de la liste).
         if (!phone && playIcon != null) playIcon.requestFocus();
+    }
+
+    private LinearLayout.LayoutParams topIconParams() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(56), dp(56));
+        lp.rightMargin = dp(10);
+        return lp;
+    }
+
+    /** Sélection d'une icône du haut : son nom s'affiche dessous (« OPTIONS » quand aucune n'est sélectionnée). */
+    private void labelOnFocus(View v, String name) {
+        v.setOnFocusChangeListener((x, f) -> {
+            if (topLabel != null) topLabel.setText(f ? name.toUpperCase(Locale.FRENCH) : "OPTIONS");
+        });
+    }
+
+    private boolean isCtl(View v) {
+        return v instanceof Icon || v == bar || (v != null && "pill".equals(v.getTag()));
+    }
+
+    private TextView pill(String label, boolean on, Runnable action) {
+        TextView p = text(15, Color.WHITE, on);
+        p.setText((on ? "✓  " : "") + label);
+        p.setSingleLine(true);
+        p.setShadowLayer(0, 0, 0, 0);
+        p.setPadding(dp(18), dp(9), dp(18), dp(9));
+        p.setBackground(focusable(on ? 0x99000000 : 0x66000000, 0xFFFFFFFF, dp(22)));
+        p.setTag("pill");
+        p.setFocusable(true);
+        p.setClickable(true);
+        p.setOnClickListener(v -> {
+            action.run();
+            showControls(true);
+        });
+        p.setOnFocusChangeListener((v, f) -> p.setTextColor(f ? 0xFF0B0C11 : Color.WHITE));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.rightMargin = dp(10);
+        pills.addView(p, lp);
+        return p;
+    }
+
+    /** Choix rapide façon Netflix : une langue d'audio, avec ou sans sous-titres français. */
+    private void applyQuick(Tracks.Group ag, int ai, Tracks.Group sg, int si) {
+        String lang = ag.getTrackFormat(ai).language;
+        boolean fr = lang != null && lang.startsWith("fr");
+        TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                .setOverrideForType(new TrackSelectionOverride(ag.getMediaTrackGroup(), ai));
+        if (sg != null) b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setOverrideForType(new TrackSelectionOverride(sg.getMediaTrackGroup(), si));
+        else b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
+        modeChosen = fr ? "vf" : (sg != null ? "vostfr" : "vo");
+        player.setTrackSelectionParameters(b.build());
+    }
+
+    /** Rangée de boutons sous la barre (film / série sur télévision) : langues disponibles, « Autres… », épisodes, image, réglages. */
+    private void buildPills() {
+        if (!tvVod || pills == null || player == null) return;
+        Tracks tracks = player.getCurrentTracks();
+        boolean subsOn = subtitlesOn();
+        Tracks.Group frG = null;
+        int frI = -1, textCount = 0;
+        for (Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_TEXT) continue;
+            for (int i = 0; i < g.length; i++) {
+                textCount++;
+                Format tf = g.getTrackFormat(i);
+                boolean fr = tf.language != null && tf.language.startsWith("fr");
+                if (fr && frG == null && (tf.selectionFlags & C.SELECTION_FLAG_FORCED) == 0) { frG = g; frI = i; }
+            }
+        }
+        // Une entrée par langue d'audio (la piste sélectionnée si la langue en a plusieurs), le français en premier.
+        java.util.LinkedHashMap<String, Object[]> langs = new java.util.LinkedHashMap<>();
+        int audioCount = 0;
+        for (Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_AUDIO) continue;
+            for (int i = 0; i < g.length; i++) {
+                if (!g.isTrackSupported(i)) continue;
+                audioCount++;
+                Format f = g.getTrackFormat(i);
+                String key = f.language == null || "und".equals(f.language) ? "#" + audioCount : f.language.split("-")[0];
+                Object[] cur = langs.get(key);
+                boolean sel = g.isTrackSelected(i);
+                if (cur == null || (sel && !(Boolean) cur[3])) langs.put(key, new Object[] {g, i, language(f, audioCount), sel, f.language});
+            }
+        }
+        java.util.List<Object[]> order = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<String, Object[]> e : langs.entrySet()) if (e.getKey().equals("fr") || e.getKey().equals("fra") || e.getKey().equals("fre")) order.add(e.getValue());
+        for (java.util.Map.Entry<String, Object[]> e : langs.entrySet()) if (!(e.getKey().equals("fr") || e.getKey().equals("fra") || e.getKey().equals("fre"))) order.add(e.getValue());
+        final java.util.List<Object[]> opts = new java.util.ArrayList<>(); // {libellé, groupe audio, piste audio, groupe sous-titres, piste sous-titres, actif}
+        boolean foreign = !origLang.isEmpty() && !"fr".equals(origLang);
+        for (Object[] a : order) {
+            String lang = (String) a[4];
+            boolean fr = lang != null && lang.startsWith("fr");
+            String name = (String) a[2];
+            if (fr && foreign) name += " (VF)";
+            else if (!fr && foreign && lang != null && lang.toLowerCase(Locale.ROOT).startsWith(origLang.toLowerCase(Locale.ROOT))) name += " (VO)";
+            boolean sel = (Boolean) a[3];
+            opts.add(new Object[] {name, a[0], a[1], null, -1, sel && !subsOn});
+            if (!fr && frG != null) opts.add(new Object[] {name + " + sous-titres", a[0], a[1], frG, frI, sel && subsOn});
+        }
+        boolean showAv = audioCount > 1 || textCount > 0;
+        int modeNow = view.getResizeMode();
+        StringBuilder sig = new StringBuilder();
+        if (showAv && opts.size() > 1) for (int i = 0; i < Math.min(4, opts.size()); i++) sig.append(opts.get(i)[0]).append(opts.get(i)[5]).append('|');
+        sig.append(showAv).append(seriesMode).append(modeNow);
+        if (sig.toString().equals(pillSig)) return;
+        pillSig = sig.toString();
+        View fv = pills.findFocus();
+        int keep = fv == null ? -1 : pills.indexOfChild(fv);
+        pills.removeAllViews();
+        View firstPill = null;
+        if (showAv) {
+            if (opts.size() > 1) {
+                for (int i = 0; i < Math.min(4, opts.size()); i++) {
+                    final Object[] o = opts.get(i);
+                    TextView pv = pill((String) o[0], (Boolean) o[5], () -> applyQuick((Tracks.Group) o[1], (Integer) o[2], (Tracks.Group) o[3], (Integer) o[4]));
+                    if (firstPill == null) firstPill = pv;
+                }
+            }
+            TextView other = pill("Autres…", false, () -> openPanel(true));
+            if (firstPill == null) firstPill = other;
+        }
+        View gap = new View(this);
+        pills.addView(gap, new LinearLayout.LayoutParams(0, 1, 1f));
+        if (seriesMode) {
+            TextView ep = pill("Épisodes", false, () -> openEpisodes());
+            if (firstPill == null) firstPill = ep;
+        }
+        TextView fit = pill(modeNow == AspectRatioFrameLayout.RESIZE_MODE_ZOOM ? "Ajuster l'image" : "Remplir l'écran", false, () -> zoom(!zoomed));
+        if (firstPill == null) firstPill = fit;
+        pill("Réglages", false, () -> openPanel(false));
+        tvTool = firstPill;
+        if (keep >= 0) {
+            View k = pills.getChildAt(Math.min(keep, pills.getChildCount() - 1));
+            if (k != null && k.isFocusable()) k.requestFocus();
+        }
     }
 
     private StateListDrawable focusable(int normal, int focused, int radius) {
@@ -1459,6 +1690,7 @@ public class PlayerActivity extends AppCompatActivity {
         view.setResizeMode(mode);
         zoomed = mode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM;
         buildPanel();
+        buildPills();
     }
 
     private void openPanel() {
@@ -1499,12 +1731,12 @@ public class PlayerActivity extends AppCompatActivity {
 
     /** Le doigt est-il sur la barre de progression ? (téléphone : la barre elle-même ; télévision : le bas de l'écran) */
     private boolean overBar(MotionEvent e) {
-        if (!phone) return e.getY() > root.getHeight() - dp(70);
-        return overView(bar, e, dp(14));
+        if (!phone && !tvVod) return e.getY() > root.getHeight() - dp(70);
+        return overView(bar, e, dp(tvVod ? 22 : 14));
     }
 
     private float barFrac(MotionEvent e) {
-        if (!phone) return Math.max(0, Math.min(1, (e.getX() - dp(28)) / Math.max(1, root.getWidth() - dp(56))));
+        if (!phone && !tvVod) return Math.max(0, Math.min(1, (e.getX() - dp(28)) / Math.max(1, root.getWidth() - dp(56))));
         int[] where = new int[2];
         bar.getLocationOnScreen(where);
         return Math.max(0, Math.min(1, (e.getRawX() - where[0]) / Math.max(1, bar.getWidth())));
@@ -1728,6 +1960,7 @@ public class PlayerActivity extends AppCompatActivity {
         zoomed = on;
         view.setResizeMode(on ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM : AspectRatioFrameLayout.RESIZE_MODE_FIT);
         say(on ? "Plein écran rempli" : "Image entière");
+        buildPills();
     }
 
     private void say(String message) {
@@ -1825,7 +2058,10 @@ public class PlayerActivity extends AppCompatActivity {
         bar.frac = scrubPos / (float) dur;
         bar.invalidate();
         long d = scrubPos - player.getCurrentPosition();
-        timeView.setText(timeText(scrubPos, dur) + "   (" + (d < 0 ? "−" : "+") + clock(Math.abs(d)) + ")");
+        if (tvVod) {
+            timeView.setText(clock(scrubPos));
+            durView.setText(clock(dur - scrubPos));
+        } else timeView.setText(timeText(scrubPos, dur) + "   (" + (d < 0 ? "−" : "+") + clock(Math.abs(d)) + ")");
         // Aperçus d'images actifs : l'image du film suit la barre et la vidéo attend la validation (rien à décoder pendant le déplacement). Sinon la vidéo suit elle-même.
         requestFrame();
         if (framesOff) scrubLiveTo(scrubPos);
@@ -1833,7 +2069,12 @@ public class PlayerActivity extends AppCompatActivity {
             previewTime.setText(clock(scrubPos));
             int w = root.getWidth();
             int bw = bar.getWidth() > 0 ? bar.getWidth() : w - dp(56);
-            int bl = bar.getWidth() > 0 ? dp(28) : dp(28);
+            int bl = dp(28);
+            if (tvVod && bar.getWidth() > 0) {
+                int[] at = new int[2];
+                bar.getLocationOnScreen(at);
+                bl = at[0];
+            }
             int x = bl + (int) (bar.frac * bw) - dp(108);
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) previewBox.getLayoutParams();
             lp.leftMargin = Math.max(dp(16), Math.min(w - dp(232), x));
@@ -1996,13 +2237,17 @@ public class PlayerActivity extends AppCompatActivity {
         int v = show ? View.VISIBLE : View.GONE;
         top.setVisibility(v);
         bottom.setVisibility(v);
-        centerRow.setVisibility(v);
+        if (!tvVod) centerRow.setVisibility(v);
         if (lum != null) lum.setVisibility(v);
         handler.removeCallbacks(autoHide);
         if (show) {
             refresh();
             handler.postDelayed(autoHide, phone ? 3500 : 5500);
         }
+    }
+
+    private static void setIfChanged(TextView t, String s) {
+        if (!s.contentEquals(t.getText())) t.setText(s);
     }
 
     private void refresh() {
@@ -2014,11 +2259,22 @@ public class PlayerActivity extends AppCompatActivity {
         boolean loading = player.getPlaybackState() == Player.STATE_BUFFERING && !liveScrub;
         spinner.setVisibility(loading ? View.VISIBLE : View.GONE);
         CharSequence title = player.getMediaMetadata().title;
-        if (title != null) titleView.setText(title);
+        if (tvVod) {
+            int ix = player.getCurrentMediaItemIndex();
+            String hd = heads != null && ix < heads.length && heads[ix] != null ? heads[ix] : "";
+            String ep = epis != null && ix < epis.length && epis[ix] != null ? epis[ix] : "";
+            setIfChanged(titleView, !hd.isEmpty() ? hd : (title != null ? title.toString() : ""));
+            setIfChanged(epiView, ep);
+            epiView.setVisibility(ep.isEmpty() ? View.GONE : View.VISIBLE);
+            if (topNext != null) topNext.setAlpha(player.hasNextMediaItem() ? 1f : 0.35f);
+        } else if (title != null) titleView.setText(title);
         if (!live && mode != 4 && !tvScrub) {
             long dur = player.getDuration();
             long pos = player.getCurrentPosition();
-            timeView.setText(timeText(pos, dur));
+            if (tvVod) {
+                timeView.setText(clock(pos));
+                durView.setText(dur == C.TIME_UNSET || dur <= 0 ? "" : clock(dur - pos));
+            } else timeView.setText(timeText(pos, dur));
             bar.frac = dur == C.TIME_UNSET || dur <= 0 ? 0 : Math.min(1f, pos / (float) dur);
             bar.buffered = dur == C.TIME_UNSET || dur <= 0 ? 0 : Math.min(1f, player.getBufferedPosition() / (float) dur);
             bar.invalidate();
@@ -2031,6 +2287,7 @@ public class PlayerActivity extends AppCompatActivity {
             if (liveRew != null) liveRew.setVisibility(lag >= 0 ? View.VISIBLE : View.GONE);
             if (liveFwd != null) liveFwd.setVisibility(behind ? View.VISIBLE : View.GONE);
         }
+        if (tvVod && controls) buildPills();
         updateNext();
     }
 
@@ -2169,6 +2426,7 @@ public class PlayerActivity extends AppCompatActivity {
             @Override
             public void onTracksChanged(Tracks tracks) {
                 if (panel.getVisibility() == View.VISIBLE) buildPanel();
+                buildPills();
             }
 
             // Juste après « Passer le générique », un déplacement à la main corrige la durée apprise pour la série.
@@ -2297,12 +2555,12 @@ public class PlayerActivity extends AppCompatActivity {
         boolean scrubKey = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_MEDIA_REWIND
                 || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
         // Un autre bouton que la barre est sélectionné, ou une autre touche : le déplacement en cours est validé d'abord.
-        if (tvScrub && (!scrubKey || (foc != null && foc != root && foc != bar && !(foc == playIcon && !live) && (foc instanceof Icon)))) endScrub(true);
+        if (tvScrub && (!scrubKey || (foc != null && foc != root && foc != bar && !(foc == playIcon && !live) && isCtl(foc)))) endScrub(true);
         if (tvScrub && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
             if (down && rep0 == 0) endScrub(true);
             return true;
         }
-        if (!phone && controls && dpad && foc != null && foc != root && (foc instanceof Icon || foc == bar)) {
+        if (!phone && controls && dpad && foc != null && foc != root && isCtl(foc)) {
             if (down) showControls(true);
             if (foc == bar || (foc == playIcon && !live)) {
                 boolean lr = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;

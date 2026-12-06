@@ -1535,7 +1535,7 @@ async function open(it) {
     const seasons = Object.keys(info.seasons);
     const eps = $('#eps', m);
     if (info.info && info.info.plot && !it.plot) { $('.plot', m).textContent = info.info.plot; plotMore(m); }
-    const queueOf = (s) => info.seasons[s].map((x) => ({ type: 'ep', id: x.id, ext: x.ext, name: `${it.name} · S${s}E${x.num}`, key: 'ep' + x.id, parent: it, season: s, num: x.num }));
+    const queueOf = (s) => info.seasons[s].map((x) => ({ type: 'ep', id: x.id, ext: x.ext, name: `${it.name} · S${s}E${x.num}`, key: 'ep' + x.id, parent: it, season: s, num: x.num, ept: epName(x.title, it.name, x.num) }));
     const showSeason = (s) => {
       eps.innerHTML = '';
       const thumbs = [];
@@ -1718,6 +1718,9 @@ async function playOnDevice(q, i, resume) {
       // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
       variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...st, liveFormat: 'm3u8' } : st), a: x.type === 'live' && auto ? api.streamUrl(acct, { type: 'live', id: v.id }, { ...st, liveFormat: 'ts' }) : '' })) }) : '')),
       titles: list.map(titleOf),
+      // Télévision : nom de la série en haut à droite, « S1 : E1 « titre » » dessous.
+      heads: list.map((x) => (x.type === 'ep' && x.parent ? titleOf(x.parent) : '')),
+      epis: list.map((x) => (x.type === 'ep' ? `S${x.season} : E${x.num}${x.ept ? ` « ${x.ept} »` : ''}` : '')),
       // Replay (catch-up) : jours d'archive de chaque chaîne et fuseau du serveur, pour reculer au-delà de la mémoire du lecteur.
       arch: list.map((x) => (x.type === 'live' ? (src(x).arch || 0) : 0)), tz: list.some((x) => x.type === 'live' && src(x).arch > 0) ? await api.serverTz(acct) : '',
       index: i - from, position: resume || 0, live: q[i].type === 'live', thumbs: !!st.thumbs, autoNext: !!st.autoNext, skipCr: skGet(q[i]).cr || 0,

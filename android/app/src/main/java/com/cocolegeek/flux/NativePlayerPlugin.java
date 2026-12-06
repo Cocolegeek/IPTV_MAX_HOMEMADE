@@ -37,6 +37,10 @@ public class NativePlayerPlugin extends Plugin {
             JSArray variants = call.getArray("variants");
             if (variants != null) intent.putExtra("variants", variants.<String>toList().toArray(new String[0]));
             intent.putExtra("titles", titles.<String>toList().toArray(new String[0]));
+            JSArray heads = call.getArray("heads");
+            if (heads != null) intent.putExtra("heads", heads.<String>toList().toArray(new String[0]));
+            JSArray epis = call.getArray("epis");
+            if (epis != null) intent.putExtra("epis", epis.<String>toList().toArray(new String[0]));
             intent.putExtra("index", call.getInt("index", 0));
             intent.putExtra("position", call.getDouble("position", 0.0));
             intent.putExtra("live", Boolean.TRUE.equals(call.getBoolean("live", false)));
