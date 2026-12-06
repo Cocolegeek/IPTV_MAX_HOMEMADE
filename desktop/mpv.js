@@ -2,6 +2,7 @@
 // ne passent jamais par la ligne de commande et ne sont pas journalisées.
 const { spawn } = require('child_process');
 const net = require('net');
+const osub = require('./osub');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -162,6 +163,16 @@ function play(bin, o, launch = spawn) {
         }
       };
       sendTitles();
+      // Sous-titres en ligne à la demande (OpenSubtitles) : le menu du lecteur n'en propose que si le compte est configuré et le titre reconnu.
+      const refOf = (i) => { try { return o.subrefs && o.subrefs[i] ? JSON.parse(o.subrefs[i]) : null; } catch { return null; } };
+      const sendOnline = (i) => { if (o.ui) send('script-message-to', 'potimarron', 'flux-online-ok', !o.live && Array.isArray(o.osub) && o.osub[0] && refOf(i) ? '1' : '0'); };
+      const fetchSub = async (lang) => {
+        const i = state.index;
+        const r = await osub.link(o.osub, refOf(i), lang);
+        if (done || i !== state.index) return;
+        if (r.u && /^https?:\/\//i.test(r.u)) { send('sub-add', r.u, 'select', r.label, lang); send('set_property', 'sub-visibility', 'yes'); send('script-message-to', 'potimarron', 'flux-online-msg', r.label); }
+        else send('script-message-to', 'potimarron', 'flux-online-msg', r.msg || 'Sous-titres en ligne indisponibles');
+      };
       // Qualités de la chaîne en cours, pour le bouton et le menu « Qualité » du lecteur.
       const sendVariants = () => {
         const v = variants[state.index];
@@ -172,7 +183,6 @@ function play(bin, o, launch = spawn) {
       let buffer = '';
       let retries = 0;
       const tried = new Set();
-      const subsDone = new Set();
       let hinted = false;
       let loaded = false;
       let loadT = null;
@@ -194,6 +204,7 @@ function play(bin, o, launch = spawn) {
         send('set_property', 'force-media-title', String(titles[i] || 'Flux'));
         send('script-message-to', 'potimarron', 'flux-index', String(i), String(urls.length));
         sendVariants();
+        sendOnline(i);
         send('set_property', 'pause', false);
         send('loadfile', unit(i).u, 'replace');
         if (o.live && o.ui) {
@@ -224,6 +235,7 @@ function play(bin, o, launch = spawn) {
             const v = variants[state.index], j = Number(msg.args[1]);
             if (v && Number.isInteger(j) && j >= 0 && j < v.list.length && j !== vcur[state.index]) { vcur[state.index] = j; state.picks[state.index] = j; tried.delete(state.index); if (!o.live && state.position > 5) resume = Math.floor(state.position); open(state.index); }
           }
+          else if (name === 'flux-online') { const l = String(msg.args[1] || ''); if (['fr', 'en', 'es'].includes(l)) fetchSub(l); }
           else if (name === 'flux-live-back') open(state.index);
           else if (name === 'flux-replay-at') {
             // Replay : la chaîne rejoue depuis l'heure demandée (réservé aux chaînes qui ont un catch-up).
@@ -234,14 +246,6 @@ function play(bin, o, launch = spawn) {
           else if (name === 'flux-goto') { const i = Number(msg.args[1]); if (Number.isInteger(i) && i >= 0 && i < urls.length) open(i); }
         } else if (msg.event === 'file-loaded') {
           loaded = true; clearTimeout(loadT);
-          // Sous-titres en ligne (OpenSubtitles) : ajoutés au fichier chargé ; « auto » ne choisit que ceux qui correspondent à --slang / --sid.
-          if (!o.live && !subsDone.has(state.index) && Array.isArray(o.subs) && o.subs[state.index]) {
-            subsDone.add(state.index);
-            let sl = [];
-            try { sl = JSON.parse(o.subs[state.index]); } catch { sl = []; }
-            const nm = { fr: 'Français', en: 'Anglais', es: 'Espagnol' };
-            (Array.isArray(sl) ? sl : []).forEach((x) => { if (x && /^https?:\/\//i.test(x.u || '')) send('sub-add', x.u, 'auto', (nm[x.l] || x.l) + ' (en ligne)', x.l); });
-          }
           // La reprise ne vaut que pour le premier titre ouvert.
           if (resume) { send('seek', resume, 'absolute'); resume = 0; }
           send('script-message-to', 'potimarron', 'flux-index', String(state.index), String(urls.length));

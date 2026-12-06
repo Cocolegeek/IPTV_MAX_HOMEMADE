@@ -1,5 +1,5 @@
 import { account, settings, tmdbKey, kv, m3u } from './store.js';
-import { osub, osubReady, testLogin, onlineSubtitlesFast } from './subs.js';
+import { osub, osubReady, testLogin, onlineSubtitle, SUB_LANGS } from './subs.js';
 import * as api from './api.js';
 import { enrich, details, person, programArt, cleanTitle, nice, altTitles, searchPeople, episodeStills } from './tmdb.js';
 import { pickVariant, groupLive, groupMovies, baseName } from './quality.js';
@@ -1704,14 +1704,14 @@ function showLoading(title) {
   void ldg.offsetWidth; ldg.classList.add('on');
 }
 function hideLoading() { if (ldg) { ldg.style.transition = ''; ldg.classList.remove('on'); const e = ldg; setTimeout(() => { if (!e.classList.contains('on') && e.parentNode) e.remove(); }, 220); } }
-// Film ou épisode en langue étrangère : sous-titres d'OpenSubtitles (français, anglais, espagnol) si le compte est configuré, sinon [].
-async function onlineSubs(it, known) {
-  if (it.type === 'live' || !osubReady()) return [];
+// Référence TMDB d'un film ou épisode pour OpenSubtitles : { tmdbId, season, episode } (ou null). Les sous-titres ne sont téléchargés qu'à la demande, depuis le lecteur.
+async function subRef(it) {
+  if (it.type === 'live') return null;
   const base = it.type === 'ep' ? it.parent : it;
-  let m = known || base.tmdb;
-  if (!m || !m.id || !m.lang) { try { m = await Promise.race([enrich(base), new Promise((ok) => setTimeout(() => ok(null), 1500))]); } catch { m = null; } }
-  if (!m || !m.id || !m.lang || m.lang === 'fr') return [];
-  return onlineSubtitlesFast(it.type === 'ep' ? { tmdbId: m.id, season: it.season, episode: it.num } : { tmdbId: m.id });
+  let m = base.tmdb;
+  if (!m || !m.id) { try { m = await Promise.race([enrich(base), new Promise((ok) => setTimeout(() => ok(null), 1500))]); } catch { m = null; } }
+  if (!m || !m.id) return null;
+  return it.type === 'ep' ? { tmdbId: m.id, season: it.season, episode: it.num } : { tmdbId: m.id };
 }
 async function playOnDevice(q, i, resume) {
   if (playing) return;
@@ -1728,11 +1728,11 @@ async function playOnDevice(q, i, resume) {
     if (base.tmdb && base.tmdb.lang) { origLang = base.tmdb.lang; tmdbId = base.tmdb.id || 0; }
     else {
       const look = (async () => { try { const e = await enrich(base); return e ? { lang: e.lang || '', id: e.id || 0 } : null; } catch { return null; } })();
-      const got = await Promise.race([look, new Promise((ok) => setTimeout(() => ok(null), osubReady() ? 1500 : 150))]);
+      const got = await Promise.race([look, new Promise((ok) => setTimeout(() => ok(null), 150))]);
       if (got) { origLang = got.lang; tmdbId = got.id; }
     }
   }
-  const subList = await onlineSubs(q[i], tmdbId && origLang ? { id: tmdbId, lang: origLang } : null);
+  const refs = !isLive && osubReady() ? await Promise.all(list.map((x, k) => (k === i - from ? subRef(x) : null))) : [];
   try {
     const r = await playNative({
       urls: list.map((x) => api.streamUrl(acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...st, liveFormat: 'm3u8' } : st)),
@@ -1740,7 +1740,8 @@ async function playOnDevice(q, i, resume) {
       // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
       variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...st, liveFormat: 'm3u8' } : st), a: x.type === 'live' && auto ? api.streamUrl(acct, { type: 'live', id: v.id }, { ...st, liveFormat: 'ts' }) : '' })) }) : '')),
       titles: list.map(titleOf),
-      subs: list.map((x, k) => (k === i - from && subList.length ? JSON.stringify(subList) : '')),
+      // OpenSubtitles : identifiants et référence TMDB du titre en cours ; le lecteur télécharge à la demande (menu « Sous-titres en ligne »).
+      subrefs: list.map((x, k) => (refs[k] ? JSON.stringify(refs[k]) : '')), osub: osubReady() ? [osub.get().key, osub.get().user, osub.get().pass] : [],
       // Télévision : nom de la série en haut à droite, « S1 : E1 « titre » » dessous.
       heads: list.map((x) => (x.type === 'ep' && x.parent ? titleOf(x.parent) : '')),
       epis: list.map((x) => (x.type === 'ep' ? `S${x.season} : E${x.num}${x.ept ? ` « ${x.ept} »` : ''}` : '')),
@@ -1797,7 +1798,6 @@ async function startItem(resume) {
   await P.load(url, web, it.type === 'live');
   if (resume) video.currentTime = resume;
   P.addSubtitles([]);
-  if (it.type !== 'live') onlineSubs(it).then((l) => { if (l.length && queue[qi] === it) P.addSubtitles(l); });
 }
 function go(d) {
   // Épisode suivant demandé avant la fin, sans la carte : le reste est considéré comme le générique de fin.
@@ -2132,6 +2132,26 @@ function avPanel() {
     row('Désactivés', sOn < 0, () => { P.setTracks(null, -1); draw(true); });
     if (!tr.subs.length) box.appendChild(h('<p class="pn-none">Aucun sous-titre sur ce flux.</p>'));
     tr.subs.forEach((x, i) => row(x.name, i === sOn, () => { P.setTracks(null, x.i); draw(true); }));
+    if (osubReady() && queue[qi] && queue[qi].type !== 'live') {
+      box.appendChild(h('<h3 class="pn-h">Sous-titres en ligne</h3>'));
+      const msg = h('<p class="pn-none"></p>');
+      SUB_LANGS.forEach(([l, nm]) => {
+        const b = h(`<button data-f class="opt"><span>Charger : ${esc(nm)}</span></button>`);
+        b.onclick = async () => {
+          msg.textContent = 'Recherche en cours…';
+          const ref = await subRef(queue[qi]);
+          const r = ref ? await onlineSubtitle(ref, l) : { msg: 'Titre non reconnu : pas de sous-titre en ligne' };
+          if (r.u) {
+            if (!(await P.addSubtitles([{ l, u: r.u }], true))) { msg.textContent = 'Le navigateur n’a pas pu récupérer ce fichier (accès refusé par le serveur)'; return; }
+            const t2 = P.tracks(), k = t2.subs.findIndex((x) => /en ligne/.test(x.name) && x.name.indexOf(nm) === 0);
+            if (k >= 0) P.setTracks(null, t2.subs[k].i);
+            draw(false);
+          } else msg.textContent = r.msg;
+        };
+        box.appendChild(b);
+      });
+      box.appendChild(msg);
+    }
     const rows = box.querySelectorAll('.opt');
     focus((idx >= 0 && rows[idx]) || box.querySelector('.choice.on') || rows[0], false);
   };

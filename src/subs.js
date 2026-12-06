@@ -39,34 +39,32 @@ const pickBest = (list) => list
   .filter((a) => a.files && a.files[0])
   .sort((a, b) => (a.ai_translated ? 1 : 0) - (b.ai_translated ? 1 : 0) || (a.hearing_impaired ? 1 : 0) - (b.hearing_impaired ? 1 : 0) || (b.download_count || 0) - (a.download_count || 0))[0];
 
-/** Sous-titres en ligne (français, anglais, espagnol) d'un film ou d'un épisode d'après son identifiant TMDB : [{ l: 'fr', u: lien }]. */
-export async function onlineSubtitles({ tmdbId, season, episode }) {
-  if (!osubReady() || !tmdbId) return [];
-  const id = [tmdbId, season || 0, episode || 0].join(':');
+/**
+ * Un sous-titre d'une langue pour un film ou un épisode (identifiant TMDB), téléchargé seulement à la demande : { u: lien } ou { msg: raison }.
+ * La recherche est gratuite ; seul le téléchargement compte dans le quota du compte.
+ */
+export async function onlineSubtitle({ tmdbId, season, episode }, lang) {
+  if (!osubReady()) return { msg: 'Compte OpenSubtitles non configuré (Réglages → Lecture)' };
+  if (!tmdbId) return { msg: 'Titre non reconnu : pas de sous-titre en ligne' };
+  const id = [tmdbId, season || 0, episode || 0, lang].join(':');
   const cache = kv.get('osubl', {});
-  if (cache[id] && Date.now() - cache[id].at < 3 * 3600 * 1000) return cache[id].list;
-  try {
+  if (cache[id] && Date.now() - cache[id].at < 3 * 3600 * 1000) return { u: cache[id].u };
+  const run = async () => {
     if (!session) await login();
     const q = season != null && episode != null
       ? `parent_tmdb_id=${encodeURIComponent(tmdbId)}&season_number=${encodeURIComponent(season)}&episode_number=${encodeURIComponent(episode)}&type=episode`
       : `tmdb_id=${encodeURIComponent(tmdbId)}&type=movie`;
-    const s = await call(`/subtitles?${q}&languages=${SUB_LANGS.map((x) => x[0]).join(',')}&order_by=download_count&order_direction=desc`, {}, session.host);
-    const rows = (s.data || []).map((d) => d.attributes || {});
-    const got = await Promise.all(SUB_LANGS.map(async ([l]) => {
-      const best = pickBest(rows.filter((a) => String(a.language || '').toLowerCase().slice(0, 2) === l));
-      if (!best) return null;
-      try {
-        const d = await call('/download', { method: 'POST', body: JSON.stringify({ file_id: best.files[0].file_id, sub_format: 'srt' }) }, session.host);
-        return d.link ? { l, u: d.link } : null;
-      } catch (e) { if (e.status === 401) session = null; return null; }
-    }));
-    const list = got.filter(Boolean);
-    if (list.length) { cache[id] = { list, at: Date.now() }; kv.set('osubl', cache); }
-    return list;
-  } catch (e) {
-    if (e.status === 401) session = null; // jeton expiré : nouvelle connexion au prochain film
-    return [];
+    const s = await call(`/subtitles?${q}&languages=${encodeURIComponent(lang)}&order_by=download_count&order_direction=desc`, {}, session.host);
+    const best = pickBest((s.data || []).map((d) => d.attributes || {}));
+    if (!best) return { msg: 'Aucun sous-titre ' + ((SUB_LANGS.find((x) => x[0] === lang) || [0, lang])[1]).toLowerCase() + ' trouvé' };
+    const d = await call('/download', { method: 'POST', body: JSON.stringify({ file_id: best.files[0].file_id, sub_format: 'srt' }) }, session.host);
+    if (!d.link) return { msg: 'Téléchargement impossible' };
+    cache[id] = { u: d.link, at: Date.now() };
+    kv.set('osubl', cache);
+    return { u: d.link };
+  };
+  try { return await withTimeout(run(), 15000); } catch (e) {
+    if (e.status === 401) session = null;
+    return { msg: e.status === 406 || e.status === 429 ? 'Quota de téléchargements atteint pour aujourd’hui' : e.status === 401 || e.status === 403 ? 'Identifiants OpenSubtitles refusés' : 'Sous-titres en ligne indisponibles' };
   }
 }
-
-export const onlineSubtitlesFast = (opts, ms = 4500) => withTimeout(onlineSubtitles(opts), ms).catch(() => []);

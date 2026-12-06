@@ -340,6 +340,10 @@ local function langs_rows(m)
       rows[#rows + 1] = { head = 'Audio' }
       for i, it in ipairs(m.a) do rows[#rows + 1] = { c = 1, i = i, it = it } end
     end
+    if m.o then
+      rows[#rows + 1] = { head = 'Sous-titres en ligne' }
+      for i, it in ipairs(m.o) do rows[#rows + 1] = { c = 5, i = i, it = it } end
+    end
   end
   if #rows == 0 then rows[#rows + 1] = { none = 'Aucun réglage pour ce flux' } end
   m.rows = rows
@@ -396,6 +400,10 @@ local function open_langs(col, parent, mode)
   local on_now = visible and mp.get_property('sid') ~= 'no' and mp.get_property('sid') ~= nil
   local tg = { { label = 'Activés', detail = '', check = on_now }, { label = 'Désactivés', detail = '', check = not on_now } }
   local m = { kind = 'langs', mode = mode or 'av', title = (mode == 'set') and 'Réglages' or 'Audio et sous-titres', parent = parent, a = au, s = su, t = tg, q = q, subs = #su > 1, top = 1, cur = 1, follow = true }
+  -- Sous-titres téléchargés à la demande sur OpenSubtitles (compte configuré dans l'application, film ou série seulement).
+  if S.online and not o.live and (mode or 'av') ~= 'set' then
+    m.o = { { label = 'Charger : Français', detail = '', lang = 'fr' }, { label = 'Charger : Anglais', detail = '', lang = 'en' }, { label = 'Charger : Espagnol', detail = '', lang = 'es' } }
+  end
   langs_rows(m)
   -- curseur sur le choix actuel de la liste demandée (sous-titres si on vient de « S », sinon audio)
   local want = (col == 2 and m.subs) and 2 or 1
@@ -405,9 +413,14 @@ local function open_langs(col, parent, mode)
   activity(); redraw()
 end
 local function langs_pick(m, c, i)
-  local list = c == 1 and m.a or c == 2 and m.s or c == 4 and m.t or m.q
+  local list = c == 1 and m.a or c == 2 and m.s or c == 4 and m.t or c == 5 and m.o or m.q
   local it = list[i]
   if not it then return end
+  if c == 5 then
+    mp.commandv('script-message', 'flux-online', it.lang)
+    hud('text', 'Recherche du sous-titre…', 0.5, 3)
+    return
+  end
   if c == 3 then
     close_menu()
     if (i - 1) ~= S.vcur then mp.commandv('script-message', 'flux-quality', tostring(i - 1)) end
@@ -1440,6 +1453,8 @@ mp.register_script_message('flux-titles', function(json)
   local t = utils.parse_json(json)
   if type(t) == 'table' then S.titles = t end
 end)
+mp.register_script_message('flux-online-ok', function(v) S.online = (v == '1') end)
+mp.register_script_message('flux-online-msg', function(t) hud('text', t, 0.5, 3.5); if redraw then redraw() end end)
 mp.register_script_message('flux-heads', function(json)
   local t = utils.parse_json(json)
   if type(t) == 'table' then S.heads, S.epis = t.heads or {}, t.epis or {} end

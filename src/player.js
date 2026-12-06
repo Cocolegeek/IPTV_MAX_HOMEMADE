@@ -102,9 +102,9 @@ export function createPlayer(video) {
   let ext = [];
   const isExt = (t) => ext.some((x) => x.el.track === t);
   const vtt = (srt) => 'WEBVTT\n\n' + String(srt).replace(/\r/g, '').replace(/^\uFEFF/, '').replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g, '$1.$2');
-  api.addSubtitles = async (list) => {
-    ext.forEach((x) => { try { x.el.remove(); URL.revokeObjectURL(x.src); } catch { /* déjà retirée */ } });
-    ext = [];
+  api.addSubtitles = async (list, keep) => {
+    if (!keep) { ext.forEach((x) => { try { x.el.remove(); URL.revokeObjectURL(x.src); } catch { /* déjà retirée */ } }); ext = []; }
+    let added = 0;
     for (const { l, u } of list) {
       try {
         const r = await fetch(u);
@@ -115,8 +115,10 @@ export function createPlayer(video) {
         video.appendChild(el);
         el.track.mode = 'disabled';
         ext.push({ el, src });
+        added++;
       } catch { /* hors ligne ou refusé : on continue sans */ }
     }
+    return added;
   };
   api.stop = () => { ext.forEach((x) => { try { x.el.remove(); URL.revokeObjectURL(x.src); } catch { /* ok */ } }); ext = []; destroy(); };
   return api;
