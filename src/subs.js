@@ -5,8 +5,10 @@ import { kv } from './store.js';
 const API = 'api.opensubtitles.com';
 // Clé d'API : celle saisie dans les Réglages, sinon celle fournie à la construction (variable de dépôt OSUB_KEY → VITE_OSUB_KEY), jamais écrite dans le code.
 // Elle identifie l'application et suffit à chercher et télécharger (quota anonyme). Un compte (identifiant + mot de passe, facultatif) relève le quota.
+// Clé gratuite de l'utilisateur, volontairement dans le dépôt (comme la clé TMDB) : elle identifie l'application, pas une personne.
+const OSUB_DEFAULT_KEY = 'IqsMwo7cPmHhLuUFdMBcPxGb1qUJxDka';
 export const osub = {
-  get: () => { const c = kv.get('osub', {}); return { ...c, key: c.key || import.meta.env.VITE_OSUB_KEY || '' }; },
+  get: () => { const c = kv.get('osub', {}); return { ...c, key: c.key || import.meta.env.VITE_OSUB_KEY || OSUB_DEFAULT_KEY }; },
   custom: () => kv.get('osub', {}),
   set: (v) => kv.set('osub', v),
 };
