@@ -1680,7 +1680,9 @@ const liveQ = () => kv.get('liveQ', {});
 // Chaîne en plusieurs qualités ou film en plusieurs versions : le choix mémorisé est rangé sous l'identifiant de la chaîne (ou « m » + film).
 const qk = (x) => (x.type === 'movie' ? 'm' : '') + x.id;
 const rememberQ = (it, variantId) => { const m = liveQ(); m[qk(it)] = variantId; kv.set('liveQ', m); };
-const chosen = (x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? pickVariant(x, st.maxQuality, liveQ()[qk(x)]) : null);
+// Directs : en « Auto », Full HD au maximum (pas de 4K) ; un plafond choisi dans les réglages ou une qualité choisie dans le lecteur l'emporte.
+const LIVE_CAP = 1080;
+const chosen = (x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? pickVariant(x, st.maxQuality || (x.type === 'live' ? LIVE_CAP : 0), liveQ()[qk(x)]) : null);
 const src = (x) => { const v = chosen(x); return v ? { ...x, id: v.id, arch: v.arch, ext: v.ext || x.ext } : x; };
 // Écran de chargement immédiat au clic : visible dès l'appui, avant même que le lecteur démarre.
 let ldg = null;
@@ -1724,7 +1726,7 @@ async function playOnDevice(q, i, resume) {
       // Replay (catch-up) : jours d'archive de chaque chaîne et fuseau du serveur, pour reculer au-delà de la mémoire du lecteur.
       arch: list.map((x) => (x.type === 'live' ? (src(x).arch || 0) : 0)), tz: list.some((x) => x.type === 'live' && src(x).arch > 0) ? await api.serverTz(acct) : '',
       index: i - from, position: resume || 0, live: q[i].type === 'live', thumbs: !!st.thumbs, autoNext: !!st.autoNext, skipCr: skGet(q[i]).cr || 0,
-      engine: st.engine || 'exo', origLang, audioMode: st.audioMode || 'auto', buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality, aspect: st.aspect, subSize: st.subSize, subColor: st.subColor, subBg: st.subBg,
+      engine: st.engine || 'exo', origLang, audioMode: st.audioMode || 'auto', buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality || (isLive ? LIVE_CAP : 0), aspect: st.aspect, subSize: st.subSize, subColor: st.subColor, subBg: st.subBg,
     });
     // Un choix fait dans le lecteur (audio ou sous-titres) devient le réglage par défaut.
     if (r.mode && r.mode !== st.audioMode) { st.audioMode = r.mode; settings.set(st); }
@@ -2465,7 +2467,7 @@ const OPT = {
   subColor: { kind: 'seg', label: 'Couleur', vals: ['white', 'yellow'], fmt: (v) => ({ white: 'Blanc', yellow: 'Jaune' }[v]) },
   subBg: { kind: 'seg', label: 'Fond', vals: ['outline', 'shadow', 'box'], fmt: (v) => ({ outline: 'Contour', shadow: 'Ombre', box: 'Bandeau' }[v]) },
   autoNext: { kind: 'switch', label: 'Épisode suivant automatique', hint: 'Enchaîne sans rien toucher à la fin d’un épisode' },
-  maxQuality: { kind: 'seg', label: 'Qualité maximale', hint: 'Limite la résolution pour économiser la connexion', vals: [0, 480, 720, 1080, 2160], fmt: (v) => (v ? v + 'p' : 'Auto'), seg: (v) => (v === 2160 ? '4K' : v ? v + 'p' : 'Auto') },
+  maxQuality: { kind: 'seg', label: 'Qualité maximale', hint: 'Limite la résolution pour économiser la connexion. Auto : Full HD au maximum pour les directs', vals: [0, 480, 720, 1080, 2160], fmt: (v) => (v ? v + 'p' : 'Auto'), seg: (v) => (v === 2160 ? '4K' : v ? v + 'p' : 'Auto') },
   // Une seule option pour l'animation de démarrage et son son.
   intro: {
     kind: 'seg', label: 'Animation de démarrage', vals: ['sound', 'silent', 'off'], fmt: (v) => ({ sound: 'Avec le son', silent: 'Sans le son', off: 'Désactivée' }[v]), seg: (v) => ({ sound: 'Avec le son', silent: 'Sans le son', off: 'Aucune' }[v]),
