@@ -32,7 +32,7 @@ export function createPlayer(video) {
           });
           hls.on(Hls.Events.MANIFEST_PARSED, (_, d) => {
             api.levels = d.levels.map((l, i) => ({ i, h: l.height, br: l.bitrate }));
-            api.setQuality(st.maxQuality || (live ? 1080 : 0));
+            api.setQuality(st.maxQuality || 1080);
             api.onState('levels');
           });
           hls.on(Hls.Events.ERROR, (_, d) => {

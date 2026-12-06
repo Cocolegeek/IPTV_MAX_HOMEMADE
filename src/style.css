@@ -495,7 +495,8 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .modal.detail{background:transparent}
 .modal.detail::before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:#0b0c11;pointer-events:none;animation:dScrim .22s ease-out both}
 /* Entrée de la fiche : le fond se pose (léger zoom arrière en fondu) et le texte monte par étapes, du titre à la distribution. Opacité et translation seulement. */
-.modal.detail .d-bg{animation:dBg .75s cubic-bezier(.2,.7,.2,1) .04s both}
+.modal.detail .d-bg,.modal.detail .d-fade{-webkit-transition:opacity .55s ease-out;transition:opacity .55s ease-out}
+.modal.detail:not(.actor):not(.bd-on) .d-bg,.modal.detail:not(.actor):not(.bd-on) .d-fade{opacity:0}
 .modal.detail .d-main>*,.modal.detail #eps,.modal.detail .d-extra,.modal.actor .a-head>*,.modal.actor .a-list{animation:dRise .46s cubic-bezier(.2,.8,.2,1) both}
 .modal.detail .d-main>:nth-child(1){animation-delay:.08s}.modal.detail .d-main>:nth-child(2){animation-delay:.12s}.modal.detail .d-main>:nth-child(3){animation-delay:.16s}
 .modal.detail .d-main>:nth-child(4){animation-delay:.2s}.modal.detail .d-main>:nth-child(5){animation-delay:.24s}.modal.detail .d-main>:nth-child(n+6){animation-delay:.28s}

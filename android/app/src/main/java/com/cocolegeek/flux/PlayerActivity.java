@@ -125,6 +125,8 @@ public class PlayerActivity extends AppCompatActivity {
     private View tvTool;
     // Télévision, film ou série : commandes façon Netflix (icônes en haut à gauche, titre en haut à droite, lecture + barre en bas, choix de langue en boutons).
     private boolean tvVod;
+    /** Télévision, direct : écran épuré (titre, « EN DIRECT » et trois icônes) ; haut / bas changent de chaîne, OK affiche les icônes. */
+    private boolean tvLive;
     private boolean seriesMode;
     private TextView epiView;
     private TextView topLabel;
@@ -567,6 +569,7 @@ public class PlayerActivity extends AppCompatActivity {
         root.addView(spinner, sp);
 
         tvVod = !phone && !live;
+        tvLive = !phone && live;
         String[] queued0 = getIntent().getStringArrayExtra("titles");
         seriesMode = !live && queued0 != null && queued0.length > 1;
         heads = getIntent().getStringArrayExtra("heads");
@@ -635,6 +638,7 @@ public class PlayerActivity extends AppCompatActivity {
             t.setPadding(dp(16), dp(12), dp(16), dp(36));
             Icon back = new Icon(this, Icon.BACK);
             back.setOnClickListener(v -> finish());
+            if (tvLive) back.setFocusable(false); // Retour de la télécommande suffit ; seules les trois icônes du bas se sélectionnent
             t.addView(back, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.START | Gravity.CENTER_VERTICAL));
             titleView = text(18, Color.WHITE, true);
             titleView.setSingleLine(true);
@@ -646,6 +650,7 @@ public class PlayerActivity extends AppCompatActivity {
             t.addView(titleView, tp);
             Icon gear = new Icon(this, Icon.GEAR);
             gear.setOnClickListener(v -> openPanel());
+            if (tvLive) gear.setVisibility(View.GONE);
             t.addView(gear, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END | Gravity.CENTER_VERTICAL));
         }
         top = t;
@@ -713,7 +718,7 @@ public class PlayerActivity extends AppCompatActivity {
             prevIcon.setVisibility(View.GONE);
             nextIcon.setVisibility(View.GONE);
         }
-        if (tvVod) centerRow.setVisibility(View.GONE);
+        if (tvVod || tvLive) centerRow.setVisibility(View.GONE);
         root.addView(centerRow, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
         // Bas. Téléphone : barre rouge avec temps restant, puis boutons légendés (Netflix mobile).
@@ -2318,7 +2323,7 @@ public class PlayerActivity extends AppCompatActivity {
         int v = show ? View.VISIBLE : View.GONE;
         top.setVisibility(v);
         bottom.setVisibility(v);
-        if (!tvVod) centerRow.setVisibility(v);
+        if (!tvVod && !tvLive) centerRow.setVisibility(v);
         if (lum != null) lum.setVisibility(v);
         handler.removeCallbacks(autoHide);
         if (show) {
@@ -2643,6 +2648,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
         if (!phone && controls && dpad && foc != null && foc != root && isCtl(foc)) {
             if (down) showControls(true);
+            if (tvLive && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) return channel(code == KeyEvent.KEYCODE_DPAD_UP, down);
             if (foc == bar || (foc == playIcon && !live)) {
                 boolean lr = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
                 if (lr) {
@@ -2668,6 +2674,14 @@ public class PlayerActivity extends AppCompatActivity {
                 showControls(true);
                 View t = code == KeyEvent.KEYCODE_DPAD_UP ? playIcon : (tvTool != null ? tvTool : bar);
                 t.requestFocus();
+            }
+            return true;
+        }
+        // Direct sur télévision : OK ou gauche / droite affichent les trois icônes (audio et sous-titres, réglages, remplir) et y placent la sélection.
+        if (tvLive && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            if (down && rep0 == 0) {
+                showControls(true);
+                if (tvTool != null) tvTool.requestFocus();
             }
             return true;
         }

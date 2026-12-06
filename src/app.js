@@ -1515,6 +1515,8 @@ async function open(it) {
   const dhue = it.hue != null ? it.hue : hash(it.name) % 360;
   m.classList.toggle('has-bd', !!bg);
   $('.d-bg', m).style.backgroundImage = bg ? `url("${bg}")` : `radial-gradient(120% 120% at 70% 20%, hsl(${dhue}, 50%, 30%), hsl(${dhue}, 40%, 8%))`;
+  // Visuel et dégradé apparaissent ensemble, une fois l'image chargée (sinon le dégradé s'affiche seul, puis l'image arrive par-dessus).
+  if (bg) { const im = new Image(), on = () => { im.onload = im.onerror = null; m.classList.add('bd-on'); }; im.onload = im.onerror = on; im.src = bg; setTimeout(on, 900); } else m.classList.add('bd-on');
   const warm = infoReady(it);
   const infoP = warm ? Promise.resolve(warm) : it.type === 'series' ? api.seriesInfo(acct, it.id).catch(() => ({ seasons: {}, info: {} })) : api.vodInfo(acct, it.id);
   plotMore(m);
@@ -1558,6 +1560,12 @@ async function open(it) {
       const b = h(`<button data-f class="btn primary">▶ ${pr.t > 30 ? 'Reprendre' : 'Continuer'} S${esc(pr.ep.season)} · E${esc(pr.ep.num)}</button>`);
       b.onclick = () => { const q = queueOf(pr.ep.season); leaveFor(m); play(q[at], q, at, pr.t > 30 ? pr.t : 0); };
       act.appendChild(b);
+    } else if (seasons.length && info.seasons[seasons[0]].length) {
+      // Rien de regardé : bouton de lecture qui dit précisément ce qui va démarrer.
+      const s0 = seasons[0], e0 = info.seasons[s0][0];
+      const b = h(`<button data-f class="btn primary">▶ Jouer l'épisode ${esc(e0.num)} · Saison ${esc(s0)}</button>`);
+      b.onclick = () => { const q = queueOf(s0); leaveFor(m); play(q[0], q, 0); };
+      act.appendChild(b);
     }
     act.appendChild(likeButton(it));
     const startS = at >= 0 ? pr.ep.season : seasons[0];
@@ -1582,7 +1590,7 @@ async function open(it) {
       label();
       sb.onclick = () => chooseSeason(seasons.map((x) => [x, info.seasons[x].length]), curS, (v) => { curS = v; label(); showSeason(v); }, sb);
       act.appendChild(sb);
-    } else seasons.forEach((s, i) => { const b = h(`<button data-f class="btn ${i || at >= 0 ? '' : 'primary'}">Saison ${esc(s)}</button>`); b.onclick = () => { act.querySelectorAll('.btn').forEach((x) => x.classList.remove('primary')); b.classList.add('primary'); showSeason(s); }; act.appendChild(b); });
+    } else seasons.forEach((s, i) => { const b = h(`<button data-f class="btn sb">Saison ${esc(s)}</button>`); b.onclick = () => { act.querySelectorAll('.sb').forEach((x) => x.classList.remove('primary')); b.classList.add('primary'); showSeason(s); }; act.appendChild(b); });
     if (seasons.length) showSeason(startS);
     // Télévision sans épisode à reprendre : la zone des boutons est vide, le focus va directement au premier épisode.
     if (!act.firstChild) { act.style.display = 'none'; focus($('.ep', eps) || $('.sn.sel', m)); } else focus(act.firstChild);
@@ -1682,7 +1690,7 @@ const qk = (x) => (x.type === 'movie' ? 'm' : '') + x.id;
 const rememberQ = (it, variantId) => { const m = liveQ(); m[qk(it)] = variantId; kv.set('liveQ', m); };
 // Directs : en « Auto », Full HD au maximum (pas de 4K) ; un plafond choisi dans les réglages ou une qualité choisie dans le lecteur l'emporte.
 const LIVE_CAP = 1080;
-const chosen = (x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? pickVariant(x, st.maxQuality || (x.type === 'live' ? LIVE_CAP : 0), liveQ()[qk(x)]) : null);
+const chosen = (x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? pickVariant(x, st.maxQuality || LIVE_CAP, liveQ()[qk(x)]) : null);
 const src = (x) => { const v = chosen(x); return v ? { ...x, id: v.id, arch: v.arch, ext: v.ext || x.ext } : x; };
 // Écran de chargement immédiat au clic : visible dès l'appui, avant même que le lecteur démarre.
 let ldg = null;
@@ -1726,7 +1734,7 @@ async function playOnDevice(q, i, resume) {
       // Replay (catch-up) : jours d'archive de chaque chaîne et fuseau du serveur, pour reculer au-delà de la mémoire du lecteur.
       arch: list.map((x) => (x.type === 'live' ? (src(x).arch || 0) : 0)), tz: list.some((x) => x.type === 'live' && src(x).arch > 0) ? await api.serverTz(acct) : '',
       index: i - from, position: resume || 0, live: q[i].type === 'live', thumbs: !!st.thumbs, autoNext: !!st.autoNext, skipCr: skGet(q[i]).cr || 0,
-      engine: st.engine || 'exo', origLang, audioMode: st.audioMode || 'auto', buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality || (isLive ? LIVE_CAP : 0), aspect: st.aspect, subSize: st.subSize, subColor: st.subColor, subBg: st.subBg,
+      engine: st.engine || 'exo', origLang, audioMode: st.audioMode || 'auto', buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality || LIVE_CAP, aspect: st.aspect, subSize: st.subSize, subColor: st.subColor, subBg: st.subBg,
     });
     // Un choix fait dans le lecteur (audio ou sous-titres) devient le réglage par défaut.
     if (r.mode && r.mode !== st.audioMode) { st.audioMode = r.mode; settings.set(st); }
@@ -2467,7 +2475,7 @@ const OPT = {
   subColor: { kind: 'seg', label: 'Couleur', vals: ['white', 'yellow'], fmt: (v) => ({ white: 'Blanc', yellow: 'Jaune' }[v]) },
   subBg: { kind: 'seg', label: 'Fond', vals: ['outline', 'shadow', 'box'], fmt: (v) => ({ outline: 'Contour', shadow: 'Ombre', box: 'Bandeau' }[v]) },
   autoNext: { kind: 'switch', label: 'Épisode suivant automatique', hint: 'Enchaîne sans rien toucher à la fin d’un épisode' },
-  maxQuality: { kind: 'seg', label: 'Qualité maximale', hint: 'Limite la résolution pour économiser la connexion. Auto : Full HD au maximum pour les directs', vals: [0, 480, 720, 1080, 2160], fmt: (v) => (v ? v + 'p' : 'Auto'), seg: (v) => (v === 2160 ? '4K' : v ? v + 'p' : 'Auto') },
+  maxQuality: { kind: 'seg', label: 'Qualité maximale', hint: 'Limite la résolution pour économiser la connexion. Auto : Full HD au maximum (choisis 4K pour aller au-delà)', vals: [0, 480, 720, 1080, 2160], fmt: (v) => (v ? v + 'p' : 'Auto'), seg: (v) => (v === 2160 ? '4K' : v ? v + 'p' : 'Auto') },
   // Une seule option pour l'animation de démarrage et son son.
   intro: {
     kind: 'seg', label: 'Animation de démarrage', vals: ['sound', 'silent', 'off'], fmt: (v) => ({ sound: 'Avec le son', silent: 'Sans le son', off: 'Désactivée' }[v]), seg: (v) => ({ sound: 'Avec le son', silent: 'Sans le son', off: 'Aucune' }[v]),
