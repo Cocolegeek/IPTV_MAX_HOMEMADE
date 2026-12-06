@@ -3,10 +3,10 @@
 ## Télécharger
 - Page simple : https://cocolegeek.github.io/IPTV_MAX_HOMEMADE/telecharger.html
 - Lien court Android TV (Downloader) : https://cocolegeek.github.io/IPTV_MAX_HOMEMADE/apk (redirige vers la dernière APK)
-- Android / Google TV : https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/flux.apk
+- Android / Google TV : https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/potimarrontv.apk
 - Windows : https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/FluxSetup.exe
 
-(Le nom technique `flux` reste dans les identifiants, fichiers `flux.apk` / `FluxSetup.exe` et le dépôt : il ne doit pas changer, sinon les mises à jour automatiques cassent.)
+(Le nom technique `flux` reste dans les identifiants, le fichier `FluxSetup.exe` et le dépôt : il ne doit pas changer, sinon les mises à jour automatiques cassent. L'APK s'appelle `potimarrontv.apk` ; une copie `flux.apk` est jointe aux versions le temps que les anciennes installations se mettent à jour.)
 
 Une seule base web (Vite, JS) pour Samsung (Tizen), LG (webOS), Google TV / Android et iOS.
 
@@ -34,9 +34,9 @@ Ouvrir l'adresse Pages dans Safari (iOS) ou Chrome (Android) > « Ajouter à l'�
 
 ## Application Android et Google TV
 Chaque push sur `main` qui touche l'application déclenche le workflow `Applications (Android et Windows)`,
-qui publie une version dans les [Releases](https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases) : `flux.apk` et `FluxSetup.exe`.
+qui publie une version dans les [Releases](https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases) : `potimarrontv.apk` (et sa copie `flux.apk`) et `FluxSetup.exe`.
 Il suffit d'installer une fois :
-- Android / Google TV : installer `flux.apk`. Ensuite l'app propose elle-même la mise à jour (à confirmer sur l'écran d'Android).
+- Android / Google TV : installer `potimarrontv.apk`. Ensuite l'app propose elle-même la mise à jour (à confirmer sur l'écran d'Android).
 - Windows : lancer `FluxSetup.exe` (SmartScreen : « Informations complémentaires » > « Exécuter quand même », logiciel non signé).
   Ensuite les mises à jour se téléchargent seules et s'installent à la fermeture.
 

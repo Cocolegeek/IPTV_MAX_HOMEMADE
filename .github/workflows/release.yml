@@ -77,11 +77,11 @@ jobs:
         working-directory: android
         env:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk flux.apk
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk potimarrontv.apk
       - uses: actions/upload-artifact@v4
         with:
           name: flux-apk
-          path: flux.apk
+          path: potimarrontv.apk
   windows:
     needs: version
     runs-on: windows-latest
@@ -160,6 +160,9 @@ jobs:
         with:
           path: out
           merge-multiple: true
+      # Transition : les applications déjà installées (jusqu'à la 1.0.266) cherchent encore « flux.apk » pour se mettre à jour. Cette copie peut disparaître une fois tous les appareils passés à la nouvelle version.
+      - name: Copie de compatibilité flux.apk
+        run: cp out/potimarrontv.apk out/flux.apk
       - name: Notes de version
         run: |
           # Nouveautés affichées dans l'application : seulement ce qui change l'usage ; le reste tient en une ligne neutre (règles dans le script).

@@ -14,7 +14,9 @@ export async function findUpdate() {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const release = await r.json();
   const latest = Number(String(release.tag_name || '').split('.').pop());
-  const apk = (release.assets || []).filter((a) => a.name === 'flux.apk')[0];
+  const assets = release.assets || [];
+  // « flux.apk » : ancien nom, gardé en repli (versions publiées avant le renommage).
+  const apk = assets.filter((a) => a.name === 'potimarrontv.apk')[0] || assets.filter((a) => a.name === 'flux.apk')[0];
   return apk && latest > build ? { version: release.tag_name, url: apk.browser_download_url } : null;
 }
 
