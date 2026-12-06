@@ -1,4 +1,5 @@
 name: Applications (Android et Windows)
+# (Relance : la publication v1.0.264 avait échoué avec une erreur 403 passagère.)
 # (Relance après nouvelle clé de signature.)
 # Sur main : construit l'APK et le logiciel Windows puis publie une version, que les applications installées récupèrent.
 # Sur app-android : construit seulement (vérification), sans rien publier.
