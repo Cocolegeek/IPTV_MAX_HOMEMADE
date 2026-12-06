@@ -55,13 +55,20 @@ final class OpenSubtitles {
     /** Lien du meilleur sous-titre de la langue, ou null s'il n'y en a pas. season / episode : -1 pour un film. */
     static String link(String key, String user, String pass, int tmdbId, int season, int episode, String lang) throws Exception {
         if (tmdbId <= 0) throw new Failure("Titre non reconnu : pas de sous-titre en ligne");
-        JSONObject login = call(key, null, "api.opensubtitles.com", "/login", new JSONObject().put("username", user).put("password", pass).toString());
-        String token = login.getString("token");
-        String host = login.optString("base_url", "api.opensubtitles.com").replaceFirst("^https?://", "");
+        // Sans compte : la clé seule suffit (quota anonyme). Avec un compte : connexion, quota plus large.
+        String token = null;
+        String host = "api.opensubtitles.com";
+        if (user != null && !user.isEmpty() && pass != null && !pass.isEmpty()) {
+            JSONObject login = call(key, null, host, "/login", new JSONObject().put("username", user).put("password", pass).toString());
+            token = login.getString("token");
+            host = login.optString("base_url", host).replaceFirst("^https?://", "");
+        }
+        // Paramètres dans l'ordre alphabétique (sinon l'API répond par une redirection).
+        String l = lang.toLowerCase(Locale.ROOT);
         String q = season >= 0 && episode >= 0
-                ? "parent_tmdb_id=" + tmdbId + "&season_number=" + season + "&episode_number=" + episode + "&type=episode"
-                : "tmdb_id=" + tmdbId + "&type=movie";
-        JSONObject res = call(key, token, host, "/subtitles?" + q + "&languages=" + lang.toLowerCase(Locale.ROOT) + "&order_by=download_count&order_direction=desc", null);
+                ? "episode_number=" + episode + "&languages=" + l + "&order_by=download_count&order_direction=desc&parent_tmdb_id=" + tmdbId + "&season_number=" + season + "&type=episode"
+                : "languages=" + l + "&order_by=download_count&order_direction=desc&tmdb_id=" + tmdbId + "&type=movie";
+        JSONObject res = call(key, token, host, "/subtitles?" + q, null);
         JSONArray data = res.optJSONArray("data");
         int best = -1;
         int bestScore = Integer.MIN_VALUE;

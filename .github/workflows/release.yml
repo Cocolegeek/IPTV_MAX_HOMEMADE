@@ -71,6 +71,7 @@ jobs:
       - run: npm run build
         env:
           VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
+          VITE_OSUB_KEY: ${{ vars.OSUB_KEY }}
           VITE_BUILD: ${{ needs.version.outputs.build }}
       - run: npx cap sync android
       - run: ./gradlew assembleDebug --no-daemon
@@ -102,6 +103,7 @@ jobs:
       - run: npm run build
         env:
           VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
+          VITE_OSUB_KEY: ${{ vars.OSUB_KEY }}
           VITE_BUILD: ${{ needs.version.outputs.build }}
       - uses: actions/cache@v4
         id: mpv

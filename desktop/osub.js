@@ -20,14 +20,16 @@ const NAMES = { fr: 'Français', en: 'Anglais', es: 'Espagnol' };
 // ref : { tmdbId, season?, episode? } → { u: lien } ou { msg: raison }
 async function link(auth, ref, lang) {
   const [key, user, pass] = auth || [];
-  if (!key || !user || !pass) return { msg: 'Compte OpenSubtitles non configuré (Réglages → Lecture)' };
+  if (!key) return { msg: 'Sous-titres en ligne non activés (clé d’API manquante)' };
   if (!ref || !ref.tmdbId || !NAMES[lang]) return { msg: 'Titre non reconnu : pas de sous-titre en ligne' };
   try {
-    const login = await call(key, null, 'api.opensubtitles.com', '/login', { username: user, password: pass });
+    // Sans compte : la clé seule suffit (quota anonyme). Avec un compte : connexion, quota plus large.
+    const login = user && pass ? await call(key, null, 'api.opensubtitles.com', '/login', { username: user, password: pass }) : { token: '' };
     const host = String(login.base_url || 'api.opensubtitles.com').replace(/^https?:\/\//, '');
     const hasEp = ref.season != null && ref.episode != null;
-    const q = hasEp ? `parent_tmdb_id=${+ref.tmdbId}&season_number=${+ref.season}&episode_number=${+ref.episode}&type=episode` : `tmdb_id=${+ref.tmdbId}&type=movie`;
-    const s = await call(key, login.token, host, `/subtitles?${q}&languages=${lang}&order_by=download_count&order_direction=desc`);
+    // Paramètres dans l'ordre alphabétique (sinon l'API répond par une redirection).
+    const q = hasEp ? `episode_number=${+ref.episode}&languages=${lang}&order_by=download_count&order_direction=desc&parent_tmdb_id=${+ref.tmdbId}&season_number=${+ref.season}&type=episode` : `languages=${lang}&order_by=download_count&order_direction=desc&tmdb_id=${+ref.tmdbId}&type=movie`;
+    const s = await call(key, login.token, host, `/subtitles?${q}`);
     const best = (s.data || []).map((d) => d.attributes || {}).filter((a) => a.files && a.files[0])
       .sort((a, b) => (a.ai_translated ? 1 : 0) - (b.ai_translated ? 1 : 0) || (a.hearing_impaired ? 1 : 0) - (b.hearing_impaired ? 1 : 0) || (b.download_count || 0) - (a.download_count || 0))[0];
     if (!best) return { msg: 'Aucun sous-titre ' + NAMES[lang].toLowerCase() + ' trouvé' };

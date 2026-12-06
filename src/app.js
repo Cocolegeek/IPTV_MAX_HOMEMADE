@@ -1,5 +1,5 @@
 import { account, settings, tmdbKey, kv, m3u } from './store.js';
-import { osub, osubReady, testLogin, onlineSubtitle, SUB_LANGS } from './subs.js';
+import { osub, osubReady, osubAccount, testLogin, onlineSubtitle, SUB_LANGS } from './subs.js';
 import * as api from './api.js';
 import { enrich, details, person, programArt, cleanTitle, nice, altTitles, searchPeople, episodeStills } from './tmdb.js';
 import { pickVariant, groupLive, groupMovies, baseName } from './quality.js';
@@ -1741,7 +1741,7 @@ async function playOnDevice(q, i, resume) {
       variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...st, liveFormat: 'm3u8' } : st), a: x.type === 'live' && auto ? api.streamUrl(acct, { type: 'live', id: v.id }, { ...st, liveFormat: 'ts' }) : '' })) }) : '')),
       titles: list.map(titleOf),
       // OpenSubtitles : identifiants et référence TMDB du titre en cours ; le lecteur télécharge à la demande (menu « Sous-titres en ligne »).
-      subrefs: list.map((x, k) => (refs[k] ? JSON.stringify(refs[k]) : '')), osub: osubReady() ? [osub.get().key, osub.get().user, osub.get().pass] : [],
+      subrefs: list.map((x, k) => (refs[k] ? JSON.stringify(refs[k]) : '')), osub: osubReady() ? [osub.get().key, osub.get().user || '', osub.get().pass || ''] : [],
       // Télévision : nom de la série en haut à droite, « S1 : E1 « titre » » dessous.
       heads: list.map((x) => (x.type === 'ep' && x.parent ? titleOf(x.parent) : '')),
       epis: list.map((x) => (x.type === 'ep' ? `S${x.season} : E${x.num}${x.ept ? ` « ${x.ept} »` : ''}` : '')),
@@ -2634,11 +2634,11 @@ function aboutView() {
 }
 // Compte OpenSubtitles (gratuit) : clé d'API, identifiant, mot de passe, gardés seulement sur cet appareil.
 function osubDialog(done) {
-  const c = osub.get();
-  const f = (id, label, type, val) => `<label class="os-l">${label}</label><input data-f class="cp-q os-${id}" type="${type}" value="${esc(val || '')}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
+  const c = osub.custom();
+  const f = (id, label, type, val, ph) => `<label class="os-l">${label}</label><input data-f class="cp-q os-${id}" type="${type}" value="${esc(val || '')}" placeholder="${esc(ph || '')}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
   const m = h(`<div class="modal confirm pop"><div class="cp-in"><div class="cp-head"><h2>Sous-titres en ligne</h2></div>
-    <p class="meta cf-t">Compte gratuit sur opensubtitles.com ; la clé d'API se crée dans « Consumers ». Les films et séries en langue étrangère reçoivent alors des sous-titres français, anglais et espagnol, à choisir dans le lecteur. Ces informations restent sur cet appareil.</p>
-    ${f('key', 'Clé d’API', 'text', c.key)}${f('user', 'Identifiant', 'text', c.user)}${f('pass', 'Mot de passe', 'password', c.pass)}
+    <p class="meta cf-t">Dans le lecteur, « Sous-titres en ligne » charge un sous-titre français, anglais ou espagnol à la demande. Il faut une clé d’API OpenSubtitles (gratuite, opensubtitles.com → Consumers) sauf si l’application en contient déjà une. Identifiant et mot de passe sont facultatifs : ils relèvent le quota quotidien.</p>
+    ${f('key', 'Clé d’API', 'text', c.key, osub.get().key && !c.key ? 'Clé de l’application' : '')}${f('user', 'Identifiant (facultatif)', 'text', c.user)}${f('pass', 'Mot de passe (facultatif)', 'password', c.pass)}
     <p class="meta os-msg" style="min-height:1.4em"></p>
     <div class="cf-b"><button data-f class="btn os-rm">Effacer</button><button data-f class="btn os-test">Tester</button><button data-f class="btn cf-ok os-ok">Enregistrer</button></div></div></div>`);
   const last = current();
@@ -2660,7 +2660,7 @@ function settingsView(main) {
   const section = (title) => { const d = h(`<div class="sec-box"><h2 class="sec">${title}</h2></div>`); v.appendChild(d); return d; };
   const lect = section('Lecture');
   ['audioMode', 'maxQuality'].forEach((k) => lect.appendChild(optButton(k)));
-  lect.appendChild(actionRow('Sous-titres en ligne (OpenSubtitles)', osubReady() ? 'Activé ✓' : 'Non configuré ›', (btn) => osubDialog(() => { $('b', btn).textContent = osubReady() ? 'Activé ✓' : 'Non configuré ›'; })));
+  lect.appendChild(actionRow('Sous-titres en ligne (OpenSubtitles)', osubReady() ? (osubAccount() ? 'Compte relié ✓' : 'Activé ✓') : 'Clé à saisir ›', (btn) => osubDialog(() => { $('b', btn).textContent = osubReady() ? (osubAccount() ? 'Compte relié ✓' : 'Activé ✓') : 'Clé à saisir ›'; })));
   // Sous-titres : seulement là où l'application les affiche elle-même (Android et Windows).
   if (isNative || window.fluxDesktop) {
     const sb = section('Sous-titres');
