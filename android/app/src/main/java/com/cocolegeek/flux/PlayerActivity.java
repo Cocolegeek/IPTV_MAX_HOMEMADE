@@ -1503,7 +1503,7 @@ public class PlayerActivity extends AppCompatActivity {
         final JSONObject ref = subRefAt(at);
         if (ref == null) return;
         osubMsg = "Recherche en cours…";
-        buildPanel();
+        refreshOnline();
         new Thread(() -> {
             String link = null;
             String err = null;
@@ -1521,7 +1521,7 @@ public class PlayerActivity extends AppCompatActivity {
                 if (player == null) return;
                 if (fl == null) {
                     osubMsg = fe == null ? "" : fe;
-                    if (panel.getVisibility() == View.VISIBLE) buildPanel();
+                    refreshOnline();
                     return;
                 }
                 osubMsg = "";
@@ -1549,6 +1549,7 @@ public class PlayerActivity extends AppCompatActivity {
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setPreferredTextLanguages(lang).build());
         modeChosen = audioIsFrench() ? "vf" : "vostfr";
         say(name + " (en ligne)");
+        if (langDlg.getVisibility() == View.VISIBLE) closeLangs();
         if (panel.getVisibility() == View.VISIBLE) buildPanel();
     }
 
@@ -2098,6 +2099,19 @@ public class PlayerActivity extends AppCompatActivity {
             }
         }
         if (s == 0) langNote(langSubs, "Aucun sous-titre sur ce flux.");
+        // Sous-titres téléchargés à la demande (OpenSubtitles) : un seul téléchargement, au choix de la langue.
+        if (subRefAt(player.getCurrentMediaItemIndex()) != null) {
+            for (String[] lg : new String[][] {{"fr", "Français"}, {"en", "Anglais"}, {"es", "Espagnol"}}) {
+                final String code = lg[0], nm = lg[1];
+                langRow(langSubs, "Charger en ligne : " + nm, false, () -> fetchOnlineSub(code, nm));
+            }
+            if (!osubMsg.isEmpty()) langNote(langSubs, osubMsg);
+        }
+    }
+
+    private void refreshOnline() {
+        if (panel.getVisibility() == View.VISIBLE) buildPanel();
+        if (langDlg.getVisibility() == View.VISIBLE) buildLangs();
     }
 
     private void applyLangs() {
