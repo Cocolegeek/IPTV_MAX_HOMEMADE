@@ -2446,8 +2446,17 @@ public class PlayerActivity extends AppCompatActivity {
         List<MediaItem> items = new ArrayList<>();
         for (int i = 0; i < urls.length; i++) {
             String title = titles != null && i < titles.length ? titles[i] : "";
-            items.add(new MediaItem.Builder().setUri(urls[i])
-                    .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build()).build());
+            MediaItem.Builder mb = new MediaItem.Builder().setUri(urls[i])
+                    .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build());
+            String[] subUrls = getIntent().getStringArrayExtra("subs");
+            if (subUrls != null && i < subUrls.length && subUrls[i] != null && !subUrls[i].isEmpty()) {
+                // Sous-titre français en ligne (OpenSubtitles) : piste ajoutée à celles du fichier, choisie comme n'importe quelle autre.
+                mb.setSubtitleConfigurations(java.util.Collections.singletonList(
+                        new MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(subUrls[i]))
+                                .setMimeType(androidx.media3.common.MimeTypes.APPLICATION_SUBRIP)
+                                .setLanguage("fr").setLabel("Français (en ligne)").build()));
+            }
+            items.add(mb.build());
         }
         applyLanguagePrefs();
         thumbsOn = getIntent().getBooleanExtra("thumbs", false);

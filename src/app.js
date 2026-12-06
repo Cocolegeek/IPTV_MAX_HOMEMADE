@@ -1,4 +1,5 @@
 import { account, settings, tmdbKey, kv, m3u } from './store.js';
+import { osub, osubReady, testLogin, frenchSubtitleFast } from './subs.js';
 import * as api from './api.js';
 import { enrich, details, person, programArt, cleanTitle, nice, altTitles, searchPeople, episodeStills } from './tmdb.js';
 import { pickVariant, groupLive, groupMovies, baseName } from './quality.js';
@@ -1712,14 +1713,21 @@ async function playOnDevice(q, i, resume) {
   const auto = st.liveFormat === 'auto', isLive = q[i].type === 'live';
   // Langue d'origine (TMDB) : sert à choisir VO / VF et les sous-titres selon le réglage.
   const base = q[i].type === 'ep' ? q[i].parent : q[i];
-  let origLang = '';
+  let origLang = '', tmdbId = 0;
   // Sans attendre le réseau : la langue connue sert tout de suite ; sinon on lui laisse au plus 0,15 s (le lecteur doit démarrer sans délai).
   if (!isLive && base) {
-    if (base.tmdb && base.tmdb.lang) origLang = base.tmdb.lang;
+    if (base.tmdb && base.tmdb.lang) { origLang = base.tmdb.lang; tmdbId = base.tmdb.id || 0; }
     else {
-      const look = (async () => { try { const e = await enrich(base); return (e && e.lang) || ''; } catch { return ''; } })();
-      origLang = await Promise.race([look, new Promise((ok) => setTimeout(() => ok(''), 150))]);
+      const look = (async () => { try { const e = await enrich(base); return e ? { lang: e.lang || '', id: e.id || 0 } : null; } catch { return null; } })();
+      const got = await Promise.race([look, new Promise((ok) => setTimeout(() => ok(null), osubReady() ? 1200 : 150))]);
+      if (got) { origLang = got.lang; tmdbId = got.id; }
     }
+  }
+  // Film ou épisode en langue étrangère : sous-titre français d'OpenSubtitles (si le compte est configuré), joint au lecteur.
+  let subUrl = '';
+  if (!isLive && origLang && origLang !== 'fr' && tmdbId && osubReady()) {
+    const cur = q[i];
+    subUrl = await frenchSubtitleFast(cur.type === 'ep' ? { tmdbId, season: cur.season, episode: cur.num } : { tmdbId });
   }
   try {
     const r = await playNative({
@@ -1728,6 +1736,7 @@ async function playOnDevice(q, i, resume) {
       // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
       variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...st, liveFormat: 'm3u8' } : st), a: x.type === 'live' && auto ? api.streamUrl(acct, { type: 'live', id: v.id }, { ...st, liveFormat: 'ts' }) : '' })) }) : '')),
       titles: list.map(titleOf),
+      subs: list.map((x, k) => (k === i - from ? subUrl : '')),
       // Télévision : nom de la série en haut à droite, « S1 : E1 « titre » » dessous.
       heads: list.map((x) => (x.type === 'ep' && x.parent ? titleOf(x.parent) : '')),
       epis: list.map((x) => (x.type === 'ep' ? `S${x.season} : E${x.num}${x.ept ? ` « ${x.ept} »` : ''}` : '')),
@@ -2597,6 +2606,26 @@ function aboutView() {
   outsideClose(m);
   focus($('.d-close', m));
 }
+// Compte OpenSubtitles (gratuit) : clé d'API, identifiant, mot de passe, gardés seulement sur cet appareil.
+function osubDialog(done) {
+  const c = osub.get();
+  const f = (id, label, type, val) => `<label class="os-l">${label}</label><input data-f class="cp-q os-${id}" type="${type}" value="${esc(val || '')}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
+  const m = h(`<div class="modal confirm pop"><div class="cp-in"><div class="cp-head"><h2>Sous-titres en ligne</h2></div>
+    <p class="meta cf-t">Compte gratuit sur opensubtitles.com ; la clé d'API se crée dans « Consumers ». Les films et séries en langue étrangère reçoivent alors un sous-titre français, sans rien toucher. Ces informations restent sur cet appareil.</p>
+    ${f('key', 'Clé d’API', 'text', c.key)}${f('user', 'Identifiant', 'text', c.user)}${f('pass', 'Mot de passe', 'password', c.pass)}
+    <p class="meta os-msg" style="min-height:1.4em"></p>
+    <div class="cf-b"><button data-f class="btn os-rm">Effacer</button><button data-f class="btn os-test">Tester</button><button data-f class="btn cf-ok os-ok">Enregistrer</button></div></div></div>`);
+  const last = current();
+  app.appendChild(m);
+  const val = (k) => $('.os-' + k, m).value.trim();
+  const save = () => osub.set({ key: val('key'), user: val('user'), pass: $('.os-pass', m).value });
+  m._close = () => { m.remove(); if (last && last.isConnected) focus(last, false); };
+  $('.os-ok', m).onclick = () => { save(); m._close(); done(last); };
+  $('.os-rm', m).onclick = () => { osub.set({}); m._close(); done(last); };
+  $('.os-test', m).onclick = async () => { const msg = $('.os-msg', m); save(); msg.textContent = 'Test en cours…'; const r = await testLogin(); msg.textContent = r.ok ? 'Connexion réussie ✓' : '✗ ' + r.msg; };
+  outsideClose(m);
+  focus($('.os-key', m), false);
+}
 function settingsView(main) {
   // Écran épuré : seulement ce qui relève d'un choix personnel. Le reste a une bonne valeur par défaut (épisode suivant
   // automatique, menu selon l'appareil, tampon, format du direct…) et se règle, si besoin, dans « Avancé ».
@@ -2609,6 +2638,7 @@ function settingsView(main) {
   if (isNative || window.fluxDesktop) {
     const sb = section('Sous-titres');
     ['subSize', 'subColor', 'subBg'].forEach((k) => sb.appendChild(optButton(k)));
+    sb.appendChild(actionRow('Sous-titres en ligne', osubReady() ? 'OpenSubtitles ✓' : 'Non configuré ›', (btn) => osubDialog(() => { $('b', btn).textContent = osubReady() ? 'OpenSubtitles ✓' : 'Non configuré ›'; })));
   }
   const app_ = section('Application');
   app_.appendChild(optButton('intro'));
