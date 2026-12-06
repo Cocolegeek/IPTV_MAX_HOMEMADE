@@ -182,6 +182,10 @@ public class PlayerActivity extends AppCompatActivity {
     private boolean episodesView;
     private boolean autoNextOn = true;
     private LinearLayout panelList;
+    /** Colonne en cours de remplissage (réglages en colonnes sur télévision) ; panelList sinon. */
+    private LinearLayout target;
+    private final java.util.ArrayList<View> panelRows = new java.util.ArrayList<>();
+    private boolean panelCols;
     private String[] alts;
     // Chaînes en plusieurs qualités : une description JSON par élément de la liste ("" si une seule qualité).
     private String[] variantData;
@@ -1220,6 +1224,20 @@ public class PlayerActivity extends AppCompatActivity {
         return p;
     }
 
+    /** Bouton rond (icône seule) à droite de la rangée du bas : épisodes, remplir l'écran, réglages. */
+    private View pillIcon(int kind, Runnable action) {
+        Icon ic = new Icon(this, kind);
+        ic.setOnClickListener(v -> {
+            action.run();
+            showControls(true);
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(40));
+        lp.leftMargin = dp(10);
+        lp.rightMargin = dp(6);
+        pills.addView(ic, lp);
+        return ic;
+    }
+
     /** Choix rapide façon Netflix : une langue d'audio, avec ou sans sous-titres français. */
     private void applyQuick(Tracks.Group ag, int ai, Tracks.Group sg, int si) {
         String lang = ag.getTrackFormat(ai).language;
@@ -1305,12 +1323,12 @@ public class PlayerActivity extends AppCompatActivity {
         View gap = new View(this);
         pills.addView(gap, new LinearLayout.LayoutParams(0, 1, 1f));
         if (seriesMode) {
-            TextView ep = pill("Épisodes", false, () -> openEpisodes());
+            View ep = pillIcon(Icon.LIST, () -> openEpisodes());
             if (firstPill == null) firstPill = ep;
         }
-        TextView fit = pill(modeNow == AspectRatioFrameLayout.RESIZE_MODE_ZOOM ? "Ajuster" : "Remplir", false, () -> zoom(!zoomed));
+        View fit = pillIcon(Icon.ASPECT, () -> zoom(!zoomed));
         if (firstPill == null) firstPill = fit;
-        pill("Réglages", false, () -> openPanel(false));
+        pillIcon(Icon.GEAR, () -> openPanel(false));
         tvTool = firstPill;
         if (keep >= 0) {
             View k = pills.getChildAt(Math.min(keep, pills.getChildCount() - 1));
@@ -1332,7 +1350,38 @@ public class PlayerActivity extends AppCompatActivity {
         return d;
     }
 
+    /** Disposition du panneau : colonnes centrées sur fond sombre (film / série sur télévision) ou liste à droite. */
+    private void layoutPanel(boolean cols) {
+        panelCols = cols;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
+        lp.width = cols ? -1 : dp(340);
+        panel.setLayoutParams(lp);
+        panel.setFillViewport(cols);
+        panel.setBackgroundColor(cols ? 0xF0000000 : 0xF0101018);
+        panelList.setOrientation(cols ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        panelList.setPadding(cols ? dp(48) : dp(8), cols ? dp(56) : dp(20), cols ? dp(48) : dp(8), dp(20));
+        panelList.removeAllViews();
+        panelRows.clear();
+        target = panelList;
+    }
+
     private void header(String label) {
+        if (panelCols) {
+            // Une colonne par rubrique, titre en gras (comme « Audio » / « Sous-titres » sur Netflix)
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1f);
+            cp.leftMargin = dp(10);
+            cp.rightMargin = dp(10);
+            panelList.addView(col, cp);
+            target = col;
+            TextView h = text(22, Color.WHITE, true);
+            h.setShadowLayer(0, 0, 0, 0);
+            h.setText(label);
+            h.setPadding(dp(14), 0, dp(14), dp(14));
+            col.addView(h);
+            return;
+        }
         TextView h = text(12, 0xAAFFFFFF, true);
         h.setText(label.toUpperCase(Locale.FRENCH));
         h.setPadding(dp(14), dp(16), dp(14), dp(6));
@@ -1340,14 +1389,27 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private TextView row(String label, boolean selected, Runnable action) {
-        TextView r = text(16, selected ? RED : Color.WHITE, selected);
-        r.setText((selected ? "✓  " : "     ") + label);
-        r.setPadding(dp(14), dp(12), dp(14), dp(12));
-        r.setBackground(focusable(0x00000000, 0x33FFFFFF, dp(10)));
+        TextView r = text(panelCols ? 18 : 16, Color.WHITE, selected);
+        r.setShadowLayer(0, 0, 0, 0);
+        if (panelCols) {
+            // Style Netflix : texte clair, coche blanche, ligne sélectionnée = bloc blanc plein à texte sombre
+            r.setText((selected ? "✓  " : "      ") + label);
+            r.setTextColor(new android.content.res.ColorStateList(
+                    new int[][] {{android.R.attr.state_focused}, {}},
+                    new int[] {0xFF0B0C11, selected ? Color.WHITE : 0xFFB8B8C0}));
+            r.setPadding(dp(14), dp(11), dp(14), dp(11));
+            r.setBackground(focusable(0x00000000, 0xFFFFFFFF, dp(6)));
+        } else {
+            r.setTextColor(selected ? RED : Color.WHITE);
+            r.setText((selected ? "✓  " : "     ") + label);
+            r.setPadding(dp(14), dp(12), dp(14), dp(12));
+            r.setBackground(focusable(0x00000000, 0x33FFFFFF, dp(10)));
+        }
         r.setFocusable(true);
         r.setClickable(true);
         r.setOnClickListener(v -> action.run());
-        panelList.addView(r);
+        target.addView(r);
+        panelRows.add(r);
         return r;
     }
 
@@ -1420,13 +1482,13 @@ public class PlayerActivity extends AppCompatActivity {
             return;
         }
         View fv = panel.findFocus();
-        int keep = fv == null ? -1 : panelList.indexOfChild(fv);
-        panelList.removeAllViews();
+        int keep = fv == null ? -1 : panelRows.indexOf(fv);
+        layoutPanel(tvVod);
         Tracks tracks = player.getCurrentTracks();
         TrackSelectionParameters params = player.getTrackSelectionParameters();
         TextView first = null;
 
-        if (!panelAv && !live && player.getMediaItemCount() > 1) {
+        if (!panelAv && !live && !tvVod && player.getMediaItemCount() > 1) {
             header("Série");
             first = row("Épisodes  ›", false, () -> {
                 episodesView = true;
@@ -1470,7 +1532,12 @@ public class PlayerActivity extends AppCompatActivity {
                     if (first == null) first = r;
                 }
             }
-            if (n == 0) header("   Une seule piste");
+            if (n == 0) {
+                TextView one = text(16, 0xFFB8B8C0, false);
+                one.setText("Une seule piste");
+                one.setPadding(dp(14), dp(11), dp(14), dp(11));
+                target.addView(one);
+            }
 
             header("Sous-titres");
             int s = 0;
@@ -1491,7 +1558,7 @@ public class PlayerActivity extends AppCompatActivity {
                     row(language(tf, s) + extra, subsOn && g.isTrackSelected(i), () -> choose(C.TRACK_TYPE_TEXT, gg, ti));
                 }
             }
-            View keepAv = keep >= 0 ? panelList.getChildAt(keep) : null;
+            View keepAv = keep >= 0 && keep < panelRows.size() ? panelRows.get(keep) : null;
             if (keepAv != null && keepAv.isFocusable()) keepAv.requestFocus();
             else if (first != null) first.requestFocus();
             return;
@@ -1559,7 +1626,7 @@ public class PlayerActivity extends AppCompatActivity {
             }
         }
         // Après un choix, la sélection reste sur la même ligne (au lieu de repartir tout en haut de la liste).
-        View keepView = keep >= 0 ? panelList.getChildAt(keep) : null;
+        View keepView = keep >= 0 && keep < panelRows.size() ? panelRows.get(keep) : null;
         if (keepView != null && keepView.isFocusable()) keepView.requestFocus();
         else if (first != null) first.requestFocus();
     }
@@ -1678,7 +1745,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void buildEpisodes() {
-        panelList.removeAllViews();
+        layoutPanel(false);
         header("Épisodes");
         row("‹  Retour aux réglages", false, () -> {
             episodesView = false;
@@ -2529,7 +2596,7 @@ public class PlayerActivity extends AppCompatActivity {
                 return true;
             }
             // Le panneau est à droite : flèche droite (ou la touche menu) le referme.
-            if (mk || (!phone && code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            if (mk || (!phone && !panelCols && code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
                 if (down && event.getRepeatCount() == 0) closePanel();
                 return true;
             }
