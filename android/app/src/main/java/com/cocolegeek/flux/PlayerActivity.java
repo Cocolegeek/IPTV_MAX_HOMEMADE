@@ -427,6 +427,7 @@ public class PlayerActivity extends AppCompatActivity {
         float buffered;
         boolean big;
         boolean red;
+        float thin = 4, thick = 6, knob = 6.5f, knobBig = 9; // épaisseurs et poignée en dp (plus grosses pour la télévision, films et séries)
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         final RectF rect = new RectF();
 
@@ -439,7 +440,7 @@ public class PlayerActivity extends AppCompatActivity {
             float d = getResources().getDisplayMetrics().density;
             float w = getWidth();
             float cy = getHeight() / 2f;
-            float h = (big ? 6 : 4) * d / 2f;
+            float h = (big ? thick : thin) * d / 2f;
             paint.setColor(0x44FFFFFF);
             rect.set(0, cy - h, w, cy + h);
             canvas.drawRoundRect(rect, h, h, paint);
@@ -450,7 +451,7 @@ public class PlayerActivity extends AppCompatActivity {
             rect.set(0, cy - h, w * frac, cy + h);
             canvas.drawRoundRect(rect, h, h, paint);
             paint.setColor(red ? RED : Color.WHITE);
-            canvas.drawCircle(Math.max(h, Math.min(w - h, w * frac)), cy, (big ? 9 : 6.5f) * d, paint);
+            canvas.drawCircle(Math.max(h, Math.min(w - h, w * frac)), cy, (big ? knobBig : knob) * d, paint);
         }
     }
 
@@ -572,10 +573,13 @@ public class PlayerActivity extends AppCompatActivity {
         if (tvVod) {
             // Télévision (film / série) : retour, -10 s et épisode suivant en haut à gauche (le nom de l'icône sélectionnée dessous), titre en haut à droite.
             t.setPadding(dp(40), dp(26), dp(40), dp(60));
+            t.setClipChildren(false);
             LinearLayout left = new LinearLayout(this);
             left.setOrientation(LinearLayout.VERTICAL);
+            left.setClipChildren(false);
             LinearLayout icons = new LinearLayout(this);
             icons.setOrientation(LinearLayout.HORIZONTAL);
+            icons.setClipChildren(false);
             topLabel = text(13, 0xCCFFFFFF, true);
             topLabel.setLetterSpacing(0.14f);
             topLabel.setText("OPTIONS");
@@ -765,9 +769,15 @@ public class PlayerActivity extends AppCompatActivity {
             // Télévision, film / série : [lecture] [temps écoulé] [barre rouge] [temps restant], puis les boutons de langue et d'options.
             b.setPadding(dp(40), dp(44), dp(40), dp(22));
             bar.red = true;
+            bar.thin = 6;
+            bar.thick = 9;
+            bar.knob = 9;
+            bar.knobBig = 12;
+            b.setClipChildren(false);
             LinearLayout line = new LinearLayout(this);
             line.setOrientation(LinearLayout.HORIZONTAL);
             line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setClipChildren(false); // le bouton sélectionné grossit : sans cela son disque blanc serait rogné
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(62), dp(62));
             plp.rightMargin = dp(14);
             line.addView(playIcon, plp);
@@ -786,6 +796,7 @@ public class PlayerActivity extends AppCompatActivity {
             pills.setOrientation(LinearLayout.HORIZONTAL);
             pills.setGravity(Gravity.CENTER_VERTICAL);
             pills.setPadding(dp(76), dp(6), 0, 0);
+            pills.setClipChildren(false);
             b.addView(pills, new LinearLayout.LayoutParams(-1, dp(52)));
         } else {
             FrameLayout info = new FrameLayout(this);
@@ -1191,7 +1202,7 @@ public class PlayerActivity extends AppCompatActivity {
         p.setText((on ? "✓  " : "") + label);
         p.setSingleLine(true);
         p.setShadowLayer(0, 0, 0, 0);
-        p.setPadding(dp(18), dp(9), dp(18), dp(9));
+        p.setPadding(dp(16), dp(9), dp(16), dp(9));
         p.setBackground(focusable(on ? 0x99000000 : 0x66000000, 0xFFFFFFFF, dp(22)));
         p.setTag("pill");
         p.setFocusable(true);
@@ -1202,7 +1213,7 @@ public class PlayerActivity extends AppCompatActivity {
         });
         p.setOnFocusChangeListener((v, f) -> p.setTextColor(f ? 0xFF0B0C11 : Color.WHITE));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.rightMargin = dp(10);
+        lp.rightMargin = dp(8);
         pills.addView(p, lp);
         return p;
     }
@@ -1269,7 +1280,8 @@ public class PlayerActivity extends AppCompatActivity {
         boolean showAv = audioCount > 1 || textCount > 0;
         int modeNow = view.getResizeMode();
         StringBuilder sig = new StringBuilder();
-        if (showAv && opts.size() > 1) for (int i = 0; i < Math.min(4, opts.size()); i++) sig.append(opts.get(i)[0]).append(opts.get(i)[5]).append('|');
+        final int cap = seriesMode ? 3 : 4; // la rangée doit tenir en largeur
+        if (showAv && opts.size() > 1) for (int i = 0; i < Math.min(cap, opts.size()); i++) sig.append(opts.get(i)[0]).append(opts.get(i)[5]).append('|');
         sig.append(showAv).append(seriesMode).append(modeNow);
         if (sig.toString().equals(pillSig)) return;
         pillSig = sig.toString();
@@ -1279,7 +1291,7 @@ public class PlayerActivity extends AppCompatActivity {
         View firstPill = null;
         if (showAv) {
             if (opts.size() > 1) {
-                for (int i = 0; i < Math.min(4, opts.size()); i++) {
+                for (int i = 0; i < Math.min(cap, opts.size()); i++) {
                     final Object[] o = opts.get(i);
                     TextView pv = pill((String) o[0], (Boolean) o[5], () -> applyQuick((Tracks.Group) o[1], (Integer) o[2], (Tracks.Group) o[3], (Integer) o[4]));
                     if (firstPill == null) firstPill = pv;
@@ -1294,7 +1306,7 @@ public class PlayerActivity extends AppCompatActivity {
             TextView ep = pill("Épisodes", false, () -> openEpisodes());
             if (firstPill == null) firstPill = ep;
         }
-        TextView fit = pill(modeNow == AspectRatioFrameLayout.RESIZE_MODE_ZOOM ? "Ajuster l'image" : "Remplir l'écran", false, () -> zoom(!zoomed));
+        TextView fit = pill(modeNow == AspectRatioFrameLayout.RESIZE_MODE_ZOOM ? "Ajuster" : "Remplir", false, () -> zoom(!zoomed));
         if (firstPill == null) firstPill = fit;
         pill("Réglages", false, () -> openPanel(false));
         tvTool = firstPill;

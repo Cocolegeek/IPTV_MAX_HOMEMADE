@@ -32,13 +32,12 @@ sleep 3;  shot 02-demarrage-suite
 sleep 6                                  # commandes masquées
 key KEYCODE_DPAD_DOWN 1.5; shot 03-bas-premier-bouton
 key KEYCODE_DPAD_RIGHT 1;  shot 04-bas-bouton-suivant
-key KEYCODE_DPAD_UP 1;     shot 05-haut-1
-key KEYCODE_DPAD_UP 1;     shot 06-haut-2
-key KEYCODE_DPAD_RIGHT 1;  shot 07-haut-icone-suivante
-key KEYCODE_DPAD_DOWN 1;   shot 08-retour-bas
-key KEYCODE_DPAD_RIGHT 1;  shot 09-deplacement-barre
-key KEYCODE_DPAD_RIGHT 1;  shot 10-deplacement-barre-2
-sleep 3;                   shot 11-apres-deplacement
-key KEYCODE_MEDIA_PAUSE 1.5; shot 12-pause
+key KEYCODE_DPAD_UP 1;     shot 05-vers-barre
+key KEYCODE_DPAD_RIGHT 0.4; key KEYCODE_DPAD_RIGHT 0.6; shot 06-deplacement-barre
+sleep 3;                   shot 07-apres-deplacement
+key KEYCODE_DPAD_UP 1;     shot 08-haut
+key KEYCODE_DPAD_RIGHT 1;  shot 09-haut-icone-suivante
+key KEYCODE_DPAD_DOWN 1;   shot 10-retour-bas
+key KEYCODE_MEDIA_PAUSE 1.5; shot 11-pause
 adb logcat -d > "$OUT/logcat.txt"
 grep -E "AndroidRuntime|FATAL|PlayerActivity" "$OUT/logcat.txt" | head -40 || true
