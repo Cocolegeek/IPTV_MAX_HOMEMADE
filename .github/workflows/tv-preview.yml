@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths: ['.github/workflows/tv-preview.yml', '.github/scripts/tv_preview.sh']
 permissions:
-  contents: read
+  contents: write
 jobs:
   preview:
     runs-on: ubuntu-latest
@@ -58,3 +58,15 @@ jobs:
         with:
           name: apercu-lecteur-tv
           path: shots
+      # Captures aussi sur une branche à part (lisibles sans télécharger l'artefact).
+      - name: Publier les captures sur la branche tv-preview-shots
+        if: ${{ !cancelled() }}
+        run: |
+          cd shots
+          git init -q
+          git checkout -q -b tv-preview-shots
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Captures du lecteur TV (${GITHUB_SHA})"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" tv-preview-shots
