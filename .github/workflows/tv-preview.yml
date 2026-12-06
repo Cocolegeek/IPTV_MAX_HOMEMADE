@@ -1,0 +1,57 @@
+name: Aperçu du lecteur TV (émulateur)
+# Lancement à la main seulement : construit l'APK de test (x86) et prend des captures du lecteur sur un émulateur Android TV. Ne publie rien.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      # APK de test : bibliothèques x86 (émulateur) et lecteur lançable directement par adb. Modifications faites sur la copie de la construction, jamais dans le dépôt.
+      - name: Préparer l'APK de test
+        run: |
+          sed -i 's/abiFilters "arm64-v8a", "armeabi-v7a"/abiFilters "x86_64", "x86"/' android/app/build.gradle
+          sed -i '/\.PlayerActivity/,/exported/ s/android:exported="false"/android:exported="true"/' android/app/src/main/AndroidManifest.xml
+          grep -n 'abiFilters' android/app/build.gradle
+          grep -n -A6 '\.PlayerActivity' android/app/src/main/AndroidManifest.xml
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - name: Autoriser KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: sudo apt-get install -y ffmpeg
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash .github/scripts/tv_preview.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apercu-lecteur-tv
+          path: shots
