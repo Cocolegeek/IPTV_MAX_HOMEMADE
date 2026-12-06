@@ -2450,11 +2450,22 @@ public class PlayerActivity extends AppCompatActivity {
                     .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build());
             String[] subUrls = getIntent().getStringArrayExtra("subs");
             if (subUrls != null && i < subUrls.length && subUrls[i] != null && !subUrls[i].isEmpty()) {
-                // Sous-titre français en ligne (OpenSubtitles) : piste ajoutée à celles du fichier, choisie comme n'importe quelle autre.
-                mb.setSubtitleConfigurations(java.util.Collections.singletonList(
-                        new MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(subUrls[i]))
+                // Sous-titres en ligne (OpenSubtitles : français, anglais, espagnol) : pistes ajoutées à celles du fichier, choisies comme les autres.
+                List<MediaItem.SubtitleConfiguration> extra = new ArrayList<>();
+                try {
+                    JSONArray ja = new JSONArray(subUrls[i]);
+                    for (int k = 0; k < ja.length(); k++) {
+                        JSONObject so = ja.getJSONObject(k);
+                        String l = so.optString("l", "fr");
+                        String nm = "fr".equals(l) ? "Français" : "en".equals(l) ? "Anglais" : "es".equals(l) ? "Espagnol" : l;
+                        extra.add(new MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(so.getString("u")))
                                 .setMimeType(androidx.media3.common.MimeTypes.APPLICATION_SUBRIP)
-                                .setLanguage("fr").setLabel("Français (en ligne)").build()));
+                                .setLanguage(l).setLabel(nm + " (en ligne)").build());
+                    }
+                } catch (JSONException ignored) {
+                    // liste illisible : pas de sous-titres en ligne
+                }
+                if (!extra.isEmpty()) mb.setSubtitleConfigurations(extra);
             }
             items.add(mb.build());
         }

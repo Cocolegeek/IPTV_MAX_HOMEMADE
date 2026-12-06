@@ -22,7 +22,7 @@ function languages(o) {
   const mode = ['vf', 'vo', 'vostfr'].includes(o.audioMode) ? o.audioMode : (foreign ? 'vostfr' : 'vf');
   const list = [];
   const audio = mode === 'vf' || !LANGS[o.origLang] ? LANGS.fr : LANGS[o.origLang];
-  list.push('--alang=' + audio, '--slang=' + LANGS.fr + ',' + (LANGS.en));
+  list.push('--alang=' + audio, '--slang=' + LANGS.fr + ',' + LANGS.en + ',' + LANGS.es);
   list.push(mode === 'vostfr' ? '--sid=auto' : '--sid=no');
   return list;
 }
@@ -172,6 +172,7 @@ function play(bin, o, launch = spawn) {
       let buffer = '';
       let retries = 0;
       const tried = new Set();
+      const subsDone = new Set();
       let hinted = false;
       let loaded = false;
       let loadT = null;
@@ -233,6 +234,14 @@ function play(bin, o, launch = spawn) {
           else if (name === 'flux-goto') { const i = Number(msg.args[1]); if (Number.isInteger(i) && i >= 0 && i < urls.length) open(i); }
         } else if (msg.event === 'file-loaded') {
           loaded = true; clearTimeout(loadT);
+          // Sous-titres en ligne (OpenSubtitles) : ajoutés au fichier chargé ; « auto » ne choisit que ceux qui correspondent à --slang / --sid.
+          if (!o.live && !subsDone.has(state.index) && Array.isArray(o.subs) && o.subs[state.index]) {
+            subsDone.add(state.index);
+            let sl = [];
+            try { sl = JSON.parse(o.subs[state.index]); } catch { sl = []; }
+            const nm = { fr: 'Français', en: 'Anglais', es: 'Espagnol' };
+            (Array.isArray(sl) ? sl : []).forEach((x) => { if (x && /^https?:\/\//i.test(x.u || '')) send('sub-add', x.u, 'auto', (nm[x.l] || x.l) + ' (en ligne)', x.l); });
+          }
           // La reprise ne vaut que pour le premier titre ouvert.
           if (resume) { send('seek', resume, 'absolute'); resume = 0; }
           send('script-message-to', 'potimarron', 'flux-index', String(state.index), String(urls.length));
