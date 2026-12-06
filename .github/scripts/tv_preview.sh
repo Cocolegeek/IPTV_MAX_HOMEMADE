@@ -12,7 +12,9 @@ SRT
 ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=15:duration=240" -f lavfi -i "sine=frequency=440:duration=240" -f lavfi -i "sine=frequency=660:duration=240" -i media/s.srt \
   -map 0 -map 1 -map 2 -map 3 -c:v libx264 -preset ultrafast -b:v 1M -c:a aac -c:s srt \
   -metadata:s:a:0 language=fra -metadata:s:a:1 language=eng -metadata:s:s:0 language=fra media/t.mkv
-(cd media && nohup python3 -m http.server 8000 >/dev/null 2>&1 &)
+python3 -m http.server 8000 --directory media >/dev/null 2>&1 </dev/null &
+SRV=$!
+trap 'kill $SRV 2>/dev/null' EXIT
 sleep 2
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk || exit 1
 adb logcat -c
