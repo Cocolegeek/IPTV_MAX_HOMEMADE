@@ -26,6 +26,8 @@ jobs:
           VITE_PROXY_URL: ${{ vars.PROXY_URL }}
           # Clé TMDB par défaut (variable de dépôt TMDB_KEY). Elle reste lisible dans le site publié.
           VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
+          # Adresse du Worker de synchronisation (vide : déduite de PROXY_URL, « flux-proxy » → « flux-sync »)
+          VITE_SYNC_URL: ${{ vars.SYNC_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

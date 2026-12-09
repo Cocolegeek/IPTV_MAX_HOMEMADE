@@ -18,15 +18,15 @@
     "semantic_hash": ""
   },
   ".github/workflows/pages.yml": {
-    "mtime": 1796835731.3216836,
-    "seen": 1796835850.1306841,
-    "ast_hash": "b1883479bd01dbb57b0f3bf26691acd3",
+    "mtime": 1796837271.1542401,
+    "seen": 1796837340.23886,
+    "ast_hash": "7cdfb99f255c1bc98e29fa5027b58b40",
     "semantic_hash": ""
   },
   ".github/workflows/release.yml": {
-    "mtime": 1796835731.321803,
-    "seen": 1796835850.1306858,
-    "ast_hash": "cb21c0c28bdb21995e136b43746efde5",
+    "mtime": 1796837271.1539884,
+    "seen": 1796837340.2388623,
+    "ast_hash": "151d5d40a5423d417fc883ce4f79445d",
     "semantic_hash": ""
   },
   ".github/workflows/tv-preview.yml": {
@@ -192,9 +192,9 @@
     "semantic_hash": ""
   },
   "src/app.js": {
-    "mtime": 1796836918.1083646,
-    "seen": 1796837126.6039095,
-    "ast_hash": "c96862efe05eb2a9fadb7da2ab01ae3b",
+    "mtime": 1796837271.1531568,
+    "seen": 1796837340.2389069,
+    "ast_hash": "1c04c2624cce5d5c633efbb712a12f04",
     "semantic_hash": ""
   },
   "src/cache.js": {
@@ -252,9 +252,9 @@
     "semantic_hash": ""
   },
   "src/store.js": {
-    "mtime": 1796836664.1395872,
-    "seen": 1796837126.6039388,
-    "ast_hash": "cb494be2bbeab54eb3fe306f98f8b237",
+    "mtime": 1796837251.8360848,
+    "seen": 1796837340.238935,
+    "ast_hash": "4dffadec3d08bac34d9f50aab78971ca",
     "semantic_hash": ""
   },
   "src/style.css": {
@@ -999,6 +999,30 @@
     "mtime": 1796836916.2563646,
     "seen": 1796837126.6039433,
     "ast_hash": "18939c0fdd9a63c4b79c961536d45f97",
+    "semantic_hash": ""
+  },
+  ".github/workflows/worker-sync.yml": {
+    "mtime": 1796837204.456375,
+    "seen": 1796837340.238866,
+    "ast_hash": "2163a6d6e8c1a7bab550f84f9f9dab8d",
+    "semantic_hash": ""
+  },
+  "src/sync.js": {
+    "mtime": 1796837251.8246696,
+    "seen": 1796837340.2389371,
+    "ast_hash": "43af5a7b01de1f68d538b703e62cfe6f",
+    "semantic_hash": ""
+  },
+  "tests/sync.test.js": {
+    "mtime": 1796837271.1649988,
+    "seen": 1796837340.2389438,
+    "ast_hash": "4e2d9de80550b5f7e682b582acbe3475",
+    "semantic_hash": ""
+  },
+  "worker-sync/sync.js": {
+    "mtime": 1796837204.4523747,
+    "seen": 1796837340.2389581,
+    "ast_hash": "f069f18949147a11294ebbfccc6aefbc",
     "semantic_hash": ""
   },
   "desktop/package-lock.json": {

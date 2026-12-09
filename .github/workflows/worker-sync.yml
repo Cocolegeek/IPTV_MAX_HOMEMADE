@@ -1,0 +1,35 @@
+name: Deploy synchronisation (Cloudflare Worker)
+on:
+  push:
+    branches: [main]
+    paths: ['worker-sync/**', '.github/workflows/worker-sync.yml']
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Secrets absents, déploiement ignoré
+        if: ${{ env.CF_TOKEN == '' }}
+        run: echo "Ajoute les secrets CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID pour déployer la synchronisation."
+      - uses: actions/checkout@v4
+        if: ${{ env.CF_TOKEN != '' }}
+      # Le stockage KV « flux-sync » est créé une fois (le jeton doit avoir le droit « Workers KV Storage : Modifier »), puis retrouvé par son nom.
+      - name: Stockage KV
+        if: ${{ env.CF_TOKEN != '' }}
+        run: |
+          API="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/storage/kv/namespaces"
+          ID=$(curl -fsS -H "Authorization: Bearer $CF_TOKEN" "$API?per_page=100" | jq -r '.result[] | select(.title=="flux-sync") | .id' | head -n1)
+          if [ -z "$ID" ]; then
+            ID=$(curl -fsS -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data '{"title":"flux-sync"}' "$API" | jq -r '.result.id')
+          fi
+          test -n "$ID" && [ "$ID" != "null" ] || { echo "Impossible de créer le stockage KV (droit « Workers KV Storage » manquant sur le jeton ?)"; exit 1; }
+          sed -i "s/REMPLACE_PAR_LE_WORKFLOW/$ID/" worker-sync/wrangler.toml
+      - uses: cloudflare/wrangler-action@v3
+        if: ${{ env.CF_TOKEN != '' }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker-sync

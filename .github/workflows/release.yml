@@ -71,6 +71,9 @@ jobs:
       - run: npm run build
         env:
           VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
+          # Synchronisation entre appareils : adresse du Worker « flux-sync » (déduite de PROXY_URL si SYNC_URL est vide)
+          VITE_PROXY_URL: ${{ vars.PROXY_URL }}
+          VITE_SYNC_URL: ${{ vars.SYNC_URL }}
           VITE_BUILD: ${{ needs.version.outputs.build }}
       - run: npx cap sync android
       - run: ./gradlew assembleDebug --no-daemon
@@ -102,6 +105,9 @@ jobs:
       - run: npm run build
         env:
           VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
+          # Synchronisation entre appareils : adresse du Worker « flux-sync » (déduite de PROXY_URL si SYNC_URL est vide)
+          VITE_PROXY_URL: ${{ vars.PROXY_URL }}
+          VITE_SYNC_URL: ${{ vars.SYNC_URL }}
           VITE_BUILD: ${{ needs.version.outputs.build }}
       - uses: actions/cache@v4
         id: mpv
