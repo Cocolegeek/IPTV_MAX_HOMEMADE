@@ -30,7 +30,7 @@ Animation d'ouverture : la mesurer avant et après toute retouche (trace Chromiu
 - Commencer par `MEMORY.md` (court). Pour chercher dans le code : `graphify query` / `graphify def` / `graphify callers` avant tout `grep` ou lecture de fichier entier ; lire ensuite seulement les lignes indiquées (`graphify` est installé par le hook de démarrage de `.claude/settings.json` s'il manque : `uv tool install graphifyy`).
 - Après une modification du code : `graphify update .` (local, gratuit) puis commiter `graphify-out/graph.json` et `GRAPH_REPORT.md` (le diff de `graph.json` est volumineux et c'est normal).
 - Fichiers énormes à éviter : `src/app.js`, `PlayerActivity.java`, `potimarron.lua` (lire par plages, après `graphify def/outline`), `docs/HISTORIQUE.md`.
-- Skills et plugins : seul `frontend-design` est activé ; ne pas réactiver le plugin Confluent (hors sujet).
+- Skills et plugins : `frontend-design` est activé au niveau du dépôt ; ne pas réactiver le plugin Confluent (hors sujet). Chaque skill ou plugin ajouté coûte des jetons à chaque session (descriptions chargées) : n'en ajouter que s'il sert ce projet. Utiles déjà disponibles : `graphify` (recherche dans le code), `simplify` et `code-review` (relecture avant un gros push), `fewer-permission-prompts`. Lecture interdite par `.claude/settings.json` (fichiers énormes ou générés) : `node_modules`, `dist`, `package-lock.json`, `graphify-out/graph.json`, APK.
 - Fin de lot : détail dans `docs/HISTORIQUE.md`, résumé de trois lignes dans `MEMORY.md`.
 
 ## graphify
