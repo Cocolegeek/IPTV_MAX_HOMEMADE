@@ -12,6 +12,7 @@ import { idbGet, idbSet } from './cache.js';
 import { $, h, esc } from './dom.js';
 import { tabIcon } from './icons.js';
 import { S } from './state.js';
+import { guideMenu } from './guide.js';
 import { syncStart, onRemoteChange } from './sync.js';
 import { prepareIndex, indexReady, searchView } from './searchui.js';
 import { settingsView, panel, renderUpdate, checkUpdate, watchDemo, demoUp } from './settingsui.js';
@@ -617,6 +618,7 @@ onKey((k) => {
   if (k === 'menu' && !playerOpen() && !$('.modal')) {
     const c = current();
     if (c && c._item && c._resume && c.classList.contains('card')) { resumeMenu(c); return true; }
+    if (c && c._item && c._item.type === 'live' && c.classList.contains('card')) { guideMenu(c); return true; } // guide des programmes de la chaîne
   }
   if (!playerOpen() || $('.modal.panel')) return false;
   const v = $('video', S.pv), it = S.queue[S.qi], live = it.type === 'live';

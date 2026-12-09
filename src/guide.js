@@ -1,0 +1,48 @@
+// Guide des programmes d'une chaîne : le programme en cours et les suivants.
+// Ouvert par clic droit, appui long (téléphone) ou touche Menu / Info de la télécommande sur une chaîne ; OK et toucher gardent leur effet (lire la chaîne).
+import * as api from './api.js';
+import { $, h, esc } from './dom.js';
+import { S } from './state.js';
+import { focus } from './nav.js';
+import { hm } from './format.js';
+import { outsideClose } from './ui.js';
+import { open } from './detailui.js';
+
+const mem = new Map(); // chaîne -> { at, list } : 10 minutes, comme le programme en cours
+const minutes = (a, b) => { const m = Math.round((b - a) / 60); return m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : '') : m + ' min'; };
+
+export async function guideList(it) {
+  const hit = mem.get(it.id);
+  if (hit && Date.now() - hit.at < 600000) return hit.list;
+  const list = await api.epgList(S.acct, it.id, 8);
+  if (list.length) mem.set(it.id, { at: Date.now(), list });
+  return list;
+}
+
+export function guideMenu(c) {
+  const it = c._item;
+  const m = h(`<div class="modal pickopt pop guide"><div class="cp-in"><div class="cp-head"><h2>${esc(it.name || 'Chaîne')}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"><div class="cap">Chargement du programme…</div></div></div></div>`);
+  const list = $('.cp-list', m), last = c;
+  m._close = () => { m.remove(); if (last.isConnected) focus(last); };
+  document.querySelector('#app').appendChild(m);
+  $('.d-close', m).onclick = m._close;
+  outsideClose(m);
+  focus($('.d-close', m));
+  guideList(it).then((rows) => {
+    if (!m.isConnected) return;
+    list.innerHTML = '';
+    if (!rows.length) { list.appendChild(h('<div class="cap">Aucun programme disponible pour cette chaîne.</div>')); return; }
+    const now = Date.now() / 1000;
+    let first = null;
+    rows.forEach((e) => {
+      const live = e.start <= now && e.end > now;
+      const sub = (live ? 'En cours · jusqu’à ' + hm(e.end) : hm(e.start) + ' – ' + hm(e.end)) + ' · ' + minutes(e.start, e.end);
+      const d = e.desc ? '<small>' + esc(e.desc.length > 140 ? e.desc.slice(0, 137) + '…' : e.desc) + '</small>' : '';
+      const b = h(`<button data-f class="opt"><span>${esc(e.title)}<small>${sub}</small>${d}</span></button>`);
+      b.onclick = () => { m.remove(); open(it); }; // lire la chaîne (seul le direct est lisible)
+      list.appendChild(b);
+      if (!first) first = b;
+    });
+    focus(first);
+  });
+}

@@ -6,6 +6,7 @@ import { $, h, esc } from './dom.js';
 import { cleanCat, capLive, brandRows } from './channels.js';
 import { prog, likes, likeKey, isLiked, HEART, progKey, progPct, progSub } from './library.js';
 import { S } from './state.js';
+import { guideMenu } from './guide.js';
 import { outsideClose, toast } from './ui.js';
 import { loadArt, hash, hover } from './heroui.js';
 import { top, byAdded, byRating, rowHints, open } from './detailui.js';
@@ -78,6 +79,7 @@ export function resumeMenu(c) {
   const first = recent
     ? add('Retirer de « Regardées récemment »', 'Cette chaîne seulement', () => { m.remove(); removeRecent(it, c, true); })
     : add('Retirer de « Poursuivre la lecture »', 'Efface la position de lecture', () => { m.remove(); removeProg(it, c, true); });
+  if (it.type === 'live') add('Programme de la chaîne', 'Le programme en cours et les suivants', () => { m.remove(); guideMenu(c); });
   if (recent) add('Tout effacer', 'Vide la rangée « Regardées récemment »', () => { m.remove(); removeRecent(it, c, true, true); });
   app.appendChild(m);
   $('.d-close', m).onclick = m._close;
@@ -181,10 +183,11 @@ export function wireCards(el) {
   // Clic droit (PC) ou appui long (téléphone) sur une affiche de « Poursuivre la lecture » : menu pour la retirer.
   el.addEventListener('contextmenu', (e) => {
     const c = e.target.closest ? e.target.closest('.card') : null;
-    if (!c || !c._item || !c._resume) return;
+    if (!c || !c._item) return;
+    if (!c._resume && c._item.type !== 'live') return;
     e.preventDefault();
     c._fv = Date.now();
-    resumeMenu(c);
+    if (c._resume) resumeMenu(c); else guideMenu(c);
   });
   el.addEventListener('focusitem', (e) => { const c = e.target; if (c && c._item) hover(c, c._item); });
 }

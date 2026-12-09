@@ -132,6 +132,21 @@ export async function serverTz(a) {
   return tzMem;
 }
 
+const decEpg = (s) => { try { return decodeURIComponent(escape(atob(s))); } catch { return s; } };
+// Programme d'une chaîne : le programme en cours et les suivants (un seul appel au serveur, `limit` programmes).
+export async function epgList(a, id, limit = 8) {
+  const now = Math.floor(Date.now() / 1000);
+  if (a.demo) {
+    const T = ['Journal de 20h', 'Le grand match', 'Film du soir', 'Magazine de la santé', 'Concert en direct', 'Documentaire nature', 'Série du soir', 'Météo et infos'];
+    let t = now - 900 - (id % 4) * 600;
+    return T.slice(0, limit).map((_, i) => { const title = T[(id + i) % T.length], start = t, end = t + 2400 + ((id + i) % 3) * 900; t = end; return { title, desc: 'Description de démonstration pour ' + title + '.', start, end }; });
+  }
+  try {
+    const j = await quiet(() => call(a, 'get_short_epg', `&stream_id=${id}&limit=${limit}`));
+    return (j.epg_listings || []).map((e) => ({ title: decEpg(e.title), desc: decEpg(e.description || ''), start: +e.start_timestamp, end: +e.stop_timestamp })).filter((e) => e.end > now && e.end > e.start);
+  } catch { return []; }
+}
+
 export async function shortEpg(a, id) {
   if (a.demo) {
     // Démonstration : un programme fictif, pour voir l'affichage (titre, horaires, avancement).
@@ -143,7 +158,7 @@ export async function shortEpg(a, id) {
     const j = await quiet(() => call(a, 'get_short_epg', `&stream_id=${id}&limit=2`));
     const e = (j.epg_listings || [])[0];
     if (!e) return null;
-    const dec = (s) => { try { return decodeURIComponent(escape(atob(s))); } catch { return s; } };
+    const dec = decEpg;
     return { title: dec(e.title), start: +e.start_timestamp, end: +e.stop_timestamp };
   } catch { return null; }
 }
