@@ -2063,8 +2063,25 @@ public class PlayerActivity extends AppCompatActivity {
                 : String.format(Locale.US, "%d:%02d", s / 60, s % 60);
     }
 
+    private long vodRetryAt = 0;
+
+    private void reconnectVod() {
+        if (player == null) return;
+        int at = player.getCurrentMediaItemIndex();
+        long pos = Math.max(0, player.getCurrentPosition());
+        player.seekTo(at, pos);
+        player.prepare();
+        player.play();
+    }
+
     private void toggle() {
         if (player == null) return;
+        if (!live && player.getPlayerError() != null) {
+            vodRetryAt = System.currentTimeMillis();
+            reconnectVod();
+            refresh();
+            return;
+        }
         if (player.isPlaying() || player.getPlayWhenReady()) player.pause(); else player.play();
         refresh();
     }
@@ -2466,6 +2483,12 @@ public class PlayerActivity extends AppCompatActivity {
                     return;
                 }
                 if (swapToAlt()) return;
+                // Film ou série restés longtemps en pause : le serveur a coupé la connexion. On se reconnecte à la même position (une fois toutes les 20 s).
+                if (!live && System.currentTimeMillis() - vodRetryAt > 20000) {
+                    vodRetryAt = System.currentTimeMillis();
+                    reconnectVod();
+                    return;
+                }
                 String message = "Flux indisponible (" + error.getErrorCodeName() + ")";
                 Throwable cause = error.getCause();
                 if (cause instanceof HttpDataSource.InvalidResponseCodeException) {
