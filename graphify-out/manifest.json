@@ -1,8 +1,8 @@
 {
   ".claude/settings.json": {
-    "mtime": 1796835731.3209739,
-    "seen": 1796835850.1306689,
-    "ast_hash": "3ef075b5f48cc4e469fd8117ab36c3e3",
+    "mtime": 1796837628.9219089,
+    "seen": 1796838541.8076196,
+    "ast_hash": "029f424c49d23dcb21f75fb2b9e10ed5",
     "semantic_hash": ""
   },
   ".github/scripts/release_notes.py": {
@@ -18,15 +18,15 @@
     "semantic_hash": ""
   },
   ".github/workflows/pages.yml": {
-    "mtime": 1796837271.1542401,
-    "seen": 1796837340.23886,
-    "ast_hash": "7cdfb99f255c1bc98e29fa5027b58b40",
+    "mtime": 1796838467.9973166,
+    "seen": 1796838541.8076432,
+    "ast_hash": "b1883479bd01dbb57b0f3bf26691acd3",
     "semantic_hash": ""
   },
   ".github/workflows/release.yml": {
-    "mtime": 1796837271.1539884,
-    "seen": 1796837340.2388623,
-    "ast_hash": "151d5d40a5423d417fc883ce4f79445d",
+    "mtime": 1796838467.9973166,
+    "seen": 1796838541.807645,
+    "ast_hash": "cb21c0c28bdb21995e136b43746efde5",
     "semantic_hash": ""
   },
   ".github/workflows/tv-preview.yml": {
@@ -192,9 +192,9 @@
     "semantic_hash": ""
   },
   "src/app.js": {
-    "mtime": 1796837400.2822695,
-    "seen": 1796837495.5052555,
-    "ast_hash": "9d54bb8f8f6a24fc2ff8f4c1b3a529d6",
+    "mtime": 1796838468.1090736,
+    "seen": 1796838541.807704,
+    "ast_hash": "7b7181942a1ec9aec9268e49f87f6366",
     "semantic_hash": ""
   },
   "src/cache.js": {
@@ -252,9 +252,9 @@
     "semantic_hash": ""
   },
   "src/store.js": {
-    "mtime": 1796837251.8360848,
-    "seen": 1796837340.238935,
-    "ast_hash": "4dffadec3d08bac34d9f50aab78971ca",
+    "mtime": 1796838468.080259,
+    "seen": 1796838541.8077493,
+    "ast_hash": "cb494be2bbeab54eb3fe306f98f8b237",
     "semantic_hash": ""
   },
   "src/style.css": {
@@ -366,15 +366,15 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1796835731.321803,
-    "seen": 1796835850.1307652,
-    "ast_hash": "f75db9f5b578348dbf91f52781f3bc27",
+    "mtime": 1796838468.1131036,
+    "seen": 1796838541.807786,
+    "ast_hash": "c4e6c2d91a48955d0032f70773c3bce6",
     "semantic_hash": ""
   },
   "MEMORY.md": {
-    "mtime": 1796837569.4114807,
-    "seen": 1796837570.4380949,
-    "ast_hash": "95d23aa8d31f1a239d9ea53c902c49a8",
+    "mtime": 1796838468.1109514,
+    "seen": 1796838541.807788,
+    "ast_hash": "9604c2dfb067009698c0f410c8aa4828",
     "semantic_hash": ""
   },
   "NOTICE.md": {
@@ -834,9 +834,9 @@
     "semantic_hash": ""
   },
   "docs/HISTORIQUE.md": {
-    "mtime": 1796837569.411006,
-    "seen": 1796837570.4381008,
-    "ast_hash": "24d1db87b201ba16c7280b71f8365eec",
+    "mtime": 1796838468.112704,
+    "seen": 1796838541.807793,
+    "ast_hash": "7f4f1c4afba793c658c637cf71cb4fdc",
     "semantic_hash": ""
   },
   ".github/dependabot.yml": {
@@ -999,30 +999,6 @@
     "mtime": 1796836916.2563646,
     "seen": 1796837126.6039433,
     "ast_hash": "18939c0fdd9a63c4b79c961536d45f97",
-    "semantic_hash": ""
-  },
-  ".github/workflows/worker-sync.yml": {
-    "mtime": 1796837204.456375,
-    "seen": 1796837340.238866,
-    "ast_hash": "2163a6d6e8c1a7bab550f84f9f9dab8d",
-    "semantic_hash": ""
-  },
-  "src/sync.js": {
-    "mtime": 1796837251.8246696,
-    "seen": 1796837340.2389371,
-    "ast_hash": "43af5a7b01de1f68d538b703e62cfe6f",
-    "semantic_hash": ""
-  },
-  "tests/sync.test.js": {
-    "mtime": 1796837271.1649988,
-    "seen": 1796837340.2389438,
-    "ast_hash": "4e2d9de80550b5f7e682b582acbe3475",
-    "semantic_hash": ""
-  },
-  "worker-sync/sync.js": {
-    "mtime": 1796837204.4523747,
-    "seen": 1796837340.2389581,
-    "ast_hash": "f069f18949147a11294ebbfccc6aefbc",
     "semantic_hash": ""
   },
   "src/guide.js": {

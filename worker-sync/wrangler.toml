@@ -1,8 +1,0 @@
-name = "flux-sync"
-main = "sync.js"
-compatibility_date = "2024-11-01"
-
-# L'identifiant du stockage KV est créé et renseigné par le workflow worker-sync.yml avant le déploiement.
-[[kv_namespaces]]
-binding = "SYNC"
-id = "REMPLACE_PAR_LE_WORKFLOW"

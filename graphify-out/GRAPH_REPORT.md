@@ -1,17 +1,17 @@
 # Graph Report - IPTV_MAX_HOMEMADE  (2026-12-09)
 
 ## Corpus Check
-- 99 files · ~130,390 words
+- 95 files · ~128,774 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 33 file(s) not represented in the graph (top: .xml 9, .woff2 9, (none) 5)
+- Unclassified: 32 file(s) not represented in the graph (top: .xml 9, .woff2 9, (none) 5)
 
 ## Summary
-- 1459 nodes · 3968 edges · 74 communities (53 shown, 21 thin omitted)
-- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 284 edges (avg confidence: 0.93)
+- 1414 nodes · 3903 edges · 66 communities (51 shown, 15 thin omitted)
+- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 282 edges (avg confidence: 0.93)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3506be2f`
+- Built from commit: `2e167866`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -21,7 +21,7 @@
 - PlayerActivity
 - api.js
 - tmdb.js
-- store.js
+- $
 - heroui.js
 - VlcPlayerActivity
 - UpdatePlugin.java
@@ -48,6 +48,7 @@
 - steps
 - package.json
 - android.view.View
+- .buildPills
 - jobs
 - api
 - release.yml
@@ -61,7 +62,6 @@
 - windows
 - player.js
 - vite.config.js
-- steps
 - .__init__
 - on
 - pumpkin/package.json
@@ -71,20 +71,15 @@
 - .claude/CLAUDE.md
 - detailui.js
 - État du projet (au 9 décembre 2026)
+- playback.js
 - settingsui.js
-- MainActivity.java
-- src/sync.js
-- channels.js
 - Lot « Direct, séries, réglages » (3 déc.)
-- Override
-- Pick
-- worker-sync/sync.js
 
 ## God Nodes (most connected - your core abstractions)
 1. `Lot « Direct, séries, réglages » (3 déc.)` - 159 edges
 2. `PlayerActivity` - 118 edges
 3. `$` - 76 edges
-4. `État du projet (au 5 décembre 2026)` - 69 edges
+4. `État du projet (au 5 décembre 2026)` - 68 edges
 5. `h()` - 53 edges
 6. `focus()` - 47 edges
 7. `VlcPlayerActivity` - 37 edges
@@ -93,64 +88,68 @@
 10. `esc()` - 32 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `Nom et design (3 déc.)` --references--> `logoMark()`  [INFERRED]
+  docs/HISTORIQUE.md → src/screens.js
 - `Lot « Direct, séries, réglages » (3 déc.)` --references--> `swBuild()`  [INFERRED]
   docs/HISTORIQUE.md → vite.config.js
-- `État du projet (au 5 décembre 2026)` --references--> `NativePlayerPlugin`  [INFERRED]
-  docs/HISTORIQUE.md → android/app/src/main/java/com/cocolegeek/flux/NativePlayerPlugin.java
-- `État du projet (au 5 décembre 2026)` --references--> `PlayerActivity`  [INFERRED]
-  docs/HISTORIQUE.md → android/app/src/main/java/com/cocolegeek/flux/PlayerActivity.java
-- `État du projet (au 5 décembre 2026)` --references--> `VlcPlayerActivity`  [INFERRED]
-  docs/HISTORIQUE.md → android/app/src/main/java/com/cocolegeek/flux/VlcPlayerActivity.java
-- `État du projet (au 5 décembre 2026)` --references--> `reveal()`  [INFERRED]
-  docs/HISTORIQUE.md → desktop/main.js
+- `Ce que fabrique `build_brand.py`` --references--> `logoMark()`  [INFERRED]
+  tools/pumpkin/README.md → src/screens.js
+- `Lot « Direct, séries, réglages » (3 déc.)` --references--> `warmUp()`  [INFERRED]
+  docs/HISTORIQUE.md → src/app.js
+- `Lot « Direct, séries, réglages » (3 déc.)` --references--> `prebuild()`  [INFERRED]
+  docs/HISTORIQUE.md → src/app.js
 
 ## Import Cycles
-- 2-file cycle: `src/app.js -> src/settingsui.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/rows.js -> src/app.js`
 - 2-file cycle: `src/app.js -> src/detailui.js -> src/app.js`
 - 2-file cycle: `src/app.js -> src/heroui.js -> src/app.js`
 - 2-file cycle: `src/app.js -> src/livetv.js -> src/app.js`
 - 2-file cycle: `src/app.js -> src/playback.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/rows.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/settingsui.js -> src/app.js`
 - 2-file cycle: `src/app.js -> src/ui.js -> src/app.js`
-- 2-file cycle: `src/detailui.js -> src/rows.js -> src/detailui.js`
 - 2-file cycle: `src/detailui.js -> src/heroui.js -> src/detailui.js`
 - 2-file cycle: `src/detailui.js -> src/playback.js -> src/detailui.js`
+- 2-file cycle: `src/detailui.js -> src/rows.js -> src/detailui.js`
+- 2-file cycle: `src/heroui.js -> src/rows.js -> src/heroui.js`
+- 2-file cycle: `src/livetv.js -> src/rows.js -> src/livetv.js`
 - 2-file cycle: `src/playback.js -> src/playerpanels.js -> src/playback.js`
 - 2-file cycle: `src/playback.js -> src/touchui.js -> src/playback.js`
 - 2-file cycle: `src/playerpanels.js -> src/touchui.js -> src/playerpanels.js`
-- 2-file cycle: `src/livetv.js -> src/rows.js -> src/livetv.js`
-- 2-file cycle: `src/heroui.js -> src/rows.js -> src/heroui.js`
-- 3-file cycle: `src/detailui.js -> src/playback.js -> src/searchui.js -> src/detailui.js`
-- 3-file cycle: `src/livetv.js -> src/playback.js -> src/searchui.js -> src/livetv.js`
-- 3-file cycle: `src/playback.js -> src/searchui.js -> src/rows.js -> src/playback.js`
-- 3-file cycle: `src/app.js -> src/settingsui.js -> src/playback.js -> src/app.js`
+- 3-file cycle: `src/app.js -> src/detailui.js -> src/playback.js -> src/app.js`
+- 3-file cycle: `src/app.js -> src/heroui.js -> src/playback.js -> src/app.js`
+- 3-file cycle: `src/app.js -> src/livetv.js -> src/playback.js -> src/app.js`
+- 3-file cycle: `src/app.js -> src/playerpanels.js -> src/playback.js -> src/app.js`
 - 3-file cycle: `src/app.js -> src/rows.js -> src/playback.js -> src/app.js`
 
-## Communities (74 total, 21 thin omitted)
+## Communities (66 total, 15 thin omitted)
 
 ### Community 0 - "potimarron.lua"
 Cohesion: 0.06
 Nodes (118): a2(), activity(), add_volume(), av_apply(), av_options(), behind(), behind_s(), button() (+110 more)
 
 ### Community 2 - "État du projet (au 5 décembre 2026)"
-Cohesion: 0.05
-Nodes (56): Branches, Dernière construction des applications (3 déc., commit b268116, run 47137266661), Jamais vérifié, Lecteur (Android / TV / Windows), Nom et design (3 déc.), Plugins Claude (3 déc.), Reprise de session (5 déc. 2026, nuit) — à lire en premier, Signature Android réparée (3 déc.) (+48 more)
+Cohesion: 0.08
+Nodes (36): Écrans de démarrage, installation, mise à jour (3 déc.), cnSprites, markUrl, beams(), blur(), CN_BOX, CN_DEPTH, CN_RIBS (+28 more)
 
 ### Community 5 - "api.js"
 Cohesion: 0.07
-Nodes (51): base(), bgChain, call(), decEpg(), defaultProxy(), demoCatalog(), demoSeries(), epgList() (+43 more)
+Nodes (52): base(), bgChain, call(), decEpg(), defaultProxy(), demoCatalog(), demoSeries(), epgList() (+44 more)
 
 ### Community 6 - "tmdb.js"
 Cohesion: 0.12
-Nodes (34): AFTER_DET, cache, cap1(), DEF, detailMem, details(), enrich(), episodeStills() (+26 more)
+Nodes (33): AFTER_DET, cache, cap1(), DEF, detailMem, details(), episodeStills(), flush() (+25 more)
 
-### Community 7 - "store.js"
+### Community 7 - "$"
 Cohesion: 0.18
-Nodes (10): ICONS, account, defaults, get(), kv, m3u, set(), settings (+2 more)
+Nodes (35): Lecteur (Android / TV / Windows), buildCatalogPane(), catBar(), pickCat(), prebuild(), setCat(), showTab(), chooseSeason() (+27 more)
 
 ### Community 8 - "heroui.js"
-Cohesion: 0.18
-Nodes (24): open(), bindHeroSwipe(), featureHero(), fullInfo(), hash(), heroDots(), heroEl(), heroEl0() (+16 more)
+Cohesion: 0.19
+Nodes (20): byAdded(), bindHeroSwipe(), featureHero(), fullInfo(), heroDots(), heroEl(), heroEl0(), heroGo() (+12 more)
+
+### Community 9 - "VlcPlayerActivity"
+Cohesion: 0.10
+Nodes (4): MainActivity, VlcPlayerActivity, GestureDetector.SimpleOnGestureListener, SeekBar.OnSeekBarChangeListener
 
 ### Community 10 - "UpdatePlugin.java"
 Cohesion: 0.08
@@ -162,31 +161,31 @@ Nodes (34): jobs, preview, name, on, push, workflow_dispatch, permissions, conte
 
 ### Community 12 - "pages.yml"
 Cohesion: 0.06
-Nodes (34): runs-on, steps, concurrency, cancel-in-progress, group, environment, needs, runs-on (+26 more)
+Nodes (33): runs-on, steps, concurrency, cancel-in-progress, group, environment, needs, runs-on (+25 more)
 
 ### Community 13 - "steps"
 Cohesion: 0.13
 Nodes (14): runs-on, steps, jobs, check, name, on, pull_request, push (+6 more)
 
 ### Community 14 - "searchui.js"
-Cohesion: 0.19
-Nodes (27): Performance et cache (3 déc.), actorView(), byAdded(), creditLookup(), matchCredits(), progSearch(), cardEl(), titleOf2() (+19 more)
+Cohesion: 0.22
+Nodes (22): Lot « Direct, séries, réglages » (3 déc.), Performance et cache (3 déc.), applyMenu(), top(), progSearch(), pairBack(), cardEl(), titleOf2() (+14 more)
 
 ### Community 15 - "rows.js"
-Cohesion: 0.14
-Nodes (20): panes, HEART, isLiked(), likeKey(), likes(), prog(), progKey(), progPct() (+12 more)
+Cohesion: 0.09
+Nodes (45): app, catSel, panes, chName(), cleanCat(), HEART, isLiked(), likeKey() (+37 more)
 
 ### Community 17 - "build_brand.py"
 Cohesion: 0.16
 Nodes (15): android(), circle_mask(), mono_layer(), part(), path(), radial(), rounded_mask(), save_png() (+7 more)
 
 ### Community 18 - "nav.js"
-Cohesion: 0.15
-Nodes (23): centerX(), closestX(), goBackTrail(), handlers, inRail(), map, move(), onBack() (+15 more)
+Cohesion: 0.16
+Nodes (22): centerX(), closestX(), goBackTrail(), handlers, inRail(), map, move(), onBack() (+14 more)
 
 ### Community 19 - "app.js"
 Cohesion: 0.12
-Nodes (30): Reprise instantanée Android (4 déc.), boot(), catAt(), catSig(), ckey(), firstFrame(), markCat(), maxOf() (+22 more)
+Nodes (33): boot(), catAt(), catSig(), ckey(), firstFrame(), goHome(), isLink(), loginView() (+25 more)
 
 ### Community 20 - "steps"
 Cohesion: 0.10
@@ -257,8 +256,8 @@ Cohesion: 0.33
 Nodes (4): diagnose(), dns, net, tcp()
 
 ### Community 44 - "env"
-Cohesion: 0.22
-Nodes (9): GH_TOKEN, KEYSTORE_B64, KEYSTORE_PASSWORD, VERSION, VITE_BUILD, VITE_PROXY_URL, VITE_SYNC_URL, VITE_TMDB_KEY (+1 more)
+Cohesion: 0.29
+Nodes (7): GH_TOKEN, KEYSTORE_B64, KEYSTORE_PASSWORD, VERSION, VITE_BUILD, VITE_TMDB_KEY, env
 
 ### Community 45 - "publish"
 Cohesion: 0.29
@@ -281,16 +280,12 @@ Cohesion: 0.33
 Nodes (6): MPV_SHA256, MPV_URL, windows, env, needs, runs-on
 
 ### Community 51 - "player.js"
-Cohesion: 0.32
-Nodes (4): proxied, lines, log(), mask()
+Cohesion: 0.25
+Nodes (6): proxied, lines, log(), logText(), mask(), createPlayer()
 
 ### Community 52 - "vite.config.js"
 Cohesion: 0.25
 Nodes (5): vite@5.4.11, @vitejs/plugin-legacy@5.4.3, vite, @vitejs/plugin-legacy, swBuild()
-
-### Community 53 - "steps"
-Cohesion: 0.09
-Nodes (21): env, runs-on, steps, CF_ACCOUNT, CF_TOKEN, jobs, deploy, name (+13 more)
 
 ### Community 54 - ".__init__"
 Cohesion: 0.33
@@ -317,46 +312,38 @@ Cohesion: 0.67
 Nodes (3): CORS, fetch(), text()
 
 ### Community 67 - "detailui.js"
-Cohesion: 0.14
-Nodes (29): Lot « Direct, séries, réglages » (3 déc.), buildCatalogPane(), byRating(), closeDetail(), fillDetails(), fillTitles(), kindIdx, leaveFor() (+21 more)
+Cohesion: 0.13
+Nodes (33): actorView(), backToCard(), byRating(), closeDetail(), creditLookup(), fillDetails(), fillTitles(), kindIdx (+25 more)
 
 ### Community 71 - "État du projet (au 9 décembre 2026)"
-Cohesion: 0.33
-Nodes (5): Outils installés pour économiser des jetons, Où on en est, Règles et pièges à retenir, À faire / idées, État du projet (au 9 décembre 2026)
+Cohesion: 0.29
+Nodes (6): Backlog (à faire plus tard, proprement), Outils installés pour économiser des jetons, Où on en est, Règles et pièges à retenir, À faire / idées, État du projet (au 9 décembre 2026)
 
-### Community 72 - "settingsui.js"
-Cohesion: 0.06
-Nodes (122): streamUrl(), app, applyMenu(), catBar(), goHome(), pickCat(), setCat(), showTab() (+114 more)
+### Community 72 - "playback.js"
+Cohesion: 0.11
+Nodes (54): fmt(), hm(), untag(), ICONS, TI, canReplay(), liveRange(), lv (+46 more)
 
-### Community 74 - "src/sync.js"
-Cohesion: 0.24
-Nodes (13): base(), digest(), KINDS, mergeDead(), mergeMaps(), newest(), onRemote(), onRemoteChange() (+5 more)
-
-### Community 75 - "channels.js"
-Cohesion: 0.13
-Nodes (24): catSel, brandRows(), BRANDS, capLive(), casing(), ccMem, ccOf(), chBase() (+16 more)
-
-### Community 82 - "worker-sync/sync.js"
-Cohesion: 0.67
-Nodes (3): CORS, fetch(), reply()
+### Community 75 - "settingsui.js"
+Cohesion: 0.05
+Nodes (61): Branches, Dernière construction des applications (3 déc., commit b268116, run 47137266661), Jamais vérifié, Nom et design (3 déc.), Plugins Claude (3 déc.), Reprise de session (5 déc. 2026, nuit) — à lire en premier, Reprise instantanée Android (4 déc.), Signature Android réparée (3 déc.) (+53 more)
 
 ## Knowledge Gaps
-- **21 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **15 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `État du projet (au 5 décembre 2026)` connect `État du projet (au 5 décembre 2026)` to `potimarron.lua`, `detailui.js`, `PlayerActivity`, `.buildPills`, `api.js`, `store.js`, `settingsui.js`, `VlcPlayerActivity`, `UpdatePlugin.java`, `channels.js`, `searchui.js`, `app.js`, `.refresh`, `main.js`, `.buildPanel`?**
-  _High betweenness centrality (0.309) - this node is a cross-community bridge._
+- **Why does `État du projet (au 5 décembre 2026)` connect `settingsui.js` to `potimarron.lua`, `État du projet (au 5 décembre 2026)`, `detailui.js`, `PlayerActivity`, `.buildPills`, `api.js`, `$`, `playback.js`, `VlcPlayerActivity`, `UpdatePlugin.java`, `searchui.js`, `rows.js`, `app.js`, `main.js`, `.buildPanel`?**
+  _High betweenness centrality (0.312) - this node is a cross-community bridge._
 - **Are the 158 inferred relationships involving `Lot « Direct, séries, réglages » (3 déc.)` (e.g. with `.immersive()` and `NativePlayerPlugin`) actually correct?**
   _`Lot « Direct, séries, réglages » (3 déc.)` has 158 INFERRED edges - model-reasoned connections that need verification._
 - **Should `potimarron.lua` be split into smaller, more focused modules?**
   _Cohesion score 0.05861526357199056 - nodes in this community are weakly interconnected._
-- **Why does `Lot « Direct, séries, réglages » (3 déc.)` connect `detailui.js` to `potimarron.lua`, `État du projet (au 5 décembre 2026)`, `PlayerActivity`, `api.js`, `tmdb.js`, `heroui.js`, `VlcPlayerActivity`, `UpdatePlugin.java`, `searchui.js`, `rows.js`, `Override`, `nav.js`, `app.js`, `.refresh`, `.buildPills`, `vite.config.js`, `settingsui.js`, `MainActivity.java`, `channels.js`, `Lot « Direct, séries, réglages » (3 déc.)`?**
-  _High betweenness centrality (0.261) - this node is a cross-community bridge._
+- **Why does `Lot « Direct, séries, réglages » (3 déc.)` connect `searchui.js` to `potimarron.lua`, `État du projet (au 5 décembre 2026)`, `detailui.js`, `PlayerActivity`, `.buildPills`, `api.js`, `$`, `heroui.js`, `VlcPlayerActivity`, `UpdatePlugin.java`, `settingsui.js`, `Lot « Direct, séries, réglages » (3 déc.)`, `playback.js`, `tmdb.js`, `rows.js`, `nav.js`, `app.js`, `vite.config.js`?**
+  _High betweenness centrality (0.290) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `PlayerActivity` (e.g. with `Lecteur (Android / TV / Windows)` and `Lot « Direct, séries, réglages » (3 déc.)`) actually correct?**
   _`PlayerActivity` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `État du projet (au 5 décembre 2026)` be split into smaller, more focused modules?**
-  _Cohesion score 0.05081081081081081 - nodes in this community are weakly interconnected._
-- **Why does `Potimarron : rendu 3D, animation et logos` connect `État du projet (au 5 décembre 2026)` to `build_brand.py`?**
-  _High betweenness centrality (0.192) - this node is a cross-community bridge._
+  _Cohesion score 0.07619738751814223 - nodes in this community are weakly interconnected._
+- **Why does `Potimarron : rendu 3D, animation et logos` connect `settingsui.js` to `build_brand.py`?**
+  _High betweenness centrality (0.226) - this node is a cross-community bridge._

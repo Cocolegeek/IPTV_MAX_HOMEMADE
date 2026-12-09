@@ -32,6 +32,7 @@ Animation d'ouverture : la mesurer avant et après toute retouche (trace Chromiu
 - Fichiers énormes à éviter : `src/app.js`, `PlayerActivity.java`, `potimarron.lua` (lire par plages, après `graphify def/outline`), `docs/HISTORIQUE.md`.
 - Skills et plugins : `frontend-design` est activé au niveau du dépôt ; ne pas réactiver le plugin Confluent (hors sujet). Chaque skill ou plugin ajouté coûte des jetons à chaque session (descriptions chargées) : n'en ajouter que s'il sert ce projet. Utiles déjà disponibles : `graphify` (recherche dans le code), `simplify` et `code-review` (relecture avant un gros push), `fewer-permission-prompts`. Lecture interdite par `.claude/settings.json` (fichiers énormes ou générés) : `node_modules`, `dist`, `package-lock.json`, `graphify-out/graph.json`, APK.
 - Fin de lot : détail dans `docs/HISTORIQUE.md`, résumé de trois lignes dans `MEMORY.md`.
+- Backlog : section « Backlog » de `MEMORY.md` ; le tenir à jour, ne pas y piocher sans demande.
 
 ## graphify
 

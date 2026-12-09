@@ -13,7 +13,6 @@ import { $, h, esc } from './dom.js';
 import { tabIcon } from './icons.js';
 import { S } from './state.js';
 import { guideMenu } from './guide.js';
-import { syncStart, onRemoteChange } from './sync.js';
 import { prepareIndex, indexReady, searchView } from './searchui.js';
 import { settingsView, panel, renderUpdate, checkUpdate, watchDemo, demoUp } from './settingsui.js';
 import { touchUi, holdSeek } from './touchui.js';
@@ -210,7 +209,6 @@ const quickIntro = () => new URLSearchParams(location.search).has('nointro') || 
 const firstFrame = () => Promise.race([new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0))), new Promise((ok) => setTimeout(ok, 150))]);
 
 async function boot() {
-  syncStart(S.acct);
   S.pending = null; for (const k in panes) delete panes[k];
   if (!quickIntro() && S.st.introSound !== false) prepareAudio(); // contexte audio créé seulement si l'animation joue le son
   const cached = S.acct.demo ? null : await idbGet(ckey());
@@ -709,8 +707,6 @@ setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 15 * 60000);
 setInterval(renderUpdate, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
-// Progression ou favoris reçus d'un autre appareil : les rangées de l'accueil se mettent à jour.
-onRemoteChange(() => Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); }));
 watchDesktopUpdate((d) => { const was = S.desk && S.desk.state; S.desk = d; renderUpdate(); if (d.state === 'ready' && was !== 'ready') toast('Mise à jour prête : redémarre pour l’installer'); });
 
 
