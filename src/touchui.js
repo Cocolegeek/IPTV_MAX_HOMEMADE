@@ -6,7 +6,9 @@ import { TI } from './icons.js';
 import { lv, liveRange, nowSec, canReplay, lvLag, lvWall, lvWindow } from './livetime.js';
 import { hm, fmt } from './format.js';
 import { S } from './state.js';
-import { toast, seen, chosen, src, startItem, go, closePlayer } from './app.js';
+import { toast } from './ui.js';
+import { seen } from './rows.js';
+import { chosen, src, startItem, go, closePlayer } from './playback.js';
 import { langDialog, episodesPanel, settingsPanel, showOsd } from './playerpanels.js';
 
 export const touchUi = () => document.documentElement.classList.contains('touch');

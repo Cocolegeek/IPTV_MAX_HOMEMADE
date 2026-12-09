@@ -9,7 +9,11 @@ import { idbSet } from './cache.js';
 import { $, h, esc } from './dom.js';
 import { fmt } from './format.js';
 import { S } from './state.js';
-import { app, applyMenu, loginView, ckey, refreshCatalog, confirmPop, outsideClose, toast, seen, top, open, go } from './app.js';
+import { app, applyMenu, loginView, ckey, refreshCatalog } from './app.js';
+import { seen } from './rows.js';
+import { go } from './playback.js';
+import { top, open } from './detailui.js';
+import { confirmPop, outsideClose, toast } from './ui.js';
 import { avPanel } from './playerpanels.js';
 
 // ---------- réglages ----------

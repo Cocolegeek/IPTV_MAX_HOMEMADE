@@ -1,27 +1,27 @@
 import * as api from './api.js';
 import { account, settings, kv, m3u } from './store.js';
-import { enrich, details, person, programArt, cleanTitle, nice, episodeStills } from './tmdb.js';
-import { pickVariant, groupLive, groupMovies } from './quality.js';
-import { createIndex, norm } from './search.js';
-import { isNative, isTv, isPhone, playNative, onNativeBack } from './native.js';
-import { createPlayer } from './player.js';
+import { enrich } from './tmdb.js';
+import { groupLive, groupMovies } from './quality.js';
+import { norm } from './search.js';
+import { isNative, isTv, isPhone, onNativeBack } from './native.js';
 import { watchDesktopUpdate, installedBuild } from './update.js';
 import { logoMark, wordmark, startIntro, startInstall, prepareAudio } from './screens.js';
 import { cnReady } from './pumpkin.js';
-import { focus, current, toMenu, onBack, onMenu, onKey, onLongOk } from './nav.js';
+import { focus, current, onBack, onMenu, onKey, onLongOk } from './nav.js';
 import { idbGet, idbSet } from './cache.js';
 import { $, h, esc } from './dom.js';
-import { cleanCat, LIVE_GROUPS, PRIO, capLive, chName, brandRows } from './channels.js';
-import { tabIcon, TI } from './icons.js';
-import { lv } from './livetime.js';
-import { prog, likes, likeKey, isLiked, HEART, progKey, progPct, progSub } from './library.js';
-import { hm, epName, hours, born } from './format.js';
-import { skGet, learnSkip } from './skip.js';
+import { tabIcon } from './icons.js';
 import { S } from './state.js';
-import { index, prepareIndex, indexReady, searchView } from './searchui.js';
+import { prepareIndex, indexReady, searchView } from './searchui.js';
 import { settingsView, panel, renderUpdate, checkUpdate, watchDemo, demoUp } from './settingsui.js';
-import { touchUi, holdSeek, barDrag, holdFast, tchTap, tchTools, tchInit } from './touchui.js';
-import { episodesPanel, avPanel, qualityPanel, showOsd, onTime } from './playerpanels.js';
+import { touchUi, holdSeek } from './touchui.js';
+import { avPanel, showOsd } from './playerpanels.js';
+import { outsideClose, toast } from './ui.js';
+import { featureHero, hash, heroEl, updateHero } from './heroui.js';
+import { warmTitles, rowHints, dropDetails } from './detailui.js';
+import { startItem, go, closePlayer, playerOpen, goBack } from './playback.js';
+import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
+import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
 
 // Version web seulement : le site se garde en cache (retour instantané, démarrage hors ligne). Inactif dans les applications Android / Windows et en développement.
 if (!isNative && import.meta.env.PROD && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/[?&]nosw\b/.test(location.search)) {
@@ -107,7 +107,7 @@ export const ckey = () => 'catalog:' + hash(String(S.acct.server || '') + '|' + 
 const maxOf = (l) => l.reduce((m, i) => (i.added > m ? i.added : m), 0);
 const catSig = (c) => [c.live.length, c.movies.length, c.series.length, maxOf(c.movies), maxOf(c.series)].join(':');
 S.pending = null;
-const panes = {}; // onglets déjà construits, gardés pour y revenir sans rien reconstruire
+export const panes = {}; // onglets déjà construits, gardés pour y revenir sans rien reconstruire
 
 // Attend que les images en cours soient chargées (au plus `max` ms) : l'accueil est complet quand l'animation se termine.
 const idleImages = (max) => new Promise((ok) => {
@@ -288,7 +288,7 @@ function goHome() {
   const main = $('#main'); if (main) main.scrollTop = 0;
 }
 
-function showTab(t, enter) {
+export function showTab(t, enter) {
   if (S.pending) { S.cat = S.pending; S.pending = null; for (const k in panes) delete panes[k]; setTimeout(prepareIndex, 3000); }
   const main = $('#main');
   // On range l'onglet quitté tel quel (défilement, rangées, sélection) pour y revenir instantanément.
@@ -391,30 +391,7 @@ function buildCatalogPane(t, pane) {
   return host.querySelector('.card');
 }
 
-// Bannière : un film (ou une série) récent bien noté avec son visuel TMDB, au lieu du premier élément venu.
-async function featureHero(t, pane) {
-  const list = t === 'series' ? S.cat.series : S.cat.movies;
-  const recent = top(list.filter((x) => x.added), 14, byAdded);
-  if (!recent.length) return;
-  const found = [];
-  for (const it of recent) {
-    const e = await fullInfo(it);
-    if (e && e.backdrop) { it.tmdb = e; it.tmdbPoster = it.tmdbPoster || e.poster; found.push(it); if (found.length >= 4 && found.some((x) => +x.tmdb.rating >= 6.5)) break; }
-  }
-  if (!found.length) { found.push(recent.filter((x) => x.poster)[0]); if (!found[0]) return; found[0].tmdb = found[0].tmdb || {}; }
-  found.sort((a, b) => ((b.tmdb && +b.tmdb.rating) || 0) - ((a.tmdb && +a.tmdb.rating) || 0));
-  const pick = found[0];
-  pane._feat = pick;
-  const hero = $('#hero', pane);
-  if (!hero) return;
-  // À la une : les meilleurs titres récents, qu'on fait défiler d'un geste du doigt (téléphone).
-  hero._list = found.concat(recent.filter((x) => !found.includes(x) && (x.poster || x.backdrop))).slice(0, 6);
-  hero._i = 0;
-  heroDots(hero);
-  const live = pane.parentNode; // visible seulement si l'onglet est affiché
-  if (live) S.heroItem = pick;
-  updateHero(pick, hero);
-}
+
 
 // ---------- catégories ----------
 function catBar(t) {
@@ -425,19 +402,8 @@ function catBar(t) {
   return b;
 }
 function setCat(t, name) { catSel[t] = name; if (t === 'live') S.liveGroup = null; delete panes[t]; showTab(t); }
-// Un clic à côté d'une petite fenêtre (sur le fond assombri) la referme.
-// Petite fenêtre de confirmation : « Annuler » est sélectionné d'office (un OK distrait ne déconnecte pas), Retour ou un clic à côté annule.
-export function confirmPop(title, text, okLabel, onOk, focusOk) {
-  const m = h(`<div class="modal confirm pop"><div class="cp-in"><div class="cp-head"><h2>${esc(title)}</h2></div><p class="meta cf-t">${esc(text)}</p><div class="cf-b"><button data-f class="btn cf-no">Annuler</button><button data-f class="btn cf-ok">${esc(okLabel)}</button></div></div></div>`);
-  const last = current();
-  app.appendChild(m);
-  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
-  $('.cf-no', m).onclick = m._close;
-  $('.cf-ok', m).onclick = () => { m.remove(); if (last && last.isConnected) focus(last, false); onOk(); };
-  outsideClose(m);
-  focus($(focusOk ? '.cf-ok' : '.cf-no', m), false);
-}
-export const outsideClose = (m) => m.addEventListener('click', (e) => { if (e.target === m && m._close) m._close(); });
+
+
 function pickCat(t) {
   const groups = byCat(S.cat[t]).sort((a, b) => a[0].localeCompare(b[0], 'fr'));
   const m = h('<div class="modal catpick pop"><div class="cp-in"><div class="cp-head"><h2>Catégories</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><input data-f class="cp-q" placeholder="Rechercher une catégorie" autocomplete="off"><div class="cp-list scroll-y"></div></div></div>');
@@ -463,1179 +429,144 @@ function pickCat(t) {
   focus($('.cp-item', m));
 }
 
-// Un film en plusieurs versions apparaît dans la catégorie de chacune de ses versions (`cats`).
-const bcMem = new WeakMap(); // catalogue (liste) -> catégories : calculé une seule fois par catalogue (50 000 titres parcourus à chaque ouverture d'onglet sinon)
-const byCat = (list) => { let r = bcMem.get(list); if (!r) bcMem.set(list, (r = byCat0(list))); return r.slice(); };
-const byCat0 = (list) => { const m = new Map(); list.forEach((i) => { (i.cats || [i.catName]).forEach((cn, n, all) => { const k = cleanCat(cn); if (all.slice(0, n).some((p) => cleanCat(p) === k)) return; if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); }); return [...m]; };
 
-function likeButton(it) {
-  const b = h(`<button data-f class="btn like" aria-pressed="false">${HEART}</button>`);
-  const draw = () => { const on = isLiked(it); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', on ? 'Retirer de mes favoris' : 'Ajouter à mes favoris'); };
-  draw();
-  b.onclick = () => {
-    const m = likes(), k = likeKey(it);
-    if (m[k]) { delete m[k]; toast('Retiré de tes favoris'); } else { m[k] = { at: Date.now(), item: strip(it) }; toast('Ajouté à tes favoris'); }
-    kv.set('likes', m); draw();
-    Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); });
-  };
-  return b;
-}
+
+
+
+
 // Version à jour de l'élément dans le catalogue (les copies mémorisées peuvent dater).
 // Table de correspondance construite seulement pour le type demandé (jamais les 70 000 éléments d'un coup au premier affichage).
 S.lk = null;
-const LIST = { live: 'live', movie: 'movies', series: 'series' };
-export const fresh = (it) => {
-  const t = LIST[it.type];
-  if (!t || !S.cat) return it;
-  if (!S.lk || S.lk.cat !== S.cat) S.lk = { cat: S.cat, m: {} };
-  let m = S.lk.m[t];
-  if (!m) { m = S.lk.m[t] = new Map(); S.cat[t].forEach((x) => { m.set(x.type + x.id, x); if (x.vars) x.vars.forEach((v) => m.set(x.type + v.id, x)); }); }
-  return m.get(it.type + it.id) || it;
-};
-S.toastT = 0;
-export function toast(msg) {
-  let t = $('.toast');
-  if (!t) { t = h('<div class="toast"></div>'); app.appendChild(t); }
-  t.textContent = msg;
-  t.classList.add('on');
-  clearTimeout(S.toastT);
-  S.toastT = setTimeout(() => t.classList.remove('on'), 1800);
-}
-// Retire un titre de « Poursuivre la lecture » : la position mémorisée est effacée, les rangées se mettent à jour, le focus reste à la même place.
-function removeProg(it, c, refocus) {
-  const p = prog(), k = progKey(it);
-  if (!p[k]) return;
-  const i = c && c.parentElement ? Array.prototype.indexOf.call(c.parentElement.children, c) : -1;
-  const wasFocused = refocus || (!!c && current() === c);
-  const pane = c && c.closest ? c.closest('.pane') : null;
-  delete p[k];
-  kv.set('prog', p);
-  Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); });
-  toast('Retiré de « Poursuivre la lecture »');
-  if (!wasFocused || !pane) return;
-  const row = pane.querySelector('.row.resume .row-scroll');
-  const left = row ? row.children : null;
-  focus((left && left.length ? left[Math.min(i, left.length - 1)] : null) || pane.querySelector('.card') || pane.querySelector('.hero [data-f]') || pane.querySelector('[data-f]'));
-}
-// Retire une chaîne de « Regardées récemment » (Direct), ou toute la rangée (all).
-function removeRecent(it, c, refocus, all) {
-  const i = c && c.parentElement ? Array.prototype.indexOf.call(c.parentElement.children, c) : -1;
-  const wasFocused = refocus || (!!c && current() === c);
-  const pane = c && c.closest ? c.closest('.pane') : null;
-  kv.set('liveRecent', all ? [] : kv.get('liveRecent', []).filter((x) => fresh(x).id !== it.id));
-  Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); });
-  toast(all ? 'Historique du direct effacé' : 'Retirée de « Regardées récemment »');
-  if (!wasFocused || !pane) return;
-  const row = pane.querySelector('.row.recent .row-scroll');
-  const left = row ? row.children : null;
-  focus((left && left.length ? left[Math.min(i, left.length - 1)] : null) || pane.querySelector('.card') || pane.querySelector('[data-f]'));
-}
-// Menu d'une affiche de « Poursuivre la lecture » (clic droit, appui long, touche Menu / Info) : retirer de la liste.
-function resumeMenu(c) {
-  const it = c._item;
-  const m = h(`<div class="modal pickopt pop"><div class="cp-in"><div class="cp-head"><h2>${esc(titleOf2(it))}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"></div></div></div>`);
-  const list = $('.cp-list', m), last = c;
-  m._close = () => { m.remove(); if (last.isConnected) focus(last); };
-  const add = (label, sub, fn) => { const b = h(`<button data-f class="opt"><span>${label}<small>${sub}</small></span></button>`); b.onclick = fn; list.appendChild(b); return b; };
-  const recent = c._resume === 'recent';
-  const first = recent
-    ? add('Retirer de « Regardées récemment »', 'Cette chaîne seulement', () => { m.remove(); removeRecent(it, c, true); })
-    : add('Retirer de « Poursuivre la lecture »', 'Efface la position de lecture', () => { m.remove(); removeProg(it, c, true); });
-  if (recent) add('Tout effacer', 'Vide la rangée « Regardées récemment »', () => { m.remove(); removeRecent(it, c, true, true); });
-  app.appendChild(m);
-  $('.d-close', m).onclick = m._close;
-  outsideClose(m);
-  focus(first);
-}
 
-// Rangées épinglées en tête d'un onglet : Poursuivre la lecture (absente pendant une recherche ou une catégorie).
-function pinRows(t) {
-  if (catSel[t] || (t === 'live' && S.liveGroup)) return [];
-  const types = t === 'movies' ? ['movie'] : t === 'series' ? ['series'] : t === 'live' ? ['live'] : ['movie', 'series'];
-  const rows = [];
-  const resume = t === 'live' ? [] : Object.values(prog()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).slice(0, 20).map((p) => fresh(p.item));
-  if (resume.length) rows.push({ id: 'resume', title: 'Poursuivre la lecture', items: resume, resume: true });
-  const liked = t === 'live' ? [] : Object.values(likes()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).slice(0, 40).map((p) => fresh(p.item));
-  if (liked.length) rows.push({ id: 'liked', title: 'Mes favoris', items: liked });
-  if (t === 'live') { const rec = liveRecent(); if (rec.length) rows.push({ id: 'recent', title: 'Regardées récemment', items: rec, wide: true, resume: 'recent' }); }
-  return rows;
-}
-const catSel = { movies: null, series: null, live: null };
+
+S.toastT = 0;
+
+
+
+
+
+
+export const catSel = { movies: null, series: null, live: null };
 
 S.liveGroup = null;
 S.lg = null;
-function liveGroups() {
-  if (S.lg && S.lg.cat === S.cat) return S.lg.list;
-  const list = [];
-  LIVE_GROUPS.forEach(([name, re]) => {
-    const byCatName = new Map();
-    S.cat.live.forEach((x) => { if (typeof re === 'function' ? re(x) : (re.test(x.catName || '') || re.test(x.name || ''))) { const k = cleanCat(x.catName); if (!byCatName.has(k)) byCatName.set(k, []); byCatName.get(k).push(x); } });
-    const n = [...byCatName.values()].reduce((a, v) => a + v.length, 0);
-    if (n) list.push({ name, n, cats: [...byCatName] });
-  });
-  S.lg = { cat: S.cat, list };
-  return list;
-}
+
 
 S.lf = null;
-function liveFlat() {
-  if (S.lf && S.lf.cat === S.cat) return S.lf.list;
-  const rank = (x) => { const n = norm(chName(x)); const i = PRIO.indexOf(n); return i >= 0 ? i : /^france 3 /.test(n) ? 2.5 : 1e6; };
-  const list = S.cat.live.map((x, i) => ({ x, i, r: rank(x) })).sort((a, b) => a.r - b.r || a.i - b.i).map((e) => e.x);
-  S.lf = { cat: S.cat, list };
-  return list;
-}
+
 
 // Recherche par programme : on charge « en ce moment » des chaînes les plus probables (récentes, nationales, groupes), par petites vagues,
 // et les titres qui correspondent s'ajoutent sous les chaînes au fur et à mesure.
 S.lbi = null;
-const liveById = () => (S.lbi && S.lbi.cat === S.cat ? S.lbi.m : (S.lbi = { cat: S.cat, m: new Map(S.cat.live.map((x) => [x.id, x])) }).m);
+
 S.lcd = null;
-function liveCand() {
-  const out = [], seen = new Set();
-  const push = (x) => { if (x && !seen.has(x)) { seen.add(x); out.push(x); } };
-  liveRecent().forEach(push);
-  if (!S.lcd || S.lcd.cat !== S.cat) {
-    const l = [];
-    liveFlat().slice(0, 60).forEach((x) => l.push(x));
-    liveGroups().forEach((g) => g.cats.forEach(([, v]) => v.forEach((x) => l.push(x))));
-    liveFlat().slice(0, 400).forEach((x) => l.push(x));
-    S.lcd = { cat: S.cat, list: l };
-  }
-  S.lcd.list.forEach(push);
-  return out.slice(0, 220);
-}
-function progHits(q, any) {
-  const n = ' ' + norm(q), byId = liveById(), out = [];
-  epgMem.forEach((e, id) => {
-    const it = byId.get(id);
-    if (it && e.v && e.v.title && (' ' + norm(e.v.title)).indexOf(n) >= 0 && (any || !catSel.live || cleanCat(it.catName) === catSel.live)) out.push(it);
-  });
-  return out;
-}
+
+
 S.scanId = 0; S.scanning = false;
-function startScan(q, refresh, any, alive) {
-  const id = ++S.scanId;
-  S.scanning = false;
-  if (q.length < 3) return;
-  const list = liveCand().filter((x) => { const e = epgMem.get(x.id); return !(e && Date.now() - e.at < 600000); });
-  if (!list.length) return;
-  S.scanning = true;
-  let i = 0, done = 0, last = progHits(q, any).length;
-  const worker = async () => {
-    while (id === S.scanId && i < list.length && (!alive || alive())) {
-      await epgNow(list[i++]);
-      done++;
-      if (id !== S.scanId) return;
-      if (done % 8 === 0) { const c = progHits(q, any).length; if (c !== last) { last = c; refresh(); } }
-    }
-  };
-  Promise.all([worker(), worker()]).then(() => { if (id === S.scanId) { S.scanning = false; refresh(); } });
-  return id;
-}
-// Onglet Recherche : aux résultats s'ajoutent les chaînes dont le programme en cours porte ce nom (match, émission…).
-// Économe : seulement dès 3 lettres, après une pause de frappe, sur les chaînes probables (220 au plus, 2 requêtes à la fois, résultats gardés 10 min),
-// et arrêtée dès que la requête change ou que la page est quittée.
-export function progSearch(isAlive, onMore) {
-  let timer = 0, busy = false;
-  return {
-    busy: () => busy,
-    hits: (q, have) => { if (q.length < 3 || !S.cat.live.length) return []; const h0 = new Set(have); return progHits(q, true).filter((x) => !h0.has(x)).slice(0, 60); },
-    start(q) {
-      clearTimeout(timer); S.scanId++; S.scanning = false; busy = false;
-      if (q.length < 3 || !S.cat.live.length) return;
-      busy = true;
-      timer = setTimeout(() => {
-        if (!isAlive(q)) { busy = false; return; }
-        const id = startScan(q, () => { busy = S.scanning; if (isAlive(q)) onMore(); }, true, () => isAlive(q));
-        if (!id) { busy = false; onMore(); }
-      }, 600);
-    },
-  };
-}
-// Dernières chaînes regardées.
-const liveRecent = () => kv.get('liveRecent', []).map((x) => fresh(x)).filter((x, i, a) => a.indexOf(x) === i);
-function pushRecent(it) {
-  const slim = (x) => ({ type: 'live', id: x.id, name: x.name, icon: x.icon, cat: x.cat, catName: x.catName });
-  const l = kv.get('liveRecent', []).filter((x) => fresh(x).id !== it.id);
-  l.unshift(slim(it));
-  kv.set('liveRecent', l.slice(0, 16));
-  const pn = panes.live; if (pn && pn.el && pn.el._pin) pn.el._pin();
-}
-function buildRows(t) {
-  const rows = [];
-  if (catSel[t]) {
-    // Une seule catégorie : toutes ses entrées, en rangées successives.
-    const found = byCat(S.cat[t]).find(([k]) => k === catSel[t]);
-    const items = found ? found[1].slice(0, 360) : [];
-    for (let i = 0; i < items.length; i += 12) rows.push({ title: i ? '' : catSel[t], items: items.slice(i, i + 12), wide: t === 'live' });
-    return rows;
-  }
-  const add = (title, items, wide, max) => items.length && rows.push({ title, items: items.slice(0, max || 40), wide });
-  if (t === 'live' && S.liveGroup) {
-    // Un groupe (ex. Sport) : une rangée par chaîne (Canal+, beIN SPORTS…), sans les catégories du serveur.
-    const g = liveGroups().find((x) => x.name === S.liveGroup);
-    (g ? brandRows(g) : []).forEach((r) => { if (r.items.length) rows.push({ title: r.title, items: r.items.slice(0, 400), wide: true, label: r.label }); });
-    return rows;
-  }
-  if (t === 'home') {
-    add('Films récemment ajoutés', top(S.cat.movies, 40, byAdded));
-    add('Séries à suivre', top(S.cat.series, 40, byAdded));
-    add('Mieux notés', top([...S.cat.movies, ...S.cat.series], 40, byRating));
-    byCat(S.cat.movies).slice(0, 4).forEach(([k, v]) => add(k, v));
-    byCat(S.cat.series).slice(0, 3).forEach(([k, v]) => add('Séries · ' + k, v));
-  } else if (t === 'live') {
-    // Tout : une seule liste de chaînes (sans catégories), servie par tranches au fil du défilement.
-    const l = liveFlat(), head = pinRows(t).length ? 'Toutes les chaînes' : '';
-    for (let i = 0; i < l.length; i += 24) rows.push({ title: i ? '' : head, items: l.slice(i, i + 24), wide: true, grid: true });
-  }
-  else byCat(S.cat[t]).forEach(([k, v]) => add(k, v));
-  return rows;
-}
-// Les affiches d'une rangée sont créées par petits lots (jamais 40 d'un coup) : pas de blocage à l'ouverture d'un onglet.
-const jobs = []; S.jobT = 0;
-const later = (fn) => { jobs.push(fn); if (!S.jobT) S.jobT = setTimeout(function run() { const j = jobs.shift(); if (j) j(); S.jobT = jobs.length ? setTimeout(run, 24) : 0; }, 24); };
-function rowEl(r) {
-  const el = h(`<section class="row${r.id ? ' pinned ' + r.id : ''}${r.grid ? ' grid' : ''}"><h2>${esc(r.title)}</h2><div class="row-scroll"></div></section>`);
-  const sc = $('.row-scroll', el);
-  if (!r.grid) rowHints(sc, el);
-  const add = (from) => { const f = document.createDocumentFragment(); for (let i = from; i < from + 12 && i < r.items.length; i++) f.appendChild(cardEl(r.items[i], r.wide, r.resume, r.label)); sc.appendChild(f); };
-  add(0);
-  for (let i = 12; i < r.items.length; i += 12) later(() => add(i));
-  return el;
-}
-// Films et séries : seule la première lettre en majuscule (nice) ; les chaînes gardent leur nom (TF1, BFM TV…).
-export const titleOf2 = (it) => it._t || (it._t = it.type === 'live' ? cleanTitle(it.name).title || it.name : nice(cleanTitle(it.name).title || it.name));
-export function cardEl(it, wide, resume, label) {
-  const c = document.createElement('div');
-  c.setAttribute('data-f', '');
-  c.className = wide ? 'card wide' : 'card';
-  const art = document.createElement('div');
-  art.className = 'art';
-  const hue = it.hue != null ? it.hue : hash(it.name) % 360;
-  art.style.backgroundImage = `linear-gradient(145deg, hsl(${hue}, 45%, 28%), hsl(${(hue + 40) % 360}, 55%, 14%))`;
-  const cap = document.createElement('div');
-  cap.className = 'cap';
-  cap.textContent = label != null ? capLive(it, label) : titleOf2(it);
-  // Chaîne sans logo : son nom s'écrit sur la vignette (disparaît dès qu'une image arrive).
-  if (it.type === 'live' && wide && !it.icon) { const ph = document.createElement('div'); ph.className = 'ph'; ph.textContent = cap.textContent; art.appendChild(ph); }
-  c.appendChild(art); c.appendChild(cap);
-  if (resume) {
-    const sub = resume === 'recent' ? '' : progSub(it), pct = resume === 'recent' ? 0 : progPct(it);
-    if (sub) { const s = document.createElement('div'); s.className = 'cap now'; s.textContent = sub; c.appendChild(s); }
-    if (pct) { const b = document.createElement('div'); b.className = 'pbar'; const i = document.createElement('i'); i.style.width = pct + '%'; b.appendChild(i); art.appendChild(b); }
-    const rm = document.createElement('div');
-    rm.className = 'rm'; rm.setAttribute('role', 'button'); rm.setAttribute('aria-label', resume === 'recent' ? 'Retirer de Regardées récemment' : 'Retirer de Poursuivre la lecture');
-    rm.innerHTML = '<b>✕</b><span>Menu</span>';
-    art.appendChild(rm);
-    c._resume = resume;
-  }
-  if (it.type === 'live') { const lt = document.createElement('div'); lt.className = 'live-tag'; lt.textContent = 'DIRECT'; art.appendChild(lt); }
-  c._item = it; c._art = art;
-  whenVisible(c, () => loadArt(art, it));
-  return c;
-}
-// Un seul écouteur par conteneur (au lieu de deux par affiche).
-export function wireCards(el) {
-  el.addEventListener('click', (e) => {
-    const c = e.target.closest ? e.target.closest('.card') : null;
-    if (!c || !c._item) return;
-    if (e.target.closest('.rm')) { if (c._resume === 'recent') removeRecent(c._item, c); else removeProg(c._item, c); return; }
-    if (c._fv && Date.now() - c._fv < 800) return; // appui long déjà traité
-    open(c._item);
-  });
-  // Clic droit (PC) ou appui long (téléphone) sur une affiche de « Poursuivre la lecture » : menu pour la retirer.
-  el.addEventListener('contextmenu', (e) => {
-    const c = e.target.closest ? e.target.closest('.card') : null;
-    if (!c || !c._item || !c._resume) return;
-    e.preventDefault();
-    c._fv = Date.now();
-    resumeMenu(c);
-  });
-  el.addEventListener('focusitem', (e) => { const c = e.target; if (c && c._item) hover(c, c._item); });
-}
-// Miniatures chargées seulement quand la carte approche de l'écran (marge : un écran en hauteur, deux en largeur).
-// (La marge ne s'applique pas à l'intérieur d'une rangée qui défile : on précharge donc aussi les 8 affiches suivantes.)
-const fire = (c) => { const f = c._load; if (f) { c._load = null; seen.unobserve(c); f(); } };
-export const seen = window.IntersectionObserver && new IntersectionObserver((entries) => entries.forEach((e) => {
-  if (!e.isIntersecting) return;
-  fire(e.target);
-  let n = e.target.nextElementSibling;
-  for (let k = 0; k < 8 && n; k++, n = n.nextElementSibling) fire(n);
-}), { rootMargin: '300px 900px' });
-function whenVisible(el, load) { if (!seen) return load(); el._load = load; seen.observe(el); }
 
-// File de chargement des images : 6 à la fois, décodées avant affichage (pas de saccade), abandon au bout de 15 s.
-const imgQ = []; S.imgActive = 0; const imgBad = new Set(), imgOk = new Set();
-function getImage(src, ok, fail, first) {
-  if (imgBad.has(src)) { if (fail) fail(); return; }
-  const job = { src, ok, fail };
-  if (first) imgQ.unshift(job); else imgQ.push(job);
-  pumpImages();
-}
-function pumpImages() {
-  while (S.imgActive < 6 && imgQ.length) {
-    const j = imgQ.shift();
-    S.imgActive++;
-    const i = new Image();
-    let over = false;
-    const end = (good) => {
-      if (over) return; over = true; clearTimeout(t); S.imgActive--;
-      if (good) { imgOk.add(j.src); j.ok(j.src); } else { imgBad.add(j.src); if (j.fail) j.fail(); }
-      pumpImages();
-    };
-    const t = setTimeout(() => { i.onload = i.onerror = null; i.src = ''; end(false); }, 15000);
-    i.onload = () => { if (i.decode) i.decode().then(() => end(true), () => end(true)); else end(true); };
-    i.onerror = () => end(false);
-    i.src = j.src;
-  }
-}
-// L'affiche apparaît en fondu par-dessus le dégradé de couleur.
-function setPic(art, src) {
-  let p = art.querySelector('.pic');
-  if (!p) { p = document.createElement('div'); p.className = 'pic'; art.insertBefore(p, art.firstChild); }
-  p.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
-  if (!p.classList.contains('on')) requestAnimationFrame(() => p.classList.add('on'));
-}
-// Sans image du serveur (ou image cassée), on prend l'affiche TMDB si une clé est disponible.
-// Programme en cours d'une chaîne : titre sous le nom, et affiche du film ou de la série si elle est trouvée.
-const epgMem = new Map(); S.epgBusy = 0; const epgWait = []; const epgLive = new Map();
-function epgNow(it) {
-  const hit = epgMem.get(it.id);
-  if (hit && Date.now() - hit.at < 600000) return Promise.resolve(hit.v);
-  if (epgLive.has(it.id)) return epgLive.get(it.id); // déjà demandé (écran de chargement, puis préparation d'arrière-plan) : jamais deux appels pour la même chaîne
-  const p = new Promise((resolve) => {
-    const go = async () => {
-      S.epgBusy++;
-      const v = await api.shortEpg(S.acct, it.id);
-      epgMem.set(it.id, { v, at: Date.now() });
-      S.epgBusy--; resolve(v);
-      const n = epgWait.shift(); if (n) n();
-    };
-    if (S.epgBusy < 2) go(); else epgWait.push(go);
-  });
-  epgLive.set(it.id, p); p.then(() => epgLive.delete(it.id));
-  return p;
-}
 
-async function liveNow(c, it) {
-  const e = await epgNow(it);
-  if (!e || !c.isConnected) return;
-  const now = document.createElement('div');
-  now.className = 'cap now';
-  now.textContent = '▶ ' + e.title;
-  (c._txt || c).appendChild(now);
-  // Horaires et avancement du programme en cours.
-  if (e.start && e.end && e.end > e.start) {
-    const when = document.createElement('div');
-    when.className = 'cap when';
-    when.textContent = hm(e.start) + ' – ' + hm(e.end);
-    (c._txt || c).appendChild(when);
-    const pct = Math.max(2, Math.min(100, Math.round(((Date.now() / 1000 - e.start) / (e.end - e.start)) * 100)));
-    const b = document.createElement('div'); b.className = 'pbar';
-    const i = document.createElement('i'); i.style.width = pct + '%'; b.appendChild(i);
-    c._art.appendChild(b);
-  }
-  // Vignette du programme (visuel large TMDB, sinon affiche) ; le logo de la chaîne passe en pastille.
-  const p = await programArt(e.title);
-  const src = p && (p.backdrop || p.poster);
-  if (src && c.isConnected) getImage(src, (u) => {
-    const art = c._art; art._prog = true;
-    art.classList.add(p.backdrop ? 'prog' : 'poster');
-    setPic(art, u);
-    if (it.icon && !art.querySelector('.clogo')) { const l = document.createElement('div'); l.className = 'clogo'; art.appendChild(l); getImage(it.icon, (lu) => { l.style.backgroundImage = `url("${lu.replace(/"/g, '%22')}")`; }, () => l.remove()); }
-  });
-}
 
-function loadArt(art, it) {
-  if (it.type === 'live' && art.parentNode) { const c = art.parentNode; if (!c._now) { c._now = true; liveNow(c, it); } }
-  const fallback = async () => { const e = await enrich(it); if (e && e.poster) { it.tmdbPoster = e.poster; getImage(e.poster, (src) => setPic(art, src)); } };
-  const src = it.tmdbPoster || it.poster || it.icon;
-  if (src) getImage(src, (u) => { if (!art._prog) setPic(art, u); }, fallback); else fallback();
-}
-const hash = (s) => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return Math.abs(x); };
 
-// Informations d'un titre : TMDB d'abord, complétées par la fiche du serveur (visuel large, synopsis, note) quand il manque quelque chose.
-const piMem = new Map();
-function providerInfo(it) {
-  const k = it.type + it.id;
-  if (piMem.has(k)) return piMem.get(k);
-  const p = (async () => {
-    // Fiche déjà reçue du serveur dans les 14 derniers jours : aucune requête.
-    const ck = 'pi:' + ckey() + ':' + k;
-    const old = await idbGet(ck);
-    if (old && old.v && Date.now() - old.at < 14 * 864e5) return old.v;
-    try {
-      const i = it.type === 'series' ? (await api.seriesInfo(S.acct, it.id, true)).info : await api.vodInfo(S.acct, it.id, true);
-      if (!i) throw new Error('indisponible'); // pas de mémorisation d'un échec : nouvel essai plus tard
-      const bd = [].concat(i.backdrop_path || [])[0];
-      const v = { backdrop: /^https?:\/\//i.test(bd || '') ? bd : null, poster: i.movie_image || i.cover, plot: i.plot || i.description, rating: +i.rating || 0, year: String(i.releasedate || i.releaseDate || '').slice(0, 4) };
-      idbSet(ck, { v, at: Date.now() });
-      return v;
-    } catch { piMem.delete(k); return null; }
-  })();
-  piMem.set(k, p);
-  return p;
-}
-async function fullInfo(it) {
-  let e = await enrich(it);
-  if (!(e && e.backdrop && e.plot)) {
-    const pi = await providerInfo(it);
-    if (pi) e = { ...(e || {}), backdrop: (e && e.backdrop) || pi.backdrop, poster: (e && e.poster) || pi.poster, plot: (e && e.plot) || pi.plot, rating: (e && e.rating) || pi.rating, year: (e && e.year) || pi.year };
-  }
-  return e;
-}
+
+ S.jobT = 0;
+
+
+
+
+
+
+
+
+
+ S.imgActive = 0; 
+
+
+
+ S.epgBusy = 0;  
+
+
+
+
+
+
+
+
+
+
 
 // ---------- hero ----------
 S.heroT = 0; S.heroItem = null;
-function heroEl() {
-  const el = heroEl0();
-  bindHeroSwipe(el);
-  // Un clic sur le bandeau (image, titre, synopsis) ouvre directement la page du programme ; les boutons et les pastilles gardent leur rôle.
-  el.addEventListener('click', (e) => {
-    if (e.target.closest && e.target.closest('button,a,input,.catbar,.hero-dots,[data-f]')) return;
-    if (el._fi) open(el._fi);
-  });
-  return el;
-}
-function heroEl0() {
-  return h(`<section class="hero" id="hero"><div class="hero-bgs"></div><div class="hero-fade"></div><div class="hero-pic"></div>
-    <div class="hero-txt"><div class="badge" id="hbadge"></div><h1 id="htitle"></h1><div class="meta" id="hmeta"></div><p id="hplot"></p>
-    <div class="hero-actions"><button data-f class="btn primary" id="hplay">▶ Regarder</button></div></div><div class="hero-dots"></div></section>`);
-}
-// ---------- bannière tactile : glisser à gauche / à droite change le titre à la une ----------
-function heroDots(hero) {
-  const box = $('.hero-dots', hero); if (!box) return;
-  const n = (hero._list || []).length;
-  box.innerHTML = n > 1 ? Array.from({ length: n }, (_, i) => `<i${i === hero._i ? ' class="on"' : ''}></i>`).join('') : '';
-}
-function heroGo(hero, d) {
-  const list = hero._list; if (!list || list.length < 2) return;
-  hero._i = (hero._i + d + list.length) % list.length;
-  const it = list[hero._i];
-  // Balayage au doigt : l'ancienne image est retirée tout de suite, sinon elle reste visible sous la nouvelle pendant son chargement.
-  const box = $('.hero-bgs', hero);
-  if (box) { while (box.firstChild) box.removeChild(box.firstChild); box._css = null; }
-  S.heroItem = it; updateHero(it, hero); heroDots(hero);
-  fullInfo(it).then((e) => { if (e && hero._fi === it) { it.tmdb = e; it.tmdbPoster = it.tmdbPoster || e.poster; updateHero(it, hero); } });
-}
-function bindHeroSwipe(hero) {
-  let x0 = 0, y0 = 0, dx = 0, mode = 0, t0 = 0;
-  const parts = () => [$('.hero-bgs', hero), $('.hero-fade', hero), $('.hero-txt', hero)];
-  const move = (v, a, tr) => parts().forEach((e) => { if (!e) return; e.style.transition = tr || 'none'; e.style.transform = v ? 'translateX(' + v + 'px)' : ''; e.style.opacity = a == null ? '' : a; });
-  const snap = () => { move(0, 1, 'transform .25s ease-out, opacity .2s'); setTimeout(() => move(0, null), 300); };
-  hero.addEventListener('touchstart', (e) => {
-    mode = 0;
-    if (e.touches.length !== 1 || !hero._list || hero._list.length < 2) return;
-    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; mode = 1; t0 = Date.now();
-  }, { passive: true });
-  hero.addEventListener('touchmove', (e) => {
-    if (!mode) return;
-    const t = e.touches[0], dy = t.clientY - y0; dx = t.clientX - x0;
-    if (mode === 1) {
-      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) mode = 2;
-      else if (Math.abs(dy) > 10) { mode = 0; return; }
-    }
-    if (mode === 2) move(dx * 0.6, 1 - Math.min(0.5, Math.abs(dx) / 500));
-  }, { passive: true });
-  hero.addEventListener('touchcancel', () => { if (mode === 2) snap(); mode = 0; }, { passive: true });
-  hero.addEventListener('touchend', () => {
-    if (mode !== 2) { mode = 0; return; }
-    mode = 0;
-    if (Math.abs(dx) > 70 || (Date.now() - t0 < 300 && Math.abs(dx) > 30)) {
-      const d = dx < 0 ? 1 : -1, w = innerWidth;
-      move(-d * w * 0.5, 0, 'transform .16s ease-in, opacity .16s ease-in');
-      setTimeout(() => {
-        heroGo(hero, d);
-        move(d * w * 0.35, 0);
-        void hero.offsetWidth;
-        move(0, 1, 'transform .34s cubic-bezier(.16,1,.3,1), opacity .26s ease-out');
-        setTimeout(() => move(0, null), 420);
-      }, 160);
-    } else snap();
-  }, { passive: true });
-}
-// Préchargement de la fiche : quand on s'attarde sur un titre (~0,7 s), sa fiche TMDB et sa liste d'épisodes sont demandées d'avance.
-// Les appels au serveur IPTV passent par la file discrète (un à la fois, espacés, suspendus en cas d'erreur) ; au clic, on n'utilise
-// que ce qui est déjà arrivé, sans jamais attendre un préchargement en cours.
-const infoMem = new Map();
-const infoKey = (it) => it.type + it.id;
-function infoReady(it) { const h = infoMem.get(infoKey(it)); return h && h.v && Date.now() - h.at < 180000 ? h.v : null; }
-function warmInfo(it) {
-  if (!it || it.type === 'live') return;
-  details(it).catch(() => {});
-  const k = infoKey(it), old = infoMem.get(k);
-  if (old && (old.busy || Date.now() - old.at < 180000)) return;
-  const rec = { busy: true, at: Date.now(), v: null };
-  infoMem.set(k, rec);
-  (it.type === 'series' ? api.seriesInfo(S.acct, it.id, true) : api.vodInfo(S.acct, it.id, true))
-    .then((v) => { rec.v = v || null; rec.at = Date.now(); }).catch(() => {}).then(() => { rec.busy = false; if (!rec.v) infoMem.delete(k); });
-  if (infoMem.size > 40) infoMem.delete(infoMem.keys().next().value);
-}
+
+
+
+
+
+
+
+
+
 S.warmT = 0;
-function hover(c, it) {
-  clearTimeout(S.heroT); clearTimeout(S.warmT);
-  S.warmT = setTimeout(() => { if (S.heroItem === it && !$('.modal') && !playerOpen()) warmInfo(it); }, 700);
-  S.heroT = setTimeout(async () => {
-    S.heroItem = it; updateHero(it);
-    const e = await fullInfo(it);
-    // L'affiche de la carte ne change pas au survol : seule la bannière se met à jour.
-    if (e && S.heroItem === it) { it.tmdbPoster = it.tmdbPoster || e.poster; it.tmdb = e; updateHero(it); }
-  }, 250);
-}
-// Nouveau fond de bannière en fondu par-dessus l'ancien, puis l'ancien est retiré.
-function setHeroBg(hero, css) {
-  const box = $('.hero-bgs', hero);
-  if (!box || box._css === css) return;
-  box._css = css;
-  const d = document.createElement('div');
-  d.className = 'hero-bg';
-  d.style.backgroundImage = css;
-  box.appendChild(d);
-  requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('img')));
-  setTimeout(() => { while (box.firstChild && box.firstChild !== d) box.removeChild(box.firstChild); }, 700);
-}
-// Voile d'ambiance (téléphone) : couleur dominante de l'affiche, assombrie, qui teinte le haut de l'écran.
-function tint(src) {
-  const el = $('.amb'); if (!el) return;
-  const small = String(src).replace(/\/t\/p\/(w\d+|original)\//, '/t/p/w92/');
-  const im = new Image();
-  im.crossOrigin = 'anonymous';
-  im.onload = () => {
-    try {
-      const c = document.createElement('canvas'); c.width = c.height = 12;
-      const g = c.getContext('2d'); g.drawImage(im, 0, 0, 12, 12);
-      const d = g.getImageData(0, 0, 12, 12).data;
-      let r = 0, gr = 0, b = 0, w = 0;
-      for (let i = 0; i < d.length; i += 4) {
-        const wt = 0.15 + (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])) / 255;
-        r += d[i] * wt; gr += d[i + 1] * wt; b += d[i + 2] * wt; w += wt;
-      }
-      r /= w; gr /= w; b /= w;
-      const k = Math.min(1, 0.42 * 255 / Math.max(r, gr, b, 1));
-      el.style.setProperty('--amb', `rgb(${Math.round(r * k)},${Math.round(gr * k)},${Math.round(b * k)})`);
-    } catch (e) { /* image protégée : on garde la teinte par défaut */ }
-  };
-  im.src = small;
-}
-function updateHero(it, root) {
-  const hero = root || $('#hero'); if (!hero || !it) return;
-  $('#hplay', hero).onclick = () => open(it);
-  // Changement de titre à la une : le texte réapparaît en fondu au lieu de changer d'un coup.
-  const tx = $('.hero-txt', hero), again = hero._fi === it;
-  if (tx && hero._fi && !again) { tx.classList.remove('swap', 'soft'); void tx.offsetWidth; tx.classList.add('swap'); }
-  hero._fi = it;
-  const e = it.tmdb || {};
-  // Visuel en haute définition (TMDB « original ») sauf en mode économie.
-  const hd = (u) => (u && !S.st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
-  const bg = hd(e.backdrop) || it.backdrop;
-  $('.hero-bgs', hero).classList.remove('soft');
-  const pic = $('.hero-pic', hero);
-  if (pic) pic.classList.remove('on');
-  const phone = window.matchMedia && matchMedia('(max-width:640px)').matches, poster0 = it.tmdbPoster || e.poster || it.poster;
-  if (phone && (poster0 || bg)) {
-    // Carte portrait : l'affiche en haute définition, à défaut le visuel large.
-    const url0 = poster0 ? (S.st.lowPower ? poster0 : poster0.replace(/\/t\/p\/w(342|500)/, '/t/p/w780')) : bg;
-    getImage(url0, (src) => { if (hero._fi === it) { setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); tint(src); } }, null, true);
-  }
-  else if (bg) {
-    const show = (src) => { if (hero._fi === it) setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); };
-    // Chargement progressif : la version légère s'affiche tout de suite, la haute définition la remplace en fondu dès qu'elle est prête.
-    const lite = bg !== e.backdrop && e.backdrop && !imgOk.has(bg) ? e.backdrop : null;
-    if (lite) { let hd = false; getImage(lite, (u) => { if (!hd) show(u); }, null, true); getImage(bg, (u) => { hd = true; show(u); }); }
-    else getImage(bg, show, null, true);
-  }
-  else if (it.tmdbPoster || e.poster || it.poster) {
-    // Pas de visuel large : affiche nette à droite, sur un fond flou de la même affiche.
-    $('.hero-bgs', hero).classList.add('soft');
-    getImage(it.tmdbPoster || e.poster || it.poster, (src) => {
-      if (hero._fi !== it) return;
-      const u = `url("${src.replace(/"/g, '%22')}")`;
-      setHeroBg(hero, u);
-      if (pic) { pic.style.backgroundImage = u; pic.classList.add('on'); }
-    }, null, true);
-  }
-  else { const hue = it.hue != null ? it.hue : hash(it.name) % 360; setHeroBg(hero, `radial-gradient(120% 120% at 70% 20%, hsl(${hue}, 50%, 30%), hsl(${hue}, 40%, 8%))`); }
-  // Texte : la place du synopsis (3 lignes) et de la ligne d'infos est réservée, et un long titre est réduit pour tenir sur deux lignes ;
-  // le bloc est ancré en bas, donc infos, synopsis et boutons ne bougent pas d'un titre à l'autre.
-  const title = e.title ? (it.type === 'live' ? e.title : nice(e.title)) : titleOf2(it);
-  const r = +(e.rating || it.rating) || 0;
-  const meta = [e.year, r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', cleanCat(it.catName)].filter(Boolean).join('  ·  ');
-  const plot = e.plot || it.plot || '';
-  const was = hero._txt;
-  if (was && was.title === title && was.meta === meta && was.plot === plot) return;
-  hero._txt = { title, meta, plot };
-  $('#hbadge', hero).textContent = it.type === 'movie' ? 'FILM' : it.type === 'series' ? 'SÉRIE' : 'DIRECT';
-  const h1 = $('#htitle', hero);
-  h1.textContent = title;
-  h1.className = title.length > 56 ? 't3' : title.length > 36 ? 't2' : '';
-  $('#hmeta', hero).textContent = meta;
-  $('#hplot', hero).textContent = plot;
-  // Même titre complété après coup (TMDB) : le texte se fond doucement au lieu de changer d'un coup.
-  if (tx && again) { tx.classList.remove('swap', 'soft'); void tx.offsetWidth; tx.classList.add('soft'); }
-}
 
-// ---------- ouverture d'un élément ----------
-// Titres proches : ceux que TMDB suggère et que ton catalogue contient ; à défaut, les mieux notés de la même catégorie.
-// Les n premiers selon `cmp`, comme « trier puis garder n » mais sans trier 50 000 titres (une seule passe) ; à égalité l'ordre d'origine est conservé.
-export function top(list, n, cmp) {
-  const out = [];
-  for (let i = 0; i < list.length; i++) {
-    const x = list[i];
-    if (out.length === n && cmp(x, out[n - 1]) >= 0) continue;
-    let j = out.length;
-    if (j < n) out.push(x); else j = n - 1;
-    while (j > 0 && cmp(x, out[j - 1]) < 0) { out[j] = out[j - 1]; j--; }
-    out[j] = x;
-  }
-  return out;
-}
-export const byAdded = (a, b) => b.added - a.added, byRating = (a, b) => b.rating - a.rating;
-const titleSt = new WeakMap(); // liste -> { map, at } : dictionnaire des titres, un par liste (films / séries)
-function titleState(list) { let t = titleSt.get(list); if (!t) titleSt.set(list, (t = { list, map: new Map(), at: 0, t: 0 })); return t; }
-function fillTitles(t, to) {
-  const list = t.list, map = t.map;
-  for (; t.at < to; t.at++) { const x = list[t.at], k = norm(cleanTitle(x.name).title); if (!k) continue; const l = map.get(k); if (l) l.push(x); else map.set(k, [x]); }
-}
-// Construit en arrière-plan par tranches (la première fiche ouverte n'attend plus 50 000 titres) ; terminé d'un coup si on en a besoin avant.
-function titleMap(list) {
-  const t = titleState(list);
-  if (t.at < list.length) { clearTimeout(t.t); t.t = 0; fillTitles(t, list.length); }
-  return t.map;
-}
-function warmTitles(list, then) {
-  const t = titleState(list);
-  const run = () => { t.t = 0; fillTitles(t, Math.min(list.length, t.at + 700)); if (t.at < list.length) t.t = setTimeout(run, 20); else if (then) then(); };
-  if (t.at < list.length) { if (!t.t) t.t = setTimeout(run, 20); } else if (then) then();
-}
-function nearInCatalog(it, d) {
-  const list = it.type === 'series' ? S.cat.series : S.cat.movies;
-  const map = titleMap(list);
-  const out = [], seen = new Set([it]);
-  ((d && d.near) || []).forEach((n) => [n.title, n.original].forEach((t) => {
-    const l = t && map.get(norm(t));
-    const x = l && l[0];
-    if (x && !seen.has(x)) { seen.add(x); out.push(x); }
-  }));
-  if (out.length < 8) (() => { const l = list.filter((x) => cleanCat(x.catName) === cleanCat(it.catName) && !seen.has(x)); return top(l, 14 - out.length, byRating); })().forEach((x) => out.push(x));
-  return out.slice(0, 20);
-}
-// Défilement latéral (rangées d'affiches, puces de groupes, similaires) : fondu sur le bord qui cache la suite, et petite flèche pour avancer
-// ou reculer à la souris (au pavé tactile, le défilement à deux doigts marche déjà). Visible seulement sur PC (voir style.css).
-function rowHints(sc, host) {
-  if (!sc || !host || sc._hints) return;
-  sc._hints = 1;
-  const arrow = (side, label, d) => h(`<button class="rh-arrow ${side}" aria-label="${label}" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`);
-  const L = arrow('l', 'Précédents', 'M15 4.5 7.5 12l7.5 7.5'), R = arrow('r', 'Suivants', 'M9 4.5 16.5 12 9 19.5');
-  const fl = h('<div class="rh-fade l"></div>'), fr = h('<div class="rh-fade r"></div>');
-  [fl, fr, L, R].forEach((e) => host.appendChild(e));
-  const upd = () => {
-    if (!sc.isConnected || !sc.clientWidth) return;
-    host.classList.toggle('can-l', sc.scrollLeft > 8);
-    host.classList.toggle('can-r', sc.scrollLeft < sc.scrollWidth - sc.clientWidth - 8);
-    // Les fondus couvrent la hauteur de la rangée ; les flèches se centrent sur la première affiche (ou puce).
-    const hr = host.getBoundingClientRect(), r = sc.getBoundingClientRect();
-    fl.style.top = fr.style.top = (r.top - hr.top) + 'px';
-    fl.style.height = fr.style.height = r.height + 'px';
-    const c = sc.querySelector('.art, .chip, .btn');
-    const cr = c ? c.getBoundingClientRect() : r;
-    L.style.top = R.style.top = Math.round(cr.top - hr.top + cr.height / 2 - 24) + 'px';
-  };
-  const go = (dir) => {
-    const to = Math.max(0, Math.min(sc.scrollWidth - sc.clientWidth, sc.scrollLeft + dir * sc.clientWidth * 0.85));
-    if (sc.scrollTo && 'scrollBehavior' in document.documentElement.style) sc.scrollTo({ left: to, behavior: 'smooth' }); else sc.scrollLeft = to;
-  };
-  L.onclick = () => go(-1);
-  R.onclick = () => go(1);
-  let t = 0;
-  sc.addEventListener('scroll', () => { if (!t) t = requestAnimationFrame(() => { t = 0; upd(); }); }, { passive: true });
-  host.addEventListener('mouseenter', upd);
-  addEventListener('resize', upd);
-  [30, 300, 1200, 3000].forEach((ms) => setTimeout(upd, ms)); // les affiches arrivent par lots
-}
-const nearArrows = (row) => rowHints($('.row-scroll', row), row);
 
-function matchCredits(credits) {
-  const mine = [], rest = [], seen = new Set();
-  credits.forEach((c) => {
-    const l = [c.title, c.original].reduce((a, t) => a || (t && titleMap(c.kind === 'movie' ? S.cat.movies : S.cat.series).get(norm(t))), null);
-    let x = null;
-    if (l) x = (c.year && l.filter((y) => String(cleanTitle(y.name).year || '') === c.year)[0]) || l[0];
-    if (x && !seen.has(x)) { seen.add(x); mine.push(x); } else if (!x) rest.push(c);
-  });
-  return { mine, rest };
-}
-// Recherche plus souple d'un titre de sa filmographie dans le catalogue (titre français ou original, année à un an près).
-const kindIdx = {};
-function creditLookup(c) {
-  const kind = c.kind === 'movie' ? 'movies' : 'series';
-  if (!kindIdx[kind] || kindIdx[kind].cat !== S.cat) kindIdx[kind] = { cat: S.cat, s: createIndex(S.cat[kind], titleOf2) };
-  const want = [c.title, c.original].filter(Boolean).map(norm);
-  const close = (t, w) => t === w || (t.indexOf(w + ' ') === 0 && (w.indexOf(' ') > 0 || w.length >= 8)) || (w.indexOf(t + ' ') === 0 && (t.indexOf(' ') > 0 || t.length >= 8));
-  for (const q of [c.title, c.original]) {
-    if (!q) continue;
-    for (const r of kindIdx[kind].s(q, 6)) {
-      const y = String(cleanTitle(r.item.name).year || '');
-      if (want.some((w) => close(norm(titleOf2(r.item)), w)) && (!c.year || !y || Math.abs(+y - +c.year) <= 1)) return r.item;
-    }
-  }
-  return null;
-}
-// Fiches film / acteur : une seule à la fois. Ouvrir un film depuis un acteur (ou un acteur depuis un film…) remplace la fiche affichée au lieu de
-// s'empiler ; fermer revient là où l'on était avant la toute première fiche (même affiche, même défilement). Renvoie l'élément où rendre le focus.
-function takeOver(m) {
-  const old = [...document.querySelectorAll('.modal.detail')];
-  const origin = old.length ? old[0]._origin : current();
-  const mn = document.querySelector('#main');
-  m.addEventListener('mousedown', (e) => { if (e.target === m && m._close) m._close(); }); // aperçu PC : un clic à côté de la fenêtre la ferme (en pleine page la fiche couvre tout, donc jamais déclenché)
-  m._sy = old.length ? old[0]._sy : (mn ? mn.scrollTop : 0); // position de la page au moment d'ouvrir la fiche (celle de dessous si une fiche en remplace une autre)
-  // Fiche remplacée par une autre (film → acteur → film…) : la précédente est gardée de côté, une flèche en haut à gauche y revient (m._back).
-  const prev = old.length ? old[old.length - 1] : null;
-  if (prev) {
-    prev._st = (prev.querySelector('.d-card') || {}).scrollTop || 0; prev._fe = current();
-    m._prev = prev;
-    const b = h('<button data-f class="btn d-back" aria-label="Retour à la fiche précédente"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>');
-    const x = m.querySelector('.d-close'); if (x) x.insertAdjacentElement('afterend', b); else m.appendChild(b);
-    m._back = () => {
-      m.remove();
-      app.appendChild(prev);
-      const c = prev.querySelector('.d-card'); if (c) c.scrollTop = prev._st;
-      if (prev._fe && prev._fe.isConnected) focus(prev._fe, false);
-    };
-    b.onclick = () => m._back();
-  }
-  old.forEach((o) => o.remove());
-  m._origin = origin;
-  return origin;
-}
-// Le menu reste visible par-dessus les fiches (film, série, acteur) : choisir un onglet les ferme.
-function dropDetails() { document.querySelectorAll('.modal.detail').forEach((o) => o.remove()); }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {
   const sync = () => document.documentElement.classList.toggle('has-detail', !!app.querySelector('.modal.detail'));
   new MutationObserver(sync).observe(app, { childList: true });
 }
-// Fermeture d'une fiche : on revient exactement au même endroit de la page (sans la remonter), la sélection reprend sur l'affiche d'origine.
-// Affiche d'origine retrouvée même si la liste a été redessinée entre-temps (résultats de recherche, rangées rafraîchies) : même titre = même affiche.
-function sameCard(c) {
-  if (!c) return null;
-  if (c.isConnected) return c;
-  const it = c._item; if (!it) return null;
-  return [...document.querySelectorAll('#main .card')].filter((x) => x._item && x._item.id === it.id && x._item.type === it.type)[0] || null;
-}
+
 // Lancer une lecture depuis une fiche : à la fin (ou au retour du lecteur), la sélection revient sur l'affiche d'origine.
 S.retCard = null;
-function leaveFor(m) { S.retCard = m._origin || null; m.remove(); }
-function backToCard() {
-  const c = sameCard(S.retCard); S.retCard = null;
-  if (c) { focus(c, false); c.scrollIntoView && c.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
-}
-function closeDetail(m, last) {
-  const mn = document.querySelector('#main');
-  m.remove();
-  const lc = sameCard(last) || sameCard(m._origin);
-  if (lc) focus(lc, false);
-  if (mn && m._sy != null) mn.scrollTop = m._sy;
-}
-export async function actorView(a) {
-  if (!a || !a.id || $('.modal.actor[data-pid="' + a.id + '"]')) return;
-  const m = h(`<div class="modal detail actor" data-pid="${esc(a.id)}"><div class="d-card scroll-y"><div class="d-body"><div class="a-head"><div class="a-ph"></div><div class="a-main"><h1>${esc(a.name)}</h1><div class="meta"></div><p class="a-bio"></p></div></div><div class="a-list"><p class="meta">Chargement de la filmographie…</p></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div></div>`);
-  const last = takeOver(m);
-  m._close = () => closeDetail(m, last);
-  app.appendChild(m);
-  $('.d-close', m).onclick = m._close;
-  const ph = $('.a-ph', m);
-  if (a.photo) getImage(a.photo, (u) => { ph.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; ph.classList.add('on'); }); else ph.classList.add('none');
-  focus($('.d-close', m), false);
-  const p = await person(a.id);
-  if (!m.parentNode) return;
-  const box = $('.a-list', m);
-  if (!p) { box.innerHTML = '<p class="meta">Filmographie indisponible (TMDB injoignable).</p>'; return; }
-  if (p.photo && !a.photo) getImage(p.photo, (u) => { ph.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; ph.classList.remove('none'); ph.classList.add('on'); });
-  $('.meta', m).textContent = [p.job === 'Acting' ? 'Acteur' : p.job, born(p.born), p.place].filter(Boolean).join('  ·  ');
-  const bio = $('.a-bio', m);
-  bio.textContent = p.bio.length > 520 ? p.bio.slice(0, 520).replace(/\s+\S*$/, '') + '…' : p.bio;
-  const { mine, rest: rest0 } = matchCredits(p.credits);
-  // Ce qui n'a pas été reconnu tel quel est recherché plus souplement dans le catalogue : ces titres deviennent des affiches cliquables.
-  const rest = [];
-  rest0.forEach((c) => { const x = creditLookup(c); if (x && mine.indexOf(x) < 0) mine.push(x); else if (!x) rest.push(c); });
-  box.innerHTML = '';
-  if (mine.length) {
-    box.appendChild(h(`<h3>Dans ton catalogue <span>${mine.length}</span></h3>`));
-    const g = h('<div class="grid a-grid"></div>');
-    wireCards(g);
-    const f = document.createDocumentFragment();
-    mine.forEach((it) => f.appendChild(cardEl(it)));
-    g.appendChild(f);
-    box.appendChild(g);
-    // Télécommande / clavier : la première affiche est sélectionnée. Au toucher, la page reste en haut (photo, nom, biographie).
-    if (!document.documentElement.classList.contains('touch') && !(window.matchMedia && matchMedia('(max-width:640px)').matches)) focus($('.card', g), false);
-  } else box.appendChild(h('<p class="meta">Aucun de ses films ou séries n’est dans ton catalogue pour l’instant.</p>'));
-  if (rest.length) {
-    box.appendChild(h(`<h3>Autres films et séries <span>${rest.length}</span></h3>`));
-    const ul = h('<ul class="a-rest">' + rest.slice(0, 40).map((c, i) => `<li data-i="${i}"><i>${esc(c.year || '')}</i><b>${esc(nice(c.title))}</b><small>${esc(c.role || '')}${c.kind === 'tv' ? (c.role ? ' · ' : '') + 'série' : ''}</small></li>`).join('') + '</ul>');
-    // Un titre absent du catalogue le dit au toucher, au lieu de rester muet.
-    ul.addEventListener('click', (e) => {
-      const li = e.target.closest ? e.target.closest('li') : null;
-      const c = li && rest[+li.dataset.i];
-      if (c) toast('« ' + c.title + ' » n’est pas dans ton catalogue');
-    });
-    box.appendChild(ul);
-  }
-}
 
-// Fiche complète : synopsis, genres, durée, réalisation, distribution avec photos, avis, titres proches.
-// Résumé court (3 lignes) avec « Voir plus » seulement s'il est tronqué.
-function plotMore(m) {
-  const p = $('.plot', m), b = $('.more', m); if (!p || !b) return;
-  requestAnimationFrame(() => {
-    if (!m.parentNode) return;
-    const open = p.classList.contains('open');
-    b.classList.toggle('hidden', !open && p.scrollHeight <= p.clientHeight + 1);
-    if (!b._w) { b._w = 1; b.onclick = () => { const o = p.classList.toggle('open'); b.textContent = o ? 'Voir moins' : 'Voir plus'; }; }
-  });
-}
-async function fillDetails(m, it, infoP) {
-  const [d, pi] = await Promise.all([details(it), infoP]);
-  if (!m.parentNode) return;
-  const i = (it.type === 'series' ? (pi && pi.info) : pi) || {};
-  const x = $('.d-extra', m);
-  const plot = (d && d.plot) || i.plot || i.description || it.plot || '';
-  if (plot) $('.plot', m).textContent = plot;
-  plotMore(m);
-  const r = +((d && d.rating) || i.rating || it.rating) || 0;
-  const meta = [(d && d.year) || String(i.releasedate || i.releaseDate || '').slice(0, 4), r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', hours(d && d.runtime) || i.duration || '', ((d && d.genres) || String(i.genre || '').split(/[,|/;]/).map((g) => g.trim()).filter(Boolean)).slice(0, 3).join(', ') || cleanCat(it.catName).split(/\s*\|\s*/).join(', ')].filter(Boolean).join('  ·  ');
-  $('.meta', m).textContent = meta;
-  if (d && d.tagline) $('.tag', m).textContent = d.tagline;
-  const poster = (d && d.poster) || i.movie_image || i.cover || it.tmdbPoster || it.poster;
-  const pic = $('.d-poster', m);
-  if (poster && pic) { pic.classList.remove('none'); getImage(poster, (u) => { pic.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; pic.classList.add('on'); }); }
-  else if (pic) pic.classList.add('none');
-  const bd = (d && d.backdrop) || [].concat(i.backdrop_path || [])[0];
-  if (bd && !(it.tmdb && it.tmdb.backdrop)) { $('.d-bg', m).style.backgroundImage = `url("${bd}")`; m.classList.add('has-bd'); }
-  const director = (d && d.director && d.director.length ? d.director.join(', ') : i.director) || '';
-  let html = '';
-  const acts = $('.actions', m);
-  const credit = (label, v) => { const c = h(`<p class="credit"><b>${label}</b> ${esc(v)}</p>`); acts.parentNode.insertBefore(c, acts); };
-  if (director) credit(it.type === 'series' ? 'Création' : 'Réalisation', director);
-  if (!(d && d.cast && d.cast.length) && i.cast) credit('Avec', String(i.cast).split(',').slice(0, 8).join(', '));
-  if (d && d.cast && d.cast.length) {
-    html += '<h3>Distribution</h3><div class="cast">' + d.cast.map((c, n) => `<div class="c"${c.id ? ` data-f data-i="${n}" role="button" aria-label="Voir la filmographie de ${esc(c.name)}"` : ''}><div class="ph"${c.photo ? ` style="background-image:url('${c.photo}')"` : ''}></div><b>${esc(c.name)}</b><small>${esc(c.role || '')}</small></div>`).join('') + '</div>';
-  }
-  if (d && d.reviews && d.reviews.length) {
-    html += '<h3>Avis</h3>' + d.reviews.map((v) => `<div class="rev"><b>${esc(v.author || 'Anonyme')}</b>${v.rating ? `<span>★ ${esc(v.rating)}/10</span>` : ''}<p>${esc(v.text)}${v.text.length >= 420 ? '…' : ''}</p></div>`).join('');
-  }
-  // Distribution, avis et « similaires » (beaucoup d'images) : construits une fois l'entrée de la fiche terminée, pour ne pas figer l'animation.
-  const heavy = () => {
-    if (!m.parentNode) return;
-    x.innerHTML = html;
-    const castBox = $('.cast', x);
-    if (castBox) castBox.addEventListener('click', (e) => { const c = e.target.closest ? e.target.closest('.c[data-i]') : null; if (c) actorView(d.cast[+c.dataset.i]); });
-    const near = nearInCatalog(it, d);
-    if (near.length) {
-      const row = rowEl({ title: it.type === 'series' ? 'Séries similaires' : 'Films similaires', items: near });
-      row.classList.add('near');
-      nearArrows(row);
-      row.addEventListener('click', (e) => { const c = e.target.closest ? e.target.closest('.card') : null; if (c && c._item) { m.remove(); open(c._item); } });
-      x.appendChild(row);
-    }
-  };
-  const wait = (m._enter || 0) - Date.now();
-  if (wait > 0) setTimeout(heavy, wait); else heavy();
-}
 
-export async function open(it) {
-  if (it.type === 'live') { pushRecent(it); return play(it, S.cat.live, S.cat.live.indexOf(it)); }
-  const m = h(`<div class="modal detail"><div class="d-card scroll-y"><div class="d-bg"></div><div class="d-fade"></div><div class="d-body">
-    <div class="d-head"><div class="d-poster"></div><div class="d-main">
-    <h1>${esc(nice((it.tmdb && it.tmdb.title) || cleanTitle(it.name).title))}</h1>
-    <div class="meta">${esc([(it.tmdb && it.tmdb.year) || '', ((it.tmdb && it.tmdb.rating) || it.rating) > 0 && ((it.tmdb && it.tmdb.rating) || it.rating) < 10 ? '★ ' + (+((it.tmdb && it.tmdb.rating) || it.rating)).toFixed(1) : '', cleanCat(it.catName)].filter(Boolean).join('  ·  '))}</div>
-    <p class="tag"></p>
-    <div class="actions"></div>
-    <p class="plot">${esc((it.tmdb && it.tmdb.plot) || it.plot || '')}</p><button data-f class="more hidden">Voir plus</button></div></div>
-    <div id="eps"></div><div class="d-extra"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div></div>`);
-  const lastFocus = takeOver(m);
-  m._enter = Date.now() + 420; // fin de l'animation d'entrée (voir `dRise` dans style.css)
-  app.appendChild(m);
-  if (!(it.tmdbPoster || it.poster)) $('.d-poster', m).classList.add('none');
-  const bg = (it.tmdb && it.tmdb.backdrop) || it.backdrop;
-  const dhue = it.hue != null ? it.hue : hash(it.name) % 360;
-  m.classList.toggle('has-bd', !!bg);
-  $('.d-bg', m).style.backgroundImage = bg ? `url("${bg}")` : `radial-gradient(120% 120% at 70% 20%, hsl(${dhue}, 50%, 30%), hsl(${dhue}, 40%, 8%))`;
-  // Visuel et dégradé apparaissent ensemble, une fois l'image chargée (sinon le dégradé s'affiche seul, puis l'image arrive par-dessus).
-  if (bg) { const im = new Image(), on = () => { im.onload = im.onerror = null; m.classList.add('bd-on'); }; im.onload = im.onerror = on; im.src = bg; setTimeout(on, 900); } else m.classList.add('bd-on');
-  const warm = infoReady(it);
-  const infoP = warm ? Promise.resolve(warm) : it.type === 'series' ? api.seriesInfo(S.acct, it.id).catch(() => ({ seasons: {}, info: {} })) : api.vodInfo(S.acct, it.id);
-  plotMore(m);
-  fillDetails(m, it, infoP);
-  const close = () => closeDetail(m, lastFocus);
-  m._close = close;
-  $('.d-close', m).onclick = close;
-  const act = $('.actions', m);
-  if (it.type === 'movie') {
-    const pr = prog()['movie' + it.id];
-    const b = h(`<button data-f class="btn primary">▶ ${pr && pr.t > 30 ? 'Reprendre' : 'Lecture'}</button>`);
-    b.onclick = () => { leaveFor(m); play(it, [it], 0, pr && pr.t); };
-    act.appendChild(b); focus(b);
-    act.appendChild(likeButton(it));
-  } else {
-    const info = await infoP;
-    if (!m.parentNode) return; // fiche fermée pendant le chargement
-    const seasons = Object.keys(info.seasons);
-    const eps = $('#eps', m);
-    if (info.info && info.info.plot && !it.plot) { $('.plot', m).textContent = info.info.plot; plotMore(m); }
-    const queueOf = (s) => info.seasons[s].map((x) => ({ type: 'ep', id: x.id, ext: x.ext, name: `${it.name} · S${s}E${x.num}`, key: 'ep' + x.id, parent: it, season: s, num: x.num, ept: epName(x.title, it.name, x.num) }));
-    const showSeason = (s) => {
-      eps.innerHTML = '';
-      const thumbs = [];
-      info.seasons[s].forEach((e) => {
-        const row = h(`<div data-f class="ep"><div class="eth"><div class="n">${esc(e.num)}</div></div><div class="et"><b>${esc(epName(e.title, it.name, e.num))}</b><small>${esc(e.dur || '')}</small><div class="pl">${esc(e.plot || '')}</div></div></div>`);
-        row.onclick = () => { const q = queueOf(s), at = info.seasons[s].indexOf(e); leaveFor(m); play(q[at], q, at); };
-        const th = $('.eth', row);
-        const setTh = (u) => { th.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; th.classList.add('on'); };
-        if (e.img) getImage(e.img, setTh, () => thumbs.push([e, th, setTh]));
-        else thumbs.push([e, th, setTh]);
-        eps.appendChild(row);
-      });
-      // Épisodes sans vignette du serveur : images TMDB, sinon TVmaze.
-      if (thumbs.length) episodeStills(it, s).then((st) => { thumbs.forEach(([e, th, setTh]) => { const u = st && st[e.num]; if (u && !th.classList.contains('on') && th.isConnected) getImage(u, setTh); }); });
-    };
-    // Dernier épisode regardé : bouton « Reprendre » (ou « Continuer » vers l'épisode suivant) en premier.
-    const pr = prog()['series' + it.id];
-    const at = pr && pr.ep && info.seasons[pr.ep.season] ? info.seasons[pr.ep.season].findIndex((x) => String(x.id) === String(pr.ep.id)) : -1;
-    if (at >= 0) {
-      const b = h(`<button data-f class="btn primary">▶ ${pr.t > 30 ? 'Reprendre' : 'Continuer'} S${esc(pr.ep.season)} · E${esc(pr.ep.num)}</button>`);
-      b.onclick = () => { const q = queueOf(pr.ep.season); leaveFor(m); play(q[at], q, at, pr.t > 30 ? pr.t : 0); };
-      act.appendChild(b);
-    } else if (seasons.length && info.seasons[seasons[0]].length) {
-      // Rien de regardé : bouton de lecture qui dit précisément ce qui va démarrer.
-      const s0 = seasons[0], e0 = info.seasons[s0][0];
-      const b = h(`<button data-f class="btn primary">▶ Jouer l'épisode ${esc(e0.num)} · Saison ${esc(s0)}</button>`);
-      b.onclick = () => { const q = queueOf(s0); leaveFor(m); play(q[0], q, 0); };
-      act.appendChild(b);
-    }
-    act.appendChild(likeButton(it));
-    const startS = at >= 0 ? pr.ep.season : seasons[0];
-    const side = document.documentElement.classList.contains('side');
-    if (side) {
-      // Télévision : une rangée de pastilles « Saison N » entre les boutons et les épisodes. Gauche / droite change de saison (après une courte
-      // pause, ou tout de suite avec OK), sans fenêtre à ouvrir ; bas mène aux épisodes de la saison affichée.
-      if (seasons.length > 1) {
-        const bar = h('<div class="gbar sn-bar"></div>');
-        let curS = startS, dw = 0;
-        seasons.forEach((x) => { const b = h(`<button data-f class="btn chip g sn${String(x) === String(curS) ? ' sel' : ''}">Saison ${esc(x)}</button>`); b._s = x; bar.appendChild(b); });
-        const go = (b) => { if (String(b._s) === String(curS)) return; curS = b._s; bar.querySelectorAll('.g').forEach((y) => y.classList.toggle('sel', y === b)); showSeason(curS); };
-        bar.addEventListener('click', (e) => { const b = e.target.closest ? e.target.closest('.g') : null; if (b) { clearTimeout(dw); go(b); } });
-        bar.addEventListener('focusitem', (e) => { const b = e.target.closest ? e.target.closest('.g') : null; if (!b) return; clearTimeout(dw); dw = setTimeout(() => { if (b.classList.contains('focus')) go(b); }, 220); });
-        eps.parentNode.insertBefore(bar, eps);
-      }
-    } else if (seasons.length > 3) {
-      // Beaucoup de saisons : un seul bouton « Saison N ▾ » qui ouvre la liste, au lieu d'une rangée de boutons qui déborde.
-      const sb = h('<button data-f class="btn season-pick"></button>');
-      let curS = startS;
-      const label = () => { sb.textContent = 'Saison ' + curS + ' ▾'; };
-      label();
-      sb.onclick = () => chooseSeason(seasons.map((x) => [x, info.seasons[x].length]), curS, (v) => { curS = v; label(); showSeason(v); }, sb);
-      act.appendChild(sb);
-    } else seasons.forEach((s, i) => { const b = h(`<button data-f class="btn sb">Saison ${esc(s)}</button>`); b.onclick = () => { act.querySelectorAll('.sb').forEach((x) => x.classList.remove('primary')); b.classList.add('primary'); showSeason(s); }; act.appendChild(b); });
-    if (seasons.length) showSeason(startS);
-    // Télévision sans épisode à reprendre : la zone des boutons est vide, le focus va directement au premier épisode.
-    if (!act.firstChild) { act.style.display = 'none'; focus($('.ep', eps) || $('.sn.sel', m)); } else focus(act.firstChild);
-  }
-}
 
-// Liste des saisons (séries à nombreuses saisons) : feuille qui apparaît et disparaît en fondu (opacité + translation seulement, rien qui recalcule la page).
-function chooseSeason(list, cur, pick, from) {
-  const m = h('<div class="modal seasons"><div class="sn-bg"></div><div class="sn-sheet" role="listbox"><h3>Saisons</h3><div class="sn-list scroll-y"></div></div></div>');
-  const box = $('.sn-list', m), last = from || current();
-  list.forEach(([v, n]) => {
-    const on = String(v) === String(cur);
-    const b = h(`<button data-f class="sn-item${on ? ' on' : ''}" role="option" aria-selected="${on}"><span>Saison ${esc(v)}</span><small>${n} épisode${n > 1 ? 's' : ''}</small></button>`);
-    b.onclick = () => { pick(v); m._close(); };
-    box.appendChild(b);
-  });
-  // Fermeture : on retire tout de suite le rôle de fenêtre (Retour et flèches agissent déjà sur la fiche), puis le fondu se joue avant le retrait.
-  m._close = () => {
-    if (m._out) return;
-    m._out = true;
-    m.classList.remove('in', 'modal'); m.classList.add('out');
-    if (last && last.isConnected) focus(last);
-    setTimeout(() => m.remove(), 260);
-  };
-  $('.sn-bg', m).onclick = m._close;
-  app.appendChild(m);
-  void m.offsetWidth; // l'état de départ est dessiné avant d'ajouter « in » : le fondu démarre bien
-  m.classList.add('in');
-  // Au départ la feuille est encore décalée : le défilement automatique du focus se baserait sur cette position. On le remplace
-  // par un centrage calculé sur la mise en page (indépendant de l'animation).
-  const sel = $('.sn-item.on', m) || $('.sn-item', m);
-  focus(sel, false);
-  box.scrollTop = Math.max(0, sel.offsetTop - (box.clientHeight - sel.offsetHeight) / 2);
-}
+
+
+
+
+
+
+
+
 
 // ---------- lecteur ----------
 S.P = null; S.pv = null; S.queue = []; S.qi = 0; S.osdT = 0; S.saveT = 0;
-function play(it, q, i, resume) {
-  if (isNative) return playOnDevice(q, i, resume);
-  S.queue = q; S.qi = i;
-  if (!S.pv) {
-    S.pv = h(`<div class="player"><video playsinline></video><div class="osd"><div class="osd-title"></div><div class="osd-sub"></div>
-      <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div></div><div class="p-err hidden"></div><div class="p-spin"><i></i></div>
-      <div class="nextup hidden"><button data-f class="np-skip">Ignorer</button><b></b><span></span><button data-f class="btn np-go">▶ Lire maintenant</button></div>
-      <button data-f class="btn p-eps" aria-label="Épisodes">☰ Épisodes</button>
-      <button data-f class="btn p-qual hidden" aria-label="Qualité de la chaîne">Qualité</button>
-      <button class="btn p-close" aria-label="Fermer">✕</button>
-      <div class="tch"><div class="tch-top"><button class="tch-back" aria-label="Retour">${TI.back}</button><div class="tch-title"></div></div>
-        <div class="tch-mid"><button class="tch-sk b" aria-label="Reculer de 10 secondes">${TI.rw}</button><button class="tch-pp" aria-label="Lecture ou pause"></button><button class="tch-sk f" aria-label="Avancer de 10 secondes">${TI.fw}</button></div>
-        <div class="tch-seek"><span class="tch-t0"></span><div class="tch-track"><div class="tch-fill"></div><i class="tch-fut"></i><i class="tch-dot"></i></div><span class="tch-rem"></span></div>
-        <div class="tch-tools"></div><button class="tch-unlock" aria-label="Déverrouiller l'écran">${TI.lock}<span>Déverrouiller</span></button></div></div>`);
-    S.P = createPlayer($('video', S.pv));
-    tchInit();
-    barDrag();
-    $('.np-go', S.pv).onclick = () => go(1);
-    $('.np-skip', S.pv).onclick = () => { const v = $('video', S.pv); if (v.duration) learnSkip(S.queue[S.qi], { cr: v.duration - v.currentTime }); S.npHidden = S.qi; $('.nextup', S.pv).classList.add('hidden'); };
-    $('.p-eps', S.pv).onclick = episodesPanel;
-    $('.p-qual', S.pv).onclick = qualityPanel;
-    $('.p-close', S.pv).onclick = closePlayer;
-    holdFast();
-    // Fenêtre du lecteur ouverte (réglages, épisodes, qualité, audio et sous-titres) : un appui ou un clic à côté la ferme et
-    // ne fait rien d'autre (ni pause, ni commandes, ni double-clic) ; le reste du geste est ignoré (capture avant tout autre écouteur).
-    let outAt = 0;
-    ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart', 'touchend'].forEach((n) => S.pv.addEventListener(n, (e) => {
-      const w = $('.modal.panel, .modal.langs', S.pv);
-      if (w) {
-        if (e.target.closest('.modal.panel, .lg-cols, .lg-btns')) return; // dans la fenêtre : comportement normal
-        if (w.classList.contains('langs')) $('.lg-cancel', w).click(); else w.remove();
-        outAt = Date.now();
-      } else if (Date.now() - outAt > 450) return;
-      e.stopPropagation(); e.preventDefault();
-    }, true));
-    $('video', S.pv).addEventListener('click', (e) => {
-      if (Date.now() - S.holdAt < 450) return; // fin d'un appui long (vitesse ×2) : pas un clic
-      if (touchUi()) return tchTap(e);
-      const v = $('video', S.pv), shown = $('.osd', S.pv).classList.contains('on'); showOsd(); if (shown) v.paused ? v.play() : v.pause();
-    });
-    S.pv.addEventListener('mousemove', () => { if (!touchUi()) showOsd(); }); // le « mousemove » compat d'un appui tactile rallumerait les commandes juste avant le clic
-    $('.p-err', S.pv).onclick = () => startItem();
-    S.P.onError = (m) => { S.pv.classList.remove('loading'); const e = $('.p-err', S.pv); e.textContent = m + ' — OK pour réessayer'; e.classList.remove('hidden'); };
-    $('video', S.pv).addEventListener('timeupdate', onTime);
-    $('video', S.pv).addEventListener('playing', () => { $('.p-err', S.pv).classList.add('hidden'); S.pv.classList.remove('loading'); });
-    $('video', S.pv).addEventListener('waiting', () => S.pv.classList.add('loading'));
-    $('video', S.pv).addEventListener('canplay', () => S.pv.classList.remove('loading'));
-    $('video', S.pv).addEventListener('ended', () => { if (S.st.autoNext && S.queue[S.qi].type !== 'live' && S.qi < S.queue.length - 1) go(1); });
-  }
-  app.appendChild(S.pv);
-  startItem(resume);
-}
+
 // Application installée : lecteur natif, puis mémorisation de la reprise à la fermeture.
 S.playing = false;
-export const titleOf = (it) => { const t = (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name; return it.type === 'live' ? t : nice(t); };
-// Chaîne en plusieurs qualités : flux choisi (celui retenu dans le lecteur, sinon la meilleure qualité qui ne dépasse pas le réglage).
-const liveQ = () => kv.get('liveQ', {});
-// Chaîne en plusieurs qualités ou film en plusieurs versions : le choix mémorisé est rangé sous l'identifiant de la chaîne (ou « m » + film).
-const qk = (x) => (x.type === 'movie' ? 'm' : '') + x.id;
-export const rememberQ = (it, variantId) => { const m = liveQ(); m[qk(it)] = variantId; kv.set('liveQ', m); };
-// Directs : en « Auto », Full HD au maximum (pas de 4K) ; un plafond choisi dans les réglages ou une qualité choisie dans le lecteur l'emporte.
-const LIVE_CAP = 1080;
-export const chosen = (x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? pickVariant(x, S.st.maxQuality || LIVE_CAP, liveQ()[qk(x)]) : null);
-export const src = (x) => { const v = chosen(x); return v ? { ...x, id: v.id, arch: v.arch, ext: v.ext || x.ext } : x; };
+
+
+
+
+
+
+
 // Écran de chargement immédiat au clic : visible dès l'appui, avant même que le lecteur démarre.
 S.ldg = null;
-function showLoading(title) {
-  if (!S.ldg) S.ldg = h('<div class="ldg"><i></i><b></b></div>');
-  $('b', S.ldg).textContent = title || '';
-  if (!S.ldg.parentNode) app.appendChild(S.ldg);
-  // Instantané, sans fondu : sinon l'écran d'avant (liste) reste visible une fraction de seconde entre le clic et le chargement.
-  S.ldg.style.transition = 'none';
-  void S.ldg.offsetWidth; S.ldg.classList.add('on');
-}
-function hideLoading() { if (S.ldg) { S.ldg.style.transition = ''; S.ldg.classList.remove('on'); const e = S.ldg; setTimeout(() => { if (!e.classList.contains('on') && e.parentNode) e.remove(); }, 220); } }
-async function playOnDevice(q, i, resume) {
-  if (S.playing) return;
-  S.playing = true;
-  showLoading(titleOf(q[i]));
-  // Fenêtre autour du titre choisi : une liste de chaînes complète serait trop lourde à transmettre.
-  const from = Math.max(0, i - 100), list = q.slice(from, i + 100);
-  const auto = S.st.liveFormat === 'auto', isLive = q[i].type === 'live';
-  // Langue d'origine (TMDB) : sert à choisir VO / VF et les sous-titres selon le réglage.
-  const base = q[i].type === 'ep' ? q[i].parent : q[i];
-  let origLang = '';
-  // Sans attendre le réseau : la langue connue sert tout de suite ; sinon on lui laisse au plus 0,15 s (le lecteur doit démarrer sans délai).
-  if (!isLive && base) {
-    if (base.tmdb && base.tmdb.lang) origLang = base.tmdb.lang;
-    else {
-      const look = (async () => { try { const e = await enrich(base); return (e && e.lang) || ''; } catch { return ''; } })();
-      origLang = await Promise.race([look, new Promise((ok) => setTimeout(() => ok(''), 150))]);
-    }
-  }
-  try {
-    const r = await playNative({
-      urls: list.map((x) => api.streamUrl(S.acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...S.st, liveFormat: 'm3u8' } : S.st)),
-      alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(S.acct, src(x), { ...S.st, liveFormat: 'ts' }) : '')),
-      // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
-      variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(S.acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...S.st, liveFormat: 'm3u8' } : S.st), a: x.type === 'live' && auto ? api.streamUrl(S.acct, { type: 'live', id: v.id }, { ...S.st, liveFormat: 'ts' }) : '' })) }) : '')),
-      titles: list.map(titleOf),
-      // Télévision : nom de la série en haut à droite, « S1 : E1 « titre » » dessous.
-      heads: list.map((x) => (x.type === 'ep' && x.parent ? titleOf(x.parent) : '')),
-      epis: list.map((x) => (x.type === 'ep' ? `S${x.season} : E${x.num}${x.ept ? ` « ${x.ept} »` : ''}` : '')),
-      // Replay (catch-up) : jours d'archive de chaque chaîne et fuseau du serveur, pour reculer au-delà de la mémoire du lecteur.
-      arch: list.map((x) => (x.type === 'live' ? (src(x).arch || 0) : 0)), tz: list.some((x) => x.type === 'live' && src(x).arch > 0) ? await api.serverTz(S.acct) : '',
-      index: i - from, position: resume || 0, live: q[i].type === 'live', thumbs: !!S.st.thumbs, autoNext: !!S.st.autoNext, skipCr: skGet(q[i]).cr || 0,
-      engine: S.st.engine || 'exo', origLang, audioMode: S.st.audioMode || 'auto', buffer: S.st.buffer || (isLive ? 15 : 45), maxQuality: S.st.maxQuality || LIVE_CAP, aspect: S.st.aspect, subSize: S.st.subSize, subColor: S.st.subColor, subBg: S.st.subBg,
-    });
-    // Un choix fait dans le lecteur (audio ou sous-titres) devient le réglage par défaut.
-    if (r.mode && r.mode !== S.st.audioMode) { S.st.audioMode = r.mode; settings.set(S.st); }
-    // Qualités choisies dans le lecteur (index de la chaîne dans la liste → index de la qualité) : retenues pour la prochaine fois.
-    if (r.picks) { try { const pk = typeof r.picks === 'string' ? JSON.parse(r.picks) : r.picks; Object.keys(pk).forEach((n) => { const x = list[+n]; if (x && x.vars && x.vars[pk[n]]) rememberQ(x, x.vars[pk[n]].id); }); } catch { /* ignoré */ } }
-    const it = list[r.index];
-    // Durées apprises dans le lecteur (intro, générique de fin), retenues pour la série.
-    if (it && (r.skipCr > 0)) learnSkip(it, { cr: r.skipCr > 0 ? r.skipCr : null });
-    if (it && it.type !== 'live' && r.duration && r.position > 5) saveProgress(it, r.position, r.duration, list[r.index + 1]);
-  } catch (e) {
-    hideLoading();
-    alert('Lecture impossible : ' + e.message);
-  }
-  hideLoading();
-  S.playing = false;
-  delete panes.home;
-  if (S.tab === 'home' && $('#main') && !$('.modal')) showTab('home');
-  backToCard();
-}
-export function saveProgress(it, t, duration, next) {
-  const p = prog(); const base = it.type === 'ep' ? it.parent : it; const k = it.type === 'ep' ? 'series' + base.id : 'movie' + it.id;
-  const ref = (e) => ({ id: e.id, season: e.season, num: e.num });
-  if (duration - t < 90) {
-    // Épisode terminé : la série reprend à l'épisode suivant s'il y en a un ; un film terminé sort de la liste.
-    if (it.type === 'ep' && next && next.type === 'ep') p[k] = { t: 0, d: 0, at: Date.now(), item: strip(base), ep: ref(next) }; else delete p[k];
-  } else p[k] = { t, d: duration, at: Date.now(), item: strip(base), ...(it.type === 'ep' ? { ep: ref(it) } : {}) };
-  kv.set('prog', p);
-}
 
-export async function startItem(resume) {
-  S.npAt = -1; S.npHidden = -1;
-  { const t0 = $('.tch', S.pv); if (t0) t0._lb = null; }
-  lv.replay = 0; lv.pausedAt = 0; lv.win = null; lv.epgAt = 0; lv.busy = false;
-  const it = S.queue[S.qi];
-  const video = $('video', S.pv);
-  $('.p-err', S.pv).classList.add('hidden');
-  S.pv.classList.add('loading');
-  $('.osd-title', S.pv).textContent = titleOf(it);
-  $('.osd-sub', S.pv).textContent = '';
-  if (it.type === 'live') api.shortEpg(S.acct, it.id).then((e) => { if (e && S.queue[S.qi] === it) $('.osd-sub', S.pv).textContent = 'En cours : ' + e.title; });
-  showOsd();
-  tchTools();
-  $('.p-eps', S.pv).classList.toggle('hidden', !(it.type === 'ep' && S.queue.length > 1));
-  { const v = chosen(it); const b = $('.p-qual', S.pv); b.classList.toggle('hidden', !v); if (v) b.textContent = '⚙ ' + v.label; }
-  const web = { ...S.st, buffer: S.st.buffer || (it.type === 'live' ? 15 : 45), liveFormat: S.st.liveFormat === 'auto' ? 'm3u8' : S.st.liveFormat };
-  const url = api.streamUrl(S.acct, it.type === 'ep' ? { ...it, type: 'series' } : src(it), web);
-  await S.P.load(url, web, it.type === 'live');
-  if (resume) video.currentTime = resume;
-}
-export function go(d) {
-  // Épisode suivant demandé avant la fin, sans la carte : le reste est considéré comme le générique de fin.
-  const v = $('video', S.pv), it = S.queue[S.qi];
-  if (d === 1 && v && v.duration && $('.nextup', S.pv).classList.contains('hidden') && v.duration - v.currentTime > 20) learnSkip(it, { cr: v.duration - v.currentTime });
-  S.qi = (S.qi + d + S.queue.length) % S.queue.length; $('.nextup', S.pv).classList.add('hidden'); startItem();
-}
+
+
+
+
+
+
 
 S.npAt = -1;
 
@@ -1672,9 +603,9 @@ S.npHidden = -1;
 
 
 
-const strip = (i) => { const { tmdb, _t, ...r } = i; return r; };
-export function closePlayer() { const pan = $('.modal.panel', S.pv); if (pan) pan.remove(); S.P.stop(); S.pv.remove(); delete panes.home; const v = $('#main'); if (S.tab === 'home' && v) showTab('home'); backToCard(); }
-function playerOpen() { return S.pv && S.pv.isConnected; }
+
+
+
 
 onLongOk((c) => { if (c && c._resume && !playerOpen() && !$('.modal')) resumeMenu(c); });
 onKey((k) => {
@@ -1700,26 +631,7 @@ onKey((k) => {
   return false;
 });
 onMenu(() => { if (playerOpen() && !$('.modal.panel')) panel(); });
-const goBack = () => {
-  const anim = document.querySelector('.intro:not(.upd):not(.out)'); if (anim) return anim.click();
-  const cf = $('.modal.confirm'); if (cf) return cf._close();
-  const pan = $('.modal.panel, .modal.langs'); if (pan) return pan.remove();
-  if (playerOpen()) { const nu = $('.nextup', S.pv); if (nu && !nu.classList.contains('hidden')) return $('.np-skip', S.pv).click(); return closePlayer(); }
-  const u = $('.modal.update'); if (u) return u._close();
-  const ab = $('.modal.about'); if (ab) return ab._close();
-  const sn = $('.modal.seasons'); if (sn) return sn._close();
-  const wn = $('.modal.whatsnew'); if (wn) return wn._close();
-  const po = $('.modal.pickopt'); if (po) return po._close();
-  const cp = $('.modal.catpick'); if (cp) return cp._close();
-  const dm = document.querySelectorAll('.modal.detail'), m = dm[dm.length - 1]; if (m) return m._back ? m._back() : m._close(); // la fiche ou l'acteur du dessus : Retour revient à la précédente s'il y en a une
-  // Téléphone : comme toute appli Android, Retour depuis un autre onglet ramène à l'accueil, puis depuis l'accueil quitte l'appli.
-  if (!isTv && matchMedia('(max-width:640px)').matches) {
-    if (!$('.topbar')) return 'exit';
-    if (S.tab !== 'home') { showTab('home'); const mn = $('#main'); if (mn) mn.scrollTop = 0; return; }
-    return 'exit';
-  }
-  const t = document.querySelector('.tab.focus'); if (!t && $('.topbar') && !toMenu()) focus($('.tab.active') || $('.tab'));
-};
+
 onBack(goBack);
 onNativeBack(goBack);
 // Téléphone (navigateur ou appli installée depuis le site) : le geste Retour d'Android passe par l'historique ; une entrée est ajoutée

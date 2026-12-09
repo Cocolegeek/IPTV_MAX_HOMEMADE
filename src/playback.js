@@ -1,0 +1,200 @@
+// Lecture : ouverture du lecteur, file d’attente, progression, retour.
+import * as api from './api.js';
+import { settings, kv } from './store.js';
+import { enrich, cleanTitle, nice } from './tmdb.js';
+import { pickVariant } from './quality.js';
+import { isNative, isTv, playNative } from './native.js';
+import { createPlayer } from './player.js';
+import { focus, toMenu } from './nav.js';
+import { $, h } from './dom.js';
+import { TI } from './icons.js';
+import { lv } from './livetime.js';
+import { prog } from './library.js';
+import { skGet, learnSkip } from './skip.js';
+import { S } from './state.js';
+import { index } from './searchui.js';
+import { touchUi, barDrag, holdFast, tchTap, tchTools, tchInit } from './touchui.js';
+import { episodesPanel, qualityPanel, showOsd, onTime } from './playerpanels.js';
+import { backToCard } from './detailui.js';
+import { app, panes, showTab } from './app.js';
+
+export function play(it, q, i, resume) {
+  if (isNative) return playOnDevice(q, i, resume);
+  S.queue = q; S.qi = i;
+  if (!S.pv) {
+    S.pv = h(`<div class="player"><video playsinline></video><div class="osd"><div class="osd-title"></div><div class="osd-sub"></div>
+      <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div></div><div class="p-err hidden"></div><div class="p-spin"><i></i></div>
+      <div class="nextup hidden"><button data-f class="np-skip">Ignorer</button><b></b><span></span><button data-f class="btn np-go">▶ Lire maintenant</button></div>
+      <button data-f class="btn p-eps" aria-label="Épisodes">☰ Épisodes</button>
+      <button data-f class="btn p-qual hidden" aria-label="Qualité de la chaîne">Qualité</button>
+      <button class="btn p-close" aria-label="Fermer">✕</button>
+      <div class="tch"><div class="tch-top"><button class="tch-back" aria-label="Retour">${TI.back}</button><div class="tch-title"></div></div>
+        <div class="tch-mid"><button class="tch-sk b" aria-label="Reculer de 10 secondes">${TI.rw}</button><button class="tch-pp" aria-label="Lecture ou pause"></button><button class="tch-sk f" aria-label="Avancer de 10 secondes">${TI.fw}</button></div>
+        <div class="tch-seek"><span class="tch-t0"></span><div class="tch-track"><div class="tch-fill"></div><i class="tch-fut"></i><i class="tch-dot"></i></div><span class="tch-rem"></span></div>
+        <div class="tch-tools"></div><button class="tch-unlock" aria-label="Déverrouiller l'écran">${TI.lock}<span>Déverrouiller</span></button></div></div>`);
+    S.P = createPlayer($('video', S.pv));
+    tchInit();
+    barDrag();
+    $('.np-go', S.pv).onclick = () => go(1);
+    $('.np-skip', S.pv).onclick = () => { const v = $('video', S.pv); if (v.duration) learnSkip(S.queue[S.qi], { cr: v.duration - v.currentTime }); S.npHidden = S.qi; $('.nextup', S.pv).classList.add('hidden'); };
+    $('.p-eps', S.pv).onclick = episodesPanel;
+    $('.p-qual', S.pv).onclick = qualityPanel;
+    $('.p-close', S.pv).onclick = closePlayer;
+    holdFast();
+    // Fenêtre du lecteur ouverte (réglages, épisodes, qualité, audio et sous-titres) : un appui ou un clic à côté la ferme et
+    // ne fait rien d'autre (ni pause, ni commandes, ni double-clic) ; le reste du geste est ignoré (capture avant tout autre écouteur).
+    let outAt = 0;
+    ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart', 'touchend'].forEach((n) => S.pv.addEventListener(n, (e) => {
+      const w = $('.modal.panel, .modal.langs', S.pv);
+      if (w) {
+        if (e.target.closest('.modal.panel, .lg-cols, .lg-btns')) return; // dans la fenêtre : comportement normal
+        if (w.classList.contains('langs')) $('.lg-cancel', w).click(); else w.remove();
+        outAt = Date.now();
+      } else if (Date.now() - outAt > 450) return;
+      e.stopPropagation(); e.preventDefault();
+    }, true));
+    $('video', S.pv).addEventListener('click', (e) => {
+      if (Date.now() - S.holdAt < 450) return; // fin d'un appui long (vitesse ×2) : pas un clic
+      if (touchUi()) return tchTap(e);
+      const v = $('video', S.pv), shown = $('.osd', S.pv).classList.contains('on'); showOsd(); if (shown) v.paused ? v.play() : v.pause();
+    });
+    S.pv.addEventListener('mousemove', () => { if (!touchUi()) showOsd(); }); // le « mousemove » compat d'un appui tactile rallumerait les commandes juste avant le clic
+    $('.p-err', S.pv).onclick = () => startItem();
+    S.P.onError = (m) => { S.pv.classList.remove('loading'); const e = $('.p-err', S.pv); e.textContent = m + ' — OK pour réessayer'; e.classList.remove('hidden'); };
+    $('video', S.pv).addEventListener('timeupdate', onTime);
+    $('video', S.pv).addEventListener('playing', () => { $('.p-err', S.pv).classList.add('hidden'); S.pv.classList.remove('loading'); });
+    $('video', S.pv).addEventListener('waiting', () => S.pv.classList.add('loading'));
+    $('video', S.pv).addEventListener('canplay', () => S.pv.classList.remove('loading'));
+    $('video', S.pv).addEventListener('ended', () => { if (S.st.autoNext && S.queue[S.qi].type !== 'live' && S.qi < S.queue.length - 1) go(1); });
+  }
+  app.appendChild(S.pv);
+  startItem(resume);
+}
+export const titleOf = (it) => { const t = (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name; return it.type === 'live' ? t : nice(t); };
+// Chaîne en plusieurs qualités : flux choisi (celui retenu dans le lecteur, sinon la meilleure qualité qui ne dépasse pas le réglage).
+const liveQ = () => kv.get('liveQ', {});
+// Chaîne en plusieurs qualités ou film en plusieurs versions : le choix mémorisé est rangé sous l'identifiant de la chaîne (ou « m » + film).
+const qk = (x) => (x.type === 'movie' ? 'm' : '') + x.id;
+export const rememberQ = (it, variantId) => { const m = liveQ(); m[qk(it)] = variantId; kv.set('liveQ', m); };
+// Directs : en « Auto », Full HD au maximum (pas de 4K) ; un plafond choisi dans les réglages ou une qualité choisie dans le lecteur l'emporte.
+const LIVE_CAP = 1080;
+export const chosen = (x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? pickVariant(x, S.st.maxQuality || LIVE_CAP, liveQ()[qk(x)]) : null);
+export const src = (x) => { const v = chosen(x); return v ? { ...x, id: v.id, arch: v.arch, ext: v.ext || x.ext } : x; };
+function showLoading(title) {
+  if (!S.ldg) S.ldg = h('<div class="ldg"><i></i><b></b></div>');
+  $('b', S.ldg).textContent = title || '';
+  if (!S.ldg.parentNode) app.appendChild(S.ldg);
+  // Instantané, sans fondu : sinon l'écran d'avant (liste) reste visible une fraction de seconde entre le clic et le chargement.
+  S.ldg.style.transition = 'none';
+  void S.ldg.offsetWidth; S.ldg.classList.add('on');
+}
+function hideLoading() { if (S.ldg) { S.ldg.style.transition = ''; S.ldg.classList.remove('on'); const e = S.ldg; setTimeout(() => { if (!e.classList.contains('on') && e.parentNode) e.remove(); }, 220); } }
+async function playOnDevice(q, i, resume) {
+  if (S.playing) return;
+  S.playing = true;
+  showLoading(titleOf(q[i]));
+  // Fenêtre autour du titre choisi : une liste de chaînes complète serait trop lourde à transmettre.
+  const from = Math.max(0, i - 100), list = q.slice(from, i + 100);
+  const auto = S.st.liveFormat === 'auto', isLive = q[i].type === 'live';
+  // Langue d'origine (TMDB) : sert à choisir VO / VF et les sous-titres selon le réglage.
+  const base = q[i].type === 'ep' ? q[i].parent : q[i];
+  let origLang = '';
+  // Sans attendre le réseau : la langue connue sert tout de suite ; sinon on lui laisse au plus 0,15 s (le lecteur doit démarrer sans délai).
+  if (!isLive && base) {
+    if (base.tmdb && base.tmdb.lang) origLang = base.tmdb.lang;
+    else {
+      const look = (async () => { try { const e = await enrich(base); return (e && e.lang) || ''; } catch { return ''; } })();
+      origLang = await Promise.race([look, new Promise((ok) => setTimeout(() => ok(''), 150))]);
+    }
+  }
+  try {
+    const r = await playNative({
+      urls: list.map((x) => api.streamUrl(S.acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...S.st, liveFormat: 'm3u8' } : S.st)),
+      alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(S.acct, src(x), { ...S.st, liveFormat: 'ts' }) : '')),
+      // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
+      variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(S.acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...S.st, liveFormat: 'm3u8' } : S.st), a: x.type === 'live' && auto ? api.streamUrl(S.acct, { type: 'live', id: v.id }, { ...S.st, liveFormat: 'ts' }) : '' })) }) : '')),
+      titles: list.map(titleOf),
+      // Télévision : nom de la série en haut à droite, « S1 : E1 « titre » » dessous.
+      heads: list.map((x) => (x.type === 'ep' && x.parent ? titleOf(x.parent) : '')),
+      epis: list.map((x) => (x.type === 'ep' ? `S${x.season} : E${x.num}${x.ept ? ` « ${x.ept} »` : ''}` : '')),
+      // Replay (catch-up) : jours d'archive de chaque chaîne et fuseau du serveur, pour reculer au-delà de la mémoire du lecteur.
+      arch: list.map((x) => (x.type === 'live' ? (src(x).arch || 0) : 0)), tz: list.some((x) => x.type === 'live' && src(x).arch > 0) ? await api.serverTz(S.acct) : '',
+      index: i - from, position: resume || 0, live: q[i].type === 'live', thumbs: !!S.st.thumbs, autoNext: !!S.st.autoNext, skipCr: skGet(q[i]).cr || 0,
+      engine: S.st.engine || 'exo', origLang, audioMode: S.st.audioMode || 'auto', buffer: S.st.buffer || (isLive ? 15 : 45), maxQuality: S.st.maxQuality || LIVE_CAP, aspect: S.st.aspect, subSize: S.st.subSize, subColor: S.st.subColor, subBg: S.st.subBg,
+    });
+    // Un choix fait dans le lecteur (audio ou sous-titres) devient le réglage par défaut.
+    if (r.mode && r.mode !== S.st.audioMode) { S.st.audioMode = r.mode; settings.set(S.st); }
+    // Qualités choisies dans le lecteur (index de la chaîne dans la liste → index de la qualité) : retenues pour la prochaine fois.
+    if (r.picks) { try { const pk = typeof r.picks === 'string' ? JSON.parse(r.picks) : r.picks; Object.keys(pk).forEach((n) => { const x = list[+n]; if (x && x.vars && x.vars[pk[n]]) rememberQ(x, x.vars[pk[n]].id); }); } catch { /* ignoré */ } }
+    const it = list[r.index];
+    // Durées apprises dans le lecteur (intro, générique de fin), retenues pour la série.
+    if (it && (r.skipCr > 0)) learnSkip(it, { cr: r.skipCr > 0 ? r.skipCr : null });
+    if (it && it.type !== 'live' && r.duration && r.position > 5) saveProgress(it, r.position, r.duration, list[r.index + 1]);
+  } catch (e) {
+    hideLoading();
+    alert('Lecture impossible : ' + e.message);
+  }
+  hideLoading();
+  S.playing = false;
+  delete panes.home;
+  if (S.tab === 'home' && $('#main') && !$('.modal')) showTab('home');
+  backToCard();
+}
+export function saveProgress(it, t, duration, next) {
+  const p = prog(); const base = it.type === 'ep' ? it.parent : it; const k = it.type === 'ep' ? 'series' + base.id : 'movie' + it.id;
+  const ref = (e) => ({ id: e.id, season: e.season, num: e.num });
+  if (duration - t < 90) {
+    // Épisode terminé : la série reprend à l'épisode suivant s'il y en a un ; un film terminé sort de la liste.
+    if (it.type === 'ep' && next && next.type === 'ep') p[k] = { t: 0, d: 0, at: Date.now(), item: strip(base), ep: ref(next) }; else delete p[k];
+  } else p[k] = { t, d: duration, at: Date.now(), item: strip(base), ...(it.type === 'ep' ? { ep: ref(it) } : {}) };
+  kv.set('prog', p);
+}
+export async function startItem(resume) {
+  S.npAt = -1; S.npHidden = -1;
+  { const t0 = $('.tch', S.pv); if (t0) t0._lb = null; }
+  lv.replay = 0; lv.pausedAt = 0; lv.win = null; lv.epgAt = 0; lv.busy = false;
+  const it = S.queue[S.qi];
+  const video = $('video', S.pv);
+  $('.p-err', S.pv).classList.add('hidden');
+  S.pv.classList.add('loading');
+  $('.osd-title', S.pv).textContent = titleOf(it);
+  $('.osd-sub', S.pv).textContent = '';
+  if (it.type === 'live') api.shortEpg(S.acct, it.id).then((e) => { if (e && S.queue[S.qi] === it) $('.osd-sub', S.pv).textContent = 'En cours : ' + e.title; });
+  showOsd();
+  tchTools();
+  $('.p-eps', S.pv).classList.toggle('hidden', !(it.type === 'ep' && S.queue.length > 1));
+  { const v = chosen(it); const b = $('.p-qual', S.pv); b.classList.toggle('hidden', !v); if (v) b.textContent = '⚙ ' + v.label; }
+  const web = { ...S.st, buffer: S.st.buffer || (it.type === 'live' ? 15 : 45), liveFormat: S.st.liveFormat === 'auto' ? 'm3u8' : S.st.liveFormat };
+  const url = api.streamUrl(S.acct, it.type === 'ep' ? { ...it, type: 'series' } : src(it), web);
+  await S.P.load(url, web, it.type === 'live');
+  if (resume) video.currentTime = resume;
+}
+export function go(d) {
+  // Épisode suivant demandé avant la fin, sans la carte : le reste est considéré comme le générique de fin.
+  const v = $('video', S.pv), it = S.queue[S.qi];
+  if (d === 1 && v && v.duration && $('.nextup', S.pv).classList.contains('hidden') && v.duration - v.currentTime > 20) learnSkip(it, { cr: v.duration - v.currentTime });
+  S.qi = (S.qi + d + S.queue.length) % S.queue.length; $('.nextup', S.pv).classList.add('hidden'); startItem();
+}
+export const strip = (i) => { const { tmdb, _t, ...r } = i; return r; };
+export function closePlayer() { const pan = $('.modal.panel', S.pv); if (pan) pan.remove(); S.P.stop(); S.pv.remove(); delete panes.home; const v = $('#main'); if (S.tab === 'home' && v) showTab('home'); backToCard(); }
+export function playerOpen() { return S.pv && S.pv.isConnected; }
+export const goBack = () => {
+  const anim = document.querySelector('.intro:not(.upd):not(.out)'); if (anim) return anim.click();
+  const cf = $('.modal.confirm'); if (cf) return cf._close();
+  const pan = $('.modal.panel, .modal.langs'); if (pan) return pan.remove();
+  if (playerOpen()) { const nu = $('.nextup', S.pv); if (nu && !nu.classList.contains('hidden')) return $('.np-skip', S.pv).click(); return closePlayer(); }
+  const u = $('.modal.update'); if (u) return u._close();
+  const ab = $('.modal.about'); if (ab) return ab._close();
+  const sn = $('.modal.seasons'); if (sn) return sn._close();
+  const wn = $('.modal.whatsnew'); if (wn) return wn._close();
+  const po = $('.modal.pickopt'); if (po) return po._close();
+  const cp = $('.modal.catpick'); if (cp) return cp._close();
+  const dm = document.querySelectorAll('.modal.detail'), m = dm[dm.length - 1]; if (m) return m._back ? m._back() : m._close(); // la fiche ou l'acteur du dessus : Retour revient à la précédente s'il y en a une
+  // Téléphone : comme toute appli Android, Retour depuis un autre onglet ramène à l'accueil, puis depuis l'accueil quitte l'appli.
+  if (!isTv && matchMedia('(max-width:640px)').matches) {
+    if (!$('.topbar')) return 'exit';
+    if (S.tab !== 'home') { showTab('home'); const mn = $('#main'); if (mn) mn.scrollTop = 0; return; }
+    return 'exit';
+  }
+  const t = document.querySelector('.tab.focus'); if (!t && $('.topbar') && !toMenu()) focus($('.tab.active') || $('.tab'));
+};

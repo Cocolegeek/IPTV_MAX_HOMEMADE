@@ -5,7 +5,9 @@ import { createIndex, indexBuilder, norm } from './search.js';
 import { focus, onKey } from './nav.js';
 import { $, h, esc } from './dom.js';
 import { S } from './state.js';
-import { fresh, progSearch, titleOf2, cardEl, wireCards, top, byAdded, actorView } from './app.js';
+import { fresh, titleOf2, cardEl, wireCards } from './rows.js';
+import { progSearch } from './livetv.js';
+import { top, byAdded, actorView } from './detailui.js';
 
 const allItems = () => [...S.cat.movies, ...S.cat.series, ...S.cat.live];
 export function index() {

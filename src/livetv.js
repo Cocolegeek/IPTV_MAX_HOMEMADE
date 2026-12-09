@@ -1,0 +1,152 @@
+// Direct : groupes de chaînes, chaînes récentes, recherche par programme, guide du moment.
+import * as api from './api.js';
+import { kv } from './store.js';
+import { programArt } from './tmdb.js';
+import { norm } from './search.js';
+import { cleanCat, LIVE_GROUPS, PRIO, chName } from './channels.js';
+import { hm } from './format.js';
+import { S } from './state.js';
+import { src, go } from './playback.js';
+import { panes, catSel } from './app.js';
+import { fresh, seen, getImage, setPic } from './rows.js';
+
+export function liveGroups() {
+  if (S.lg && S.lg.cat === S.cat) return S.lg.list;
+  const list = [];
+  LIVE_GROUPS.forEach(([name, re]) => {
+    const byCatName = new Map();
+    S.cat.live.forEach((x) => { if (typeof re === 'function' ? re(x) : (re.test(x.catName || '') || re.test(x.name || ''))) { const k = cleanCat(x.catName); if (!byCatName.has(k)) byCatName.set(k, []); byCatName.get(k).push(x); } });
+    const n = [...byCatName.values()].reduce((a, v) => a + v.length, 0);
+    if (n) list.push({ name, n, cats: [...byCatName] });
+  });
+  S.lg = { cat: S.cat, list };
+  return list;
+}
+export function liveFlat() {
+  if (S.lf && S.lf.cat === S.cat) return S.lf.list;
+  const rank = (x) => { const n = norm(chName(x)); const i = PRIO.indexOf(n); return i >= 0 ? i : /^france 3 /.test(n) ? 2.5 : 1e6; };
+  const list = S.cat.live.map((x, i) => ({ x, i, r: rank(x) })).sort((a, b) => a.r - b.r || a.i - b.i).map((e) => e.x);
+  S.lf = { cat: S.cat, list };
+  return list;
+}
+const liveById = () => (S.lbi && S.lbi.cat === S.cat ? S.lbi.m : (S.lbi = { cat: S.cat, m: new Map(S.cat.live.map((x) => [x.id, x])) }).m);
+function liveCand() {
+  const out = [], seen = new Set();
+  const push = (x) => { if (x && !seen.has(x)) { seen.add(x); out.push(x); } };
+  liveRecent().forEach(push);
+  if (!S.lcd || S.lcd.cat !== S.cat) {
+    const l = [];
+    liveFlat().slice(0, 60).forEach((x) => l.push(x));
+    liveGroups().forEach((g) => g.cats.forEach(([, v]) => v.forEach((x) => l.push(x))));
+    liveFlat().slice(0, 400).forEach((x) => l.push(x));
+    S.lcd = { cat: S.cat, list: l };
+  }
+  S.lcd.list.forEach(push);
+  return out.slice(0, 220);
+}
+function progHits(q, any) {
+  const n = ' ' + norm(q), byId = liveById(), out = [];
+  epgMem.forEach((e, id) => {
+    const it = byId.get(id);
+    if (it && e.v && e.v.title && (' ' + norm(e.v.title)).indexOf(n) >= 0 && (any || !catSel.live || cleanCat(it.catName) === catSel.live)) out.push(it);
+  });
+  return out;
+}
+function startScan(q, refresh, any, alive) {
+  const id = ++S.scanId;
+  S.scanning = false;
+  if (q.length < 3) return;
+  const list = liveCand().filter((x) => { const e = epgMem.get(x.id); return !(e && Date.now() - e.at < 600000); });
+  if (!list.length) return;
+  S.scanning = true;
+  let i = 0, done = 0, last = progHits(q, any).length;
+  const worker = async () => {
+    while (id === S.scanId && i < list.length && (!alive || alive())) {
+      await epgNow(list[i++]);
+      done++;
+      if (id !== S.scanId) return;
+      if (done % 8 === 0) { const c = progHits(q, any).length; if (c !== last) { last = c; refresh(); } }
+    }
+  };
+  Promise.all([worker(), worker()]).then(() => { if (id === S.scanId) { S.scanning = false; refresh(); } });
+  return id;
+}
+// Onglet Recherche : aux résultats s'ajoutent les chaînes dont le programme en cours porte ce nom (match, émission…).
+// Économe : seulement dès 3 lettres, après une pause de frappe, sur les chaînes probables (220 au plus, 2 requêtes à la fois, résultats gardés 10 min),
+// et arrêtée dès que la requête change ou que la page est quittée.
+export function progSearch(isAlive, onMore) {
+  let timer = 0, busy = false;
+  return {
+    busy: () => busy,
+    hits: (q, have) => { if (q.length < 3 || !S.cat.live.length) return []; const h0 = new Set(have); return progHits(q, true).filter((x) => !h0.has(x)).slice(0, 60); },
+    start(q) {
+      clearTimeout(timer); S.scanId++; S.scanning = false; busy = false;
+      if (q.length < 3 || !S.cat.live.length) return;
+      busy = true;
+      timer = setTimeout(() => {
+        if (!isAlive(q)) { busy = false; return; }
+        const id = startScan(q, () => { busy = S.scanning; if (isAlive(q)) onMore(); }, true, () => isAlive(q));
+        if (!id) { busy = false; onMore(); }
+      }, 600);
+    },
+  };
+}
+// Dernières chaînes regardées.
+export const liveRecent = () => kv.get('liveRecent', []).map((x) => fresh(x)).filter((x, i, a) => a.indexOf(x) === i);
+export function pushRecent(it) {
+  const slim = (x) => ({ type: 'live', id: x.id, name: x.name, icon: x.icon, cat: x.cat, catName: x.catName });
+  const l = kv.get('liveRecent', []).filter((x) => fresh(x).id !== it.id);
+  l.unshift(slim(it));
+  kv.set('liveRecent', l.slice(0, 16));
+  const pn = panes.live; if (pn && pn.el && pn.el._pin) pn.el._pin();
+}
+// Sans image du serveur (ou image cassée), on prend l'affiche TMDB si une clé est disponible.
+// Programme en cours d'une chaîne : titre sous le nom, et affiche du film ou de la série si elle est trouvée.
+const epgMem = new Map();
+const epgWait = [];
+const epgLive = new Map();
+export function epgNow(it) {
+  const hit = epgMem.get(it.id);
+  if (hit && Date.now() - hit.at < 600000) return Promise.resolve(hit.v);
+  if (epgLive.has(it.id)) return epgLive.get(it.id); // déjà demandé (écran de chargement, puis préparation d'arrière-plan) : jamais deux appels pour la même chaîne
+  const p = new Promise((resolve) => {
+    const go = async () => {
+      S.epgBusy++;
+      const v = await api.shortEpg(S.acct, it.id);
+      epgMem.set(it.id, { v, at: Date.now() });
+      S.epgBusy--; resolve(v);
+      const n = epgWait.shift(); if (n) n();
+    };
+    if (S.epgBusy < 2) go(); else epgWait.push(go);
+  });
+  epgLive.set(it.id, p); p.then(() => epgLive.delete(it.id));
+  return p;
+}
+export async function liveNow(c, it) {
+  const e = await epgNow(it);
+  if (!e || !c.isConnected) return;
+  const now = document.createElement('div');
+  now.className = 'cap now';
+  now.textContent = '▶ ' + e.title;
+  (c._txt || c).appendChild(now);
+  // Horaires et avancement du programme en cours.
+  if (e.start && e.end && e.end > e.start) {
+    const when = document.createElement('div');
+    when.className = 'cap when';
+    when.textContent = hm(e.start) + ' – ' + hm(e.end);
+    (c._txt || c).appendChild(when);
+    const pct = Math.max(2, Math.min(100, Math.round(((Date.now() / 1000 - e.start) / (e.end - e.start)) * 100)));
+    const b = document.createElement('div'); b.className = 'pbar';
+    const i = document.createElement('i'); i.style.width = pct + '%'; b.appendChild(i);
+    c._art.appendChild(b);
+  }
+  // Vignette du programme (visuel large TMDB, sinon affiche) ; le logo de la chaîne passe en pastille.
+  const p = await programArt(e.title);
+  const src = p && (p.backdrop || p.poster);
+  if (src && c.isConnected) getImage(src, (u) => {
+    const art = c._art; art._prog = true;
+    art.classList.add(p.backdrop ? 'prog' : 'poster');
+    setPic(art, u);
+    if (it.icon && !art.querySelector('.clogo')) { const l = document.createElement('div'); l.className = 'clogo'; art.appendChild(l); getImage(it.icon, (lu) => { l.style.backgroundImage = `url("${lu.replace(/"/g, '%22')}")`; }, () => l.remove()); }
+  });
+}

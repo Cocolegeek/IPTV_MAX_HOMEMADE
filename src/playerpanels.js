@@ -5,7 +5,7 @@ import { fmt } from './format.js';
 import { skGet } from './skip.js';
 import { S } from './state.js';
 import { touchUi, tchSync } from './touchui.js';
-import { titleOf, rememberQ, chosen, saveProgress, startItem, go } from './app.js';
+import { titleOf, rememberQ, chosen, saveProgress, startItem, go } from './playback.js';
 
 // Audio et sous-titres : deux colonnes, le choix ne s'applique qu'avec « Appliquer » (comme sur Netflix mobile).
 export function langDialog() {
