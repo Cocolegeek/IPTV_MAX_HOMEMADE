@@ -1,32 +1,33 @@
-import { logText } from './log.js';
-import { account, settings, tmdbKey, kv, m3u } from './store.js';
 import * as api from './api.js';
-import { enrich, details, person, programArt, cleanTitle, nice, altTitles, searchPeople, episodeStills } from './tmdb.js';
+import { account, settings, kv, m3u } from './store.js';
+import { enrich, details, person, programArt, cleanTitle, nice, episodeStills } from './tmdb.js';
 import { pickVariant, groupLive, groupMovies } from './quality.js';
-import { createIndex, indexBuilder, norm } from './search.js';
+import { createIndex, norm } from './search.js';
 import { isNative, isTv, isPhone, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
-import { replayUrl } from './catchup.js';
-import { findUpdate, installUpdate, watchDesktopUpdate, installDesktop, downloadDesktop, checkDesktop, releaseNotes, installedBuild } from './update.js';
-import { logoMark, wordmark, startIntro, startInstall, hideUpdateBanner, prepareAudio, fillNotes } from './screens.js';
+import { watchDesktopUpdate, installedBuild } from './update.js';
+import { logoMark, wordmark, startIntro, startInstall, prepareAudio } from './screens.js';
 import { cnReady } from './pumpkin.js';
 import { focus, current, toMenu, onBack, onMenu, onKey, onLongOk } from './nav.js';
 import { idbGet, idbSet } from './cache.js';
 import { $, h, esc } from './dom.js';
 import { cleanCat, LIVE_GROUPS, PRIO, capLive, chName, brandRows } from './channels.js';
 import { tabIcon, TI } from './icons.js';
-import { lv, liveRange, nowSec, canReplay, lvLag, lvWall, lvWindow } from './livetime.js';
+import { lv } from './livetime.js';
 import { prog, likes, likeKey, isLiked, HEART, progKey, progPct, progSub } from './library.js';
-import { hm, epName, hours, born, fmt } from './format.js';
+import { hm, epName, hours, born } from './format.js';
 import { skGet, learnSkip } from './skip.js';
 import { S } from './state.js';
 import { index, prepareIndex, indexReady, searchView } from './searchui.js';
+import { settingsView, panel, renderUpdate, checkUpdate, watchDemo, demoUp } from './settingsui.js';
+import { touchUi, holdSeek, barDrag, holdFast, tchTap, tchTools, tchInit } from './touchui.js';
+import { episodesPanel, avPanel, qualityPanel, showOsd, onTime } from './playerpanels.js';
 
 // Version web seulement : le site se garde en cache (retour instantané, démarrage hors ligne). Inactif dans les applications Android / Windows et en développement.
 if (!isNative && import.meta.env.PROD && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/[?&]nosw\b/.test(location.search)) {
   addEventListener('load', () => setTimeout(() => { navigator.serviceWorker.register('./sw.js').catch(() => {}); }, 2500));
 }
-const app = $('#app');
+export const app = $('#app');
 S.acct = account.get();
 api.setProxy((S.acct && S.acct.proxy) || api.defaultProxy());
 S.cat = null;      // catalogue
@@ -35,7 +36,7 @@ const tabs = [['home', 'Accueil'], ['live', 'TV'], ['movies', 'Films'], ['series
 S.tab = 'home';
 document.documentElement.classList.toggle('low', S.st.lowPower);
 // Menu : barre du haut, ou barre latérale (télévision par défaut). Jamais sur téléphone : il garde sa barre du bas et sa recherche en liste.
-const applyMenu = () => document.documentElement.classList.toggle('side', !isPhone && (S.st.menu === 'side' || ((S.st.menu || 'auto') === 'auto' && isTv)));
+export const applyMenu = () => document.documentElement.classList.toggle('side', !isPhone && (S.st.menu === 'side' || ((S.st.menu || 'auto') === 'auto' && isTv)));
 applyMenu();
 if (window.matchMedia && matchMedia('(pointer:coarse)').matches && !isTv) {
   document.documentElement.classList.add('touch');
@@ -45,7 +46,7 @@ if (window.matchMedia && matchMedia('(pointer:coarse)').matches && !isTv) {
 // ---------- écran de connexion ----------
 const isLink = (s) => /\/(get|player_api)\.php\?/i.test(s);
 S.pasted = ''; // lien saisi, enregistré seulement si la connexion réussit
-function loginView(err, typed) {
+export function loginView(err, typed) {
   app.innerHTML = '';
   const val = typed || S.acct || (m3u.get() ? api.parseAccount(m3u.get()) : {});
   // Un proxy personnalisé reste visible ; l'URL par défaut n'est pas mémorisée, pour suivre ses changements.
@@ -102,7 +103,7 @@ function loginView(err, typed) {
 // ---------- chargement ----------
 // Catalogue gardé dans IndexedDB : au lancement suivant l'accueil s'affiche tout de suite, puis le serveur est interrogé
 // en arrière-plan. Le nouveau catalogue n'est appliqué qu'au prochain changement d'onglet (jamais de bascule en plein écran).
-const ckey = () => 'catalog:' + hash(String(S.acct.server || '') + '|' + String(S.acct.user || ''));
+export const ckey = () => 'catalog:' + hash(String(S.acct.server || '') + '|' + String(S.acct.user || ''));
 const maxOf = (l) => l.reduce((m, i) => (i.added > m ? i.added : m), 0);
 const catSig = (c) => [c.live.length, c.movies.length, c.series.length, maxOf(c.movies), maxOf(c.series)].join(':');
 S.pending = null;
@@ -249,7 +250,7 @@ async function boot() {
 const CAT_TTL = 3 * 3600 * 1000;
 const catAt = () => (kv.get('catAt', {})[ckey()] || 0);
 const markCat = () => { const m = kv.get('catAt', {}); m[ckey()] = Date.now(); kv.set('catAt', m); };
-async function refreshCatalog() {
+export async function refreshCatalog() {
   const a = S.acct;
   if (Date.now() - catAt() < CAT_TTL) return;
   try {
@@ -426,7 +427,7 @@ function catBar(t) {
 function setCat(t, name) { catSel[t] = name; if (t === 'live') S.liveGroup = null; delete panes[t]; showTab(t); }
 // Un clic à côté d'une petite fenêtre (sur le fond assombri) la referme.
 // Petite fenêtre de confirmation : « Annuler » est sélectionné d'office (un OK distrait ne déconnecte pas), Retour ou un clic à côté annule.
-function confirmPop(title, text, okLabel, onOk, focusOk) {
+export function confirmPop(title, text, okLabel, onOk, focusOk) {
   const m = h(`<div class="modal confirm pop"><div class="cp-in"><div class="cp-head"><h2>${esc(title)}</h2></div><p class="meta cf-t">${esc(text)}</p><div class="cf-b"><button data-f class="btn cf-no">Annuler</button><button data-f class="btn cf-ok">${esc(okLabel)}</button></div></div></div>`);
   const last = current();
   app.appendChild(m);
@@ -436,7 +437,7 @@ function confirmPop(title, text, okLabel, onOk, focusOk) {
   outsideClose(m);
   focus($(focusOk ? '.cf-ok' : '.cf-no', m), false);
 }
-const outsideClose = (m) => m.addEventListener('click', (e) => { if (e.target === m && m._close) m._close(); });
+export const outsideClose = (m) => m.addEventListener('click', (e) => { if (e.target === m && m._close) m._close(); });
 function pickCat(t) {
   const groups = byCat(S.cat[t]).sort((a, b) => a[0].localeCompare(b[0], 'fr'));
   const m = h('<div class="modal catpick pop"><div class="cp-in"><div class="cp-head"><h2>Catégories</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><input data-f class="cp-q" placeholder="Rechercher une catégorie" autocomplete="off"><div class="cp-list scroll-y"></div></div></div>');
@@ -492,7 +493,7 @@ export const fresh = (it) => {
   return m.get(it.type + it.id) || it;
 };
 S.toastT = 0;
-function toast(msg) {
+export function toast(msg) {
   let t = $('.toast');
   if (!t) { t = h('<div class="toast"></div>'); app.appendChild(t); }
   t.textContent = msg;
@@ -756,7 +757,7 @@ export function wireCards(el) {
 // Miniatures chargées seulement quand la carte approche de l'écran (marge : un écran en hauteur, deux en largeur).
 // (La marge ne s'applique pas à l'intérieur d'une rangée qui défile : on précharge donc aussi les 8 affiches suivantes.)
 const fire = (c) => { const f = c._load; if (f) { c._load = null; seen.unobserve(c); f(); } };
-const seen = window.IntersectionObserver && new IntersectionObserver((entries) => entries.forEach((e) => {
+export const seen = window.IntersectionObserver && new IntersectionObserver((entries) => entries.forEach((e) => {
   if (!e.isIntersecting) return;
   fire(e.target);
   let n = e.target.nextElementSibling;
@@ -1342,7 +1343,7 @@ async function fillDetails(m, it, infoP) {
   if (wait > 0) setTimeout(heavy, wait); else heavy();
 }
 
-async function open(it) {
+export async function open(it) {
   if (it.type === 'live') { pushRecent(it); return play(it, S.cat.live, S.cat.live.indexOf(it)); }
   const m = h(`<div class="modal detail"><div class="d-card scroll-y"><div class="d-bg"></div><div class="d-fade"></div><div class="d-body">
     <div class="d-head"><div class="d-poster"></div><div class="d-main">
@@ -1527,16 +1528,16 @@ function play(it, q, i, resume) {
 }
 // Application installée : lecteur natif, puis mémorisation de la reprise à la fermeture.
 S.playing = false;
-const titleOf = (it) => { const t = (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name; return it.type === 'live' ? t : nice(t); };
+export const titleOf = (it) => { const t = (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name; return it.type === 'live' ? t : nice(t); };
 // Chaîne en plusieurs qualités : flux choisi (celui retenu dans le lecteur, sinon la meilleure qualité qui ne dépasse pas le réglage).
 const liveQ = () => kv.get('liveQ', {});
 // Chaîne en plusieurs qualités ou film en plusieurs versions : le choix mémorisé est rangé sous l'identifiant de la chaîne (ou « m » + film).
 const qk = (x) => (x.type === 'movie' ? 'm' : '') + x.id;
-const rememberQ = (it, variantId) => { const m = liveQ(); m[qk(it)] = variantId; kv.set('liveQ', m); };
+export const rememberQ = (it, variantId) => { const m = liveQ(); m[qk(it)] = variantId; kv.set('liveQ', m); };
 // Directs : en « Auto », Full HD au maximum (pas de 4K) ; un plafond choisi dans les réglages ou une qualité choisie dans le lecteur l'emporte.
 const LIVE_CAP = 1080;
-const chosen = (x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? pickVariant(x, S.st.maxQuality || LIVE_CAP, liveQ()[qk(x)]) : null);
-const src = (x) => { const v = chosen(x); return v ? { ...x, id: v.id, arch: v.arch, ext: v.ext || x.ext } : x; };
+export const chosen = (x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? pickVariant(x, S.st.maxQuality || LIVE_CAP, liveQ()[qk(x)]) : null);
+export const src = (x) => { const v = chosen(x); return v ? { ...x, id: v.id, arch: v.arch, ext: v.ext || x.ext } : x; };
 // Écran de chargement immédiat au clic : visible dès l'appui, avant même que le lecteur démarre.
 S.ldg = null;
 function showLoading(title) {
@@ -1599,7 +1600,7 @@ async function playOnDevice(q, i, resume) {
   if (S.tab === 'home' && $('#main') && !$('.modal')) showTab('home');
   backToCard();
 }
-function saveProgress(it, t, duration, next) {
+export function saveProgress(it, t, duration, next) {
   const p = prog(); const base = it.type === 'ep' ? it.parent : it; const k = it.type === 'ep' ? 'series' + base.id : 'movie' + it.id;
   const ref = (e) => ({ id: e.id, season: e.season, num: e.num });
   if (duration - t < 90) {
@@ -1609,7 +1610,7 @@ function saveProgress(it, t, duration, next) {
   kv.set('prog', p);
 }
 
-async function startItem(resume) {
+export async function startItem(resume) {
   S.npAt = -1; S.npHidden = -1;
   { const t0 = $('.tch', S.pv); if (t0) t0._lb = null; }
   lv.replay = 0; lv.pausedAt = 0; lv.win = null; lv.epgAt = 0; lv.busy = false;
@@ -1629,7 +1630,7 @@ async function startItem(resume) {
   await S.P.load(url, web, it.type === 'live');
   if (resume) video.currentTime = resume;
 }
-function go(d) {
+export function go(d) {
   // Épisode suivant demandé avant la fin, sans la carte : le reste est considéré comme le générique de fin.
   const v = $('video', S.pv), it = S.queue[S.qi];
   if (d === 1 && v && v.duration && $('.nextup', S.pv).classList.contains('hidden') && v.duration - v.currentTime > 20) learnSkip(it, { cr: v.duration - v.currentTime });
@@ -1638,378 +1639,41 @@ function go(d) {
 
 S.npAt = -1;
 
-const touchUi = () => document.documentElement.classList.contains('touch');
-S.lastTap = 0; S.tapT = 0; S.tchLocked = false;
-function tchSync() {
-  const t = S.pv && $('.tch', S.pv), v = S.pv && $('video', S.pv);
-  if (!t || !v) return;
-  const live = S.queue[S.qi] && S.queue[S.qi].type === 'live';
-  const pp = $('.tch-pp', t), want = v.paused ? 'play' : 'pause';
-  if (pp.getAttribute('data-s') !== want) { pp.setAttribute('data-s', want); pp.innerHTML = TI[want]; }
-  const ti = $('.tch-title', t), tt = $('.osd-title', S.pv).textContent, sub = $('.osd-sub', S.pv).textContent;
-  const label = tt + (sub ? ' · ' + sub : '');
-  if (ti.textContent !== label) ti.textContent = label;
-  t.classList.toggle('live', !!live);
-  if (live) { lvSync(t, v); return; }
-  const d = v.duration;
-  if (!d || !isFinite(d)) return;
-  const f = Math.max(0, Math.min(1, v.currentTime / d));
-  if (!t._drag) { $('.tch-fill', t).style.width = f * 100 + '%'; $('.tch-dot', t).style.left = f * 100 + '%'; }
-  $('.tch-rem', t).textContent = fmt(d - v.currentTime);
-}
 
-function lvEpg(it) {
-  if (lv.epgAt && nowSec() - lv.epgAt < 30) return;
-  lv.epgAt = nowSec();
-  api.shortEpg(S.acct, it.id).then((e) => { if (S.queue[S.qi] === it && e) lv.win = { start: e.start, end: e.end, title: e.title }; });
-}
-function lvSync(t, v) {
-  const it = S.queue[S.qi], now = nowSec();
-  if (!lv.win || lv.win.end <= now) lvEpg(it);
-  const w = lvWindow(it), lag = lvLag(t, v), wall = lvWall(t, v);
-  const behind = !!lv.replay || lag > 4;
-  const r = lv.replay ? null : liveRange(v);
-  t.classList.toggle('canrw', canReplay(it) || (!!r && r.end - r.start > 12));
-  t.classList.toggle('behind', behind);
-  t.classList.toggle('lbar', !!w);
-  $('.tch-rem', t).textContent = behind ? '↦ Revenir au direct  −' + fmt(Math.max(0, now - wall)) : '● EN DIRECT';
-  if (w && !t._drag) {
-    const span = Math.max(1, w.end - w.start), f = Math.max(0, Math.min(1, (wall - w.start) / span)), nf = Math.max(0, Math.min(1, (now - w.start) / span));
-    $('.tch-fill', t).style.width = f * 100 + '%'; $('.tch-dot', t).style.left = f * 100 + '%';
-    $('.tch-fut', t).style.left = nf * 100 + '%';
-    $('.tch-t0', t).textContent = hm(w.start);
-  }
-}
-async function playReplay(T) {
-  const it = S.queue[S.qi], t = $('.tch', S.pv);
-  if (!canReplay(it) || lv.busy) return;
-  lv.busy = true;
-  try {
-    lv.tz = lv.tz || (await api.serverTz(S.acct));
-    const web = { ...S.st, buffer: Math.max(S.st.buffer || 0, 45), liveFormat: 'ts' };
-    const url = replayUrl(api.streamUrl(S.acct, src(it), web), lv.tz, Math.floor(T), Math.max(30, Math.ceil((nowSec() - T) / 60) + 20));
-    if (!url) throw new Error('adresse');
-    lv.replay = Math.floor(T); lv.pausedAt = 0;
-    await S.P.load(url, web, false);
-  } catch { lv.replay = 0; toast('Replay indisponible pour cette chaîne'); startItem(); }
-  lv.busy = false;
-  if (t) tchSync();
-}
-// Aller à l'heure T : dans ce que le lecteur garde déjà si possible, sinon replay du serveur ; proche de l'heure actuelle = retour au direct.
-function lvSeekWall(T) {
-  const v = $('video', S.pv), t = $('.tch', S.pv), it = S.queue[S.qi];
-  if (!t || !it) return;
-  if (T >= nowSec() - 12) { startItem(); return; }
-  const r = lv.replay ? null : liveRange(v);
-  if (r) {
-    const target = v.currentTime + (T - lvWall(t, v));
-    if (target >= r.start + 1 && target <= r.end - 1) { v.currentTime = target; v.play().catch(() => {}); tchSync(); return; }
-  }
-  if (canReplay(it)) playReplay(T); else toast('Cette chaîne n\'a pas de replay');
-}
-function goLive() { startItem(); showOsd(); }
-function tchSeek(sec) {
-  const v = $('video', S.pv);
-  if (S.queue[S.qi] && S.queue[S.qi].type === 'live') {
-    const t = $('.tch', S.pv);
-    lvSeekWall(lvWall(t, v) + sec); showOsd();
-    return;
-  }
-  v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + sec));
-  showOsd();
-}
-// Flèche maintenue : un appui = 10 s ; au-delà d'une demi-seconde la vitesse monte avec la durée (30, 60, 120 puis 240 s de film par seconde).
-const hk = { seen: 0, t0: 0, last: 0 };
-function holdSeek(v, dir) {
-  const t = performance.now();
-  if (t - hk.seen > 600) { hk.t0 = hk.last = hk.seen = t; v.currentTime = Math.max(0, v.currentTime + 10 * dir); return; }
-  hk.seen = t;
-  const held = t - hk.t0, dt = t - hk.last;
-  if (held < 450 || dt < 100) return;
-  hk.last = t;
-  const rate = held < 1500 ? 30 : held < 3000 ? 60 : held < 5000 ? 120 : 240;
-  v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + dir * Math.round(rate * Math.min(dt, 150) / 1000)));
-}
-// Souris : on clique ou on fait glisser sur la barre de progression ; la lecture se place au relâchement (aperçu pendant le glissement).
-function barDrag() {
-  const bar = $('.bar', S.pv), v = $('video', S.pv);
-  let on = false, last = 0, f = 0;
-  const at = (e) => { const r = bar.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))); };
-  const show = (e, live) => {
-    if (!v.duration || !isFinite(v.duration)) return;
-    f = at(e);
-    $('.bar-fill', S.pv).style.width = f * 100 + '%';
-    $('.osd-time', S.pv).textContent = `${fmt(f * v.duration)} / ${fmt(v.duration)}`;
-    const now = performance.now();
-    if (live && now - last > 140) { last = now; v.currentTime = f * v.duration; }
-  };
-  bar.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'touch' || (e.pointerType === 'mouse' && e.button !== 0) || !v.duration || (S.queue[S.qi] && S.queue[S.qi].type === 'live')) return;
-    on = true; bar.classList.add('drag'); clearTimeout(S.osdT);
-    try { bar.setPointerCapture(e.pointerId); } catch (x) { /* ancien navigateur */ }
-    show(e, true); e.preventDefault(); e.stopPropagation();
-  });
-  bar.addEventListener('pointermove', (e) => { if (on) show(e, true); });
-  const end = (e) => {
-    if (!on) return;
-    on = false; bar.classList.remove('drag');
-    if (e.type !== 'pointercancel') { show(e, false); v.currentTime = f * v.duration; }
-    showOsd();
-  };
-  bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
-}
-function tchRipple(left) {
-  const r = h(`<div class="tch-rip ${left ? 'l' : 'r'}"><span>${left ? '−10 s' : '+10 s'}</span></div>`);
-  S.pv.appendChild(r);
-  setTimeout(() => r.remove(), 600);
-}
+S.lastTap = 0; S.tapT = 0; S.tchLocked = false;
+
+
+
+
+
+
+
+
+
+
+
+
 // Un appui sur la vidéo affiche ou masque les commandes ; deux appuis sur le côté gauche / droit avancent de 10 s.
 // Appui long sur la vidéo (doigt ou souris) : vitesse ×2 tant qu'on maintient, retour à la vitesse d'avant au relâchement. Pas pour le direct.
 S.holdAt = 0;
-function holdFast() {
-  const v = $('video', S.pv); let timer = 0, sx = 0, sy = 0, prev = 1, on = false;
-  const badge = h('<div class="p-fast">▶▶ &nbsp;×2</div>'); S.pv.appendChild(badge);
-  const stop = () => {
-    clearTimeout(timer);
-    if (on) { on = false; v.playbackRate = prev; badge.classList.remove('on'); S.holdAt = Date.now(); }
-  };
-  v.addEventListener('pointerdown', (e) => {
-    const it = S.queue[S.qi];
-    if (!it || it.type === 'live' || S.tchLocked || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    sx = e.clientX; sy = e.clientY; clearTimeout(timer);
-    timer = setTimeout(() => { if (v.paused) return; on = true; prev = v.playbackRate || 1; v.playbackRate = 2; badge.classList.add('on'); }, 500);
-  });
-  v.addEventListener('pointermove', (e) => { if (!on && Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 14) clearTimeout(timer); });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => v.addEventListener(n, stop));
-  v.addEventListener('contextmenu', (e) => e.preventDefault());
-}
-function tchTap(e) {
-  const t = $('.tch', S.pv), live = S.queue[S.qi] && S.queue[S.qi].type === 'live';
-  const now = Date.now();
-  const x = e.clientX / innerWidth;
-  if (now - S.lastTap < 320 && (!live || t.classList.contains('canrw')) && !S.tchLocked && (x < 0.4 || x > 0.6)) {
-    clearTimeout(S.tapT); S.lastTap = 0;
-    tchSeek(x < 0.5 ? -10 : 10); tchRipple(x < 0.5);
-    return;
-  }
-  S.lastTap = now;
-  clearTimeout(S.tapT);
-  S.tapT = setTimeout(() => {
-    if (t.classList.contains('on') && !S.tchLocked) { t.classList.remove('on'); $('.osd', S.pv).classList.remove('on'); $('.p-close', S.pv).classList.remove('on'); } else showOsd();
-  }, 260);
-}
-function tchLock(on) {
-  S.tchLocked = on;
-  const t = $('.tch', S.pv);
-  t.classList.toggle('locked', on);
-  if (on) { t.classList.add('on'); clearTimeout(S.osdT); S.osdT = setTimeout(() => t.classList.remove('on'), 2500); } else showOsd();
-}
-// Boutons du bas : Verrouiller l'écran · Épisodes · Audio et sous-titres · Épisode suivant (ou Qualité pour une chaîne).
-function tchTools() {
-  const t = $('.tch', S.pv), box = $('.tch-tools', t), it = S.queue[S.qi];
-  if (!it) return;
-  box.innerHTML = '';
-  const add = (icon, label, fn) => { const b = h(`<button class="tch-tool">${icon}<span>${label}</span></button>`); b.onclick = (e) => { e.stopPropagation(); fn(); }; box.appendChild(b); };
-  add(TI.lock, 'Verrouiller l’écran', () => tchLock(true));
-  if (it.type === 'ep' && S.queue.length > 1) add(TI.eps, 'Épisodes', () => { clearTimeout(S.osdT); episodesPanel(); });
-  // Audio et sous-titres : pistes seulement. La roue : qualité de l'image (chaînes à plusieurs qualités) et sous-titres activés / désactivés.
-  add(TI.cc, 'Audio et sous-titres', () => { clearTimeout(S.osdT); langDialog(); });  // (tactile uniquement : la télécommande passe par avPanel)
-  if (chosen(it) || S.P.tracks().subs.length) add(TI.gear, 'Réglages', () => { clearTimeout(S.osdT); settingsPanel(); });
-  if (it.type !== 'live' && S.qi < S.queue.length - 1) add(TI.next, 'Épisode suivant', () => go(1));
-}
-function tchInit() {
-  const t = $('.tch', S.pv), v = $('video', S.pv);
-  const btn = (sel, fn) => { $(sel, t).onclick = (e) => { e.stopPropagation(); fn(); }; };
-  btn('.tch-back', closePlayer);
-  btn('.tch-pp', () => { v.paused ? v.play() : v.pause(); showOsd(); });
-  btn('.tch-sk.b', () => tchSeek(-10));
-  btn('.tch-sk.f', () => tchSeek(10));
-  btn('.tch-rem', () => { if (t.classList.contains('behind')) goLive(); });
-  btn('.tch-unlock', () => tchLock(false));
-  v.addEventListener('play', tchSync); v.addEventListener('pause', tchSync); v.addEventListener('progress', tchSync);
-  // Pause sur le direct : l'heure est retenue ; une pause longue (plus de 45 s) reprend là où tu t'es arrêté, grâce au replay du serveur.
-  v.addEventListener('pause', () => { const it = S.queue[S.qi]; if (it && it.type === 'live' && !lv.busy && !v.ended) { lv.pausedAt = lvWall(t, v); lv.pausedReal = Date.now(); } });
-  v.addEventListener('play', () => {
-    const it = S.queue[S.qi];
-    if (it && it.type === 'live' && lv.pausedAt && !lv.busy && Date.now() - lv.pausedReal > 45000 && canReplay(it)) playReplay(lv.pausedAt);
-    lv.pausedAt = 0;
-  });
-  // Barre de progression : on fait glisser le point rouge ; la lecture se place au relâchement.
-  const seek = $('.tch-seek', t), track = $('.tch-track', t);
-  const at = (e) => { const r = track.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.touches[0].clientX - r.left) / Math.max(1, r.width))); };
-  const tip = h('<div class="tch-tip"></div>'); track.appendChild(tip);
-  let lsT = 0, lsPlay = false;
-  // Aperçu en direct : pendant le glissement la vidéo elle-même suit le doigt (en pause, un saut toutes les 110 ms, image-clé la plus proche si possible).
-  const show = (f, live) => {
-    $('.tch-fill', t).style.width = f * 100 + '%'; $('.tch-dot', t).style.left = f * 100 + '%';
-    tip.textContent = fmt(f * v.duration); tip.style.left = f * 100 + '%'; tip.classList.add('on');
-    const now = performance.now();
-    if (live && now - lsT > 110) { lsT = now; const x = f * v.duration; if (v.fastSeek) v.fastSeek(x); else v.currentTime = x; }
-  };
-  // Direct : on fait glisser le point sur la barre du programme ; au relâchement, retour à cette heure (cache, replay) ou au direct.
-  const liveAt = (f) => {
-    const w = lvWindow(S.queue[S.qi]); if (!w) return 0;
-    const T = w.start + f * (w.end - w.start);
-    $('.tch-fill', t).style.width = f * 100 + '%'; $('.tch-dot', t).style.left = f * 100 + '%';
-    tip.textContent = T >= nowSec() - 12 ? 'Direct' : hm(T); tip.style.left = f * 100 + '%'; tip.classList.add('on');
-    t._lt = T; return T;
-  };
-  seek.addEventListener('touchstart', (e) => { if (S.queue[S.qi] && S.queue[S.qi].type === 'live' && t.classList.contains('lbar')) { t._drag = true; t._live = true; clearTimeout(S.osdT); liveAt(at(e)); return; } if (!v.duration || !isFinite(v.duration)) return; t._drag = true; clearTimeout(S.osdT); lsPlay = !v.paused; v.pause(); show(at(e), true); }, { passive: true });
-  seek.addEventListener('touchmove', (e) => { if (t._drag) { if (t._live) liveAt(at(e)); else show(at(e), true); } }, { passive: true });
-  seek.addEventListener('touchend', () => {
-    if (!t._drag) return;
-    if (t._live) { t._drag = false; t._live = false; tip.classList.remove('on'); lvSeekWall(t._lt); showOsd(); return; }
-    const f = parseFloat($('.tch-fill', t).style.width) / 100;
-    t._drag = false; tip.classList.remove('on'); v.currentTime = f * v.duration; if (lsPlay) v.play(); showOsd();
-  }, { passive: true });
-  seek.addEventListener('touchcancel', () => { if (t._live) { t._drag = false; t._live = false; tip.classList.remove('on'); showOsd(); return; } t._drag = false; tip.classList.remove('on'); if (lsPlay) v.play(); showOsd(); }, { passive: true });
-}
-// Audio et sous-titres : deux colonnes, le choix ne s'applique qu'avec « Appliquer » (comme sur Netflix mobile).
-function langDialog() {
-  if ($('.modal.langs', S.pv)) return;
-  const tr = S.P.tracks();
-  let a = tr.audio.map((x) => x.on).indexOf(true), s = tr.subs.map((x) => x.on).indexOf(true);
-  if (a < 0 && tr.audio.length) a = 0;
-  const m = h('<div class="modal langs"><div class="lg-cols"><div class="lg-col"><h3>Audio</h3><div class="lg-list a"></div></div><div class="lg-col"><h3>Sous-titres</h3><div class="lg-list s"></div></div></div><div class="lg-btns"><button class="lg-cancel">Annuler</button><button class="lg-ok">Appliquer</button></div></div>');
-  const la = $('.lg-list.a', m), ls = $('.lg-list.s', m);
-  const draw = () => {
-    la.innerHTML = ''; ls.innerHTML = '';
-    if (!tr.audio.length) la.appendChild(h('<p class="lg-none">Une seule piste audio sur ce flux.</p>'));
-    tr.audio.forEach((x, i) => { const b = h(`<button class="lg-it${a === i ? ' on' : ''}"><i></i><span>${esc(x.name)}</span></button>`); b.onclick = () => { a = i; draw(); }; la.appendChild(b); });
-    const off = h(`<button class="lg-it${s < 0 ? ' on' : ''}"><i></i><span>Désactivé</span></button>`); off.onclick = () => { s = -1; draw(); }; ls.appendChild(off);
-    if (!tr.subs.length) ls.appendChild(h('<p class="lg-none">Aucun sous-titre sur ce flux.</p>'));
-    tr.subs.forEach((x, i) => { const b = h(`<button class="lg-it${s === i ? ' on' : ''}"><i></i><span>${esc(x.name)}</span></button>`); b.onclick = () => { s = i; draw(); }; ls.appendChild(b); });
-  };
-  draw();
-  const close = () => { m.remove(); showOsd(); };
-  $('.lg-cancel', m).onclick = close;
-  $('.lg-ok', m).onclick = () => { S.P.setTracks(a >= 0 ? a : null, s); close(); };
-  m.addEventListener('click', (e) => { if (e.target === m || (e.target.classList && e.target.classList.contains('lg-cols'))) close(); }); // un clic à côté = annuler
-  S.pv.appendChild(m);
-}
+
+
+
+
+
+
 // Série : liste des épisodes de la saison pour en choisir un pendant la lecture.
 S.npHidden = -1;
-function episodesPanel() {
-  if ($('.modal.panel', S.pv)) return;
-  const p = h('<div class="modal panel"><h2>Épisodes</h2><div class="opts"></div></div>');
-  const box = $('.opts', p);
-  S.queue.forEach((e, n) => {
-    const b = h(`<button data-f class="opt choice${n === S.qi ? ' on' : ''}" role="radio"><span>${esc(titleOf(e))}</span><i class="tick"></i></button>`);
-    b.onclick = () => { p.remove(); S.qi = n; startItem(); };
-    box.appendChild(b);
-  });
-  S.pv.appendChild(p);
-  focus($('.choice.on', p) || $('.opt', p), false);
-}
-// Audio et sous-titres à la télécommande : liste à choisir avec OK, appliquée tout de suite (ni « Appliquer » ni « Annuler »), Retour ferme.
-function avPanel() {
-  if (!S.pv || $('.modal.panel', S.pv)) return;
-  const p = h('<div class="modal panel"><h2>Audio et sous-titres</h2><div class="opts"></div></div>');
-  const box = $('.opts', p);
-  const draw = (keep) => {
-    const rows0 = [...box.querySelectorAll('.opt')];
-    const idx = keep ? rows0.indexOf(box.querySelector('.opt.focus')) : -1;
-    const tr = S.P.tracks();
-    const aOn = tr.audio.map((x) => x.on).indexOf(true), sOn = tr.subs.map((x) => x.on).indexOf(true);
-    box.innerHTML = '';
-    const row = (label, on, fn) => { const b = h(`<button data-f class="opt choice${on ? ' on' : ''}" role="radio"><span>${esc(label)}</span><i class="tick"></i></button>`); b.onclick = fn; box.appendChild(b); };
-    box.appendChild(h('<h3 class="pn-h">Audio</h3>'));
-    if (!tr.audio.length) box.appendChild(h('<p class="pn-none">Une seule piste audio sur ce flux.</p>'));
-    tr.audio.forEach((x, i) => row(x.name, i === aOn || (aOn < 0 && i === 0), () => { S.P.setTracks(x.i, sOn < 0 ? -1 : tr.subs[sOn].i); draw(true); }));
-    box.appendChild(h('<h3 class="pn-h">Sous-titres</h3>'));
-    row('Désactivés', sOn < 0, () => { S.P.setTracks(null, -1); draw(true); });
-    if (!tr.subs.length) box.appendChild(h('<p class="pn-none">Aucun sous-titre sur ce flux.</p>'));
-    tr.subs.forEach((x, i) => row(x.name, i === sOn, () => { S.P.setTracks(null, x.i); draw(true); }));
-    const rows = box.querySelectorAll('.opt');
-    focus((idx >= 0 && rows[idx]) || box.querySelector('.choice.on') || rows[0], false);
-  };
-  S.pv.appendChild(p);
-  draw(false);
-}
-// Réglages (roue) : qualité de l'image + sous-titres activés ou non. Le choix des pistes est dans « Audio et sous-titres ».
-function settingsPanel() {
-  const it = S.queue[S.qi];
-  if (!it || $('.modal.panel', S.pv)) return;
-  const p = h('<div class="modal panel"><h2>Réglages</h2><div class="opts"></div></div>');
-  const box = $('.opts', p);
-  const close = () => { p.remove(); showOsd(); };
-  const cur = chosen(it);
-  if (cur && it.vars && it.vars.length > 1) {
-    box.appendChild(h(`<h3 class="pn-h">${it.type === 'movie' ? 'Version du film' : 'Qualité de l’image'}</h3>`));
-    it.vars.forEach((v) => {
-      const b = h(`<button data-f class="opt choice${v.id === cur.id ? ' on' : ''}" role="radio"><span>${esc(v.label)}${it.type === 'movie' ? '' : `<small>${v.h >= 2160 ? '2160p' : v.h + 'p'}</small>`}</span><i class="tick"></i></button>`);
-      b.onclick = () => { p.remove(); if (v.id !== cur.id) { const at = it.type === 'movie' ? $('video', S.pv).currentTime : 0; rememberQ(it, v.id); startItem(at); } else showOsd(); };
-      box.appendChild(b);
-    });
-  }
-  const tr = S.P.tracks();
-  if (tr.subs.length) {
-    const on = tr.subs.some((x) => x.on);
-    box.appendChild(h('<h3 class="pn-h">Sous-titres</h3>'));
-    [[true, 'Activés'], [false, 'Désactivés']].forEach((o) => {
-      const b = h(`<button data-f class="opt choice${on === o[0] ? ' on' : ''}" role="radio"><span>${o[1]}</span><i class="tick"></i></button>`);
-      b.onclick = () => {
-        if (o[0]) { const t = S.P.tracks(); S.P.setTracks(null, t.subs.length ? t.subs[0].i : 0); }
-        else S.P.setTracks(null, -1);
-        close();
-      };
-      box.appendChild(b);
-    });
-  }
-  S.pv.appendChild(p);
-  focus($('.choice.on', p) || $('.opt', p), false);
-}
-// Qualités d'une chaîne : changer de qualité = changer de flux, la chaîne reste la même.
-function qualityPanel() {
-  const it = S.queue[S.qi], cur = chosen(it);
-  if (!cur || $('.modal.panel', S.pv)) return;
-  const p = h(`<div class="modal panel"><h2>${it.type === 'movie' ? 'Version du film' : 'Qualité de la chaîne'}</h2><div class="opts"></div></div>`);
-  const box = $('.opts', p);
-  it.vars.forEach((v) => {
-    const b = h(`<button data-f class="opt choice${v.id === cur.id ? ' on' : ''}" role="radio"><span>${esc(v.label)}${it.type === 'movie' ? '' : `<small>${v.h >= 2160 ? '2160p' : v.h + 'p'}</small>`}</span><i class="tick"></i></button>`);
-    b.onclick = () => { p.remove(); if (v.id !== cur.id) { const at = it.type === 'movie' ? $('video', S.pv).currentTime : 0; rememberQ(it, v.id); startItem(at); } };
-    box.appendChild(b);
-  });
-  S.pv.appendChild(p);
-  focus($('.choice.on', p) || $('.opt', p), false);
-}
-// Carte « Épisode suivant » dès le générique de fin (appris par série ; sinon 3 % de la durée, entre 25 et 75 s) ; avec l'enchaînement automatique, lecture 8 s plus tard.
-function updateNextUp(v, it) {
-  const c = $('.nextup', S.pv);
-  const left = v.duration - v.currentTime;
-  const lead = skGet(it).cr || Math.max(25, Math.min(75, Math.round(v.duration * 0.03)));
-  const due = it.type !== 'live' && S.qi < S.queue.length - 1 && v.duration > 120 && left <= lead && S.npHidden !== S.qi;
-  if (!due) { S.npAt = -1; if (!c.classList.contains('hidden')) c.classList.add('hidden'); return; }
-  if (S.npAt < 0) S.npAt = v.currentTime;
-  const wait = Math.max(0, Math.ceil(8 - (v.currentTime - S.npAt)));
-  $('b', c).textContent = titleOf(S.queue[S.qi + 1]);
-  $('span', c).textContent = S.st.autoNext ? 'Lecture dans ' + wait + ' s' : '';
-  if (c.classList.contains('hidden')) { c.classList.remove('hidden'); }
-  if (S.st.autoNext && wait === 0 && !v.paused) { S.npAt = -1; go(1); }
-}
-function showOsd() {
-  const o = $('.osd', S.pv), x = $('.p-close', S.pv), t = $('.tch', S.pv);
-  o.classList.add('on'); x.classList.add('on'); t.classList.add('on');
-  tchSync();
-  clearTimeout(S.osdT);
-  S.osdT = setTimeout(() => { const v = $('video', S.pv); if (touchUi() && v && v.paused && !t.classList.contains('locked')) return; o.classList.remove('on'); x.classList.remove('on'); t.classList.remove('on'); }, 4000);
-}
 
-function onTime() {
-  const v = $('video', S.pv), it = S.queue[S.qi];
-  if (it.type === 'live' || !v.duration) return;
-  $('.bar-fill', S.pv).style.width = (v.currentTime / v.duration) * 100 + '%';
-  $('.osd-time', S.pv).textContent = `${fmt(v.currentTime)} / ${fmt(v.duration)}`;
-  tchSync();
-  updateNextUp(v, it);
-  const now = Date.now();
-  if (now - S.saveT > 10000) {
-    S.saveT = now;
-    saveProgress(it, v.currentTime, v.duration, S.queue[S.qi + 1]);
-  }
-}
+
+
+
+
+
+
+
 const strip = (i) => { const { tmdb, _t, ...r } = i; return r; };
-function closePlayer() { const pan = $('.modal.panel', S.pv); if (pan) pan.remove(); S.P.stop(); S.pv.remove(); delete panes.home; const v = $('#main'); if (S.tab === 'home' && v) showTab('home'); backToCard(); }
+export function closePlayer() { const pan = $('.modal.panel', S.pv); if (pan) pan.remove(); S.P.stop(); S.pv.remove(); delete panes.home; const v = $('#main'); if (S.tab === 'home' && v) showTab('home'); backToCard(); }
 function playerOpen() { return S.pv && S.pv.isConnected; }
 
 onLongOk((c) => { if (c && c._resume && !playerOpen() && !$('.modal')) resumeMenu(c); });
@@ -2085,201 +1749,18 @@ S.building = null; // { cat, job } : index en cours de construction en arrière-
 
 
 
-// ---------- réglages ----------
-// Chaque réglage : libellé, explication courte, valeurs possibles (cliquer fait défiler), affichage.
-const yesNo = (v) => (v ? 'Oui' : 'Non');
-const OPT = {
-  // kind : 'switch' = oui/non (interrupteur) ; 'seg' = quelques valeurs courtes côte à côte ; 'pick' = liste de choix longs.
-  audioMode: { kind: 'pick', label: 'Langue et sous-titres', hint: 'Choisie automatiquement pour chaque film', vals: ['auto', 'vf', 'vo', 'vostfr'], fmt: (v) => ({ auto: 'Auto (VO sous-titrée si étrangère)', vf: 'Toujours en français', vo: 'Version originale', vostfr: 'VO + sous-titres français' }[v]), sub: (v) => ({ auto: 'La VO est sous-titrée en français si la langue d’origine n’est pas le français', vf: 'Audio français quand il existe', vo: 'Audio d’origine, sans sous-titres', vostfr: 'Audio d’origine avec sous-titres français' }[v]) },
-  subSize: { kind: 'seg', label: 'Taille', vals: ['s', 'm', 'l', 'xl'], fmt: (v) => ({ s: 'Petite', m: 'Normale', l: 'Grande', xl: 'Très grande' }[v]), seg: (v) => ({ s: 'Petite', m: 'Normale', l: 'Grande', xl: 'Géante' }[v]) },
-  subColor: { kind: 'seg', label: 'Couleur', vals: ['white', 'yellow'], fmt: (v) => ({ white: 'Blanc', yellow: 'Jaune' }[v]) },
-  subBg: { kind: 'seg', label: 'Fond', vals: ['outline', 'shadow', 'box'], fmt: (v) => ({ outline: 'Contour', shadow: 'Ombre', box: 'Bandeau' }[v]) },
-  autoNext: { kind: 'switch', label: 'Épisode suivant automatique', hint: 'Enchaîne sans rien toucher à la fin d’un épisode' },
-  maxQuality: { kind: 'seg', label: 'Qualité maximale', hint: 'Limite la résolution pour économiser la connexion. Auto : Full HD au maximum (choisis 4K pour aller au-delà)', vals: [0, 480, 720, 1080, 2160], fmt: (v) => (v ? v + 'p' : 'Auto'), seg: (v) => (v === 2160 ? '4K' : v ? v + 'p' : 'Auto') },
-  // Une seule option pour l'animation de démarrage et son son.
-  intro: {
-    kind: 'seg', label: 'Animation de démarrage', vals: ['sound', 'silent', 'off'], fmt: (v) => ({ sound: 'Avec le son', silent: 'Sans le son', off: 'Désactivée' }[v]), seg: (v) => ({ sound: 'Avec le son', silent: 'Sans le son', off: 'Aucune' }[v]),
-    get: () => (S.st.intro === false ? 'off' : S.st.introSound === false ? 'silent' : 'sound'),
-    set: (v) => { S.st.intro = v !== 'off'; S.st.introSound = v === 'sound'; },
-  },
-  menu: { kind: 'seg', label: 'Menu', hint: 'Auto : barre latérale sur télévision', vals: ['auto', 'top', 'side'], fmt: (v) => ({ auto: 'Auto', top: 'Barre du haut', side: 'Barre latérale' }[v]), seg: (v) => ({ auto: 'Auto', top: 'En haut', side: 'Sur le côté' }[v]) },
-  lowPower: { kind: 'switch', label: 'Animations réduites', hint: 'Pour les anciennes TV et appareils lents' },
-  buffer: { kind: 'seg', label: 'Mémoire tampon', hint: 'Plus elle est grande, moins la vidéo saccade (démarrage plus lent)', vals: [0, 10, 20, 30, 60, 90], fmt: (v) => (v ? v + ' s' : 'Auto') },
-  liveFormat: { kind: 'seg', label: 'Format du direct', hint: 'Auto : HLS, puis MPEG-TS en cas de problème', vals: ['auto', 'm3u8', 'ts'], fmt: (v) => ({ auto: 'Auto', ts: 'MPEG-TS', m3u8: 'HLS' }[v]) },
-  thumbs: { kind: 'switch', label: 'Aperçus d’images', hint: 'Image du film pendant l’avance à la télécommande. Ouvre une brève 2ᵉ connexion au serveur : à activer seulement si ton abonnement le permet' },
-  engine: { kind: 'seg', label: 'Moteur vidéo', hint: 'ExoPlayer par défaut ; VLC lit certains flux difficiles (réservé à Android)', vals: ['exo', 'vlc'], fmt: (v) => ({ exo: 'ExoPlayer', vlc: 'VLC' }[v]) },
-  aspect: { kind: 'seg', label: 'Format de l’image', vals: ['contain', 'cover', 'fill'], fmt: (v) => ({ contain: 'Ajusté', cover: 'Remplir', fill: 'Étiré' }[v]) },
-};
-// Enregistre une valeur de réglage et prévient l'appelant.
-function applyOpt(key, val, onChange) {
-  const o = OPT[key];
-  if (o.set) o.set(val); else S.st[key] = val;
-  settings.set(S.st);
-  document.documentElement.classList.toggle('low', S.st.lowPower);
-  if (key === 'menu') applyMenu();
-  onChange && onChange(key);
-}
-// Un réglage = le contrôle qui lui convient : interrupteur, sélecteur à segments ou liste de choix.
-function optButton(key, onChange) {
-  const o = OPT[key];
-  const get = o.get || (() => S.st[key]);
-  const label = `<span>${o.label}${o.hint ? '<small>' + o.hint + '</small>' : ''}</span>`;
-  if (o.kind === 'switch') {
-    const b = h(`<button data-f class="opt sw" role="switch">${label}<i class="knob"></i></button>`);
-    const draw = () => { const on = !!get(); b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); };
-    draw();
-    b.onclick = () => { applyOpt(key, !get(), onChange); draw(); };
-    return b;
-  }
-  if (o.kind === 'seg') {
-    const row = h(`<div class="opt ctl">${label}<div class="seg" role="radiogroup"></div></div>`);
-    const seg = $('.seg', row), btns = [];
-    const draw = () => btns.forEach((x) => { const on = x._v === get(); x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); });
-    o.vals.forEach((v) => {
-      const x = h('<button data-f class="segb" role="radio"></button>');
-      x.textContent = (o.seg || o.fmt)(v); x._v = v;
-      x.onclick = () => { applyOpt(key, v, onChange); draw(); };
-      btns.push(x); seg.appendChild(x);
-    });
-    draw();
-    return row;
-  }
-  const b = h(`<button data-f class="opt pick">${label}<b></b><em class="chev">›</em></button>`);
-  const draw = () => ($('b', b).textContent = o.fmt(get()));
-  draw();
-  b.onclick = () => chooseOpt(key, () => { draw(); onChange && onChange(key); }, b);
-  return b;
-}
-// Liste de choix en plein écran (réglages à valeurs longues) : coche sur la valeur actuelle, Retour pour fermer.
-function chooseOpt(key, done, from) {
-  const o = OPT[key], get = o.get || (() => S.st[key]);
-  const m = h(`<div class="modal pickopt pop"><div class="cp-in"><div class="cp-head"><h2>${o.label}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"></div></div></div>`);
-  const list = $('.cp-list', m);
-  const last = from || current();
-  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
-  o.vals.forEach((v) => {
-    const b = h(`<button data-f class="opt choice${get() === v ? ' on' : ''}" role="radio"><span>${esc(o.fmt(v))}${o.sub ? '<small>' + esc(o.sub(v)) + '</small>' : ''}</span><i class="tick"></i></button>`);
-    b.onclick = () => { applyOpt(key, v); done(); m._close(); };
-    list.appendChild(b);
-  });
-  app.appendChild(m);
-  $('.d-close', m).onclick = m._close;
-  outsideClose(m);
-  focus($('.choice.on', m) || $('.choice', m));
-}
-// Ligne d'action (ouvre un écran ou lance une opération) : même allure que les réglages.
-function actionRow(label, value, fn, cls) {
-  const b = h(`<button data-f class="opt ${cls || ''}"><span>${label}</span><b>${value || ''}</b></button>`);
-  b.onclick = () => fn(b);
-  return b;
-}
-const buildLabel = () => (Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale');
-// Fenêtre de lecture (texte `data-rd` qui défile aux flèches haut / bas, voir nav.js) : un dégradé et une flèche en bas signalent une suite tant que le texte n'est pas au bout.
-function readMore(m) {
-  const box = $('[data-rd]', m), card = box.parentNode;
-  const upd = () => card.classList.toggle('rd-more', box.scrollTop + box.clientHeight < box.scrollHeight - 4);
-  box.addEventListener('scroll', upd);
-  upd();
-  return upd;
-}
-// Fenêtre « Nouveautés » : ce qui a changé dans les dernières versions (notes écrites à la publication).
-async function whatsNewView() {
-  if (installedBuild) { kv.set('seenBuild', installedBuild); renderUpdate(); }
-  const m = h('<div class="modal whatsnew pop"><div class="cp-in"><div class="cp-head"><h2>Nouveautés</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="upd-notes cp-list scroll-y" data-rd></div><i class="rd-fade"></i></div></div>');
-  const last = current();
-  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
-  app.appendChild(m);
-  $('.d-close', m).onclick = m._close;
-  outsideClose(m);
-  focus($('.d-close', m));
-  const box = $('.upd-notes', m), more = readMore(m);
-  box.classList.remove('hidden'); box.textContent = 'Chargement…';
-  const l = await releaseNotes(0, 10);
-  if (!m.parentNode) return;
-  if (l.length) fillNotes(box, l); else box.textContent = 'Aucune note de version pour l’instant.';
-  more();
-}
-function aboutView() {
-  const m = h(`<div class="modal about pop"><div class="ab-in"><div class="cp-head"><h1 class="wm">${wordmark()}</h1><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="ab-body scroll-y" data-rd>
-    <p>Potimarron TV est un lecteur. Il ne fournit, n’héberge et ne recommande aucun contenu : tu dois disposer des droits sur les flux que tu lis.</p>
-    <p>Version ${Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale'}. Logiciel libre sous licence GPL-3.0, code source sur GitHub (Cocolegeek/IPTV_MAX_HOMEMADE).</p>
-    <h3>Données</h3>
-    <p>Ce produit utilise l’API de TMDB mais n’est ni approuvé ni certifié par TMDB. Affiches, visuels, synopsis, distributions et avis : The Movie Database (themoviedb.org).</p>
-    <p>Vignettes d’épisodes et de programmes : TVmaze (tvmaze.com, licence CC BY-SA).</p>
-    <h3>Diagnostic</h3>
-    <pre class="diag" style="white-space:pre-wrap;font-size:.8em;opacity:.8">${esc(logText())}</pre>
-    <h3>Composants</h3>
-    <p>ExoPlayer / Media3 (Apache-2.0), FFmpeg (GPL-3.0), VLC / libVLC (LGPL-2.1+), mpv (GPL-2.0+), Capacitor et Electron (MIT), hls.js et mpegts.js (Apache-2.0), polices Plus Jakarta Sans et Audiowide (SIL OFL 1.1). Détail dans NOTICE.md du dépôt.</p>
-    </div><i class="rd-fade"></i></div></div>`);
-  app.appendChild(m);
-  readMore(m);
-  const last = current();
-  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
-  $('.d-close', m).onclick = m._close;
-  outsideClose(m);
-  focus($('.d-close', m));
-}
-function settingsView(main) {
-  // Écran épuré : seulement ce qui relève d'un choix personnel. Le reste a une bonne valeur par défaut (épisode suivant
-  // automatique, menu selon l'appareil, tampon, format du direct…) et se règle, si besoin, dans « Avancé ».
-  const v = h('<section class="settings"><h1>Réglages</h1></section>');
-  v.appendChild(updateCard());
-  const section = (title) => { const d = h(`<div class="sec-box"><h2 class="sec">${title}</h2></div>`); v.appendChild(d); return d; };
-  const lect = section('Lecture');
-  ['audioMode', 'maxQuality'].forEach((k) => lect.appendChild(optButton(k)));
-  // Sous-titres : seulement là où l'application les affiche elle-même (Android et Windows).
-  if (isNative || window.fluxDesktop) {
-    const sb = section('Sous-titres');
-    ['subSize', 'subColor', 'subBg'].forEach((k) => sb.appendChild(optButton(k)));
-  }
-  const app_ = section('Application');
-  app_.appendChild(optButton('intro'));
-  app_.appendChild(actionRow('Nouveautés', justUpdated() ? '<i class="new-dot">Nouveau</i>' : '›', whatsNewView));
-  app_.appendChild(actionRow('À propos et licences', '›', aboutView));
-  const cpt = section('Compte');
-  const host = S.acct && S.acct.server ? String(S.acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
-  cpt.appendChild(actionRow('Se déconnecter', esc(S.acct && S.acct.demo ? 'Mode démonstration' : host), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { idbSet(ckey(), null); account.clear(); S.acct = null; loginView(); }), 'danger'));
-  // Réglages techniques : repliés par défaut pour garder l'écran net.
-  const adv = section('');
-  const advBody = h('<div class="adv hidden"></div>');
-  (isPhone ? [] : ['menu']).concat(['lowPower', 'buffer', 'liveFormat']).concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
-  // Le catalogue se met à jour seul au plus toutes les 3 h ; ce bouton force la vérification (visible à l'onglet suivant ouvert).
-  if (!(S.acct && S.acct.demo)) advBody.appendChild(actionRow('Actualiser le catalogue', 'Nouveautés du serveur', (b) => {
-    const m = kv.get('catAt', {}); delete m[ckey()]; kv.set('catAt', m);
-    b.querySelector('b').textContent = 'En cours…';
-    refreshCatalog().then(() => { b.querySelector('b').textContent = S.pending ? 'Prêt : s’applique au prochain onglet' : 'Déjà à jour'; });
-  }));
-  advBody.appendChild(actionRow('Vider le cache', 'Catalogue et affiches', (b) => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); b.querySelector('b').textContent = 'Cache vidé'; }));
-  const toggle = actionRow('Avancé', '▾', (b) => { const open = advBody.classList.toggle('hidden') === false; b.querySelector('b').textContent = open ? '▴' : '▾'; if (open) focus($('.opt', advBody), true); }, 'adv-toggle');
-  adv.appendChild(toggle);
-  adv.appendChild(advBody);
-  main.appendChild(v);
-  focus($('.upc-go:not(.hidden)', v) || $('.opt', v), false);
-}
-// Touche Menu (télécommande) : réglages du lecteur = qualité de l'image, format, sous-titres activés ou non ; « Audio et sous-titres » ouvre le choix des pistes.
-function panel() {
-  const p = h('<div class="modal panel"><h2>Réglages du lecteur</h2><div class="opts"></div></div>');
-  const host = $('.opts', p);
-  const tr = S.P.tracks();
-  if (tr.audio.length > 1 || tr.subs.length) {
-    const b = h('<button data-f class="opt"><span>Audio et sous-titres</span><b>›</b></button>');
-    b.onclick = () => { p.remove(); avPanel(); };
-    host.appendChild(b);
-  }
-  ['maxQuality', 'aspect'].forEach((key) => host.appendChild(optButton(key, (k) => {
-    const v = $('video', S.pv);
-    if (k === 'aspect') v.style.objectFit = S.st.aspect;
-    if (k === 'maxQuality') S.P.setQuality(S.st.maxQuality);
-  })));
-  if (tr.subs.length) {
-    const sw = h('<button data-f class="opt"><span>Sous-titres</span><b></b></button>');
-    const paint = () => { $('b', sw).textContent = S.P.tracks().subs.some((x) => x.on) ? 'Activés' : 'Désactivés'; };
-    sw.onclick = () => { const t = S.P.tracks(); if (t.subs.some((x) => x.on)) S.P.setTracks(null, -1); else S.P.setTracks(null, t.subs[0].i); paint(); };
-    paint();
-    host.appendChild(sw);
-  }
-  S.pv.appendChild(p); focus($('.opt', p), false);
-}
+
+
+
+
+
+
+
+
+
+
+
+
 
 // ---------- mise à jour ----------
 // Une carte en tête des Réglages dit tout : version installée, état de la vérification, ce qui change, progression, bouton. Rien ne s'ouvre tout seul ;
@@ -2288,124 +1769,22 @@ function panel() {
 S.updInfo = null; S.desk = null;                 // Android : { version, url } ; Windows : état d'electron-updater
 S.updPct = -1; S.updLoaded = 0; S.updTotal = 0;    // Android : téléchargement en cours (-1 = aucun)
 S.updErr = ''; S.updPerm = false; S.updChecking = false; S.updCheckFail = false; S.updAt = Date.now(); S.upCard = null;
-const ver = (v) => '1.0.' + String(v || '').split('.').pop();
-const mo = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace('.', ',');
-const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'à l’instant' : m < 60 ? 'il y a ' + m + ' min' : 'il y a ' + Math.floor(m / 60) + ' h'; };
-const justUpdated = () => !!installedBuild && kv.get('seenBuild', 0) < installedBuild;
+
+
+
+
 if (installedBuild && !kv.get('seenBuild', 0)) kv.set('seenBuild', installedBuild); // première installation : rien à annoncer
-// Les messages d'Android sont techniques et en anglais : on les traduit en une phrase lisible.
-function updError(e) {
-  const m = String((e && e.message) || e || '').replace(/^Mise à jour impossible\s*:\s*/, '');
-  if (/^HTTP \d+/.test(m)) return 'Le serveur de mises à jour a répondu « ' + m + ' ». Réessaie dans un moment.';
-  if (/resolve host|timed? ?out|connect|network|ssl|socket|reset|unreachable/i.test(m)) return 'Impossible de télécharger la mise à jour : vérifie la connexion internet de l’appareil.';
-  return m || 'Le téléchargement n’a pas abouti.';
-}
-function updPhase() {
-  const d = S.desk && S.desk.state && S.desk.state !== 'idle' ? S.desk.state : '';
-  if (d === 'ready') return 'ready';
-  if (d === 'downloading' || S.updPct >= 0) return 'downloading';
-  if (S.updPerm) return 'perm';
-  if (S.updErr || (S.desk && S.desk.error)) return 'error';
-  if (d === 'available' || S.updInfo) return 'available';
-  return S.updChecking ? 'checking' : 'idle';
-}
-const updTarget = () => (S.desk && S.desk.version) || (S.updInfo && S.updInfo.version) || '';
+
+
+
 // Ce qui change dans la version proposée : les notes de toutes les versions publiées depuis celle qui est installée, sans doublon, la ligne neutre en dernier.
 S.notesFor = ''; S.upNotes = [];
-function loadNotes() {
-  const v = updTarget();
-  if (!v || S.notesFor === v || !installedBuild) return;
-  S.notesFor = v;
-  releaseNotes(installedBuild, 12).then((l) => {
-    if (S.notesFor !== v) return;
-    const seen = {}, items = [];
-    l.forEach((r) => r.items.forEach((t) => { if (!seen[t]) { seen[t] = 1; items.push(t); } }));
-    const neutral = items.filter((t) => /^Optimisations et améliorations/.test(t)), real = items.filter((t) => neutral.indexOf(t) < 0);
-    const list = real.slice(0, 5);
-    if (real.length > 5) list.push('Et ' + (real.length - 5) + ' autre' + (real.length - 5 > 1 ? 's' : '') + ' nouveauté' + (real.length - 5 > 1 ? 's' : '') + '…');
-    else if (neutral.length) list.push(neutral[0]);
-    S.upNotes = list; renderUpdate();
-  });
-}
-async function startUpdate() {
-  const ph = updPhase();
-  if (ph === 'ready') return installDesktop();
-  if (S.desk && S.desk.state === 'available') { S.desk = Object.assign({}, S.desk, { state: 'downloading', percent: 0, error: '' }); renderUpdate(); return downloadDesktop(); }
-  if (!S.updInfo || S.updPct >= 0) return;
-  S.updErr = ''; S.updPerm = false; S.updPct = 0; S.updLoaded = S.updTotal = 0; renderUpdate();
-  try {
-    const r = await installUpdate(S.updInfo.url, (e) => { if (e && e.total > 0) { S.updPct = Math.min(100, Math.round((e.loaded / e.total) * 100)); S.updLoaded = e.loaded; S.updTotal = e.total; renderUpdate(); } });
-    // Android demande une fois l'autorisation d'installer une application : ses réglages s'ouvrent par-dessus l'application ; à ton retour, la carte rappelle la marche à suivre.
-    if (r && r.needPermission) S.updPerm = true;
-  } catch (e) { S.updErr = updError(e); }
-  S.updPct = -1; renderUpdate();
-}
-async function checkNow() {
-  if (S.updChecking || S.updPct >= 0) return;
-  S.updChecking = true; S.updCheckFail = false; renderUpdate();
-  const t0 = Date.now();
-  checkDesktop();
-  await checkUpdate(true);
-  const left = (S.desk ? 1600 : 900) - (Date.now() - t0); // Windows répond par un événement : on lui laisse le temps d'arriver
-  if (left > 0) await new Promise((r) => setTimeout(r, left));
-  S.updChecking = false; S.updAt = Date.now(); renderUpdate();
-  if (updPhase() === 'idle' && !S.updCheckFail) toast('Tu as la dernière version');
-}
-// La carte : structure créée une fois, seuls textes, barre et boutons changent (le focus n'est jamais perdu).
-function updateCard() {
-  const el = h(`<aside class="upc"><div class="upc-top"><span class="upc-ico">${logoMark()}</span><div class="upc-id"><b class="upc-t"></b><span class="upc-s"></span></div></div>
-    <div class="upd-notes hidden"></div><i class="upc-bar hidden"><u></u></i><p class="upc-i meta"></p>
-    <div class="upc-act"><button data-f class="btn primary upc-go"></button><button data-f class="btn upc-chk"></button><button data-f class="btn upc-more">Voir les nouveautés ›</button></div></aside>`);
-  const q = (c) => $('.' + c, el), t = q('upc-t'), sub = q('upc-s'), notes = q('upd-notes'), bar = q('upc-bar'), info = q('upc-i'), go = q('upc-go'), chk = q('upc-chk'), more = q('upc-more');
-  const put = (n, v) => { if (n.textContent !== v) n.textContent = v; };
-  let shownNotes = null;
-  go.onclick = () => { if (!go.classList.contains('dis')) startUpdate(); };
-  chk.onclick = checkNow;
-  more.onclick = whatsNewView;
-  const paint = () => {
-    const ph = updPhase(), tgt = ver(updTarget()), cur = buildLabel(), web = !isNative && !S.desk && !S.updInfo;
-    el.className = 'upc ph-' + ph;
-    let title = '', s = '', i = '', goL = '', chkL = '', pct = -1;
-    if (ph === 'available') { title = 'Version ' + tgt + ' disponible'; s = 'Tu as la ' + cur; goL = 'Mettre à jour'; i = window.fluxDesktop ? 'Le téléchargement se fait en arrière-plan : tu peux continuer à regarder. L’installation a lieu quand tu choisis de redémarrer.' : 'Le téléchargement dure moins d’une minute, puis Android te demande de confirmer l’installation.'; }
-    else if (ph === 'downloading') {
-      const p = S.desk && S.desk.state === 'downloading' ? S.desk.percent || 0 : S.updPct, l = S.desk && S.desk.state === 'downloading' ? S.desk.loaded : S.updLoaded, tt = S.desk && S.desk.state === 'downloading' ? S.desk.total : S.updTotal;
-      pct = p; title = 'Téléchargement de la ' + tgt; s = 'Tu as la ' + cur; goL = 'Téléchargement… ' + p + ' %';
-      i = tt > 0 ? mo(l) + ' sur ' + mo(tt) + ' Mo' : p + ' %'; if (window.fluxDesktop) i += ' · Tu peux quitter cet écran, ça continue.';
-    } else if (ph === 'ready') { pct = 100; title = 'Version ' + tgt + ' prête'; s = 'Tu as la ' + cur; goL = 'Redémarrer et installer'; i = 'L’application se ferme et se relance en quelques secondes. Sinon, elle s’installera à ta prochaine fermeture.'; }
-    else if (ph === 'perm') { title = 'Autorisation nécessaire'; s = 'Version ' + tgt; goL = 'Réessayer'; i = 'Android vient d’ouvrir ses réglages : autorise Potimarron TV à installer des applications (« Autoriser depuis cette source »), puis reviens ici avec Retour et choisis « Réessayer ».'; }
-    else if (ph === 'error') { title = 'Mise à jour impossible'; s = 'Version ' + tgt; goL = 'Réessayer'; i = S.updErr || (S.desk && S.desk.error ? updError(S.desk.error) : ''); }
-    else {
-      const jr = justUpdated();
-      title = jr ? 'Mise à jour installée' : web ? 'Version web' : 'Tu as la dernière version';
-      s = web ? (/^\d/.test(cur) ? 'Version ' + cur + ' · ' : '') + 'mise à jour à chaque ouverture' : (/^\d/.test(cur) ? 'Version ' + cur : 'Version locale') + (isNative ? ' · ' + (S.updCheckFail ? 'vérification impossible' : ph === 'checking' ? 'recherche en cours…' : 'vérifié ' + ago(S.updAt)) : '');
-      i = jr ? 'Découvre ce qui a changé.' : S.updCheckFail ? 'Impossible de joindre le serveur de mises à jour : vérifie la connexion internet de l’appareil.' : '';
-      // Pendant la recherche la carte garde exactement le même contenu (titre, ligne d'infos, boutons) : seule la ligne d'état et le bouton changent, la case ne bouge pas.
-      chkL = isNative ? (ph === 'checking' ? 'Recherche…' : S.updCheckFail ? 'Réessayer' : 'Rechercher une mise à jour') : '';
-    }
-    put(t, title); put(sub, s); put(info, i); info.classList.toggle('hidden', !i);
-    go.classList.toggle('hidden', !goL); put(go, goL); go.classList.toggle('dis', ph === 'downloading');
-    chk.classList.toggle('hidden', !chkL); put(chk, chkL); chk.classList.toggle('dis', ph === 'checking');
-    const quiet = ph === 'idle' || ph === 'checking';
-    more.classList.toggle('hidden', !(quiet && justUpdated()) && !(S.upNotes.length && (ph === 'available' || ph === 'ready')));
-    put(more, quiet ? 'Voir les nouveautés ›' : 'Toutes les nouveautés ›');
-    bar.classList.toggle('hidden', pct < 0); if (pct >= 0) $('u', bar).style.width = pct + '%';
-    const wantNotes = ph === 'available' || ph === 'ready' || ph === 'downloading' ? S.upNotes : [];
-    if (shownNotes !== wantNotes) { shownNotes = wantNotes; fillNotes(notes, wantNotes.length ? [{ items: wantNotes }] : []); }
-    // Un bouton qui disparaît ne doit pas emporter le focus.
-    const cur2 = current(); if (cur2 && cur2.classList.contains('hidden') && el.contains(cur2)) focus(go.classList.contains('hidden') ? chk.classList.contains('hidden') ? more : chk : go, false);
-  };
-  S.upCard = { el, paint };
-  paint();
-  return el;
-}
-function renderUpdate() {
-  hideUpdateBanner();
-  const ph = updPhase();
-  document.documentElement.classList.toggle('has-update', ph !== 'idle' && ph !== 'checking');
-  if (ph === 'available' || ph === 'ready') loadNotes();
-  if (S.upCard) { if (S.upCard.el.isConnected) S.upCard.paint(); else S.upCard = null; }
-}
-const checkUpdate = (manual) => findUpdate().then((u) => { S.updInfo = u; S.updAt = Date.now(); S.updCheckFail = false; renderUpdate(); }, () => { if (manual) S.updCheckFail = true; renderUpdate(); });
+
+
+
+
+
+
 
 // ---------- démarrage ----------
 if (S.acct) boot(); else loginView();
@@ -2415,10 +1794,8 @@ setInterval(checkUpdate, 15 * 60000);
 setInterval(renderUpdate, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 watchDesktopUpdate((d) => { const was = S.desk && S.desk.state; S.desk = d; renderUpdate(); if (d.state === 'ready' && was !== 'ready') toast('Mise à jour prête : redémarre pour l’installer'); });
-// Aperçu de l'écran de mise à jour (mode démo seulement) : ?demo=1&demoupdate=1
-const watchDemo = (d) => { S.desk = d; renderUpdate(); };
-// ?demo=1&demoupdate=1 : téléchargement simulé puis « prête » ; =avail : version proposée ; =error : téléchargement échoué ; =new : « mise à jour installée ».
-const demoUp = new URLSearchParams(location.search).get('demoupdate');
+
+
 if (demoUp) setTimeout(() => {
   S.notesFor = '1.0.200'; S.upNotes = ['La recherche retrouve aussi les chaînes par nom d’émission.', 'Sur PC, la barre des tâches montre l’icône du potimarron pendant la lecture.', 'Le volume ne s’ouvre plus que sur le bouton volume.', 'Optimisations et améliorations diverses.'];
   if (demoUp === 'new') { kv.set('seenBuild', 0); return renderUpdate(); }
