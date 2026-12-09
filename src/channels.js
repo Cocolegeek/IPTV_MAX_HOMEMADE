@@ -1,0 +1,137 @@
+// Noms de catégories et de chaînes : mise en forme, pays, marques, rangées du direct (aucun état partagé).
+import { baseName } from './quality.js';
+import { norm } from './search.js';
+
+// ---------- rangées ----------
+// Nom de catégorie sans les mentions entre parenthèses ou crochets ( NETFLIX | PRIME … ), qui n'apportent rien à l'écran ;
+// écrit tout en capitales par le serveur, il passe en minuscules avec une majuscule à chaque mot (« FILMS D'ACTION » → « Films D'action »), sauf sigles et mots avec chiffre (4K, UHD, TV…).
+const ccMem = new Map(), ACRO = /^(tv|hd|fhd|uhd|vod|vf|vo|vostfr|hdr|hevc|uk|usa|fr|dc|bbc|cnn|hbo|mtv|rtl|nrj|ocs|bfm|rmc|nba|nfl|nhl|mlb|mls|ufc|wwe|atp|wta|pga|uefa|fifa|f1|us|ppv|epl)$/i;
+// Mots de liaison laissés en minuscules (« Films d'action », « Séries et émissions »).
+const SMALL = /^(de|du|des|la|le|les|et|en|au|aux|à|un|une|sur|the|of|and)$/i;
+const LATIN = /[A-Za-zÀ-ÿ]/, OTHER = /[\u0370-\u1fff\u3040-\u9fff]/;
+// Un mot : majuscule initiale si le serveur l'a écrit tout en capitales ou tout en minuscules ; sigles et mots à chiffres inchangés ; « BrutX » (casse mixte) respecté.
+// Noms français que le serveur écrit sans accent (« L'equipe Cinema » → « L'Équipe Cinéma »).
+const FIX = { equipe: 'Équipe', cinema: 'Cinéma', series: 'Séries', decouverte: 'Découverte', cherie: 'Chérie' };
+const casing = (w, first) => {
+  const letters = w.replace(/[^A-Za-zÀ-ÿ]/g, '');
+  if (!letters) return w;
+  const fx = /^([dl]')?([a-z]+)$/i.exec(w), fw = fx && FIX[fx[2].toLowerCase()];
+  if (fw) return (fx[1] ? fx[1].charAt(0).toUpperCase() + "'" : '') + fw;
+  if (ACRO.test(w.replace(/[^A-Za-z0-9]/g, ''))) return w.toUpperCase();
+  if (/\d/.test(w)) return w.replace(/'S$/, "'s");
+  const up = letters === letters.toUpperCase(), low = letters === letters.toLowerCase();
+  if (!up && !low) return w;
+  if (ACRO.test(letters)) return w.toUpperCase();
+  if (!first && (SMALL.test(letters) || /^[dl]'/i.test(w))) return w.toLowerCase();
+  if (up && letters.length <= 2) return w;
+  return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+};
+// Nom de catégorie présenté de la même façon partout : sans mentions entre parenthèses ou crochets, séparateurs du serveur ( | , - ) remplacés par une virgule,
+// partie en alphabet non latin retirée quand une version latine existe (« Ramadan 2026 | رمضان 2026 » → « Ramadan 2026 »), majuscules homogènes,
+// pays en préfixe (|DE| , AR| ) écrit « DE · » (rien pour la France) pour ne pas mélanger les pays.
+export const cleanCat = (n) => {
+  const raw = String(n || '');
+  let v = ccMem.get(raw);
+  if (v !== undefined) return v;
+  const c = ccOf(raw.replace(/\s*[(\[][^)\]]*[)\]]?/g, ' '));
+  let segs = c.rest.replace(/\|[A-Za-z]{2,4}\|/g, ' | ').split(/\s*\|\s*|\s+[-–]\s+/).map((x) => x.replace(/^[\s:.\-–]+|[\s:.\-–]+$/g, '').replace(/\s{2,}/g, ' ')).filter(Boolean);
+  if (segs.some((x) => LATIN.test(x))) segs = segs.filter((x) => LATIN.test(x) || !OTHER.test(x));
+  segs = segs.map((x) => { const p = x.split('-'); return p.length > 2 && p.every((q) => /^[A-ZÀ-Ý]/.test(q)) ? p.join(', ') : x; });
+  v = segs.join(', ').replace(/[^\s\-\/&.+,·]+/g, (w, i, str) => casing(w, i === 0 || /[,·]\s*$/.test(str.slice(0, i))));
+  v = v || raw.trim() || 'Autres';
+  if (c.cc && c.cc !== 'FR' && segs.length) v = c.cc + ' · ' + v;
+  ccMem.set(raw, v);
+  return v;
+};
+// Direct : groupes de chaînes (Sport, Cinéma…) reconnus d'après le nom de la catégorie ou de la chaîne, pour tout retrouver en un geste.
+export const LIVE_GROUPS = [
+  ['Sport', /sport|foot|bein|dazn|nba|nfl|ufc|\bf1\b|rugby|tennis|golf|moto|racing|ligue|liga|calcio|champions|\bol\b|\bpsg\b|equipe|\bl'?equipe\b/i],
+  ['Cinéma', /cin[eé]|film|movie|\bocs\b|paramount|action|thriller|polar/i],
+  ['Séries', /s[eé]rie|series|\bsyfy\b|\bnetflix\b/i],
+  ['Actualités', /\binfos?\b|news|actu|bfm|cnews|\blci\b|franceinfo|euronews|i24|cnn|\bbbc\b/i],
+  ['Enfants', /enfant|kid|jeunesse|disney|nick|cartoon|junior|gulli|tiji|boomerang|baby/i],
+  ['Musique', /music|musique|mtv|clip|\bnrj\b|trace|radio|mezzo/i],
+  ['Documentaires', /docu|discovery|nat ?geo|histoire|plan[eè]te|science|voyage|animaux|\bcstar\b|ushuaia/i],
+];
+// Direct, onglet « Tout » : une seule liste de chaînes, sans catégories, dans l'ordre de la télécommande (TF1, France 2, France 3, Canal+…),
+// puis toutes les autres dans l'ordre du serveur.
+export const PRIO = ['tf1', 'france 2', 'france 3', 'canal+', 'france 5', 'm6', 'arte', 'c8', 'w9', 'tmc', 'tfx', 'nrj 12', 'lcp', 'france 4', 'bfm tv', 'cnews', 'cstar', 'gulli', 'tf1 series films', 'l equipe', '6ter', 'rmc story', 'rmc decouverte', 'cherie 25', 'lci', 'franceinfo'];
+const CTRY = /^\s*[\[(]?(?:fr|fra|france|be|ch|ca)[\])]?\s*[|:\-–]+\s*/i;
+// Pays en préfixe du nom (« |DE| Sky », « [AR] beIN », « UK: Sky Sports ») : mis à part pour ne pas encombrer titres et légendes.
+const CC_RE = /^\s*[\[(|]\s*([a-z]{2,3})\s*[\])|]\s*[-–:]?\s*|^\s*(fr|de|uk|us|es|it|pt|nl|be|ch|ca|ar|tr|pl|ro|ru|gr|se|no|dk|fi|ma|dz|tn|al|at|ie)\s*[:|\-–]+\s+/i;
+const ccOf = (n) => { const m = CC_RE.exec(String(n || '')); return m ? { cc: (m[1] || m[2]).toUpperCase(), rest: String(n).slice(m[0].length) } : { cc: '', rest: String(n || '') }; };
+// Nom de chaîne sans étiquette de pays ou de bouquet en préfixe (« |DE| Sky », « |mls us| MLS Pass », « FR | Canal+ »).
+const TAG = /^\s*(?:[|\[(][^|\])]{1,24}[|\])]|(?:fr|fra|de|uk|us|es|it|pt|nl|be|ch|ca|ar|tr|pl|ro|ru|gr|se|no|dk|fi|ma|dz|tn|al|at|ie|ex)\s*[|:\-–]+)\s*[-–:]?\s*/i;
+const chBase = (name) => { let r = String(name || ''); for (let i = 0; i < 2; i++) { const t = r.replace(TAG, ''); if (!t.trim()) break; r = t; } return r.replace(/^[\s|\-–:]+|[\s|]+$/g, '') || String(name || ''); };
+// Nom complet d'une chaîne dans une rangée de marque : sans étiquette de pays, sans parenthèses, majuscules propres, marques connues écrites comme il faut (beIN SPORTS 1).
+export const capLive = (it, label) => {
+  const w = baseName(chBase(it.name)).replace(/\s*[(\[][^)\]]*[)\]]?/g, ' ').trim().split(/\s+/).filter(Boolean).map((x, i) => casing(x, i === 0));
+  Object.keys(BRANDS).forEach((k) => {
+    if (norm(w[0] || '') !== k && norm(w[0] || '').indexOf(k) !== 0) return;
+    BRANDS[k].split(' ').forEach((b, i) => { if (w[i] && norm(w[i]) === norm(b)) w[i] = b; });
+  });
+  let cap = w.join(' ').replace(/(\d)(fhd|uhd|hd|sd|4k)/i, '$1 $2').replace(/\s+\+$/, '') || it.name;
+  // Rangée d'une marque : le nom de la chaîne commence toujours par la marque (« Match 1 » sous Ligue 1+ → « Ligue 1+ Match 1 »).
+  if (label) {
+    if (norm(cap).indexOf(norm(label)) < 0) cap = label + ' ' + cap;
+    const c = ccOf(it.name).cc;
+    if (c && c !== 'FR') cap += ' · ' + c; // version d'un autre pays : seul moyen de la distinguer
+  }
+  return cap;
+};
+export const chName = (x) => String(x.name || '').replace(CTRY, '');
+// Un groupe (Sport, Cinéma…) : une rangée par chaîne (Canal+, beIN SPORTS, DAZN…) au lieu des catégories du serveur.
+const BRANDS = { 'canal+': 'Canal+', bein: 'beIN SPORTS', dazn: 'DAZN', ocs: 'OCS', eurosport: 'Eurosport' };
+const sentence = (v) => (v === v.toUpperCase() ? v.charAt(0) + v.slice(1).toLowerCase() : v);
+// Marques du sport, dans l'ordre voulu, toujours en haut : reconnues au nom de la chaîne (sinon à sa catégorie), tous pays confondus (chaînes françaises d'abord).
+const SPORT_BRANDS = [['beIN SPORTS', /bein/i], ['Canal+ Sport', /canal\s*\+?\s*sport/i], ['Canal+ Foot', /canal\s*\+?\s*foot/i], ['Ligue 1+', /ligue\s*1\s*\+?/i], ['NBA', /\bnba\b/i], ['RMC Sport', /rmc\s*sport/i]];
+// Faux « chaînes » du serveur qui servent d'intertitre (« ▼|bein|-bein.sports-fr-ar|bein|▼ », « ##### SPORT ##### ») : jamais montrées dans les rangées (restent trouvables par la recherche).
+const isSep = (n) => /[▼▲▽△◆◇■□═━─★☆►◄]|[#=~_*\-–—]{3,}|^\s*[|\[(][^|\])]{1,24}[|\])]\s*[-–]\s*\S+\s*[|\[(][^|\])]{1,24}[|\])]\s*$/.test(String(n || ''));
+// Une chaîne par nom affiché dans une rangée : les doublons (même chaîne servie deux fois) sont écartés, la première version (française d'abord) est gardée.
+const uniqRows = (items, key) => { const k = new Set(); return items.filter((x) => { const n = norm(key(x)).replace(/ /g, ''); if (k.has(n)) return false; k.add(n); return true; }); }; // « MY Sports 1 » et « Mysports 1 » : la même chaîne
+export function brandRows(g) {
+  const seen = new Set(), by = new Map(), top = SPORT_BRANDS.map(() => []);
+  g.cats.forEach(([, v]) => v.forEach((x) => {
+    if (seen.has(x) || isSep(x.name)) return; seen.add(x);
+    let b = SPORT_BRANDS.findIndex(([, re]) => re.test(x.name || ''));
+    if (b < 0) b = SPORT_BRANDS.findIndex(([, re]) => re.test(x.catName || ''));
+    if (b >= 0) { top[b].push(x); return; }
+    const w = norm(chBase(x.name).replace(CTRY, '')).split(' ').filter(Boolean);
+    const k = w.length > 1 && w[0].length <= 2 ? w[0] + w[1] : (w[0] || '?'); // « my sports » et « mysports » : la même marque
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(x);
+  }));
+  const multi = [], single = [];
+  by.forEach((arr0, key) => {
+    let arr = uniqRows(arr0, (x) => capLive(x, ''));
+    if (arr.length < 2) { single.push(arr[0]); return; }
+    const nm = (x) => chBase(x.name).replace(CTRY, '');
+    arr.sort((a, b) => nm(a).localeCompare(nm(b), 'fr', { numeric: true }));
+    const words = (x) => nm(x).trim().split(/\s+/);
+    let pre = words(arr[0]);
+    arr.forEach((x) => { const w = words(x); let i = 0; while (i < pre.length && i < w.length && norm(pre[i]) === norm(w[i])) i++; pre = pre.slice(0, i); });
+    let t = pre.join(' ') || words(arr[0])[0];
+    // Écritures différentes de la même marque (« MY Sports », « Mysports ») : on garde la plus courante.
+    const compact = (z) => norm(z).replace(/ /g, '');
+    if (compact(t).indexOf(key) !== 0) {
+      const cnt = new Map();
+      arr.forEach((x) => { const w = words(x); let d = w[0]; if (w.length > 1 && compact(d).length < key.length) d += ' ' + w[1]; const k2 = norm(d), e = cnt.get(k2) || { d, n: 0 }; e.n++; cnt.set(k2, e); });
+      t = Array.from(cnt.values()).sort((a, b) => b.n - a.n)[0].d;
+    }
+    const title = BRANDS[key] && norm(t).indexOf(key) === 0 ? BRANDS[key] : t.split(/\s+/).map((w, i) => casing(w, i === 0)).join(' ');
+    // Chaînes françaises (ou sans pays) d'abord, puis les plus fournies.
+    const fr = arr.filter((x) => { const c = ccOf(x.name).cc; return c === 'FR' || c === ''; }).length * 2 >= arr.length;
+    multi.push({ title, items: arr, label: '', rank: fr ? 0 : 1 });
+  });
+  multi.sort((a, b) => a.rank - b.rank || b.items.length - a.items.length || a.title.localeCompare(b.title, 'fr'));
+  if (single.length) multi.push({ title: multi.length ? 'Autres chaînes' : 'Chaînes', items: single, label: '', rank: 2 });
+  const head = [];
+  top.forEach((items, i) => {
+    if (!items.length) return;
+    const label = SPORT_BRANDS[i][0], isFr = (x) => { const c = ccOf(x.name).cc; return c === 'FR' || c === ''; };
+    const cap = new Map(items.map((x) => [x, capLive(x, label)]));
+    items.sort((a, b) => isFr(b) - isFr(a) || cap.get(a).localeCompare(cap.get(b), 'fr', { numeric: true }));
+    head.push({ title: label, items: uniqRows(items, (x) => cap.get(x)), label });
+  });
+  return head.concat(multi);
+}

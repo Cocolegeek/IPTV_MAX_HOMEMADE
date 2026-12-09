@@ -2,7 +2,7 @@ import { logText } from './log.js';
 import { account, settings, tmdbKey, kv, m3u } from './store.js';
 import * as api from './api.js';
 import { enrich, details, person, programArt, cleanTitle, nice, altTitles, searchPeople, episodeStills } from './tmdb.js';
-import { pickVariant, groupLive, groupMovies, baseName } from './quality.js';
+import { pickVariant, groupLive, groupMovies } from './quality.js';
 import { createIndex, indexBuilder, norm } from './search.js';
 import { isNative, isTv, isPhone, playNative, onNativeBack } from './native.js';
 import { createPlayer } from './player.js';
@@ -12,10 +12,14 @@ import { logoMark, wordmark, startIntro, startInstall, hideUpdateBanner, prepare
 import { cnReady } from './pumpkin.js';
 import { focus, current, toMenu, onBack, onMenu, onKey, onLongOk } from './nav.js';
 import { idbGet, idbSet } from './cache.js';
+import { $, h, esc } from './dom.js';
+import { cleanCat, LIVE_GROUPS, PRIO, capLive, chName, brandRows } from './channels.js';
+import { tabIcon, TI } from './icons.js';
+import { lv, liveRange, nowSec, canReplay, lvLag, lvWall, lvWindow } from './livetime.js';
+import { prog, likes, likeKey, isLiked, HEART, progKey, progPct, progSub } from './library.js';
+import { hm, epName, hours, born, fmt } from './format.js';
+import { skGet, learnSkip } from './skip.js';
 
-const $ = (s, r = document) => r.querySelector(s);
-const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // Version web seulement : le site se garde en cache (retour instantané, démarrage hors ligne). Inactif dans les applications Android / Windows et en développement.
 if (!isNative && import.meta.env.PROD && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/[?&]nosw\b/.test(location.search)) {
   addEventListener('load', () => setTimeout(() => { navigator.serviceWorker.register('./sw.js').catch(() => {}); }, 2500));
@@ -254,17 +258,6 @@ async function refreshCatalog() {
   } catch { /* hors ligne ou serveur occupé : on garde le catalogue en cache */ }
 }
 
-// Icônes des onglets (visibles sur téléphone, comme la barre du bas de Netflix) : traits fins, pleines quand l'onglet est actif (.f).
-const ICONS = {
-  home: '<path class="f" d="M3.5 11.2 12 4l8.5 7.2V19a1.5 1.5 0 0 1-1.5 1.5h-4.2v-5.6H9.2v5.6H5A1.5 1.5 0 0 1 3.5 19z"/>',
-  live: '<circle class="f" cx="12" cy="12" r="1.7"/><path d="M8 8.2a5.4 5.4 0 0 0 0 7.6M16 8.2a5.4 5.4 0 0 1 0 7.6M5 5.2a9.6 9.6 0 0 0 0 13.6M19 5.2a9.6 9.6 0 0 1 0 13.6"/>',
-  movies: '<path class="f" d="M4 10.2h16V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="m3.8 6.6 15.6-2.9.8 3.9L4.6 10.5zM8.6 5.7l2 3.4M13.4 4.8l2 3.4"/>',
-  series: '<path d="M8.5 3.5h7M6.5 6.5h11"/><rect class="f" x="4" y="9" width="16" height="11.5" rx="1.8"/><path class="k" d="M10.6 12.2v5.2l4.4-2.6z"/>',
-  search: '<circle class="f" cx="10.6" cy="10.6" r="6.2"/><path d="m15.4 15.4 5 5"/>',
-  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
-};
-const tabIcon = (k) => `<svg class="ti" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
-
 function shell() {
   app.innerHTML = `<div class="amb"></div><header class="phbar"><button class="ph-mark" aria-label="Accueil">${logoMark()}</button><h1 id="phtitle"></h1><button data-f class="ph-set" aria-label="Réglages">${tabIcon('settings')}</button></header><header class="topbar">
     <button data-f class="logo" aria-label="Accueil">${logoMark()}<span class="wm">${wordmark()}</span></button>
@@ -467,57 +460,11 @@ function pickCat(t) {
   focus($('.cp-item', m));
 }
 
-// ---------- rangées ----------
-// Nom de catégorie sans les mentions entre parenthèses ou crochets ( NETFLIX | PRIME … ), qui n'apportent rien à l'écran ;
-// écrit tout en capitales par le serveur, il passe en minuscules avec une majuscule à chaque mot (« FILMS D'ACTION » → « Films D'action »), sauf sigles et mots avec chiffre (4K, UHD, TV…).
-const ccMem = new Map(), ACRO = /^(tv|hd|fhd|uhd|vod|vf|vo|vostfr|hdr|hevc|uk|usa|fr|dc|bbc|cnn|hbo|mtv|rtl|nrj|ocs|bfm|rmc|nba|nfl|nhl|mlb|mls|ufc|wwe|atp|wta|pga|uefa|fifa|f1|us|ppv|epl)$/i;
-// Mots de liaison laissés en minuscules (« Films d'action », « Séries et émissions »).
-const SMALL = /^(de|du|des|la|le|les|et|en|au|aux|à|un|une|sur|the|of|and)$/i;
-const LATIN = /[A-Za-zÀ-ÿ]/, OTHER = /[\u0370-\u1fff\u3040-\u9fff]/;
-// Un mot : majuscule initiale si le serveur l'a écrit tout en capitales ou tout en minuscules ; sigles et mots à chiffres inchangés ; « BrutX » (casse mixte) respecté.
-// Noms français que le serveur écrit sans accent (« L'equipe Cinema » → « L'Équipe Cinéma »).
-const FIX = { equipe: 'Équipe', cinema: 'Cinéma', series: 'Séries', decouverte: 'Découverte', cherie: 'Chérie' };
-const casing = (w, first) => {
-  const letters = w.replace(/[^A-Za-zÀ-ÿ]/g, '');
-  if (!letters) return w;
-  const fx = /^([dl]')?([a-z]+)$/i.exec(w), fw = fx && FIX[fx[2].toLowerCase()];
-  if (fw) return (fx[1] ? fx[1].charAt(0).toUpperCase() + "'" : '') + fw;
-  if (ACRO.test(w.replace(/[^A-Za-z0-9]/g, ''))) return w.toUpperCase();
-  if (/\d/.test(w)) return w.replace(/'S$/, "'s");
-  const up = letters === letters.toUpperCase(), low = letters === letters.toLowerCase();
-  if (!up && !low) return w;
-  if (ACRO.test(letters)) return w.toUpperCase();
-  if (!first && (SMALL.test(letters) || /^[dl]'/i.test(w))) return w.toLowerCase();
-  if (up && letters.length <= 2) return w;
-  return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
-};
-// Nom de catégorie présenté de la même façon partout : sans mentions entre parenthèses ou crochets, séparateurs du serveur ( | , - ) remplacés par une virgule,
-// partie en alphabet non latin retirée quand une version latine existe (« Ramadan 2026 | رمضان 2026 » → « Ramadan 2026 »), majuscules homogènes,
-// pays en préfixe (|DE| , AR| ) écrit « DE · » (rien pour la France) pour ne pas mélanger les pays.
-const cleanCat = (n) => {
-  const raw = String(n || '');
-  let v = ccMem.get(raw);
-  if (v !== undefined) return v;
-  const c = ccOf(raw.replace(/\s*[(\[][^)\]]*[)\]]?/g, ' '));
-  let segs = c.rest.replace(/\|[A-Za-z]{2,4}\|/g, ' | ').split(/\s*\|\s*|\s+[-–]\s+/).map((x) => x.replace(/^[\s:.\-–]+|[\s:.\-–]+$/g, '').replace(/\s{2,}/g, ' ')).filter(Boolean);
-  if (segs.some((x) => LATIN.test(x))) segs = segs.filter((x) => LATIN.test(x) || !OTHER.test(x));
-  segs = segs.map((x) => { const p = x.split('-'); return p.length > 2 && p.every((q) => /^[A-ZÀ-Ý]/.test(q)) ? p.join(', ') : x; });
-  v = segs.join(', ').replace(/[^\s\-\/&.+,·]+/g, (w, i, str) => casing(w, i === 0 || /[,·]\s*$/.test(str.slice(0, i))));
-  v = v || raw.trim() || 'Autres';
-  if (c.cc && c.cc !== 'FR' && segs.length) v = c.cc + ' · ' + v;
-  ccMem.set(raw, v);
-  return v;
-};
 // Un film en plusieurs versions apparaît dans la catégorie de chacune de ses versions (`cats`).
 const bcMem = new WeakMap(); // catalogue (liste) -> catégories : calculé une seule fois par catalogue (50 000 titres parcourus à chaque ouverture d'onglet sinon)
 const byCat = (list) => { let r = bcMem.get(list); if (!r) bcMem.set(list, (r = byCat0(list))); return r.slice(); };
 const byCat0 = (list) => { const m = new Map(); list.forEach((i) => { (i.cats || [i.catName]).forEach((cn, n, all) => { const k = cleanCat(cn); if (all.slice(0, n).some((p) => cleanCat(p) === k)) return; if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); }); return [...m]; };
-const prog = () => kv.get('prog', {});
-// « J'aime » : films et séries mis de côté, affichés dans la rangée « Mes favoris » (stockage local, comme la reprise de lecture).
-const likes = () => kv.get('likes', {});
-const likeKey = (it) => (it.type === 'series' ? 'series' : 'movie') + it.id;
-const isLiked = (it) => !!likes()[likeKey(it)];
-const HEART = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 20.8l-1.2-1.1C6 15.4 3 12.7 3 9.3 3 6.6 5.1 4.5 7.8 4.5c1.5 0 3 .7 4.2 2 1.2-1.3 2.7-2 4.2-2C18.9 4.5 21 6.6 21 9.3c0 3.4-3 6.1-7.8 10.4L12 20.8z"/></svg>';
+
 function likeButton(it) {
   const b = h(`<button data-f class="btn like" aria-pressed="false">${HEART}</button>`);
   const draw = () => { const on = isLiked(it); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', on ? 'Retirer de mes favoris' : 'Ajouter à mes favoris'); };
@@ -597,9 +544,7 @@ function resumeMenu(c) {
   outsideClose(m);
   focus(first);
 }
-const progKey = (it) => (it.type === 'series' ? 'series' : 'movie') + it.id;
-const progPct = (it) => { const p = prog()[progKey(it)]; return p && p.d ? Math.min(100, Math.round((p.t / p.d) * 100)) : 0; };
-const progSub = (it) => { const p = it.type === 'series' ? prog()['series' + it.id] : null; return p && p.ep && p.ep.season != null ? 'S' + p.ep.season + ' · E' + p.ep.num : ''; };
+
 // Rangées épinglées en tête d'un onglet : Poursuivre la lecture (absente pendant une recherche ou une catégorie).
 function pinRows(t) {
   if (catSel[t] || (t === 'live' && liveGroup)) return [];
@@ -613,16 +558,7 @@ function pinRows(t) {
   return rows;
 }
 const catSel = { movies: null, series: null, live: null };
-// Direct : groupes de chaînes (Sport, Cinéma…) reconnus d'après le nom de la catégorie ou de la chaîne, pour tout retrouver en un geste.
-const LIVE_GROUPS = [
-  ['Sport', /sport|foot|bein|dazn|nba|nfl|ufc|\bf1\b|rugby|tennis|golf|moto|racing|ligue|liga|calcio|champions|\bol\b|\bpsg\b|equipe|\bl'?equipe\b/i],
-  ['Cinéma', /cin[eé]|film|movie|\bocs\b|paramount|action|thriller|polar/i],
-  ['Séries', /s[eé]rie|series|\bsyfy\b|\bnetflix\b/i],
-  ['Actualités', /\binfos?\b|news|actu|bfm|cnews|\blci\b|franceinfo|euronews|i24|cnn|\bbbc\b/i],
-  ['Enfants', /enfant|kid|jeunesse|disney|nick|cartoon|junior|gulli|tiji|boomerang|baby/i],
-  ['Musique', /music|musique|mtv|clip|\bnrj\b|trace|radio|mezzo/i],
-  ['Documentaires', /docu|discovery|nat ?geo|histoire|plan[eè]te|science|voyage|animaux|\bcstar\b|ushuaia/i],
-];
+
 let liveGroup = null;
 let lg = null;
 function liveGroups() {
@@ -637,33 +573,7 @@ function liveGroups() {
   lg = { cat, list };
   return list;
 }
-// Direct, onglet « Tout » : une seule liste de chaînes, sans catégories, dans l'ordre de la télécommande (TF1, France 2, France 3, Canal+…),
-// puis toutes les autres dans l'ordre du serveur.
-const PRIO = ['tf1', 'france 2', 'france 3', 'canal+', 'france 5', 'm6', 'arte', 'c8', 'w9', 'tmc', 'tfx', 'nrj 12', 'lcp', 'france 4', 'bfm tv', 'cnews', 'cstar', 'gulli', 'tf1 series films', 'l equipe', '6ter', 'rmc story', 'rmc decouverte', 'cherie 25', 'lci', 'franceinfo'];
-const CTRY = /^\s*[\[(]?(?:fr|fra|france|be|ch|ca)[\])]?\s*[|:\-–]+\s*/i;
-// Pays en préfixe du nom (« |DE| Sky », « [AR] beIN », « UK: Sky Sports ») : mis à part pour ne pas encombrer titres et légendes.
-const CC_RE = /^\s*[\[(|]\s*([a-z]{2,3})\s*[\])|]\s*[-–:]?\s*|^\s*(fr|de|uk|us|es|it|pt|nl|be|ch|ca|ar|tr|pl|ro|ru|gr|se|no|dk|fi|ma|dz|tn|al|at|ie)\s*[:|\-–]+\s+/i;
-const ccOf = (n) => { const m = CC_RE.exec(String(n || '')); return m ? { cc: (m[1] || m[2]).toUpperCase(), rest: String(n).slice(m[0].length) } : { cc: '', rest: String(n || '') }; };
-// Nom de chaîne sans étiquette de pays ou de bouquet en préfixe (« |DE| Sky », « |mls us| MLS Pass », « FR | Canal+ »).
-const TAG = /^\s*(?:[|\[(][^|\])]{1,24}[|\])]|(?:fr|fra|de|uk|us|es|it|pt|nl|be|ch|ca|ar|tr|pl|ro|ru|gr|se|no|dk|fi|ma|dz|tn|al|at|ie|ex)\s*[|:\-–]+)\s*[-–:]?\s*/i;
-const chBase = (name) => { let r = String(name || ''); for (let i = 0; i < 2; i++) { const t = r.replace(TAG, ''); if (!t.trim()) break; r = t; } return r.replace(/^[\s|\-–:]+|[\s|]+$/g, '') || String(name || ''); };
-// Nom complet d'une chaîne dans une rangée de marque : sans étiquette de pays, sans parenthèses, majuscules propres, marques connues écrites comme il faut (beIN SPORTS 1).
-const capLive = (it, label) => {
-  const w = baseName(chBase(it.name)).replace(/\s*[(\[][^)\]]*[)\]]?/g, ' ').trim().split(/\s+/).filter(Boolean).map((x, i) => casing(x, i === 0));
-  Object.keys(BRANDS).forEach((k) => {
-    if (norm(w[0] || '') !== k && norm(w[0] || '').indexOf(k) !== 0) return;
-    BRANDS[k].split(' ').forEach((b, i) => { if (w[i] && norm(w[i]) === norm(b)) w[i] = b; });
-  });
-  let cap = w.join(' ').replace(/(\d)(fhd|uhd|hd|sd|4k)/i, '$1 $2').replace(/\s+\+$/, '') || it.name;
-  // Rangée d'une marque : le nom de la chaîne commence toujours par la marque (« Match 1 » sous Ligue 1+ → « Ligue 1+ Match 1 »).
-  if (label) {
-    if (norm(cap).indexOf(norm(label)) < 0) cap = label + ' ' + cap;
-    const c = ccOf(it.name).cc;
-    if (c && c !== 'FR') cap += ' · ' + c; // version d'un autre pays : seul moyen de la distinguer
-  }
-  return cap;
-};
-const chName = (x) => String(x.name || '').replace(CTRY, '');
+
 let lf = null;
 function liveFlat() {
   if (lf && lf.cat === cat) return lf.list;
@@ -672,61 +582,7 @@ function liveFlat() {
   lf = { cat, list };
   return list;
 }
-// Un groupe (Sport, Cinéma…) : une rangée par chaîne (Canal+, beIN SPORTS, DAZN…) au lieu des catégories du serveur.
-const BRANDS = { 'canal+': 'Canal+', bein: 'beIN SPORTS', dazn: 'DAZN', ocs: 'OCS', eurosport: 'Eurosport' };
-const sentence = (v) => (v === v.toUpperCase() ? v.charAt(0) + v.slice(1).toLowerCase() : v);
-// Marques du sport, dans l'ordre voulu, toujours en haut : reconnues au nom de la chaîne (sinon à sa catégorie), tous pays confondus (chaînes françaises d'abord).
-const SPORT_BRANDS = [['beIN SPORTS', /bein/i], ['Canal+ Sport', /canal\s*\+?\s*sport/i], ['Canal+ Foot', /canal\s*\+?\s*foot/i], ['Ligue 1+', /ligue\s*1\s*\+?/i], ['NBA', /\bnba\b/i], ['RMC Sport', /rmc\s*sport/i]];
-// Faux « chaînes » du serveur qui servent d'intertitre (« ▼|bein|-bein.sports-fr-ar|bein|▼ », « ##### SPORT ##### ») : jamais montrées dans les rangées (restent trouvables par la recherche).
-const isSep = (n) => /[▼▲▽△◆◇■□═━─★☆►◄]|[#=~_*\-–—]{3,}|^\s*[|\[(][^|\])]{1,24}[|\])]\s*[-–]\s*\S+\s*[|\[(][^|\])]{1,24}[|\])]\s*$/.test(String(n || ''));
-// Une chaîne par nom affiché dans une rangée : les doublons (même chaîne servie deux fois) sont écartés, la première version (française d'abord) est gardée.
-const uniqRows = (items, key) => { const k = new Set(); return items.filter((x) => { const n = norm(key(x)).replace(/ /g, ''); if (k.has(n)) return false; k.add(n); return true; }); }; // « MY Sports 1 » et « Mysports 1 » : la même chaîne
-function brandRows(g) {
-  const seen = new Set(), by = new Map(), top = SPORT_BRANDS.map(() => []);
-  g.cats.forEach(([, v]) => v.forEach((x) => {
-    if (seen.has(x) || isSep(x.name)) return; seen.add(x);
-    let b = SPORT_BRANDS.findIndex(([, re]) => re.test(x.name || ''));
-    if (b < 0) b = SPORT_BRANDS.findIndex(([, re]) => re.test(x.catName || ''));
-    if (b >= 0) { top[b].push(x); return; }
-    const w = norm(chBase(x.name).replace(CTRY, '')).split(' ').filter(Boolean);
-    const k = w.length > 1 && w[0].length <= 2 ? w[0] + w[1] : (w[0] || '?'); // « my sports » et « mysports » : la même marque
-    if (!by.has(k)) by.set(k, []);
-    by.get(k).push(x);
-  }));
-  const multi = [], single = [];
-  by.forEach((arr0, key) => {
-    let arr = uniqRows(arr0, (x) => capLive(x, ''));
-    if (arr.length < 2) { single.push(arr[0]); return; }
-    const nm = (x) => chBase(x.name).replace(CTRY, '');
-    arr.sort((a, b) => nm(a).localeCompare(nm(b), 'fr', { numeric: true }));
-    const words = (x) => nm(x).trim().split(/\s+/);
-    let pre = words(arr[0]);
-    arr.forEach((x) => { const w = words(x); let i = 0; while (i < pre.length && i < w.length && norm(pre[i]) === norm(w[i])) i++; pre = pre.slice(0, i); });
-    let t = pre.join(' ') || words(arr[0])[0];
-    // Écritures différentes de la même marque (« MY Sports », « Mysports ») : on garde la plus courante.
-    const compact = (z) => norm(z).replace(/ /g, '');
-    if (compact(t).indexOf(key) !== 0) {
-      const cnt = new Map();
-      arr.forEach((x) => { const w = words(x); let d = w[0]; if (w.length > 1 && compact(d).length < key.length) d += ' ' + w[1]; const k2 = norm(d), e = cnt.get(k2) || { d, n: 0 }; e.n++; cnt.set(k2, e); });
-      t = Array.from(cnt.values()).sort((a, b) => b.n - a.n)[0].d;
-    }
-    const title = BRANDS[key] && norm(t).indexOf(key) === 0 ? BRANDS[key] : t.split(/\s+/).map((w, i) => casing(w, i === 0)).join(' ');
-    // Chaînes françaises (ou sans pays) d'abord, puis les plus fournies.
-    const fr = arr.filter((x) => { const c = ccOf(x.name).cc; return c === 'FR' || c === ''; }).length * 2 >= arr.length;
-    multi.push({ title, items: arr, label: '', rank: fr ? 0 : 1 });
-  });
-  multi.sort((a, b) => a.rank - b.rank || b.items.length - a.items.length || a.title.localeCompare(b.title, 'fr'));
-  if (single.length) multi.push({ title: multi.length ? 'Autres chaînes' : 'Chaînes', items: single, label: '', rank: 2 });
-  const head = [];
-  top.forEach((items, i) => {
-    if (!items.length) return;
-    const label = SPORT_BRANDS[i][0], isFr = (x) => { const c = ccOf(x.name).cc; return c === 'FR' || c === ''; };
-    const cap = new Map(items.map((x) => [x, capLive(x, label)]));
-    items.sort((a, b) => isFr(b) - isFr(a) || cap.get(a).localeCompare(cap.get(b), 'fr', { numeric: true }));
-    head.push({ title: label, items: uniqRows(items, (x) => cap.get(x)), label });
-  });
-  return head.concat(multi);
-}
+
 // Recherche par programme : on charge « en ce moment » des chaînes les plus probables (récentes, nationales, groupes), par petites vagues,
 // et les titres qui correspondent s'ajoutent sous les chaînes au fur et à mesure.
 let lbi = null;
@@ -958,7 +814,7 @@ function epgNow(it) {
   epgLive.set(it.id, p); p.then(() => epgLive.delete(it.id));
   return p;
 }
-const hm = (ts) => new Date(ts * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
 async function liveNow(c, it) {
   const e = await epgNow(it);
   if (!e || !c.isConnected) return;
@@ -987,18 +843,7 @@ async function liveNow(c, it) {
     if (it.icon && !art.querySelector('.clogo')) { const l = document.createElement('div'); l.className = 'clogo'; art.appendChild(l); getImage(it.icon, (lu) => { l.style.backgroundImage = `url("${lu.replace(/"/g, '%22')}")`; }, () => l.remove()); }
   });
 }
-// Titre d'épisode lisible : sans le nom de la série, les étiquettes de qualité ni « S01E01 » (« Série (MULTI) FHD - S01E02 - Le départ » → « Le départ »).
-const TAGS_A = /[\[(](4K|UHD|HD|FHD|MULTI|VOSTFR|VF|VO|FR|HEVC|H265|SD)[\])]/gi, TAGS_B = /\b(4K|UHD|FHD|HEVC|H\.?265|MULTI|VOSTFR|TRUEFRENCH|1080p|720p)\b/gi;
-const untag = (x) => String(x || '').replace(TAGS_A, ' ').replace(TAGS_B, ' ').replace(/\s+/g, ' ').trim();
-function epName(title, series, num) {
-  let t = untag(title);
-  for (const sn of [untag(series), cleanTitle(series).title]) {
-    if (sn && t.toLowerCase().startsWith(sn.toLowerCase())) { t = t.slice(sn.length); break; }
-  }
-  const sep = /^[\s\-–—:|·.]+/;
-  t = t.replace(sep, '').replace(/^S\d+\s*E\d+\s*/i, '').replace(sep, '').trim();
-  return t || 'Épisode ' + num;
-}
+
 function loadArt(art, it) {
   if (it.type === 'live' && art.parentNode) { const c = art.parentNode; if (!c._now) { c._now = true; liveNow(c, it); } }
   const fallback = async () => { const e = await enrich(it); if (e && e.poster) { it.tmdbPoster = e.poster; getImage(e.poster, (src) => setPic(art, src)); } };
@@ -1306,10 +1151,7 @@ function rowHints(sc, host) {
   [30, 300, 1200, 3000].forEach((ms) => setTimeout(upd, ms)); // les affiches arrivent par lots
 }
 const nearArrows = (row) => rowHints($('.row-scroll', row), row);
-const hours = (min) => (min ? (min >= 60 ? Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') : min + ' min') : '');
 
-// Écran d'un(e) acteur(trice) : photo, biographie, ses films et séries présents dans ton catalogue (cliquables), puis le reste de sa filmographie.
-const born = (b) => { const m = String(b || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? 'Né(e) le ' + m[3] + '/' + m[2] + '/' + m[1] : ''; };
 function matchCredits(credits) {
   const mine = [], rest = [], seen = new Set();
   credits.forEach((c) => {
@@ -1791,32 +1633,9 @@ function go(d) {
   if (d === 1 && v && v.duration && $('.nextup', pv).classList.contains('hidden') && v.duration - v.currentTime > 20) learnSkip(it, { cr: v.duration - v.currentTime });
   qi = (qi + d + queue.length) % queue.length; $('.nextup', pv).classList.add('hidden'); startItem();
 }
-// ---------- générique : passer l'intro, épisode suivant dès le générique de fin ----------
-// Xtream ne donne aucun chapitre : durée de l'intro et début du générique de fin sont appris par série (réglages de l'utilisateur), avec des valeurs de départ.
-const skKey = (it) => (it && it.type === 'ep' && it.parent ? 'series' + it.parent.id : null);
-const skGet = (it) => { const k = skKey(it); return (k && kv.get('skips', {})[k]) || {}; };
-function learnSkip(it, o) {
-  const k = skKey(it); if (!k) return;
-  const m = kv.get('skips', {}), cur = m[k] || {};
-  if (o.il != null) cur.il = Math.max(10, Math.min(240, Math.round(o.il)));
-  if (o.cr != null) cur.cr = Math.max(15, Math.min(360, Math.round(o.cr)));
-  m[k] = cur; kv.set('skips', m);
-}
+
 let npAt = -1;
-// ---------- lecteur web au toucher : commandes façon Netflix mobile ----------
-const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-const TI = {
-  back: svg('<path d="M15.5 4.5 8 12l7.5 7.5"/>'),
-  rw: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 9.5a15 15 0 1 1-13.4 8.3"/><path d="m27 3.5-6.5 6 6.5 6"/><text x="24" y="30.5" text-anchor="middle" font-size="15" font-weight="700" stroke="none">10</text></svg>',
-  fw: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 9.5a15 15 0 1 0 13.4 8.3"/><path d="m21 3.5 6.5 6-6.5 6"/><text x="24" y="30.5" text-anchor="middle" font-size="15" font-weight="700" stroke="none">10</text></svg>',
-  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="fl" d="M7.5 4.6v14.8L19.6 12z"/></svg>',
-  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="fl" d="M6.8 4.8h3.6v14.4H6.8zM13.6 4.8h3.6v14.4h-3.6z"/></svg>',
-  lock: svg('<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
-  eps: svg('<rect x="7.5" y="9.5" width="12" height="8.5" rx="1.4"/><path d="M5 7.5V6.6A1.4 1.4 0 0 1 6.4 5.2h9.2M3 5.4"/><path d="M9.5 6.8h8"/>'),
-  cc: svg('<path class="fl" d="M4.8 3.6h14.4a2.2 2.2 0 0 1 2.2 2.2v8.4a2.2 2.2 0 0 1-2.2 2.2h-8L6.4 20.6v-4.2H4.8a2.2 2.2 0 0 1-2.2-2.2V5.8a2.2 2.2 0 0 1 2.2-2.2z"/><path stroke="#111" d="M6.2 8h4.2M12.4 8h5.2M6.2 11.6h2.6M10.8 11.6h7"/>'),
-  next: svg('<path class="fl" d="M6 5.2v13.6l9.6-6.8z"/><path d="M18 5.2v13.6"/>'),
-  gear: svg('<path d="M4 7h8M17 7h3M4 17h3M12 17h8M4 12h3M12 12h8"/><circle cx="14.5" cy="7" r="2.2"/><circle cx="9.5" cy="17" r="2.2"/><circle cx="9.5" cy="12" r="2.2"/>'),
-};
+
 const touchUi = () => document.documentElement.classList.contains('touch');
 let lastTap = 0, tapT = 0, tchLocked = false;
 function tchSync() {
@@ -1836,26 +1655,7 @@ function tchSync() {
   if (!t._drag) { $('.tch-fill', t).style.width = f * 100 + '%'; $('.tch-dot', t).style.left = f * 100 + '%'; }
   $('.tch-rem', t).textContent = fmt(d - v.currentTime);
 }
-// ---------- direct : barre de lecture sur le programme en cours, retour en arrière (cache du lecteur, puis replay du serveur), reprise après une pause ----------
-// Heure réelle (secondes Unix) de l'image affichée : l'heure actuelle moins le retard sur le direct, ou le départ du replay + position.
-const lv = { win: null, replay: 0, pausedAt: 0, pausedReal: 0, busy: false, tz: '', epgAt: 0 };
-function liveRange(v) { const n = v.seekable ? v.seekable.length : 0; return n ? { start: v.seekable.start(0), end: v.seekable.end(n - 1) } : null; }
-const nowSec = () => Date.now() / 1000;
-const canReplay = (it) => !!(it && it.type === 'live' && it.arch > 0);
-function lvLag(t, v) {
-  const r = lv.replay ? null : liveRange(v);
-  if (!r) return 0;
-  const lag = Math.max(0, r.end - v.currentTime);
-  t._lb = t._lb == null ? lag : Math.min(t._lb, lag);
-  return Math.max(0, lag - t._lb);
-}
-const lvWall = (t, v) => (lv.replay ? lv.replay + v.currentTime : nowSec() - lvLag(t, v));
-// Fenêtre de la barre : le programme en cours (EPG) ; sans programme, la dernière heure si la chaîne a un replay.
-function lvWindow(it) {
-  const now = nowSec(), w = lv.win;
-  if (w && w.start <= now && w.end > now) return { start: w.start, end: w.end };
-  return canReplay(it) ? { start: now - 3600, end: now } : null;
-}
+
 function lvEpg(it) {
   if (lv.epgAt && nowSec() - lv.epgAt < 30) return;
   lv.epgAt = nowSec();
@@ -2192,7 +1992,7 @@ function showOsd() {
   clearTimeout(osdT);
   osdT = setTimeout(() => { const v = $('video', pv); if (touchUi() && v && v.paused && !t.classList.contains('locked')) return; o.classList.remove('on'); x.classList.remove('on'); t.classList.remove('on'); }, 4000);
 }
-const fmt = (s) => { s = Math.max(0, s | 0); const m = (s / 60) | 0; return `${(m / 60) | 0 ? ((m / 60) | 0) + ':' : ''}${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+
 function onTime() {
   const v = $('video', pv), it = queue[qi];
   if (it.type === 'live' || !v.duration) return;
