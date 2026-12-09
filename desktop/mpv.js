@@ -47,7 +47,7 @@ function args(o, pipe) {
     '--cache=yes', '--demuxer-max-bytes=512MiB', '--demuxer-max-back-bytes=64MiB', '--audio-channels=auto-safe', '--cache-secs=' + buffer, '--demuxer-readahead-secs=' + buffer, '--hwdec=auto-safe',
     '--keep-open=no', '--osc=' + (ui ? 'no' : 'yes'), '--osd-bar=' + (ui ? 'no' : 'yes'), '--border=yes', '--osd-level=1', '--osd-duration=1800', '--osd-font-size=34', '--osd-bar-w=70',
     '--osd-color=#FFFFFF', '--osd-border-size=2', '--cursor-autohide=3000', '--volume-max=130', '--volume=100',
-    '--save-position-on-quit=no', '--audio-display=no',
+    '--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5', '--network-timeout=20', '--save-position-on-quit=no', '--audio-display=no',
     '--title=${force-media-title} - Potimarron TV',
   ];
   if (ui) list.push('--script=' + o.ui, '--script-opts=potimarron-live=' + (o.live ? 'yes' : 'no') + ',potimarron-autonext=' + (o.autoNext ? 'yes' : 'no') + ',potimarron-skipil=' + (Number(o.skipIl) > 0 ? Math.round(Number(o.skipIl)) : 0) + ',potimarron-skipcr=' + (Number(o.skipCr) > 0 ? Math.round(Number(o.skipCr)) : 0));

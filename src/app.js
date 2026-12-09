@@ -1,3 +1,4 @@
+import { logText } from './log.js';
 import { account, settings, tmdbKey, kv, m3u } from './store.js';
 import * as api from './api.js';
 import { enrich, details, person, programArt, cleanTitle, nice, altTitles, searchPeople, episodeStills } from './tmdb.js';
@@ -2586,6 +2587,8 @@ function aboutView() {
     <h3>Données</h3>
     <p>Ce produit utilise l’API de TMDB mais n’est ni approuvé ni certifié par TMDB. Affiches, visuels, synopsis, distributions et avis : The Movie Database (themoviedb.org).</p>
     <p>Vignettes d’épisodes et de programmes : TVmaze (tvmaze.com, licence CC BY-SA).</p>
+    <h3>Diagnostic</h3>
+    <pre class="diag" style="white-space:pre-wrap;font-size:.8em;opacity:.8">${esc(logText())}</pre>
     <h3>Composants</h3>
     <p>ExoPlayer / Media3 (Apache-2.0), FFmpeg (GPL-3.0), VLC / libVLC (LGPL-2.1+), mpv (GPL-2.0+), Capacitor et Electron (MIT), hls.js et mpegts.js (Apache-2.0), polices Plus Jakarta Sans et Audiowide (SIL OFL 1.1). Détail dans NOTICE.md du dépôt.</p>
     </div><i class="rd-fade"></i></div></div>`);

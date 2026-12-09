@@ -50,6 +50,7 @@ public class VlcPlayerActivity extends AppCompatActivity {
     private int buffer;
     private int index;
     private long startPos;
+    private long vodRetryAt = 0;
     private long pendingSeek;
     private boolean prefsApplied;
     private final java.util.Set<Integer> retried = new java.util.HashSet<>();
@@ -292,6 +293,13 @@ public class VlcPlayerActivity extends AppCompatActivity {
                 break;
             case MediaPlayer.Event.EncounteredError:
                 if (swapToAlt()) return;
+                // Film ou série : connexion coupée par le serveur (longue pause…), on se reconnecte à la même position, une fois toutes les 20 s.
+                if (!live && System.currentTimeMillis() - vodRetryAt > 20000 && mp != null) {
+                    vodRetryAt = System.currentTimeMillis();
+                    pendingSeek = Math.max(0, mp.getTime());
+                    load(index);
+                    break;
+                }
                 Toast.makeText(this, "Flux indisponible", Toast.LENGTH_LONG).show();
                 showControls(true);
                 break;

@@ -1,14 +1,17 @@
 // Lecteur : HLS (hls.js), MPEG-TS (mpegts.js), sinon lecture native <video>.
 // Sur Tizen / Android / iOS on pourra brancher un lecteur natif derrière la même interface.
 import { proxied } from './api.js';
+import { log } from './log.js';
 
 export function createPlayer(video) {
-  let hls = null, ts = null;
+  let hls = null, ts = null, offline = null;
+  addEventListener('online', () => { if (offline) offline(); });
   const api = { levels: [], onError: () => {}, onState: () => {} };
 
   function destroy() {
     if (hls) { hls.destroy(); hls = null; }
     if (ts) { ts.destroy(); ts = null; }
+    offline = null;
     video.removeAttribute('src'); video.load();
     api.levels = [];
   }
@@ -37,11 +40,14 @@ export function createPlayer(video) {
           });
           hls.on(Hls.Events.ERROR, (_, d) => {
             if (!d.fatal) return;
+            log('lecture ' + d.type, d.details);
             if (d.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
             else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
             else api.onError('Flux indisponible');
           });
           hls.loadSource(src); hls.attachMedia(video);
+          // Retour du réseau (Wi-Fi coupé, veille) : on relance le chargement à la position actuelle.
+          offline = () => { if (hls) hls.startLoad(video.currentTime || -1); };
         } else video.src = src;
       } else if (isTs) {
         const { default: mpegts } = await import('mpegts.js');
@@ -53,10 +59,11 @@ export function createPlayer(video) {
           });
           ts.on(mpegts.Events.ERROR, () => api.onError('Flux indisponible'));
           ts.attachMediaElement(video); ts.load();
+          offline = () => { if (ts) { ts.unload(); ts.load(); } };
         } else video.src = src;
       } else video.src = src;
       await video.play().catch(() => {});
-    } catch (e) { api.onError('Erreur de lecture'); }
+    } catch (e) { log('lecture', e); api.onError('Erreur de lecture'); }
   };
 
   api.setQuality = (maxH) => {
