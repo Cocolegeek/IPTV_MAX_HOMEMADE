@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Réseau de l'application. Les serveurs IPTV sont saisis par l'utilisateur et très souvent en http : le clair reste donc permis par défaut.
+  Les services que l'application contacte toujours en https (films et séries, mises à jour, synchronisation) refusent le clair :
+  aucun retour en arrière vers http, même par erreur. Les autorités de certification sont celles du système, sans autorité ajoutée par l'utilisateur.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">themoviedb.org</domain>
+        <domain includeSubdomains="true">tmdb.org</domain>
+        <domain includeSubdomains="true">tvmaze.com</domain>
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <domain includeSubdomains="true">workers.dev</domain>
+    </domain-config>
+</network-security-config>
