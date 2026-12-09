@@ -20,7 +20,7 @@
     "@capacitor/cli": "^7.6.11",
     "@vitejs/plugin-legacy": "5.4.3",
     "jsdom": "^25.0.1",
-    "terser": "5.36.0",
+    "terser": "5.51.4",
     "vite": "5.4.11",
     "vitest": "^2.1.9"
   }
