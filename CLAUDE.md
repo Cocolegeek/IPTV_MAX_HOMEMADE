@@ -1,6 +1,6 @@
 # Potimarron TV : consignes pour Claude
 
-Lecteur IPTV (Xtream) personnel, nommé Potimarron TV (anciens noms : Flux, Kokoon, Koala TV ; identifiants techniques `flux` à ne pas renommer : appId, `FluxSetup.exe`, protocole `flux://`). Répondre en français, en tutoyant. État du projet : voir `MEMORY.md` (à tenir à jour).
+Lecteur IPTV (Xtream) personnel, nommé Potimarron TV (anciens noms : Flux, Kokoon, Koala TV ; identifiants techniques `flux` à ne pas renommer : appId, `FluxSetup.exe`, protocole `flux://`). Répondre en français, en tutoyant. État du projet : voir `MEMORY.md` (résumé court, à tenir à jour ; le journal détaillé est `docs/HISTORIQUE.md`, à fouiller par `grep` ou `graphify query`, jamais à lire en entier).
 
 ## Règles
 - Travail : l'utilisateur demande, je fais, je teste ce qui peut l'être, je pousse directement sur `main` sans demander. Un push sur `main` publie le site et les applications.
@@ -25,3 +25,21 @@ Notes de version (« Nouveautés » de l’app, produites par `.github/scripts/r
 Un push réussi ne prouve pas une construction réussie : vérifier le résultat de l'exécution.
 Après un push : surveiller les deux exécutions du commit (Pages + « Applications (Android et Windows) ») avec `gh api repos/…/actions/runs?head_sha=…` ; `release.yml` met les exécutions en file (pas d'annulation), on peut donc pousser sans attendre la précédente.
 Animation d'ouverture : la mesurer avant et après toute retouche (trace Chromium, coût de dessin « tout l'écran redessiné ») ; le potimarron est la vidéo `src/img/cn/spin.webm` (refaite avec `tools/pumpkin/runvideo.sh` puis `build_video.py`, voir son README), les neuf vues ne sont que le repli. Lua (`desktop/mpv-ui`) : syntaxe vérifiable avec `pip install lupa` ; le reste (mpv, Electron, Java) seulement par Actions ou sur l'appareil de l'utilisateur, à dire honnêtement.
+
+## Économiser les jetons
+- Commencer par `MEMORY.md` (court). Pour chercher dans le code : `graphify query` / `graphify def` / `graphify callers` avant tout `grep` ou lecture de fichier entier ; lire ensuite seulement les lignes indiquées (`graphify` est installé par le hook de démarrage de `.claude/settings.json` s'il manque : `uv tool install graphifyy`).
+- Après une modification du code : `graphify update .` (local, gratuit) puis commiter `graphify-out/graph.json` et `GRAPH_REPORT.md` (le diff de `graph.json` est volumineux et c'est normal).
+- Fichiers énormes à éviter : `src/app.js`, `PlayerActivity.java`, `potimarron.lua` (lire par plages, après `graphify def/outline`), `docs/HISTORIQUE.md`.
+- Skills et plugins : seul `frontend-design` est activé ; ne pas réactiver le plugin Confluent (hors sujet).
+- Fin de lot : détail dans `docs/HISTORIQUE.md`, résumé de trois lignes dans `MEMORY.md`.
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+- When graphify-out/graph.json exists, use the graph before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. For a precise structural lookup, run a terse `file:line` command — `graphify def NAME`, `graphify callers NAME` / `graphify callees NAME` (add `--depth 3` for callers of callers), `graphify chain FROM TO`, `graphify importers FILE`, `graphify tests NAME`, or `graphify outline FILE`; `callers` already cross-checks with rg, so do not grep again to confirm. Use `graphify query "<question>"` for a broad question about how a feature spans files. Read raw files only for the lines these commands point to. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
