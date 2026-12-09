@@ -72,9 +72,9 @@
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/PlayerActivity.java": {
-    "mtime": 1796835788.6540549,
-    "seen": 1796835850.1307006,
-    "ast_hash": "b4c3060cf250d445e5cfa624c54e2b6c",
+    "mtime": 1796837105.078783,
+    "seen": 1796837126.603884,
+    "ast_hash": "0a494e00792a78eb3ac626ad1afc35e0",
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/UpdatePlugin.java": {
@@ -186,74 +186,74 @@
     "semantic_hash": ""
   },
   "src/api.js": {
-    "mtime": 1796835731.3567526,
-    "seen": 1796835850.130729,
+    "mtime": 1796836664.1279128,
+    "seen": 1796837126.6039083,
     "ast_hash": "576b837a28ebb1f7a4921c6393472ced",
     "semantic_hash": ""
   },
   "src/app.js": {
-    "mtime": 1796836076.8391845,
-    "seen": 1796836089.7492037,
-    "ast_hash": "226d66018a8480902ed1d1ea4e23adfa",
+    "mtime": 1796836918.1083646,
+    "seen": 1796837126.6039095,
+    "ast_hash": "c96862efe05eb2a9fadb7da2ab01ae3b",
     "semantic_hash": ""
   },
   "src/cache.js": {
-    "mtime": 1796835731.3576136,
-    "seen": 1796835850.1307325,
+    "mtime": 1796836664.1300497,
+    "seen": 1796837126.6039104,
     "ast_hash": "1a5fdffa14141c4f2a7e9259c7618222",
     "semantic_hash": ""
   },
   "src/catchup.js": {
-    "mtime": 1796835731.3576136,
-    "seen": 1796835850.1307337,
+    "mtime": 1796836664.1304297,
+    "seen": 1796837126.6039114,
     "ast_hash": "f17807ef6f1e98357cefd3e31a5be4c2",
     "semantic_hash": ""
   },
   "src/native.js": {
-    "mtime": 1796835731.3643222,
-    "seen": 1796835850.1307354,
+    "mtime": 1796836664.135234,
+    "seen": 1796837126.6039224,
     "ast_hash": "c216f099b4ff791b4edef4d6c1c31ee0",
     "semantic_hash": ""
   },
   "src/nav.js": {
-    "mtime": 1796835731.3643222,
-    "seen": 1796835850.1307368,
+    "mtime": 1796836664.1362813,
+    "seen": 1796837126.603924,
     "ast_hash": "8560f7f4aa184a14d320f7447a1e7368",
     "semantic_hash": ""
   },
   "src/player.js": {
-    "mtime": 1796836058.9600835,
-    "seen": 1796836089.74921,
+    "mtime": 1796836664.1367576,
+    "seen": 1796837126.6039262,
     "ast_hash": "35ce6a5a917998dcdd29eb400c858215",
     "semantic_hash": ""
   },
   "src/pumpkin.js": {
-    "mtime": 1796835731.3643222,
-    "seen": 1796835850.1307395,
+    "mtime": 1796836664.137298,
+    "seen": 1796837126.603928,
     "ast_hash": "b4765a20f710aefa8ccd926b63885b81",
     "semantic_hash": ""
   },
   "src/quality.js": {
-    "mtime": 1796835731.3643222,
-    "seen": 1796835850.1307404,
+    "mtime": 1796836664.137656,
+    "seen": 1796837126.603929,
     "ast_hash": "9ffb068069e3aeb3ff9b0ce7aabd50e0",
     "semantic_hash": ""
   },
   "src/screens.js": {
-    "mtime": 1796835731.3643222,
-    "seen": 1796835850.1307416,
+    "mtime": 1796836664.137964,
+    "seen": 1796837126.603932,
     "ast_hash": "6f2b77f7c5ae432d69834f8136ff3dff",
     "semantic_hash": ""
   },
   "src/search.js": {
-    "mtime": 1796835731.3643222,
-    "seen": 1796835850.130743,
+    "mtime": 1796836664.138348,
+    "seen": 1796837126.6039333,
     "ast_hash": "6e0a9fe4f4210957d4511f339d2f1a9e",
     "semantic_hash": ""
   },
   "src/store.js": {
-    "mtime": 1796835731.3643222,
-    "seen": 1796835850.1307442,
+    "mtime": 1796836664.1395872,
+    "seen": 1796837126.6039388,
     "ast_hash": "cb494be2bbeab54eb3fe306f98f8b237",
     "semantic_hash": ""
   },
@@ -264,14 +264,14 @@
     "semantic_hash": ""
   },
   "src/tmdb.js": {
-    "mtime": 1796835731.3643222,
-    "seen": 1796835850.1307461,
+    "mtime": 1796836664.1398962,
+    "seen": 1796837126.6039414,
     "ast_hash": "17b05bb0f94897361bf9ead54319e1ff",
     "semantic_hash": ""
   },
   "src/update.js": {
-    "mtime": 1796835731.3643222,
-    "seen": 1796835850.1307473,
+    "mtime": 1796836664.1404934,
+    "seen": 1796837126.6039445,
     "ast_hash": "f472291a3b8b3560ea9680b90d2df173",
     "semantic_hash": ""
   },
@@ -372,9 +372,9 @@
     "semantic_hash": ""
   },
   "MEMORY.md": {
-    "mtime": 1796836076.8577523,
-    "seen": 1796836089.7492342,
-    "ast_hash": "ceeefc22843c2c48914ee77950eb2737",
+    "mtime": 1796837124.620513,
+    "seen": 1796837126.6039631,
+    "ast_hash": "4ca3c69d00d6d636a44613a1c39c1248",
     "semantic_hash": ""
   },
   "NOTICE.md": {
@@ -852,8 +852,8 @@
     "semantic_hash": ""
   },
   "src/log.js": {
-    "mtime": 1796836058.941155,
-    "seen": 1796836089.7492065,
+    "mtime": 1796836664.1348348,
+    "seen": 1796837126.603921,
     "ast_hash": "140797b3959ee85e0d13ebd3c3dbe6ff",
     "semantic_hash": ""
   },
@@ -867,6 +867,138 @@
     "mtime": 1796836036.3389344,
     "seen": 1796836089.7492306,
     "ast_hash": "8947fa7bb37606deac31d12e0bfd280d",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/java/com/cocolegeek/flux/Bar.java": {
+    "mtime": 1796837105.075242,
+    "seen": 1796837126.6038752,
+    "ast_hash": "8859fb795ac4d466e06ac459ae3ea2c6",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/java/com/cocolegeek/flux/Icon.java": {
+    "mtime": 1796837105.075181,
+    "seen": 1796837126.6038768,
+    "ast_hash": "e13aaa9447e3c11f5dddafa627057cb6",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/java/com/cocolegeek/flux/Pick.java": {
+    "mtime": 1796837105.0752811,
+    "seen": 1796837126.6038823,
+    "ast_hash": "bdd604bf530e99e990f394c493ec9fe0",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/java/com/cocolegeek/flux/Slider.java": {
+    "mtime": 1796837105.0752635,
+    "seen": 1796837126.6038847,
+    "ast_hash": "e6d5962162393775028f0edbb494c833",
+    "semantic_hash": ""
+  },
+  "src/channels.js": {
+    "mtime": 1796836664.130954,
+    "seen": 1796837126.6039126,
+    "ast_hash": "4c4b91c295e28b5b949810ceb0075ce9",
+    "semantic_hash": ""
+  },
+  "src/detailui.js": {
+    "mtime": 1796836918.1243646,
+    "seen": 1796837126.6039135,
+    "ast_hash": "381cd7ae245ca6eef9363daf2f551bb2",
+    "semantic_hash": ""
+  },
+  "src/dom.js": {
+    "mtime": 1796836664.1314027,
+    "seen": 1796837126.6039143,
+    "ast_hash": "f0ee0031b87865b65f78dae1df569136",
+    "semantic_hash": ""
+  },
+  "src/format.js": {
+    "mtime": 1796836664.1318164,
+    "seen": 1796837126.6039152,
+    "ast_hash": "0f19ba9753c9b5aa3d063007510e4dc9",
+    "semantic_hash": ""
+  },
+  "src/heroui.js": {
+    "mtime": 1796836918.1323645,
+    "seen": 1796837126.6039164,
+    "ast_hash": "6e96c00cd4d8d483e5e09c5cc80ac4f3",
+    "semantic_hash": ""
+  },
+  "src/icons.js": {
+    "mtime": 1796836664.1336744,
+    "seen": 1796837126.6039171,
+    "ast_hash": "35254d1d5689109d89d76a49d9de1ec7",
+    "semantic_hash": ""
+  },
+  "src/library.js": {
+    "mtime": 1796836664.1340523,
+    "seen": 1796837126.6039183,
+    "ast_hash": "20a445ba4a138bfd140277406c7e7677",
+    "semantic_hash": ""
+  },
+  "src/livetime.js": {
+    "mtime": 1796836664.1344488,
+    "seen": 1796837126.603919,
+    "ast_hash": "5ddad56167535069f32ac7bf4670cf52",
+    "semantic_hash": ""
+  },
+  "src/livetv.js": {
+    "mtime": 1796836918.1363645,
+    "seen": 1796837126.60392,
+    "ast_hash": "e97b8b3dc8481d0cb93ba2f3c6180a96",
+    "semantic_hash": ""
+  },
+  "src/playback.js": {
+    "mtime": 1796836917.3323646,
+    "seen": 1796837126.603925,
+    "ast_hash": "b1d97386bc2b93c734e92a1af78ec090",
+    "semantic_hash": ""
+  },
+  "src/playerpanels.js": {
+    "mtime": 1796836917.5323646,
+    "seen": 1796837126.6039271,
+    "ast_hash": "ecd830610555fc3c1d6b35e81ce8e889",
+    "semantic_hash": ""
+  },
+  "src/rows.js": {
+    "mtime": 1796836917.9643645,
+    "seen": 1796837126.6039305,
+    "ast_hash": "e586205ceec3f0a3d5ebc2d7f721f0eb",
+    "semantic_hash": ""
+  },
+  "src/searchui.js": {
+    "mtime": 1796836918.1483645,
+    "seen": 1796837126.6039343,
+    "ast_hash": "0192bd7537ac19c3aa19cbe94577a090",
+    "semantic_hash": ""
+  },
+  "src/settingsui.js": {
+    "mtime": 1796836918.1563644,
+    "seen": 1796837126.603935,
+    "ast_hash": "85ebbf0cfb0ecfea539626e401fd2bb2",
+    "semantic_hash": ""
+  },
+  "src/skip.js": {
+    "mtime": 1796836664.1389232,
+    "seen": 1796837126.6039364,
+    "ast_hash": "4f75a74421aad20aff500260342320d7",
+    "semantic_hash": ""
+  },
+  "src/state.js": {
+    "mtime": 1796836664.1391563,
+    "seen": 1796837126.6039374,
+    "ast_hash": "0dca6d1661f4cbe4c40f01bfac65a0ee",
+    "semantic_hash": ""
+  },
+  "src/touchui.js": {
+    "mtime": 1796836918.1603646,
+    "seen": 1796837126.6039422,
+    "ast_hash": "9d0e213f5e870fc7b2cded9e1048e9b0",
+    "semantic_hash": ""
+  },
+  "src/ui.js": {
+    "mtime": 1796836916.2563646,
+    "seen": 1796837126.6039433,
+    "ast_hash": "18939c0fdd9a63c4b79c961536d45f97",
     "semantic_hash": ""
   },
   "desktop/package-lock.json": {
