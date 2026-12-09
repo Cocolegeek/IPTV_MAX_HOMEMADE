@@ -19,21 +19,22 @@ import { lv, liveRange, nowSec, canReplay, lvLag, lvWall, lvWindow } from './liv
 import { prog, likes, likeKey, isLiked, HEART, progKey, progPct, progSub } from './library.js';
 import { hm, epName, hours, born, fmt } from './format.js';
 import { skGet, learnSkip } from './skip.js';
+import { S } from './state.js';
 
 // Version web seulement : le site se garde en cache (retour instantané, démarrage hors ligne). Inactif dans les applications Android / Windows et en développement.
 if (!isNative && import.meta.env.PROD && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/[?&]nosw\b/.test(location.search)) {
   addEventListener('load', () => setTimeout(() => { navigator.serviceWorker.register('./sw.js').catch(() => {}); }, 2500));
 }
 const app = $('#app');
-let acct = account.get();
-api.setProxy((acct && acct.proxy) || api.defaultProxy());
-let cat = null;      // catalogue
-let st = settings.get();
+S.acct = account.get();
+api.setProxy((S.acct && S.acct.proxy) || api.defaultProxy());
+S.cat = null;      // catalogue
+S.st = settings.get();
 const tabs = [['home', 'Accueil'], ['live', 'TV'], ['movies', 'Films'], ['series', 'Séries'], ['search', 'Recherche'], ['settings', 'Réglages']];
-let tab = 'home';
-document.documentElement.classList.toggle('low', st.lowPower);
+S.tab = 'home';
+document.documentElement.classList.toggle('low', S.st.lowPower);
 // Menu : barre du haut, ou barre latérale (télévision par défaut). Jamais sur téléphone : il garde sa barre du bas et sa recherche en liste.
-const applyMenu = () => document.documentElement.classList.toggle('side', !isPhone && (st.menu === 'side' || ((st.menu || 'auto') === 'auto' && isTv)));
+const applyMenu = () => document.documentElement.classList.toggle('side', !isPhone && (S.st.menu === 'side' || ((S.st.menu || 'auto') === 'auto' && isTv)));
 applyMenu();
 if (window.matchMedia && matchMedia('(pointer:coarse)').matches && !isTv) {
   document.documentElement.classList.add('touch');
@@ -42,10 +43,10 @@ if (window.matchMedia && matchMedia('(pointer:coarse)').matches && !isTv) {
 
 // ---------- écran de connexion ----------
 const isLink = (s) => /\/(get|player_api)\.php\?/i.test(s);
-let pasted = ''; // lien saisi, enregistré seulement si la connexion réussit
+S.pasted = ''; // lien saisi, enregistré seulement si la connexion réussit
 function loginView(err, typed) {
   app.innerHTML = '';
-  const val = typed || acct || (m3u.get() ? api.parseAccount(m3u.get()) : {});
+  const val = typed || S.acct || (m3u.get() ? api.parseAccount(m3u.get()) : {});
   // Un proxy personnalisé reste visible ; l'URL par défaut n'est pas mémorisée, pour suivre ses changements.
   const custom = val.proxy && val.proxy !== api.defaultProxy() ? val.proxy : '';
   const v = h(`<div class="view login"><div class="login-card">
@@ -67,7 +68,7 @@ function loginView(err, typed) {
     if (!isLink(srv.value)) return;
     const l = api.parseAccount(srv.value);
     if (!l.server || !l.user || !l.pass) return;
-    pasted = srv.value.trim();
+    S.pasted = srv.value.trim();
     srv.value = l.server; $('#usr', v).value = l.user; $('#pwd', v).value = l.pass;
   };
   srv.addEventListener('paste', () => setTimeout(spread, 0));
@@ -75,7 +76,7 @@ function loginView(err, typed) {
   const adv = $('#adv', v);
   if (adv) adv.onclick = () => { $('#prx', v).classList.remove('hidden'); adv.remove(); focus($('#prx', v)); };
   $('#go', v).onclick = async () => {
-    if (isLink(srv.value)) pasted = srv.value.trim();
+    if (isLink(srv.value)) S.pasted = srv.value.trim();
     const a = api.parseAccount($('#srv', v).value, $('#usr', v).value, $('#pwd', v).value);
     const prx = $('#prx', v);
     a.proxy = prx ? prx.value.trim() : '';
@@ -89,9 +90,9 @@ function loginView(err, typed) {
       await api.login(a);
       // Le lien n'est gardé que s'il correspond au compte qui vient de se connecter.
       const matches = (link) => { const l = api.parseAccount(link); return l.server === a.server && l.user === a.user && l.pass === a.pass; };
-      if (pasted && matches(pasted)) m3u.set(pasted);
+      if (S.pasted && matches(S.pasted)) m3u.set(S.pasted);
       else if (m3u.get() && !matches(m3u.get())) m3u.set('');
-      acct = a; account.set(a); boot();
+      S.acct = a; account.set(a); boot();
     } catch (e) { loginView('Échec : ' + e.message, a); }
   };
   focus($('#srv', v));
@@ -100,16 +101,16 @@ function loginView(err, typed) {
 // ---------- chargement ----------
 // Catalogue gardé dans IndexedDB : au lancement suivant l'accueil s'affiche tout de suite, puis le serveur est interrogé
 // en arrière-plan. Le nouveau catalogue n'est appliqué qu'au prochain changement d'onglet (jamais de bascule en plein écran).
-const ckey = () => 'catalog:' + hash(String(acct.server || '') + '|' + String(acct.user || ''));
+const ckey = () => 'catalog:' + hash(String(S.acct.server || '') + '|' + String(S.acct.user || ''));
 const maxOf = (l) => l.reduce((m, i) => (i.added > m ? i.added : m), 0);
 const catSig = (c) => [c.live.length, c.movies.length, c.series.length, maxOf(c.movies), maxOf(c.series)].join(':');
-let pending = null;
+S.pending = null;
 const panes = {}; // onglets déjà construits, gardés pour y revenir sans rien reconstruire
 
 // Attend que les images en cours soient chargées (au plus `max` ms) : l'accueil est complet quand l'animation se termine.
 const idleImages = (max) => new Promise((ok) => {
   const t0 = Date.now();
-  const tick = () => (Date.now() - t0 > 350 && !imgActive && !imgQ.length) || Date.now() - t0 > max ? ok() : setTimeout(tick, 80);
+  const tick = () => (Date.now() - t0 > 350 && !S.imgActive && !imgQ.length) || Date.now() - t0 > max ? ok() : setTimeout(tick, 80);
   setTimeout(tick, 120);
 });
 // Pendant l'animation : titres de l'accueil enrichis (TMDB) et autres onglets préconstruits, pour que tout soit prêt ensuite.
@@ -118,13 +119,13 @@ function warmUp() {
   [...first].slice(0, 10).forEach((c) => enrich(c._item));
   ['movies', 'series', 'live'].forEach((t) => later(() => prebuild(t)));
   setTimeout(prepareIndex, 4000);
-  setTimeout(() => { const c = cat; if (c) warmTitles(c.movies, () => { if (cat === c) warmTitles(c.series); }); }, 9000);
+  setTimeout(() => { const c = S.cat; if (c) warmTitles(c.movies, () => { if (S.cat === c) warmTitles(c.series); }); }, 9000);
   // Pendant l'animation de démarrage : tout ce qui rend la suite instantanée est préparé en arrière-plan, par petites touches.
   // 1) Moteurs de lecture du navigateur (version web) : le premier clic sur Lecture n'attend plus leur téléchargement.
   if (!isNative) setTimeout(() => { import('hls.js').catch(() => {}); import('mpegts.js').catch(() => {}); }, 1200);
   // 2) Programmes en cours des chaînes les plus regardées (récentes, nationales) : les cartes du Direct s'affichent déjà complètes.
   setTimeout(() => {
-    if (!cat || !cat.live) return;
+    if (!S.cat || !S.cat.live) return;
     const seen = new Set(), list = [];
     const add = (x) => { if (x && !seen.has(x)) { seen.add(x); list.push(x); } };
     liveRecent().forEach(add);
@@ -149,9 +150,9 @@ function preloadWarm(report, budget, minMs) {
     let enN = 0, enDone = 0, idx = 0, tit = 0; // idx / tit : 0 = pas commencé, 1 = en cours, 2 = fini
     const seen = new Set(), chans = [];
     const add = (x) => { if (x && !seen.has(x)) { seen.add(x); chans.push(x); } };
-    if (cat && cat.live) { liveRecent().forEach(add); liveFlat().slice(0, 30).forEach(add); }
+    if (S.cat && S.cat.live) { liveRecent().forEach(add); liveFlat().slice(0, 30).forEach(add); }
     chans.slice(0, 18).forEach((x) => { epgN++; epgNow(x).then(() => { epgDone++; }, () => { epgDone++; }); });
-    const hdBg = (u) => (u && !st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
+    const hdBg = (u) => (u && !S.st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
     // Les premières affiches de chaque onglet, à tour de rôle (si le temps manque, chaque onglet en a eu sa part).
     const collect = () => {
       const cols = ['home', 'movies', 'series', 'live'].map((t) => {
@@ -177,11 +178,11 @@ function preloadWarm(report, budget, minMs) {
     const tick = setInterval(() => {
       const el = Date.now() - t0;
       if (!list && ((panes.movies && panes.series && panes.live) || el > 3500)) { list = collect(); fiches(); }
-      if (list) while (fed < list.length && !imgQ.length && imgActive < 4) { getImage(list[fed++], () => {}, () => {}); }
+      if (list) while (fed < list.length && !imgQ.length && S.imgActive < 4) { getImage(list[fed++], () => {}, () => {}); }
       // Recherche prête (index) puis titres du catalogue, tranche par tranche : la première recherche et les premières fiches sont instantanées.
       if (list && !idx && el > 800) { idx = 1; indexReady().then(() => { idx = 2; }); }
-      if (idx === 2 && !tit && cat) { tit = 1; const c = cat; warmTitles(c.movies, () => warmTitles(c.series, () => { tit = 2; })); }
-      const imgsDone = list ? (fed >= list.length && !imgActive && !imgQ.length ? 1 : Math.min(0.97, fed / Math.max(1, list.length) * 0.85)) : 0;
+      if (idx === 2 && !tit && S.cat) { tit = 1; const c = S.cat; warmTitles(c.movies, () => warmTitles(c.series, () => { tit = 2; })); }
+      const imgsDone = list ? (fed >= list.length && !S.imgActive && !imgQ.length ? 1 : Math.min(0.97, fed / Math.max(1, list.length) * 0.85)) : 0;
       const target = (epgN ? epgDone / epgN : 1) * 0.15 + imgsDone * 0.45 + (list ? (enN ? enDone / enN : 1) : 0) * 0.15 + (idx === 2 ? 0.15 : idx ? 0.05 : 0) + (tit === 2 ? 0.1 : tit ? 0.04 : 0);
       shown += (target - shown) * 0.3; // la barre avance sans à-coups
       report(Math.min(0.99, shown));
@@ -191,7 +192,7 @@ function preloadWarm(report, budget, minMs) {
   });
 }
 function prebuild(t) {
-  if (panes[t] || !cat) return;
+  if (panes[t] || !S.cat) return;
   const p = { el: h(`<div class="pane p-${t}"></div>`), scroll: 0, rows: null, focusEl: null };
   panes[t] = p;
   const first = buildCatalogPane(t, p.el);
@@ -199,45 +200,45 @@ function prebuild(t) {
   // Pas de bannière sur l'onglet Direct : sans cette garde, il écrasait celle de l'accueil.
   if (first && hr && !p.el._feat) updateHero(first._item, hr);
 }
-const quickIntro = () => new URLSearchParams(location.search).has('nointro') || st.lowPower || st.intro === false;
+const quickIntro = () => new URLSearchParams(location.search).has('nointro') || S.st.lowPower || S.st.intro === false;
 // Laisse la scène d'ouverture afficher sa première image avant la construction de l'accueil (qui occupe le fil principal un moment) : les animations,
 // jouées par le compositeur, continuent ensuite sans lui. Pas d'attente si l'onglet est en arrière-plan (pas d'image à afficher).
 const firstFrame = () => Promise.race([new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0))), new Promise((ok) => setTimeout(ok, 150))]);
 
 async function boot() {
-  pending = null; for (const k in panes) delete panes[k];
-  if (!quickIntro() && st.introSound !== false) prepareAudio(); // contexte audio créé seulement si l'animation joue le son
-  const cached = acct.demo ? null : await idbGet(ckey());
+  S.pending = null; for (const k in panes) delete panes[k];
+  if (!quickIntro() && S.st.introSound !== false) prepareAudio(); // contexte audio créé seulement si l'animation joue le son
+  const cached = S.acct.demo ? null : await idbGet(ckey());
   await cnReady(800); // le potimarron en volume est un jeu d'images chargé dès le démarrage ; on les attend un instant, sinon la scène prend le dessin vectoriel
   if (cached && cached.live && cached.movies && cached.series) {
     // Lancement habituel : l'animation joue pendant que l'accueil se construit ; sa barre suit le préchargement des programmes et des miniatures.
-    const scr = quickIntro() ? null : startIntro({ sound: st.introSound !== false, progress: true, free: true });
+    const scr = quickIntro() ? null : startIntro({ sound: S.st.introSound !== false, progress: true, free: true });
     if (scr) await firstFrame();
     app.innerHTML = '';
     if (!(cached.q >= 1)) cached.live = groupLive(cached.live); // ancien cache : regrouper les qualités des chaînes…
     if (!(cached.q >= 2)) cached.movies = groupMovies(cached.movies); // …et les versions des films
     cached.q = 2;
-    cat = cached; shell(); showTab('home'); refreshCatalog(); warmUp();
+    S.cat = cached; shell(); showTab('home'); refreshCatalog(); warmUp();
     if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 6500, 3200)); }
     return;
   }
-  if (acct.demo) {
-    const scr = quickIntro() ? null : startIntro({ sound: st.introSound !== false, progress: true, free: true });
+  if (S.acct.demo) {
+    const scr = quickIntro() ? null : startIntro({ sound: S.st.introSound !== false, progress: true, free: true });
     if (scr) await firstFrame();
     app.innerHTML = '';
-    cat = await api.loadCatalog(acct); shell(); showTab('home'); warmUp();
+    S.cat = await api.loadCatalog(S.acct); shell(); showTab('home'); warmUp();
     if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 4500, 3200)); }
     return;
   }
   // Première fois (ou cache vidé, ou reconnexion) : une seule scène. L'animation d'ouverture sert aussi d'écran de chargement (la barre se glisse
   // sous le nom, « By Coco » signe quand tout est prêt) ; sans animation (réglage, économie d'énergie), l'écran d'installation seul. La barre compte le
   // catalogue (jusqu'à 55 %), puis le préchargement des programmes et des miniatures (jusqu'à 97 %, au plus 7 s) : on en profite pour que tout soit prêt.
-  const scr = quickIntro() ? startInstall() : startIntro({ sound: st.introSound !== false, progress: true });
+  const scr = quickIntro() ? startInstall() : startIntro({ sound: S.st.introSound !== false, progress: true });
   app.innerHTML = '';
   try {
-    cat = await api.loadCatalog(acct, (m, frac) => scr.progress(frac * 0.55));
+    S.cat = await api.loadCatalog(S.acct, (m, frac) => scr.progress(frac * 0.55));
   } catch (e) { scr.cancel(); return loginView('Impossible de charger : ' + e.message); }
-  { const c0 = cat, k0 = ckey(); setTimeout(() => idbSet(k0, c0), 2500); } markCat(); // l'écriture (copie du catalogue entier) attend que l'accueil soit affiché
+  { const c0 = S.cat, k0 = ckey(); setTimeout(() => idbSet(k0, c0), 2500); } markCat(); // l'écriture (copie du catalogue entier) attend que l'accueil soit affiché
   scr.progress(0.55);
   shell(); showTab('home'); warmUp();
   await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 9500, 3500));
@@ -248,13 +249,13 @@ const CAT_TTL = 3 * 3600 * 1000;
 const catAt = () => (kv.get('catAt', {})[ckey()] || 0);
 const markCat = () => { const m = kv.get('catAt', {}); m[ckey()] = Date.now(); kv.set('catAt', m); };
 async function refreshCatalog() {
-  const a = acct;
+  const a = S.acct;
   if (Date.now() - catAt() < CAT_TTL) return;
   try {
     const next = await api.loadCatalog(a);
     markCat();
-    if (acct !== a || catSig(next) === catSig(pending || cat)) return;
-    pending = next; idbSet(ckey(), next);
+    if (S.acct !== a || catSig(next) === catSig(S.pending || S.cat)) return;
+    S.pending = next; idbSet(ckey(), next);
   } catch { /* hors ligne ou serveur occupé : on garde le catalogue en cache */ }
 }
 
@@ -286,16 +287,16 @@ function goHome() {
 }
 
 function showTab(t, enter) {
-  if (pending) { cat = pending; pending = null; for (const k in panes) delete panes[k]; setTimeout(prepareIndex, 3000); }
+  if (S.pending) { S.cat = S.pending; S.pending = null; for (const k in panes) delete panes[k]; setTimeout(prepareIndex, 3000); }
   const main = $('#main');
   // On range l'onglet quitté tel quel (défilement, rangées, sélection) pour y revenir instantanément.
-  const prev = panes[tab];
+  const prev = panes[S.tab];
   if (prev && prev.el.parentNode === main) {
     prev.scroll = main.scrollTop;
     prev.rows = [...prev.el.querySelectorAll('.row-scroll')].map((r) => r.scrollLeft);
     const c = current(); if (c && prev.el.contains(c)) prev.focusEl = c;
   }
-  tab = t;
+  S.tab = t;
   { const ph = app.querySelector('#phtitle'); if (ph) ph.textContent = (tabs.find((x) => x[0] === t) || [0, ''])[1]; }
   // Barre latérale : choisir un onglet (OK) ouvre la page et referme le menu, le focus passe sur la page ; un rafraîchissement automatique, lui, ne vole pas le focus du menu.
   const cur0 = current(), inRail = !enter && document.documentElement.classList.contains('side') && cur0 && cur0.closest && cur0.closest('.topbar');
@@ -311,7 +312,7 @@ function showTab(t, enter) {
     p.el.querySelectorAll('.row-scroll').forEach((r) => { r.scrollLeft = 0; });
     p.focusEl = null; p.scroll = 0;
     const f = p.el.querySelector('.card');
-    if (f) { fcs(f, false); const fi = p.el._feat || f._item; if (fi) { heroItem = fi; updateHero(fi); } }
+    if (f) { fcs(f, false); const fi = p.el._feat || f._item; if (fi) { S.heroItem = fi; updateHero(fi); } }
     return;
   }
   p = { el: h(`<div class="pane p-${t}"></div>`), scroll: 0, rows: null, focusEl: null };
@@ -321,7 +322,7 @@ function showTab(t, enter) {
   if (t === 'search') return searchView(p.el);
   panes[t] = p;
   const first = buildCatalogPane(t, p.el);
-  if (first) { fcs(first, false); if (!p.el._feat) updateHero(first._item); else { heroItem = p.el._feat; updateHero(p.el._feat); } }
+  if (first) { fcs(first, false); if (!p.el._feat) updateHero(first._item); else { S.heroItem = p.el._feat; updateHero(p.el._feat); } }
 }
 function buildCatalogPane(t, pane) {
   let rows = buildRows(t);
@@ -354,13 +355,13 @@ function buildCatalogPane(t, pane) {
     const gs = liveGroups();
     if (gs.length) {
       const gb = h('<div class="gbar"></div>');
-      const chip = (name, label) => { const b = h(`<button data-f class="btn chip g${(name || null) === liveGroup ? ' sel' : ''}">${esc(label)}</button>`); b._g = name; gb.appendChild(b); };
+      const chip = (name, label) => { const b = h(`<button data-f class="btn chip g${(name || null) === S.liveGroup ? ' sel' : ''}">${esc(label)}</button>`); b._g = name; gb.appendChild(b); };
       chip(null, 'Tout');
       gs.forEach((g) => chip(g.name, g.name));
       gb.addEventListener('click', (e) => {
         const b = e.target.closest ? e.target.closest('.g') : null;
         if (!b) return;
-        liveGroup = b._g; catSel.live = null;
+        S.liveGroup = b._g; catSel.live = null;
         gb.querySelectorAll('.g').forEach((x) => x.classList.toggle('sel', x === b));
         rerender();
         const mainEl = $('#main'); if (mainEl) mainEl.scrollTop = 0;
@@ -390,7 +391,7 @@ function buildCatalogPane(t, pane) {
 
 // Bannière : un film (ou une série) récent bien noté avec son visuel TMDB, au lieu du premier élément venu.
 async function featureHero(t, pane) {
-  const list = t === 'series' ? cat.series : cat.movies;
+  const list = t === 'series' ? S.cat.series : S.cat.movies;
   const recent = top(list.filter((x) => x.added), 14, byAdded);
   if (!recent.length) return;
   const found = [];
@@ -409,7 +410,7 @@ async function featureHero(t, pane) {
   hero._i = 0;
   heroDots(hero);
   const live = pane.parentNode; // visible seulement si l'onglet est affiché
-  if (live) heroItem = pick;
+  if (live) S.heroItem = pick;
   updateHero(pick, hero);
 }
 
@@ -421,7 +422,7 @@ function catBar(t) {
   const x = $('.cat-clear', b); if (x) x.onclick = () => setCat(t, null);
   return b;
 }
-function setCat(t, name) { catSel[t] = name; if (t === 'live') liveGroup = null; delete panes[t]; showTab(t); }
+function setCat(t, name) { catSel[t] = name; if (t === 'live') S.liveGroup = null; delete panes[t]; showTab(t); }
 // Un clic à côté d'une petite fenêtre (sur le fond assombri) la referme.
 // Petite fenêtre de confirmation : « Annuler » est sélectionné d'office (un OK distrait ne déconnecte pas), Retour ou un clic à côté annule.
 function confirmPop(title, text, okLabel, onOk, focusOk) {
@@ -436,7 +437,7 @@ function confirmPop(title, text, okLabel, onOk, focusOk) {
 }
 const outsideClose = (m) => m.addEventListener('click', (e) => { if (e.target === m && m._close) m._close(); });
 function pickCat(t) {
-  const groups = byCat(cat[t]).sort((a, b) => a[0].localeCompare(b[0], 'fr'));
+  const groups = byCat(S.cat[t]).sort((a, b) => a[0].localeCompare(b[0], 'fr'));
   const m = h('<div class="modal catpick pop"><div class="cp-in"><div class="cp-head"><h2>Catégories</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><input data-f class="cp-q" placeholder="Rechercher une catégorie" autocomplete="off"><div class="cp-list scroll-y"></div></div></div>');
   app.appendChild(m);
   const list = $('.cp-list', m);
@@ -448,7 +449,7 @@ function pickCat(t) {
       b.onclick = () => { m.remove(); setCat(t, name); };
       list.appendChild(b);
     };
-    if (!n) add('Toutes les catégories', cat[t].length, null);
+    if (!n) add('Toutes les catégories', S.cat[t].length, null);
     groups.forEach(([k, v]) => { if (!n || norm(k).indexOf(n) >= 0) add(k, v.length, k); });
   };
   draw('');
@@ -479,24 +480,24 @@ function likeButton(it) {
 }
 // Version à jour de l'élément dans le catalogue (les copies mémorisées peuvent dater).
 // Table de correspondance construite seulement pour le type demandé (jamais les 70 000 éléments d'un coup au premier affichage).
-let lk = null;
+S.lk = null;
 const LIST = { live: 'live', movie: 'movies', series: 'series' };
 const fresh = (it) => {
   const t = LIST[it.type];
-  if (!t || !cat) return it;
-  if (!lk || lk.cat !== cat) lk = { cat, m: {} };
-  let m = lk.m[t];
-  if (!m) { m = lk.m[t] = new Map(); cat[t].forEach((x) => { m.set(x.type + x.id, x); if (x.vars) x.vars.forEach((v) => m.set(x.type + v.id, x)); }); }
+  if (!t || !S.cat) return it;
+  if (!S.lk || S.lk.cat !== S.cat) S.lk = { cat: S.cat, m: {} };
+  let m = S.lk.m[t];
+  if (!m) { m = S.lk.m[t] = new Map(); S.cat[t].forEach((x) => { m.set(x.type + x.id, x); if (x.vars) x.vars.forEach((v) => m.set(x.type + v.id, x)); }); }
   return m.get(it.type + it.id) || it;
 };
-let toastT = 0;
+S.toastT = 0;
 function toast(msg) {
   let t = $('.toast');
   if (!t) { t = h('<div class="toast"></div>'); app.appendChild(t); }
   t.textContent = msg;
   t.classList.add('on');
-  clearTimeout(toastT);
-  toastT = setTimeout(() => t.classList.remove('on'), 1800);
+  clearTimeout(S.toastT);
+  S.toastT = setTimeout(() => t.classList.remove('on'), 1800);
 }
 // Retire un titre de « Poursuivre la lecture » : la position mémorisée est effacée, les rangées se mettent à jour, le focus reste à la même place.
 function removeProg(it, c, refocus) {
@@ -547,7 +548,7 @@ function resumeMenu(c) {
 
 // Rangées épinglées en tête d'un onglet : Poursuivre la lecture (absente pendant une recherche ou une catégorie).
 function pinRows(t) {
-  if (catSel[t] || (t === 'live' && liveGroup)) return [];
+  if (catSel[t] || (t === 'live' && S.liveGroup)) return [];
   const types = t === 'movies' ? ['movie'] : t === 'series' ? ['series'] : t === 'live' ? ['live'] : ['movie', 'series'];
   const rows = [];
   const resume = t === 'live' ? [] : Object.values(prog()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).slice(0, 20).map((p) => fresh(p.item));
@@ -559,47 +560,47 @@ function pinRows(t) {
 }
 const catSel = { movies: null, series: null, live: null };
 
-let liveGroup = null;
-let lg = null;
+S.liveGroup = null;
+S.lg = null;
 function liveGroups() {
-  if (lg && lg.cat === cat) return lg.list;
+  if (S.lg && S.lg.cat === S.cat) return S.lg.list;
   const list = [];
   LIVE_GROUPS.forEach(([name, re]) => {
     const byCatName = new Map();
-    cat.live.forEach((x) => { if (typeof re === 'function' ? re(x) : (re.test(x.catName || '') || re.test(x.name || ''))) { const k = cleanCat(x.catName); if (!byCatName.has(k)) byCatName.set(k, []); byCatName.get(k).push(x); } });
+    S.cat.live.forEach((x) => { if (typeof re === 'function' ? re(x) : (re.test(x.catName || '') || re.test(x.name || ''))) { const k = cleanCat(x.catName); if (!byCatName.has(k)) byCatName.set(k, []); byCatName.get(k).push(x); } });
     const n = [...byCatName.values()].reduce((a, v) => a + v.length, 0);
     if (n) list.push({ name, n, cats: [...byCatName] });
   });
-  lg = { cat, list };
+  S.lg = { cat: S.cat, list };
   return list;
 }
 
-let lf = null;
+S.lf = null;
 function liveFlat() {
-  if (lf && lf.cat === cat) return lf.list;
+  if (S.lf && S.lf.cat === S.cat) return S.lf.list;
   const rank = (x) => { const n = norm(chName(x)); const i = PRIO.indexOf(n); return i >= 0 ? i : /^france 3 /.test(n) ? 2.5 : 1e6; };
-  const list = cat.live.map((x, i) => ({ x, i, r: rank(x) })).sort((a, b) => a.r - b.r || a.i - b.i).map((e) => e.x);
-  lf = { cat, list };
+  const list = S.cat.live.map((x, i) => ({ x, i, r: rank(x) })).sort((a, b) => a.r - b.r || a.i - b.i).map((e) => e.x);
+  S.lf = { cat: S.cat, list };
   return list;
 }
 
 // Recherche par programme : on charge « en ce moment » des chaînes les plus probables (récentes, nationales, groupes), par petites vagues,
 // et les titres qui correspondent s'ajoutent sous les chaînes au fur et à mesure.
-let lbi = null;
-const liveById = () => (lbi && lbi.cat === cat ? lbi.m : (lbi = { cat, m: new Map(cat.live.map((x) => [x.id, x])) }).m);
-let lcd = null;
+S.lbi = null;
+const liveById = () => (S.lbi && S.lbi.cat === S.cat ? S.lbi.m : (S.lbi = { cat: S.cat, m: new Map(S.cat.live.map((x) => [x.id, x])) }).m);
+S.lcd = null;
 function liveCand() {
   const out = [], seen = new Set();
   const push = (x) => { if (x && !seen.has(x)) { seen.add(x); out.push(x); } };
   liveRecent().forEach(push);
-  if (!lcd || lcd.cat !== cat) {
+  if (!S.lcd || S.lcd.cat !== S.cat) {
     const l = [];
     liveFlat().slice(0, 60).forEach((x) => l.push(x));
     liveGroups().forEach((g) => g.cats.forEach(([, v]) => v.forEach((x) => l.push(x))));
     liveFlat().slice(0, 400).forEach((x) => l.push(x));
-    lcd = { cat, list: l };
+    S.lcd = { cat: S.cat, list: l };
   }
-  lcd.list.forEach(push);
+  S.lcd.list.forEach(push);
   return out.slice(0, 220);
 }
 function progHits(q, any) {
@@ -610,24 +611,24 @@ function progHits(q, any) {
   });
   return out;
 }
-let scanId = 0, scanning = false;
+S.scanId = 0; S.scanning = false;
 function startScan(q, refresh, any, alive) {
-  const id = ++scanId;
-  scanning = false;
+  const id = ++S.scanId;
+  S.scanning = false;
   if (q.length < 3) return;
   const list = liveCand().filter((x) => { const e = epgMem.get(x.id); return !(e && Date.now() - e.at < 600000); });
   if (!list.length) return;
-  scanning = true;
+  S.scanning = true;
   let i = 0, done = 0, last = progHits(q, any).length;
   const worker = async () => {
-    while (id === scanId && i < list.length && (!alive || alive())) {
+    while (id === S.scanId && i < list.length && (!alive || alive())) {
       await epgNow(list[i++]);
       done++;
-      if (id !== scanId) return;
+      if (id !== S.scanId) return;
       if (done % 8 === 0) { const c = progHits(q, any).length; if (c !== last) { last = c; refresh(); } }
     }
   };
-  Promise.all([worker(), worker()]).then(() => { if (id === scanId) { scanning = false; refresh(); } });
+  Promise.all([worker(), worker()]).then(() => { if (id === S.scanId) { S.scanning = false; refresh(); } });
   return id;
 }
 // Onglet Recherche : aux résultats s'ajoutent les chaînes dont le programme en cours porte ce nom (match, émission…).
@@ -637,14 +638,14 @@ function progSearch(isAlive, onMore) {
   let timer = 0, busy = false;
   return {
     busy: () => busy,
-    hits: (q, have) => { if (q.length < 3 || !cat.live.length) return []; const h0 = new Set(have); return progHits(q, true).filter((x) => !h0.has(x)).slice(0, 60); },
+    hits: (q, have) => { if (q.length < 3 || !S.cat.live.length) return []; const h0 = new Set(have); return progHits(q, true).filter((x) => !h0.has(x)).slice(0, 60); },
     start(q) {
-      clearTimeout(timer); scanId++; scanning = false; busy = false;
-      if (q.length < 3 || !cat.live.length) return;
+      clearTimeout(timer); S.scanId++; S.scanning = false; busy = false;
+      if (q.length < 3 || !S.cat.live.length) return;
       busy = true;
       timer = setTimeout(() => {
         if (!isAlive(q)) { busy = false; return; }
-        const id = startScan(q, () => { busy = scanning; if (isAlive(q)) onMore(); }, true, () => isAlive(q));
+        const id = startScan(q, () => { busy = S.scanning; if (isAlive(q)) onMore(); }, true, () => isAlive(q));
         if (!id) { busy = false; onMore(); }
       }, 600);
     },
@@ -663,35 +664,35 @@ function buildRows(t) {
   const rows = [];
   if (catSel[t]) {
     // Une seule catégorie : toutes ses entrées, en rangées successives.
-    const found = byCat(cat[t]).find(([k]) => k === catSel[t]);
+    const found = byCat(S.cat[t]).find(([k]) => k === catSel[t]);
     const items = found ? found[1].slice(0, 360) : [];
     for (let i = 0; i < items.length; i += 12) rows.push({ title: i ? '' : catSel[t], items: items.slice(i, i + 12), wide: t === 'live' });
     return rows;
   }
   const add = (title, items, wide, max) => items.length && rows.push({ title, items: items.slice(0, max || 40), wide });
-  if (t === 'live' && liveGroup) {
+  if (t === 'live' && S.liveGroup) {
     // Un groupe (ex. Sport) : une rangée par chaîne (Canal+, beIN SPORTS…), sans les catégories du serveur.
-    const g = liveGroups().find((x) => x.name === liveGroup);
+    const g = liveGroups().find((x) => x.name === S.liveGroup);
     (g ? brandRows(g) : []).forEach((r) => { if (r.items.length) rows.push({ title: r.title, items: r.items.slice(0, 400), wide: true, label: r.label }); });
     return rows;
   }
   if (t === 'home') {
-    add('Films récemment ajoutés', top(cat.movies, 40, byAdded));
-    add('Séries à suivre', top(cat.series, 40, byAdded));
-    add('Mieux notés', top([...cat.movies, ...cat.series], 40, byRating));
-    byCat(cat.movies).slice(0, 4).forEach(([k, v]) => add(k, v));
-    byCat(cat.series).slice(0, 3).forEach(([k, v]) => add('Séries · ' + k, v));
+    add('Films récemment ajoutés', top(S.cat.movies, 40, byAdded));
+    add('Séries à suivre', top(S.cat.series, 40, byAdded));
+    add('Mieux notés', top([...S.cat.movies, ...S.cat.series], 40, byRating));
+    byCat(S.cat.movies).slice(0, 4).forEach(([k, v]) => add(k, v));
+    byCat(S.cat.series).slice(0, 3).forEach(([k, v]) => add('Séries · ' + k, v));
   } else if (t === 'live') {
     // Tout : une seule liste de chaînes (sans catégories), servie par tranches au fil du défilement.
     const l = liveFlat(), head = pinRows(t).length ? 'Toutes les chaînes' : '';
     for (let i = 0; i < l.length; i += 24) rows.push({ title: i ? '' : head, items: l.slice(i, i + 24), wide: true, grid: true });
   }
-  else byCat(cat[t]).forEach(([k, v]) => add(k, v));
+  else byCat(S.cat[t]).forEach(([k, v]) => add(k, v));
   return rows;
 }
 // Les affiches d'une rangée sont créées par petits lots (jamais 40 d'un coup) : pas de blocage à l'ouverture d'un onglet.
-const jobs = []; let jobT = 0;
-const later = (fn) => { jobs.push(fn); if (!jobT) jobT = setTimeout(function run() { const j = jobs.shift(); if (j) j(); jobT = jobs.length ? setTimeout(run, 24) : 0; }, 24); };
+const jobs = []; S.jobT = 0;
+const later = (fn) => { jobs.push(fn); if (!S.jobT) S.jobT = setTimeout(function run() { const j = jobs.shift(); if (j) j(); S.jobT = jobs.length ? setTimeout(run, 24) : 0; }, 24); };
 function rowEl(r) {
   const el = h(`<section class="row${r.id ? ' pinned ' + r.id : ''}${r.grid ? ' grid' : ''}"><h2>${esc(r.title)}</h2><div class="row-scroll"></div></section>`);
   const sc = $('.row-scroll', el);
@@ -763,7 +764,7 @@ const seen = window.IntersectionObserver && new IntersectionObserver((entries) =
 function whenVisible(el, load) { if (!seen) return load(); el._load = load; seen.observe(el); }
 
 // File de chargement des images : 6 à la fois, décodées avant affichage (pas de saccade), abandon au bout de 15 s.
-const imgQ = []; let imgActive = 0; const imgBad = new Set(), imgOk = new Set();
+const imgQ = []; S.imgActive = 0; const imgBad = new Set(), imgOk = new Set();
 function getImage(src, ok, fail, first) {
   if (imgBad.has(src)) { if (fail) fail(); return; }
   const job = { src, ok, fail };
@@ -771,13 +772,13 @@ function getImage(src, ok, fail, first) {
   pumpImages();
 }
 function pumpImages() {
-  while (imgActive < 6 && imgQ.length) {
+  while (S.imgActive < 6 && imgQ.length) {
     const j = imgQ.shift();
-    imgActive++;
+    S.imgActive++;
     const i = new Image();
     let over = false;
     const end = (good) => {
-      if (over) return; over = true; clearTimeout(t); imgActive--;
+      if (over) return; over = true; clearTimeout(t); S.imgActive--;
       if (good) { imgOk.add(j.src); j.ok(j.src); } else { imgBad.add(j.src); if (j.fail) j.fail(); }
       pumpImages();
     };
@@ -796,20 +797,20 @@ function setPic(art, src) {
 }
 // Sans image du serveur (ou image cassée), on prend l'affiche TMDB si une clé est disponible.
 // Programme en cours d'une chaîne : titre sous le nom, et affiche du film ou de la série si elle est trouvée.
-const epgMem = new Map(); let epgBusy = 0; const epgWait = []; const epgLive = new Map();
+const epgMem = new Map(); S.epgBusy = 0; const epgWait = []; const epgLive = new Map();
 function epgNow(it) {
   const hit = epgMem.get(it.id);
   if (hit && Date.now() - hit.at < 600000) return Promise.resolve(hit.v);
   if (epgLive.has(it.id)) return epgLive.get(it.id); // déjà demandé (écran de chargement, puis préparation d'arrière-plan) : jamais deux appels pour la même chaîne
   const p = new Promise((resolve) => {
     const go = async () => {
-      epgBusy++;
-      const v = await api.shortEpg(acct, it.id);
+      S.epgBusy++;
+      const v = await api.shortEpg(S.acct, it.id);
       epgMem.set(it.id, { v, at: Date.now() });
-      epgBusy--; resolve(v);
+      S.epgBusy--; resolve(v);
       const n = epgWait.shift(); if (n) n();
     };
-    if (epgBusy < 2) go(); else epgWait.push(go);
+    if (S.epgBusy < 2) go(); else epgWait.push(go);
   });
   epgLive.set(it.id, p); p.then(() => epgLive.delete(it.id));
   return p;
@@ -863,7 +864,7 @@ function providerInfo(it) {
     const old = await idbGet(ck);
     if (old && old.v && Date.now() - old.at < 14 * 864e5) return old.v;
     try {
-      const i = it.type === 'series' ? (await api.seriesInfo(acct, it.id, true)).info : await api.vodInfo(acct, it.id, true);
+      const i = it.type === 'series' ? (await api.seriesInfo(S.acct, it.id, true)).info : await api.vodInfo(S.acct, it.id, true);
       if (!i) throw new Error('indisponible'); // pas de mémorisation d'un échec : nouvel essai plus tard
       const bd = [].concat(i.backdrop_path || [])[0];
       const v = { backdrop: /^https?:\/\//i.test(bd || '') ? bd : null, poster: i.movie_image || i.cover, plot: i.plot || i.description, rating: +i.rating || 0, year: String(i.releasedate || i.releaseDate || '').slice(0, 4) };
@@ -884,7 +885,7 @@ async function fullInfo(it) {
 }
 
 // ---------- hero ----------
-let heroT = 0, heroItem = null;
+S.heroT = 0; S.heroItem = null;
 function heroEl() {
   const el = heroEl0();
   bindHeroSwipe(el);
@@ -913,7 +914,7 @@ function heroGo(hero, d) {
   // Balayage au doigt : l'ancienne image est retirée tout de suite, sinon elle reste visible sous la nouvelle pendant son chargement.
   const box = $('.hero-bgs', hero);
   if (box) { while (box.firstChild) box.removeChild(box.firstChild); box._css = null; }
-  heroItem = it; updateHero(it, hero); heroDots(hero);
+  S.heroItem = it; updateHero(it, hero); heroDots(hero);
   fullInfo(it).then((e) => { if (e && hero._fi === it) { it.tmdb = e; it.tmdbPoster = it.tmdbPoster || e.poster; updateHero(it, hero); } });
 }
 function bindHeroSwipe(hero) {
@@ -965,19 +966,19 @@ function warmInfo(it) {
   if (old && (old.busy || Date.now() - old.at < 180000)) return;
   const rec = { busy: true, at: Date.now(), v: null };
   infoMem.set(k, rec);
-  (it.type === 'series' ? api.seriesInfo(acct, it.id, true) : api.vodInfo(acct, it.id, true))
+  (it.type === 'series' ? api.seriesInfo(S.acct, it.id, true) : api.vodInfo(S.acct, it.id, true))
     .then((v) => { rec.v = v || null; rec.at = Date.now(); }).catch(() => {}).then(() => { rec.busy = false; if (!rec.v) infoMem.delete(k); });
   if (infoMem.size > 40) infoMem.delete(infoMem.keys().next().value);
 }
-let warmT = 0;
+S.warmT = 0;
 function hover(c, it) {
-  clearTimeout(heroT); clearTimeout(warmT);
-  warmT = setTimeout(() => { if (heroItem === it && !$('.modal') && !playerOpen()) warmInfo(it); }, 700);
-  heroT = setTimeout(async () => {
-    heroItem = it; updateHero(it);
+  clearTimeout(S.heroT); clearTimeout(S.warmT);
+  S.warmT = setTimeout(() => { if (S.heroItem === it && !$('.modal') && !playerOpen()) warmInfo(it); }, 700);
+  S.heroT = setTimeout(async () => {
+    S.heroItem = it; updateHero(it);
     const e = await fullInfo(it);
     // L'affiche de la carte ne change pas au survol : seule la bannière se met à jour.
-    if (e && heroItem === it) { it.tmdbPoster = it.tmdbPoster || e.poster; it.tmdb = e; updateHero(it); }
+    if (e && S.heroItem === it) { it.tmdbPoster = it.tmdbPoster || e.poster; it.tmdb = e; updateHero(it); }
   }, 250);
 }
 // Nouveau fond de bannière en fondu par-dessus l'ancien, puis l'ancien est retiré.
@@ -1024,7 +1025,7 @@ function updateHero(it, root) {
   hero._fi = it;
   const e = it.tmdb || {};
   // Visuel en haute définition (TMDB « original ») sauf en mode économie.
-  const hd = (u) => (u && !st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
+  const hd = (u) => (u && !S.st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
   const bg = hd(e.backdrop) || it.backdrop;
   $('.hero-bgs', hero).classList.remove('soft');
   const pic = $('.hero-pic', hero);
@@ -1032,7 +1033,7 @@ function updateHero(it, root) {
   const phone = window.matchMedia && matchMedia('(max-width:640px)').matches, poster0 = it.tmdbPoster || e.poster || it.poster;
   if (phone && (poster0 || bg)) {
     // Carte portrait : l'affiche en haute définition, à défaut le visuel large.
-    const url0 = poster0 ? (st.lowPower ? poster0 : poster0.replace(/\/t\/p\/w(342|500)/, '/t/p/w780')) : bg;
+    const url0 = poster0 ? (S.st.lowPower ? poster0 : poster0.replace(/\/t\/p\/w(342|500)/, '/t/p/w780')) : bg;
     getImage(url0, (src) => { if (hero._fi === it) { setHeroBg(hero, `url("${src.replace(/"/g, '%22')}")`); tint(src); } }, null, true);
   }
   else if (bg) {
@@ -1106,7 +1107,7 @@ function warmTitles(list, then) {
   if (t.at < list.length) { if (!t.t) t.t = setTimeout(run, 20); } else if (then) then();
 }
 function nearInCatalog(it, d) {
-  const list = it.type === 'series' ? cat.series : cat.movies;
+  const list = it.type === 'series' ? S.cat.series : S.cat.movies;
   const map = titleMap(list);
   const out = [], seen = new Set([it]);
   ((d && d.near) || []).forEach((n) => [n.title, n.original].forEach((t) => {
@@ -1155,7 +1156,7 @@ const nearArrows = (row) => rowHints($('.row-scroll', row), row);
 function matchCredits(credits) {
   const mine = [], rest = [], seen = new Set();
   credits.forEach((c) => {
-    const l = [c.title, c.original].reduce((a, t) => a || (t && titleMap(c.kind === 'movie' ? cat.movies : cat.series).get(norm(t))), null);
+    const l = [c.title, c.original].reduce((a, t) => a || (t && titleMap(c.kind === 'movie' ? S.cat.movies : S.cat.series).get(norm(t))), null);
     let x = null;
     if (l) x = (c.year && l.filter((y) => String(cleanTitle(y.name).year || '') === c.year)[0]) || l[0];
     if (x && !seen.has(x)) { seen.add(x); mine.push(x); } else if (!x) rest.push(c);
@@ -1166,7 +1167,7 @@ function matchCredits(credits) {
 const kindIdx = {};
 function creditLookup(c) {
   const kind = c.kind === 'movie' ? 'movies' : 'series';
-  if (!kindIdx[kind] || kindIdx[kind].cat !== cat) kindIdx[kind] = { cat, s: createIndex(cat[kind], titleOf2) };
+  if (!kindIdx[kind] || kindIdx[kind].cat !== S.cat) kindIdx[kind] = { cat: S.cat, s: createIndex(S.cat[kind], titleOf2) };
   const want = [c.title, c.original].filter(Boolean).map(norm);
   const close = (t, w) => t === w || (t.indexOf(w + ' ') === 0 && (w.indexOf(' ') > 0 || w.length >= 8)) || (w.indexOf(t + ' ') === 0 && (t.indexOf(' ') > 0 || t.length >= 8));
   for (const q of [c.title, c.original]) {
@@ -1220,10 +1221,10 @@ function sameCard(c) {
   return [...document.querySelectorAll('#main .card')].filter((x) => x._item && x._item.id === it.id && x._item.type === it.type)[0] || null;
 }
 // Lancer une lecture depuis une fiche : à la fin (ou au retour du lecteur), la sélection revient sur l'affiche d'origine.
-let retCard = null;
-function leaveFor(m) { retCard = m._origin || null; m.remove(); }
+S.retCard = null;
+function leaveFor(m) { S.retCard = m._origin || null; m.remove(); }
 function backToCard() {
-  const c = sameCard(retCard); retCard = null;
+  const c = sameCard(S.retCard); S.retCard = null;
   if (c) { focus(c, false); c.scrollIntoView && c.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 }
 function closeDetail(m, last) {
@@ -1341,7 +1342,7 @@ async function fillDetails(m, it, infoP) {
 }
 
 async function open(it) {
-  if (it.type === 'live') { pushRecent(it); return play(it, cat.live, cat.live.indexOf(it)); }
+  if (it.type === 'live') { pushRecent(it); return play(it, S.cat.live, S.cat.live.indexOf(it)); }
   const m = h(`<div class="modal detail"><div class="d-card scroll-y"><div class="d-bg"></div><div class="d-fade"></div><div class="d-body">
     <div class="d-head"><div class="d-poster"></div><div class="d-main">
     <h1>${esc(nice((it.tmdb && it.tmdb.title) || cleanTitle(it.name).title))}</h1>
@@ -1361,7 +1362,7 @@ async function open(it) {
   // Visuel et dégradé apparaissent ensemble, une fois l'image chargée (sinon le dégradé s'affiche seul, puis l'image arrive par-dessus).
   if (bg) { const im = new Image(), on = () => { im.onload = im.onerror = null; m.classList.add('bd-on'); }; im.onload = im.onerror = on; im.src = bg; setTimeout(on, 900); } else m.classList.add('bd-on');
   const warm = infoReady(it);
-  const infoP = warm ? Promise.resolve(warm) : it.type === 'series' ? api.seriesInfo(acct, it.id).catch(() => ({ seasons: {}, info: {} })) : api.vodInfo(acct, it.id);
+  const infoP = warm ? Promise.resolve(warm) : it.type === 'series' ? api.seriesInfo(S.acct, it.id).catch(() => ({ seasons: {}, info: {} })) : api.vodInfo(S.acct, it.id);
   plotMore(m);
   fillDetails(m, it, infoP);
   const close = () => closeDetail(m, lastFocus);
@@ -1470,12 +1471,12 @@ function chooseSeason(list, cur, pick, from) {
 }
 
 // ---------- lecteur ----------
-let P = null, pv = null, queue = [], qi = 0, osdT = 0, saveT = 0;
+S.P = null; S.pv = null; S.queue = []; S.qi = 0; S.osdT = 0; S.saveT = 0;
 function play(it, q, i, resume) {
   if (isNative) return playOnDevice(q, i, resume);
-  queue = q; qi = i;
-  if (!pv) {
-    pv = h(`<div class="player"><video playsinline></video><div class="osd"><div class="osd-title"></div><div class="osd-sub"></div>
+  S.queue = q; S.qi = i;
+  if (!S.pv) {
+    S.pv = h(`<div class="player"><video playsinline></video><div class="osd"><div class="osd-title"></div><div class="osd-sub"></div>
       <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div></div><div class="p-err hidden"></div><div class="p-spin"><i></i></div>
       <div class="nextup hidden"><button data-f class="np-skip">Ignorer</button><b></b><span></span><button data-f class="btn np-go">▶ Lire maintenant</button></div>
       <button data-f class="btn p-eps" aria-label="Épisodes">☰ Épisodes</button>
@@ -1485,20 +1486,20 @@ function play(it, q, i, resume) {
         <div class="tch-mid"><button class="tch-sk b" aria-label="Reculer de 10 secondes">${TI.rw}</button><button class="tch-pp" aria-label="Lecture ou pause"></button><button class="tch-sk f" aria-label="Avancer de 10 secondes">${TI.fw}</button></div>
         <div class="tch-seek"><span class="tch-t0"></span><div class="tch-track"><div class="tch-fill"></div><i class="tch-fut"></i><i class="tch-dot"></i></div><span class="tch-rem"></span></div>
         <div class="tch-tools"></div><button class="tch-unlock" aria-label="Déverrouiller l'écran">${TI.lock}<span>Déverrouiller</span></button></div></div>`);
-    P = createPlayer($('video', pv));
+    S.P = createPlayer($('video', S.pv));
     tchInit();
     barDrag();
-    $('.np-go', pv).onclick = () => go(1);
-    $('.np-skip', pv).onclick = () => { const v = $('video', pv); if (v.duration) learnSkip(queue[qi], { cr: v.duration - v.currentTime }); npHidden = qi; $('.nextup', pv).classList.add('hidden'); };
-    $('.p-eps', pv).onclick = episodesPanel;
-    $('.p-qual', pv).onclick = qualityPanel;
-    $('.p-close', pv).onclick = closePlayer;
+    $('.np-go', S.pv).onclick = () => go(1);
+    $('.np-skip', S.pv).onclick = () => { const v = $('video', S.pv); if (v.duration) learnSkip(S.queue[S.qi], { cr: v.duration - v.currentTime }); S.npHidden = S.qi; $('.nextup', S.pv).classList.add('hidden'); };
+    $('.p-eps', S.pv).onclick = episodesPanel;
+    $('.p-qual', S.pv).onclick = qualityPanel;
+    $('.p-close', S.pv).onclick = closePlayer;
     holdFast();
     // Fenêtre du lecteur ouverte (réglages, épisodes, qualité, audio et sous-titres) : un appui ou un clic à côté la ferme et
     // ne fait rien d'autre (ni pause, ni commandes, ni double-clic) ; le reste du geste est ignoré (capture avant tout autre écouteur).
     let outAt = 0;
-    ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart', 'touchend'].forEach((n) => pv.addEventListener(n, (e) => {
-      const w = $('.modal.panel, .modal.langs', pv);
+    ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart', 'touchend'].forEach((n) => S.pv.addEventListener(n, (e) => {
+      const w = $('.modal.panel, .modal.langs', S.pv);
       if (w) {
         if (e.target.closest('.modal.panel, .lg-cols, .lg-btns')) return; // dans la fenêtre : comportement normal
         if (w.classList.contains('langs')) $('.lg-cancel', w).click(); else w.remove();
@@ -1506,25 +1507,25 @@ function play(it, q, i, resume) {
       } else if (Date.now() - outAt > 450) return;
       e.stopPropagation(); e.preventDefault();
     }, true));
-    $('video', pv).addEventListener('click', (e) => {
-      if (Date.now() - holdAt < 450) return; // fin d'un appui long (vitesse ×2) : pas un clic
+    $('video', S.pv).addEventListener('click', (e) => {
+      if (Date.now() - S.holdAt < 450) return; // fin d'un appui long (vitesse ×2) : pas un clic
       if (touchUi()) return tchTap(e);
-      const v = $('video', pv), shown = $('.osd', pv).classList.contains('on'); showOsd(); if (shown) v.paused ? v.play() : v.pause();
+      const v = $('video', S.pv), shown = $('.osd', S.pv).classList.contains('on'); showOsd(); if (shown) v.paused ? v.play() : v.pause();
     });
-    pv.addEventListener('mousemove', () => { if (!touchUi()) showOsd(); }); // le « mousemove » compat d'un appui tactile rallumerait les commandes juste avant le clic
-    $('.p-err', pv).onclick = () => startItem();
-    P.onError = (m) => { pv.classList.remove('loading'); const e = $('.p-err', pv); e.textContent = m + ' — OK pour réessayer'; e.classList.remove('hidden'); };
-    $('video', pv).addEventListener('timeupdate', onTime);
-    $('video', pv).addEventListener('playing', () => { $('.p-err', pv).classList.add('hidden'); pv.classList.remove('loading'); });
-    $('video', pv).addEventListener('waiting', () => pv.classList.add('loading'));
-    $('video', pv).addEventListener('canplay', () => pv.classList.remove('loading'));
-    $('video', pv).addEventListener('ended', () => { if (st.autoNext && queue[qi].type !== 'live' && qi < queue.length - 1) go(1); });
+    S.pv.addEventListener('mousemove', () => { if (!touchUi()) showOsd(); }); // le « mousemove » compat d'un appui tactile rallumerait les commandes juste avant le clic
+    $('.p-err', S.pv).onclick = () => startItem();
+    S.P.onError = (m) => { S.pv.classList.remove('loading'); const e = $('.p-err', S.pv); e.textContent = m + ' — OK pour réessayer'; e.classList.remove('hidden'); };
+    $('video', S.pv).addEventListener('timeupdate', onTime);
+    $('video', S.pv).addEventListener('playing', () => { $('.p-err', S.pv).classList.add('hidden'); S.pv.classList.remove('loading'); });
+    $('video', S.pv).addEventListener('waiting', () => S.pv.classList.add('loading'));
+    $('video', S.pv).addEventListener('canplay', () => S.pv.classList.remove('loading'));
+    $('video', S.pv).addEventListener('ended', () => { if (S.st.autoNext && S.queue[S.qi].type !== 'live' && S.qi < S.queue.length - 1) go(1); });
   }
-  app.appendChild(pv);
+  app.appendChild(S.pv);
   startItem(resume);
 }
 // Application installée : lecteur natif, puis mémorisation de la reprise à la fermeture.
-let playing = false;
+S.playing = false;
 const titleOf = (it) => { const t = (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name; return it.type === 'live' ? t : nice(t); };
 // Chaîne en plusieurs qualités : flux choisi (celui retenu dans le lecteur, sinon la meilleure qualité qui ne dépasse pas le réglage).
 const liveQ = () => kv.get('liveQ', {});
@@ -1533,26 +1534,26 @@ const qk = (x) => (x.type === 'movie' ? 'm' : '') + x.id;
 const rememberQ = (it, variantId) => { const m = liveQ(); m[qk(it)] = variantId; kv.set('liveQ', m); };
 // Directs : en « Auto », Full HD au maximum (pas de 4K) ; un plafond choisi dans les réglages ou une qualité choisie dans le lecteur l'emporte.
 const LIVE_CAP = 1080;
-const chosen = (x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? pickVariant(x, st.maxQuality || LIVE_CAP, liveQ()[qk(x)]) : null);
+const chosen = (x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? pickVariant(x, S.st.maxQuality || LIVE_CAP, liveQ()[qk(x)]) : null);
 const src = (x) => { const v = chosen(x); return v ? { ...x, id: v.id, arch: v.arch, ext: v.ext || x.ext } : x; };
 // Écran de chargement immédiat au clic : visible dès l'appui, avant même que le lecteur démarre.
-let ldg = null;
+S.ldg = null;
 function showLoading(title) {
-  if (!ldg) ldg = h('<div class="ldg"><i></i><b></b></div>');
-  $('b', ldg).textContent = title || '';
-  if (!ldg.parentNode) app.appendChild(ldg);
+  if (!S.ldg) S.ldg = h('<div class="ldg"><i></i><b></b></div>');
+  $('b', S.ldg).textContent = title || '';
+  if (!S.ldg.parentNode) app.appendChild(S.ldg);
   // Instantané, sans fondu : sinon l'écran d'avant (liste) reste visible une fraction de seconde entre le clic et le chargement.
-  ldg.style.transition = 'none';
-  void ldg.offsetWidth; ldg.classList.add('on');
+  S.ldg.style.transition = 'none';
+  void S.ldg.offsetWidth; S.ldg.classList.add('on');
 }
-function hideLoading() { if (ldg) { ldg.style.transition = ''; ldg.classList.remove('on'); const e = ldg; setTimeout(() => { if (!e.classList.contains('on') && e.parentNode) e.remove(); }, 220); } }
+function hideLoading() { if (S.ldg) { S.ldg.style.transition = ''; S.ldg.classList.remove('on'); const e = S.ldg; setTimeout(() => { if (!e.classList.contains('on') && e.parentNode) e.remove(); }, 220); } }
 async function playOnDevice(q, i, resume) {
-  if (playing) return;
-  playing = true;
+  if (S.playing) return;
+  S.playing = true;
   showLoading(titleOf(q[i]));
   // Fenêtre autour du titre choisi : une liste de chaînes complète serait trop lourde à transmettre.
   const from = Math.max(0, i - 100), list = q.slice(from, i + 100);
-  const auto = st.liveFormat === 'auto', isLive = q[i].type === 'live';
+  const auto = S.st.liveFormat === 'auto', isLive = q[i].type === 'live';
   // Langue d'origine (TMDB) : sert à choisir VO / VF et les sous-titres selon le réglage.
   const base = q[i].type === 'ep' ? q[i].parent : q[i];
   let origLang = '';
@@ -1566,21 +1567,21 @@ async function playOnDevice(q, i, resume) {
   }
   try {
     const r = await playNative({
-      urls: list.map((x) => api.streamUrl(acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...st, liveFormat: 'm3u8' } : st)),
-      alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(acct, src(x), { ...st, liveFormat: 'ts' }) : '')),
+      urls: list.map((x) => api.streamUrl(S.acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...S.st, liveFormat: 'm3u8' } : S.st)),
+      alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(S.acct, src(x), { ...S.st, liveFormat: 'ts' }) : '')),
       // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
-      variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...st, liveFormat: 'm3u8' } : st), a: x.type === 'live' && auto ? api.streamUrl(acct, { type: 'live', id: v.id }, { ...st, liveFormat: 'ts' }) : '' })) }) : '')),
+      variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(S.acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...S.st, liveFormat: 'm3u8' } : S.st), a: x.type === 'live' && auto ? api.streamUrl(S.acct, { type: 'live', id: v.id }, { ...S.st, liveFormat: 'ts' }) : '' })) }) : '')),
       titles: list.map(titleOf),
       // Télévision : nom de la série en haut à droite, « S1 : E1 « titre » » dessous.
       heads: list.map((x) => (x.type === 'ep' && x.parent ? titleOf(x.parent) : '')),
       epis: list.map((x) => (x.type === 'ep' ? `S${x.season} : E${x.num}${x.ept ? ` « ${x.ept} »` : ''}` : '')),
       // Replay (catch-up) : jours d'archive de chaque chaîne et fuseau du serveur, pour reculer au-delà de la mémoire du lecteur.
-      arch: list.map((x) => (x.type === 'live' ? (src(x).arch || 0) : 0)), tz: list.some((x) => x.type === 'live' && src(x).arch > 0) ? await api.serverTz(acct) : '',
-      index: i - from, position: resume || 0, live: q[i].type === 'live', thumbs: !!st.thumbs, autoNext: !!st.autoNext, skipCr: skGet(q[i]).cr || 0,
-      engine: st.engine || 'exo', origLang, audioMode: st.audioMode || 'auto', buffer: st.buffer || (isLive ? 15 : 45), maxQuality: st.maxQuality || LIVE_CAP, aspect: st.aspect, subSize: st.subSize, subColor: st.subColor, subBg: st.subBg,
+      arch: list.map((x) => (x.type === 'live' ? (src(x).arch || 0) : 0)), tz: list.some((x) => x.type === 'live' && src(x).arch > 0) ? await api.serverTz(S.acct) : '',
+      index: i - from, position: resume || 0, live: q[i].type === 'live', thumbs: !!S.st.thumbs, autoNext: !!S.st.autoNext, skipCr: skGet(q[i]).cr || 0,
+      engine: S.st.engine || 'exo', origLang, audioMode: S.st.audioMode || 'auto', buffer: S.st.buffer || (isLive ? 15 : 45), maxQuality: S.st.maxQuality || LIVE_CAP, aspect: S.st.aspect, subSize: S.st.subSize, subColor: S.st.subColor, subBg: S.st.subBg,
     });
     // Un choix fait dans le lecteur (audio ou sous-titres) devient le réglage par défaut.
-    if (r.mode && r.mode !== st.audioMode) { st.audioMode = r.mode; settings.set(st); }
+    if (r.mode && r.mode !== S.st.audioMode) { S.st.audioMode = r.mode; settings.set(S.st); }
     // Qualités choisies dans le lecteur (index de la chaîne dans la liste → index de la qualité) : retenues pour la prochaine fois.
     if (r.picks) { try { const pk = typeof r.picks === 'string' ? JSON.parse(r.picks) : r.picks; Object.keys(pk).forEach((n) => { const x = list[+n]; if (x && x.vars && x.vars[pk[n]]) rememberQ(x, x.vars[pk[n]].id); }); } catch { /* ignoré */ } }
     const it = list[r.index];
@@ -1592,9 +1593,9 @@ async function playOnDevice(q, i, resume) {
     alert('Lecture impossible : ' + e.message);
   }
   hideLoading();
-  playing = false;
+  S.playing = false;
   delete panes.home;
-  if (tab === 'home' && $('#main') && !$('.modal')) showTab('home');
+  if (S.tab === 'home' && $('#main') && !$('.modal')) showTab('home');
   backToCard();
 }
 function saveProgress(it, t, duration, next) {
@@ -1608,43 +1609,43 @@ function saveProgress(it, t, duration, next) {
 }
 
 async function startItem(resume) {
-  npAt = -1; npHidden = -1;
-  { const t0 = $('.tch', pv); if (t0) t0._lb = null; }
+  S.npAt = -1; S.npHidden = -1;
+  { const t0 = $('.tch', S.pv); if (t0) t0._lb = null; }
   lv.replay = 0; lv.pausedAt = 0; lv.win = null; lv.epgAt = 0; lv.busy = false;
-  const it = queue[qi];
-  const video = $('video', pv);
-  $('.p-err', pv).classList.add('hidden');
-  pv.classList.add('loading');
-  $('.osd-title', pv).textContent = titleOf(it);
-  $('.osd-sub', pv).textContent = '';
-  if (it.type === 'live') api.shortEpg(acct, it.id).then((e) => { if (e && queue[qi] === it) $('.osd-sub', pv).textContent = 'En cours : ' + e.title; });
+  const it = S.queue[S.qi];
+  const video = $('video', S.pv);
+  $('.p-err', S.pv).classList.add('hidden');
+  S.pv.classList.add('loading');
+  $('.osd-title', S.pv).textContent = titleOf(it);
+  $('.osd-sub', S.pv).textContent = '';
+  if (it.type === 'live') api.shortEpg(S.acct, it.id).then((e) => { if (e && S.queue[S.qi] === it) $('.osd-sub', S.pv).textContent = 'En cours : ' + e.title; });
   showOsd();
   tchTools();
-  $('.p-eps', pv).classList.toggle('hidden', !(it.type === 'ep' && queue.length > 1));
-  { const v = chosen(it); const b = $('.p-qual', pv); b.classList.toggle('hidden', !v); if (v) b.textContent = '⚙ ' + v.label; }
-  const web = { ...st, buffer: st.buffer || (it.type === 'live' ? 15 : 45), liveFormat: st.liveFormat === 'auto' ? 'm3u8' : st.liveFormat };
-  const url = api.streamUrl(acct, it.type === 'ep' ? { ...it, type: 'series' } : src(it), web);
-  await P.load(url, web, it.type === 'live');
+  $('.p-eps', S.pv).classList.toggle('hidden', !(it.type === 'ep' && S.queue.length > 1));
+  { const v = chosen(it); const b = $('.p-qual', S.pv); b.classList.toggle('hidden', !v); if (v) b.textContent = '⚙ ' + v.label; }
+  const web = { ...S.st, buffer: S.st.buffer || (it.type === 'live' ? 15 : 45), liveFormat: S.st.liveFormat === 'auto' ? 'm3u8' : S.st.liveFormat };
+  const url = api.streamUrl(S.acct, it.type === 'ep' ? { ...it, type: 'series' } : src(it), web);
+  await S.P.load(url, web, it.type === 'live');
   if (resume) video.currentTime = resume;
 }
 function go(d) {
   // Épisode suivant demandé avant la fin, sans la carte : le reste est considéré comme le générique de fin.
-  const v = $('video', pv), it = queue[qi];
-  if (d === 1 && v && v.duration && $('.nextup', pv).classList.contains('hidden') && v.duration - v.currentTime > 20) learnSkip(it, { cr: v.duration - v.currentTime });
-  qi = (qi + d + queue.length) % queue.length; $('.nextup', pv).classList.add('hidden'); startItem();
+  const v = $('video', S.pv), it = S.queue[S.qi];
+  if (d === 1 && v && v.duration && $('.nextup', S.pv).classList.contains('hidden') && v.duration - v.currentTime > 20) learnSkip(it, { cr: v.duration - v.currentTime });
+  S.qi = (S.qi + d + S.queue.length) % S.queue.length; $('.nextup', S.pv).classList.add('hidden'); startItem();
 }
 
-let npAt = -1;
+S.npAt = -1;
 
 const touchUi = () => document.documentElement.classList.contains('touch');
-let lastTap = 0, tapT = 0, tchLocked = false;
+S.lastTap = 0; S.tapT = 0; S.tchLocked = false;
 function tchSync() {
-  const t = pv && $('.tch', pv), v = pv && $('video', pv);
+  const t = S.pv && $('.tch', S.pv), v = S.pv && $('video', S.pv);
   if (!t || !v) return;
-  const live = queue[qi] && queue[qi].type === 'live';
+  const live = S.queue[S.qi] && S.queue[S.qi].type === 'live';
   const pp = $('.tch-pp', t), want = v.paused ? 'play' : 'pause';
   if (pp.getAttribute('data-s') !== want) { pp.setAttribute('data-s', want); pp.innerHTML = TI[want]; }
-  const ti = $('.tch-title', t), tt = $('.osd-title', pv).textContent, sub = $('.osd-sub', pv).textContent;
+  const ti = $('.tch-title', t), tt = $('.osd-title', S.pv).textContent, sub = $('.osd-sub', S.pv).textContent;
   const label = tt + (sub ? ' · ' + sub : '');
   if (ti.textContent !== label) ti.textContent = label;
   t.classList.toggle('live', !!live);
@@ -1659,10 +1660,10 @@ function tchSync() {
 function lvEpg(it) {
   if (lv.epgAt && nowSec() - lv.epgAt < 30) return;
   lv.epgAt = nowSec();
-  api.shortEpg(acct, it.id).then((e) => { if (queue[qi] === it && e) lv.win = { start: e.start, end: e.end, title: e.title }; });
+  api.shortEpg(S.acct, it.id).then((e) => { if (S.queue[S.qi] === it && e) lv.win = { start: e.start, end: e.end, title: e.title }; });
 }
 function lvSync(t, v) {
-  const it = queue[qi], now = nowSec();
+  const it = S.queue[S.qi], now = nowSec();
   if (!lv.win || lv.win.end <= now) lvEpg(it);
   const w = lvWindow(it), lag = lvLag(t, v), wall = lvWall(t, v);
   const behind = !!lv.replay || lag > 4;
@@ -1679,23 +1680,23 @@ function lvSync(t, v) {
   }
 }
 async function playReplay(T) {
-  const it = queue[qi], t = $('.tch', pv);
+  const it = S.queue[S.qi], t = $('.tch', S.pv);
   if (!canReplay(it) || lv.busy) return;
   lv.busy = true;
   try {
-    lv.tz = lv.tz || (await api.serverTz(acct));
-    const web = { ...st, buffer: Math.max(st.buffer || 0, 45), liveFormat: 'ts' };
-    const url = replayUrl(api.streamUrl(acct, src(it), web), lv.tz, Math.floor(T), Math.max(30, Math.ceil((nowSec() - T) / 60) + 20));
+    lv.tz = lv.tz || (await api.serverTz(S.acct));
+    const web = { ...S.st, buffer: Math.max(S.st.buffer || 0, 45), liveFormat: 'ts' };
+    const url = replayUrl(api.streamUrl(S.acct, src(it), web), lv.tz, Math.floor(T), Math.max(30, Math.ceil((nowSec() - T) / 60) + 20));
     if (!url) throw new Error('adresse');
     lv.replay = Math.floor(T); lv.pausedAt = 0;
-    await P.load(url, web, false);
+    await S.P.load(url, web, false);
   } catch { lv.replay = 0; toast('Replay indisponible pour cette chaîne'); startItem(); }
   lv.busy = false;
   if (t) tchSync();
 }
 // Aller à l'heure T : dans ce que le lecteur garde déjà si possible, sinon replay du serveur ; proche de l'heure actuelle = retour au direct.
 function lvSeekWall(T) {
-  const v = $('video', pv), t = $('.tch', pv), it = queue[qi];
+  const v = $('video', S.pv), t = $('.tch', S.pv), it = S.queue[S.qi];
   if (!t || !it) return;
   if (T >= nowSec() - 12) { startItem(); return; }
   const r = lv.replay ? null : liveRange(v);
@@ -1707,9 +1708,9 @@ function lvSeekWall(T) {
 }
 function goLive() { startItem(); showOsd(); }
 function tchSeek(sec) {
-  const v = $('video', pv);
-  if (queue[qi] && queue[qi].type === 'live') {
-    const t = $('.tch', pv);
+  const v = $('video', S.pv);
+  if (S.queue[S.qi] && S.queue[S.qi].type === 'live') {
+    const t = $('.tch', S.pv);
     lvSeekWall(lvWall(t, v) + sec); showOsd();
     return;
   }
@@ -1730,20 +1731,20 @@ function holdSeek(v, dir) {
 }
 // Souris : on clique ou on fait glisser sur la barre de progression ; la lecture se place au relâchement (aperçu pendant le glissement).
 function barDrag() {
-  const bar = $('.bar', pv), v = $('video', pv);
+  const bar = $('.bar', S.pv), v = $('video', S.pv);
   let on = false, last = 0, f = 0;
   const at = (e) => { const r = bar.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))); };
   const show = (e, live) => {
     if (!v.duration || !isFinite(v.duration)) return;
     f = at(e);
-    $('.bar-fill', pv).style.width = f * 100 + '%';
-    $('.osd-time', pv).textContent = `${fmt(f * v.duration)} / ${fmt(v.duration)}`;
+    $('.bar-fill', S.pv).style.width = f * 100 + '%';
+    $('.osd-time', S.pv).textContent = `${fmt(f * v.duration)} / ${fmt(v.duration)}`;
     const now = performance.now();
     if (live && now - last > 140) { last = now; v.currentTime = f * v.duration; }
   };
   bar.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'touch' || (e.pointerType === 'mouse' && e.button !== 0) || !v.duration || (queue[qi] && queue[qi].type === 'live')) return;
-    on = true; bar.classList.add('drag'); clearTimeout(osdT);
+    if (e.pointerType === 'touch' || (e.pointerType === 'mouse' && e.button !== 0) || !v.duration || (S.queue[S.qi] && S.queue[S.qi].type === 'live')) return;
+    on = true; bar.classList.add('drag'); clearTimeout(S.osdT);
     try { bar.setPointerCapture(e.pointerId); } catch (x) { /* ancien navigateur */ }
     show(e, true); e.preventDefault(); e.stopPropagation();
   });
@@ -1758,22 +1759,22 @@ function barDrag() {
 }
 function tchRipple(left) {
   const r = h(`<div class="tch-rip ${left ? 'l' : 'r'}"><span>${left ? '−10 s' : '+10 s'}</span></div>`);
-  pv.appendChild(r);
+  S.pv.appendChild(r);
   setTimeout(() => r.remove(), 600);
 }
 // Un appui sur la vidéo affiche ou masque les commandes ; deux appuis sur le côté gauche / droit avancent de 10 s.
 // Appui long sur la vidéo (doigt ou souris) : vitesse ×2 tant qu'on maintient, retour à la vitesse d'avant au relâchement. Pas pour le direct.
-let holdAt = 0;
+S.holdAt = 0;
 function holdFast() {
-  const v = $('video', pv); let timer = 0, sx = 0, sy = 0, prev = 1, on = false;
-  const badge = h('<div class="p-fast">▶▶ &nbsp;×2</div>'); pv.appendChild(badge);
+  const v = $('video', S.pv); let timer = 0, sx = 0, sy = 0, prev = 1, on = false;
+  const badge = h('<div class="p-fast">▶▶ &nbsp;×2</div>'); S.pv.appendChild(badge);
   const stop = () => {
     clearTimeout(timer);
-    if (on) { on = false; v.playbackRate = prev; badge.classList.remove('on'); holdAt = Date.now(); }
+    if (on) { on = false; v.playbackRate = prev; badge.classList.remove('on'); S.holdAt = Date.now(); }
   };
   v.addEventListener('pointerdown', (e) => {
-    const it = queue[qi];
-    if (!it || it.type === 'live' || tchLocked || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const it = S.queue[S.qi];
+    if (!it || it.type === 'live' || S.tchLocked || (e.pointerType === 'mouse' && e.button !== 0)) return;
     sx = e.clientX; sy = e.clientY; clearTimeout(timer);
     timer = setTimeout(() => { if (v.paused) return; on = true; prev = v.playbackRate || 1; v.playbackRate = 2; badge.classList.add('on'); }, 500);
   });
@@ -1782,41 +1783,41 @@ function holdFast() {
   v.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 function tchTap(e) {
-  const t = $('.tch', pv), live = queue[qi] && queue[qi].type === 'live';
+  const t = $('.tch', S.pv), live = S.queue[S.qi] && S.queue[S.qi].type === 'live';
   const now = Date.now();
   const x = e.clientX / innerWidth;
-  if (now - lastTap < 320 && (!live || t.classList.contains('canrw')) && !tchLocked && (x < 0.4 || x > 0.6)) {
-    clearTimeout(tapT); lastTap = 0;
+  if (now - S.lastTap < 320 && (!live || t.classList.contains('canrw')) && !S.tchLocked && (x < 0.4 || x > 0.6)) {
+    clearTimeout(S.tapT); S.lastTap = 0;
     tchSeek(x < 0.5 ? -10 : 10); tchRipple(x < 0.5);
     return;
   }
-  lastTap = now;
-  clearTimeout(tapT);
-  tapT = setTimeout(() => {
-    if (t.classList.contains('on') && !tchLocked) { t.classList.remove('on'); $('.osd', pv).classList.remove('on'); $('.p-close', pv).classList.remove('on'); } else showOsd();
+  S.lastTap = now;
+  clearTimeout(S.tapT);
+  S.tapT = setTimeout(() => {
+    if (t.classList.contains('on') && !S.tchLocked) { t.classList.remove('on'); $('.osd', S.pv).classList.remove('on'); $('.p-close', S.pv).classList.remove('on'); } else showOsd();
   }, 260);
 }
 function tchLock(on) {
-  tchLocked = on;
-  const t = $('.tch', pv);
+  S.tchLocked = on;
+  const t = $('.tch', S.pv);
   t.classList.toggle('locked', on);
-  if (on) { t.classList.add('on'); clearTimeout(osdT); osdT = setTimeout(() => t.classList.remove('on'), 2500); } else showOsd();
+  if (on) { t.classList.add('on'); clearTimeout(S.osdT); S.osdT = setTimeout(() => t.classList.remove('on'), 2500); } else showOsd();
 }
 // Boutons du bas : Verrouiller l'écran · Épisodes · Audio et sous-titres · Épisode suivant (ou Qualité pour une chaîne).
 function tchTools() {
-  const t = $('.tch', pv), box = $('.tch-tools', t), it = queue[qi];
+  const t = $('.tch', S.pv), box = $('.tch-tools', t), it = S.queue[S.qi];
   if (!it) return;
   box.innerHTML = '';
   const add = (icon, label, fn) => { const b = h(`<button class="tch-tool">${icon}<span>${label}</span></button>`); b.onclick = (e) => { e.stopPropagation(); fn(); }; box.appendChild(b); };
   add(TI.lock, 'Verrouiller l’écran', () => tchLock(true));
-  if (it.type === 'ep' && queue.length > 1) add(TI.eps, 'Épisodes', () => { clearTimeout(osdT); episodesPanel(); });
+  if (it.type === 'ep' && S.queue.length > 1) add(TI.eps, 'Épisodes', () => { clearTimeout(S.osdT); episodesPanel(); });
   // Audio et sous-titres : pistes seulement. La roue : qualité de l'image (chaînes à plusieurs qualités) et sous-titres activés / désactivés.
-  add(TI.cc, 'Audio et sous-titres', () => { clearTimeout(osdT); langDialog(); });  // (tactile uniquement : la télécommande passe par avPanel)
-  if (chosen(it) || P.tracks().subs.length) add(TI.gear, 'Réglages', () => { clearTimeout(osdT); settingsPanel(); });
-  if (it.type !== 'live' && qi < queue.length - 1) add(TI.next, 'Épisode suivant', () => go(1));
+  add(TI.cc, 'Audio et sous-titres', () => { clearTimeout(S.osdT); langDialog(); });  // (tactile uniquement : la télécommande passe par avPanel)
+  if (chosen(it) || S.P.tracks().subs.length) add(TI.gear, 'Réglages', () => { clearTimeout(S.osdT); settingsPanel(); });
+  if (it.type !== 'live' && S.qi < S.queue.length - 1) add(TI.next, 'Épisode suivant', () => go(1));
 }
 function tchInit() {
-  const t = $('.tch', pv), v = $('video', pv);
+  const t = $('.tch', S.pv), v = $('video', S.pv);
   const btn = (sel, fn) => { $(sel, t).onclick = (e) => { e.stopPropagation(); fn(); }; };
   btn('.tch-back', closePlayer);
   btn('.tch-pp', () => { v.paused ? v.play() : v.pause(); showOsd(); });
@@ -1826,9 +1827,9 @@ function tchInit() {
   btn('.tch-unlock', () => tchLock(false));
   v.addEventListener('play', tchSync); v.addEventListener('pause', tchSync); v.addEventListener('progress', tchSync);
   // Pause sur le direct : l'heure est retenue ; une pause longue (plus de 45 s) reprend là où tu t'es arrêté, grâce au replay du serveur.
-  v.addEventListener('pause', () => { const it = queue[qi]; if (it && it.type === 'live' && !lv.busy && !v.ended) { lv.pausedAt = lvWall(t, v); lv.pausedReal = Date.now(); } });
+  v.addEventListener('pause', () => { const it = S.queue[S.qi]; if (it && it.type === 'live' && !lv.busy && !v.ended) { lv.pausedAt = lvWall(t, v); lv.pausedReal = Date.now(); } });
   v.addEventListener('play', () => {
-    const it = queue[qi];
+    const it = S.queue[S.qi];
     if (it && it.type === 'live' && lv.pausedAt && !lv.busy && Date.now() - lv.pausedReal > 45000 && canReplay(it)) playReplay(lv.pausedAt);
     lv.pausedAt = 0;
   });
@@ -1846,13 +1847,13 @@ function tchInit() {
   };
   // Direct : on fait glisser le point sur la barre du programme ; au relâchement, retour à cette heure (cache, replay) ou au direct.
   const liveAt = (f) => {
-    const w = lvWindow(queue[qi]); if (!w) return 0;
+    const w = lvWindow(S.queue[S.qi]); if (!w) return 0;
     const T = w.start + f * (w.end - w.start);
     $('.tch-fill', t).style.width = f * 100 + '%'; $('.tch-dot', t).style.left = f * 100 + '%';
     tip.textContent = T >= nowSec() - 12 ? 'Direct' : hm(T); tip.style.left = f * 100 + '%'; tip.classList.add('on');
     t._lt = T; return T;
   };
-  seek.addEventListener('touchstart', (e) => { if (queue[qi] && queue[qi].type === 'live' && t.classList.contains('lbar')) { t._drag = true; t._live = true; clearTimeout(osdT); liveAt(at(e)); return; } if (!v.duration || !isFinite(v.duration)) return; t._drag = true; clearTimeout(osdT); lsPlay = !v.paused; v.pause(); show(at(e), true); }, { passive: true });
+  seek.addEventListener('touchstart', (e) => { if (S.queue[S.qi] && S.queue[S.qi].type === 'live' && t.classList.contains('lbar')) { t._drag = true; t._live = true; clearTimeout(S.osdT); liveAt(at(e)); return; } if (!v.duration || !isFinite(v.duration)) return; t._drag = true; clearTimeout(S.osdT); lsPlay = !v.paused; v.pause(); show(at(e), true); }, { passive: true });
   seek.addEventListener('touchmove', (e) => { if (t._drag) { if (t._live) liveAt(at(e)); else show(at(e), true); } }, { passive: true });
   seek.addEventListener('touchend', () => {
     if (!t._drag) return;
@@ -1864,8 +1865,8 @@ function tchInit() {
 }
 // Audio et sous-titres : deux colonnes, le choix ne s'applique qu'avec « Appliquer » (comme sur Netflix mobile).
 function langDialog() {
-  if ($('.modal.langs', pv)) return;
-  const tr = P.tracks();
+  if ($('.modal.langs', S.pv)) return;
+  const tr = S.P.tracks();
   let a = tr.audio.map((x) => x.on).indexOf(true), s = tr.subs.map((x) => x.on).indexOf(true);
   if (a < 0 && tr.audio.length) a = 0;
   const m = h('<div class="modal langs"><div class="lg-cols"><div class="lg-col"><h3>Audio</h3><div class="lg-list a"></div></div><div class="lg-col"><h3>Sous-titres</h3><div class="lg-list s"></div></div></div><div class="lg-btns"><button class="lg-cancel">Annuler</button><button class="lg-ok">Appliquer</button></div></div>');
@@ -1881,53 +1882,53 @@ function langDialog() {
   draw();
   const close = () => { m.remove(); showOsd(); };
   $('.lg-cancel', m).onclick = close;
-  $('.lg-ok', m).onclick = () => { P.setTracks(a >= 0 ? a : null, s); close(); };
+  $('.lg-ok', m).onclick = () => { S.P.setTracks(a >= 0 ? a : null, s); close(); };
   m.addEventListener('click', (e) => { if (e.target === m || (e.target.classList && e.target.classList.contains('lg-cols'))) close(); }); // un clic à côté = annuler
-  pv.appendChild(m);
+  S.pv.appendChild(m);
 }
 // Série : liste des épisodes de la saison pour en choisir un pendant la lecture.
-let npHidden = -1;
+S.npHidden = -1;
 function episodesPanel() {
-  if ($('.modal.panel', pv)) return;
+  if ($('.modal.panel', S.pv)) return;
   const p = h('<div class="modal panel"><h2>Épisodes</h2><div class="opts"></div></div>');
   const box = $('.opts', p);
-  queue.forEach((e, n) => {
-    const b = h(`<button data-f class="opt choice${n === qi ? ' on' : ''}" role="radio"><span>${esc(titleOf(e))}</span><i class="tick"></i></button>`);
-    b.onclick = () => { p.remove(); qi = n; startItem(); };
+  S.queue.forEach((e, n) => {
+    const b = h(`<button data-f class="opt choice${n === S.qi ? ' on' : ''}" role="radio"><span>${esc(titleOf(e))}</span><i class="tick"></i></button>`);
+    b.onclick = () => { p.remove(); S.qi = n; startItem(); };
     box.appendChild(b);
   });
-  pv.appendChild(p);
+  S.pv.appendChild(p);
   focus($('.choice.on', p) || $('.opt', p), false);
 }
 // Audio et sous-titres à la télécommande : liste à choisir avec OK, appliquée tout de suite (ni « Appliquer » ni « Annuler »), Retour ferme.
 function avPanel() {
-  if (!pv || $('.modal.panel', pv)) return;
+  if (!S.pv || $('.modal.panel', S.pv)) return;
   const p = h('<div class="modal panel"><h2>Audio et sous-titres</h2><div class="opts"></div></div>');
   const box = $('.opts', p);
   const draw = (keep) => {
     const rows0 = [...box.querySelectorAll('.opt')];
     const idx = keep ? rows0.indexOf(box.querySelector('.opt.focus')) : -1;
-    const tr = P.tracks();
+    const tr = S.P.tracks();
     const aOn = tr.audio.map((x) => x.on).indexOf(true), sOn = tr.subs.map((x) => x.on).indexOf(true);
     box.innerHTML = '';
     const row = (label, on, fn) => { const b = h(`<button data-f class="opt choice${on ? ' on' : ''}" role="radio"><span>${esc(label)}</span><i class="tick"></i></button>`); b.onclick = fn; box.appendChild(b); };
     box.appendChild(h('<h3 class="pn-h">Audio</h3>'));
     if (!tr.audio.length) box.appendChild(h('<p class="pn-none">Une seule piste audio sur ce flux.</p>'));
-    tr.audio.forEach((x, i) => row(x.name, i === aOn || (aOn < 0 && i === 0), () => { P.setTracks(x.i, sOn < 0 ? -1 : tr.subs[sOn].i); draw(true); }));
+    tr.audio.forEach((x, i) => row(x.name, i === aOn || (aOn < 0 && i === 0), () => { S.P.setTracks(x.i, sOn < 0 ? -1 : tr.subs[sOn].i); draw(true); }));
     box.appendChild(h('<h3 class="pn-h">Sous-titres</h3>'));
-    row('Désactivés', sOn < 0, () => { P.setTracks(null, -1); draw(true); });
+    row('Désactivés', sOn < 0, () => { S.P.setTracks(null, -1); draw(true); });
     if (!tr.subs.length) box.appendChild(h('<p class="pn-none">Aucun sous-titre sur ce flux.</p>'));
-    tr.subs.forEach((x, i) => row(x.name, i === sOn, () => { P.setTracks(null, x.i); draw(true); }));
+    tr.subs.forEach((x, i) => row(x.name, i === sOn, () => { S.P.setTracks(null, x.i); draw(true); }));
     const rows = box.querySelectorAll('.opt');
     focus((idx >= 0 && rows[idx]) || box.querySelector('.choice.on') || rows[0], false);
   };
-  pv.appendChild(p);
+  S.pv.appendChild(p);
   draw(false);
 }
 // Réglages (roue) : qualité de l'image + sous-titres activés ou non. Le choix des pistes est dans « Audio et sous-titres ».
 function settingsPanel() {
-  const it = queue[qi];
-  if (!it || $('.modal.panel', pv)) return;
+  const it = S.queue[S.qi];
+  if (!it || $('.modal.panel', S.pv)) return;
   const p = h('<div class="modal panel"><h2>Réglages</h2><div class="opts"></div></div>');
   const box = $('.opts', p);
   const close = () => { p.remove(); showOsd(); };
@@ -1936,79 +1937,79 @@ function settingsPanel() {
     box.appendChild(h(`<h3 class="pn-h">${it.type === 'movie' ? 'Version du film' : 'Qualité de l’image'}</h3>`));
     it.vars.forEach((v) => {
       const b = h(`<button data-f class="opt choice${v.id === cur.id ? ' on' : ''}" role="radio"><span>${esc(v.label)}${it.type === 'movie' ? '' : `<small>${v.h >= 2160 ? '2160p' : v.h + 'p'}</small>`}</span><i class="tick"></i></button>`);
-      b.onclick = () => { p.remove(); if (v.id !== cur.id) { const at = it.type === 'movie' ? $('video', pv).currentTime : 0; rememberQ(it, v.id); startItem(at); } else showOsd(); };
+      b.onclick = () => { p.remove(); if (v.id !== cur.id) { const at = it.type === 'movie' ? $('video', S.pv).currentTime : 0; rememberQ(it, v.id); startItem(at); } else showOsd(); };
       box.appendChild(b);
     });
   }
-  const tr = P.tracks();
+  const tr = S.P.tracks();
   if (tr.subs.length) {
     const on = tr.subs.some((x) => x.on);
     box.appendChild(h('<h3 class="pn-h">Sous-titres</h3>'));
     [[true, 'Activés'], [false, 'Désactivés']].forEach((o) => {
       const b = h(`<button data-f class="opt choice${on === o[0] ? ' on' : ''}" role="radio"><span>${o[1]}</span><i class="tick"></i></button>`);
       b.onclick = () => {
-        if (o[0]) { const t = P.tracks(); P.setTracks(null, t.subs.length ? t.subs[0].i : 0); }
-        else P.setTracks(null, -1);
+        if (o[0]) { const t = S.P.tracks(); S.P.setTracks(null, t.subs.length ? t.subs[0].i : 0); }
+        else S.P.setTracks(null, -1);
         close();
       };
       box.appendChild(b);
     });
   }
-  pv.appendChild(p);
+  S.pv.appendChild(p);
   focus($('.choice.on', p) || $('.opt', p), false);
 }
 // Qualités d'une chaîne : changer de qualité = changer de flux, la chaîne reste la même.
 function qualityPanel() {
-  const it = queue[qi], cur = chosen(it);
-  if (!cur || $('.modal.panel', pv)) return;
+  const it = S.queue[S.qi], cur = chosen(it);
+  if (!cur || $('.modal.panel', S.pv)) return;
   const p = h(`<div class="modal panel"><h2>${it.type === 'movie' ? 'Version du film' : 'Qualité de la chaîne'}</h2><div class="opts"></div></div>`);
   const box = $('.opts', p);
   it.vars.forEach((v) => {
     const b = h(`<button data-f class="opt choice${v.id === cur.id ? ' on' : ''}" role="radio"><span>${esc(v.label)}${it.type === 'movie' ? '' : `<small>${v.h >= 2160 ? '2160p' : v.h + 'p'}</small>`}</span><i class="tick"></i></button>`);
-    b.onclick = () => { p.remove(); if (v.id !== cur.id) { const at = it.type === 'movie' ? $('video', pv).currentTime : 0; rememberQ(it, v.id); startItem(at); } };
+    b.onclick = () => { p.remove(); if (v.id !== cur.id) { const at = it.type === 'movie' ? $('video', S.pv).currentTime : 0; rememberQ(it, v.id); startItem(at); } };
     box.appendChild(b);
   });
-  pv.appendChild(p);
+  S.pv.appendChild(p);
   focus($('.choice.on', p) || $('.opt', p), false);
 }
 // Carte « Épisode suivant » dès le générique de fin (appris par série ; sinon 3 % de la durée, entre 25 et 75 s) ; avec l'enchaînement automatique, lecture 8 s plus tard.
 function updateNextUp(v, it) {
-  const c = $('.nextup', pv);
+  const c = $('.nextup', S.pv);
   const left = v.duration - v.currentTime;
   const lead = skGet(it).cr || Math.max(25, Math.min(75, Math.round(v.duration * 0.03)));
-  const due = it.type !== 'live' && qi < queue.length - 1 && v.duration > 120 && left <= lead && npHidden !== qi;
-  if (!due) { npAt = -1; if (!c.classList.contains('hidden')) c.classList.add('hidden'); return; }
-  if (npAt < 0) npAt = v.currentTime;
-  const wait = Math.max(0, Math.ceil(8 - (v.currentTime - npAt)));
-  $('b', c).textContent = titleOf(queue[qi + 1]);
-  $('span', c).textContent = st.autoNext ? 'Lecture dans ' + wait + ' s' : '';
+  const due = it.type !== 'live' && S.qi < S.queue.length - 1 && v.duration > 120 && left <= lead && S.npHidden !== S.qi;
+  if (!due) { S.npAt = -1; if (!c.classList.contains('hidden')) c.classList.add('hidden'); return; }
+  if (S.npAt < 0) S.npAt = v.currentTime;
+  const wait = Math.max(0, Math.ceil(8 - (v.currentTime - S.npAt)));
+  $('b', c).textContent = titleOf(S.queue[S.qi + 1]);
+  $('span', c).textContent = S.st.autoNext ? 'Lecture dans ' + wait + ' s' : '';
   if (c.classList.contains('hidden')) { c.classList.remove('hidden'); }
-  if (st.autoNext && wait === 0 && !v.paused) { npAt = -1; go(1); }
+  if (S.st.autoNext && wait === 0 && !v.paused) { S.npAt = -1; go(1); }
 }
 function showOsd() {
-  const o = $('.osd', pv), x = $('.p-close', pv), t = $('.tch', pv);
+  const o = $('.osd', S.pv), x = $('.p-close', S.pv), t = $('.tch', S.pv);
   o.classList.add('on'); x.classList.add('on'); t.classList.add('on');
   tchSync();
-  clearTimeout(osdT);
-  osdT = setTimeout(() => { const v = $('video', pv); if (touchUi() && v && v.paused && !t.classList.contains('locked')) return; o.classList.remove('on'); x.classList.remove('on'); t.classList.remove('on'); }, 4000);
+  clearTimeout(S.osdT);
+  S.osdT = setTimeout(() => { const v = $('video', S.pv); if (touchUi() && v && v.paused && !t.classList.contains('locked')) return; o.classList.remove('on'); x.classList.remove('on'); t.classList.remove('on'); }, 4000);
 }
 
 function onTime() {
-  const v = $('video', pv), it = queue[qi];
+  const v = $('video', S.pv), it = S.queue[S.qi];
   if (it.type === 'live' || !v.duration) return;
-  $('.bar-fill', pv).style.width = (v.currentTime / v.duration) * 100 + '%';
-  $('.osd-time', pv).textContent = `${fmt(v.currentTime)} / ${fmt(v.duration)}`;
+  $('.bar-fill', S.pv).style.width = (v.currentTime / v.duration) * 100 + '%';
+  $('.osd-time', S.pv).textContent = `${fmt(v.currentTime)} / ${fmt(v.duration)}`;
   tchSync();
   updateNextUp(v, it);
   const now = Date.now();
-  if (now - saveT > 10000) {
-    saveT = now;
-    saveProgress(it, v.currentTime, v.duration, queue[qi + 1]);
+  if (now - S.saveT > 10000) {
+    S.saveT = now;
+    saveProgress(it, v.currentTime, v.duration, S.queue[S.qi + 1]);
   }
 }
 const strip = (i) => { const { tmdb, _t, ...r } = i; return r; };
-function closePlayer() { const pan = $('.modal.panel', pv); if (pan) pan.remove(); P.stop(); pv.remove(); delete panes.home; const v = $('#main'); if (tab === 'home' && v) showTab('home'); backToCard(); }
-function playerOpen() { return pv && pv.isConnected; }
+function closePlayer() { const pan = $('.modal.panel', S.pv); if (pan) pan.remove(); S.P.stop(); S.pv.remove(); delete panes.home; const v = $('#main'); if (S.tab === 'home' && v) showTab('home'); backToCard(); }
+function playerOpen() { return S.pv && S.pv.isConnected; }
 
 onLongOk((c) => { if (c && c._resume && !playerOpen() && !$('.modal')) resumeMenu(c); });
 onKey((k) => {
@@ -2020,11 +2021,11 @@ onKey((k) => {
     if (c && c._item && c._resume && c.classList.contains('card')) { resumeMenu(c); return true; }
   }
   if (!playerOpen() || $('.modal.panel')) return false;
-  const v = $('video', pv), it = queue[qi], live = it.type === 'live';
-  if (!$('.p-err', pv).classList.contains('hidden') && k === 'ok') { startItem(); return true; }
+  const v = $('video', S.pv), it = S.queue[S.qi], live = it.type === 'live';
+  if (!$('.p-err', S.pv).classList.contains('hidden') && k === 'ok') { startItem(); return true; }
   if (k === 'cc') { avPanel(); return true; } // touche « sous-titres » de la télécommande
   // Carte « Épisode suivant » affichée : OK enchaîne tout de suite (comme dans l'app Android et sous Windows), Retour l'ignore (goBack).
-  if (k === 'ok' && !$('.nextup', pv).classList.contains('hidden')) { go(1); return true; }
+  if (k === 'ok' && !$('.nextup', S.pv).classList.contains('hidden')) { go(1); return true; }
   showOsd();
   if (k === 'ok' || k === 'play' || k === 'pause') { v.paused ? v.play() : v.pause(); return true; }
   if (k === 'left' || k === 'rw') { if (!live) holdSeek(v, -1); return true; }
@@ -2038,7 +2039,7 @@ const goBack = () => {
   const anim = document.querySelector('.intro:not(.upd):not(.out)'); if (anim) return anim.click();
   const cf = $('.modal.confirm'); if (cf) return cf._close();
   const pan = $('.modal.panel, .modal.langs'); if (pan) return pan.remove();
-  if (playerOpen()) { const nu = $('.nextup', pv); if (nu && !nu.classList.contains('hidden')) return $('.np-skip', pv).click(); return closePlayer(); }
+  if (playerOpen()) { const nu = $('.nextup', S.pv); if (nu && !nu.classList.contains('hidden')) return $('.np-skip', S.pv).click(); return closePlayer(); }
   const u = $('.modal.update'); if (u) return u._close();
   const ab = $('.modal.about'); if (ab) return ab._close();
   const sn = $('.modal.seasons'); if (sn) return sn._close();
@@ -2049,7 +2050,7 @@ const goBack = () => {
   // Téléphone : comme toute appli Android, Retour depuis un autre onglet ramène à l'accueil, puis depuis l'accueil quitte l'appli.
   if (!isTv && matchMedia('(max-width:640px)').matches) {
     if (!$('.topbar')) return 'exit';
-    if (tab !== 'home') { showTab('home'); const mn = $('#main'); if (mn) mn.scrollTop = 0; return; }
+    if (S.tab !== 'home') { showTab('home'); const mn = $('#main'); if (mn) mn.scrollTop = 0; return; }
     return 'exit';
   }
   const t = document.querySelector('.tab.focus'); if (!t && $('.topbar') && !toMenu()) focus($('.tab.active') || $('.tab'));
@@ -2069,34 +2070,34 @@ if (!isNative && !isTv && navigator.maxTouchPoints > 0 && window.history && hist
 }
 
 // ---------- recherche ----------
-let searchCat = null, searchIdx = null, lastQuery = '';
-const allItems = () => [...cat.movies, ...cat.series, ...cat.live];
-let building = null; // { cat, job } : index en cours de construction en arrière-plan
+S.searchCat = null; S.searchIdx = null; S.lastQuery = '';
+const allItems = () => [...S.cat.movies, ...S.cat.series, ...S.cat.live];
+S.building = null; // { cat, job } : index en cours de construction en arrière-plan
 function index() {
-  if (searchCat !== cat) {
-    searchCat = cat;
-    if (building && building.cat === cat) { searchIdx = building.job.now(); building = null; } // on cherche avant la fin : on termine ce qui reste
-    else searchIdx = createIndex(allItems(), titleOf2);
+  if (S.searchCat !== S.cat) {
+    S.searchCat = S.cat;
+    if (S.building && S.building.cat === S.cat) { S.searchIdx = S.building.job.now(); S.building = null; } // on cherche avant la fin : on termine ce qui reste
+    else S.searchIdx = createIndex(allItems(), titleOf2);
   }
-  return searchIdx;
+  return S.searchIdx;
 }
 // Construit l'index de recherche en arrière-plan, par tranches : la première frappe ne fige plus l'écran.
 function prepareIndex() {
-  const c = cat;
-  if (!c || searchCat === c || (building && building.cat === c)) return;
+  const c = S.cat;
+  if (!c || S.searchCat === c || (S.building && S.building.cat === c)) return;
   const job = indexBuilder(allItems(), titleOf2);
-  building = { cat: c, job };
+  S.building = { cat: c, job };
   job.promise.then((idx) => {
-    if (building && building.job === job) building = null;
-    if (cat === c && searchCat !== c) { searchCat = c; searchIdx = idx; }
+    if (S.building && S.building.job === job) S.building = null;
+    if (S.cat === c && S.searchCat !== c) { S.searchCat = c; S.searchIdx = idx; }
   });
 }
 // Résolue quand l'index de recherche du catalogue courant est prêt (le construit en arrière-plan s'il ne l'est pas encore).
 function indexReady() {
   prepareIndex();
-  const c = cat;
-  if (searchCat === c) return Promise.resolve();
-  return building && building.cat === c ? building.job.promise.then(() => {}, () => {}) : Promise.resolve();
+  const c = S.cat;
+  if (S.searchCat === c) return Promise.resolve();
+  return S.building && S.building.cat === c ? S.building.job.promise.then(() => {}, () => {}) : Promise.resolve();
 }
 // Résultats de recherche : acteurs et réalisateurs trouvés, dans une catégorie sous les titres ; un appui ouvre sa filmographie.
 function peopleSection(host, people) {
@@ -2116,21 +2117,21 @@ function textCol(c) {
 function searchView(main) {
   prepareIndex();
   if (document.documentElement.classList.contains('side')) return searchViewTv(main);
-  const v = h(`<section class="search"><h2 class="s-title">Rechercher</h2><input data-f type="search" placeholder="Film, série, chaîne ou match…" value="${esc(lastQuery)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+  const v = h(`<section class="search"><h2 class="s-title">Rechercher</h2><input data-f type="search" placeholder="Film, série, chaîne ou match…" value="${esc(S.lastQuery)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
     <h3 class="s-sub"></h3><p class="meta"></p><div class="grid"></div></section>`);
   main.appendChild(v);
   const input = $('input', v), info = $('.meta', v), grid = $('.grid', v);
   wireCards(grid);
   let wait = 0, remote = 0, ctrl = null, shown = [], base = [];
-  const ps = progSearch((q) => q === lastQuery && v.isConnected, () => draw(base, true));
+  const ps = progSearch((q) => q === S.lastQuery && v.isConnected, () => draw(base, true));
   // Sans recherche : « Séries et films suggérés » (derniers ajouts du catalogue), pour que la page ne soit jamais vide.
-  const suggested = () => { const l = [].concat(cat.movies, cat.series), n = l.filter((x) => x.added); return n.length >= 12 ? top(n, 24, byAdded) : l.slice(0, 24); };
+  const suggested = () => { const l = [].concat(S.cat.movies, S.cat.series), n = l.filter((x) => x.added); return n.length >= 12 ? top(n, 24, byAdded) : l.slice(0, 24); };
   const sub = $('.s-sub', v);
   const draw = (items0, done) => {
     base = items0;
-    const idle = lastQuery.length < 2;
+    const idle = S.lastQuery.length < 2;
     sub.textContent = idle ? 'Séries et films suggérés' : '';
-    const items = idle ? suggested() : items0.concat(ps.hits(lastQuery, items0));
+    const items = idle ? suggested() : items0.concat(ps.hits(S.lastQuery, items0));
     done = done && !ps.busy();
     // Rien à redessiner si la liste n'a pas changé (évite de perdre la sélection).
     if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
@@ -2139,11 +2140,11 @@ function searchView(main) {
       items.forEach((it) => { const c = cardEl(it); if (it.type === 'live') c.classList.add('live'); textCol(c); f.appendChild(c); });
       grid.appendChild(f);
     }
-    info.textContent = lastQuery.length < 2 ? '' : items.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';
+    info.textContent = S.lastQuery.length < 2 ? '' : items.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';
   };
   const run = () => {
     clearTimeout(remote); if (ctrl) ctrl.abort();
-    const q = (lastQuery = input.value.trim());
+    const q = (S.lastQuery = input.value.trim());
     ps.start(q);
     if (q.length < 2) { peopleSection(v, null); return draw([]); }
     const search = index();
@@ -2154,7 +2155,7 @@ function searchView(main) {
     remote = setTimeout(async () => {
       ctrl = window.AbortController ? new AbortController() : null;
       const [alts, people] = await Promise.all([altTitles(q, ctrl && ctrl.signal), searchPeople(q, ctrl && ctrl.signal)]);
-      if (q !== lastQuery || !v.isConnected) return;
+      if (q !== S.lastQuery || !v.isConnected) return;
       peopleSection(v, people);
       const found = local.map((r) => r.item);
       // Titres traduits : correspondance exacte du titre uniquement, pour éviter le bruit.
@@ -2178,8 +2179,8 @@ function searchViewTv(main) {
   main.appendChild(v);
   const field = $('.tvs-q', v), keysBox = $('.tvs-keys', v), sugg = $('.tvs-sugg', v), info = $('.meta', v), grid = $('.grid', v), ttl = $('.tvs-title', v);
   wireCards(grid);
-  let q = lastQuery || '', wait = 0, remote = 0, ctrl = null, shown = [], base = [], kind = 'all';
-  const ps = progSearch((x) => x === lastQuery && v.isConnected, () => draw(base, true));
+  let q = S.lastQuery || '', wait = 0, remote = 0, ctrl = null, shown = [], base = [], kind = 'all';
+  const ps = progSearch((x) => x === S.lastQuery && v.isConnected, () => draw(base, true));
   // Filtres : tout, films, séries, chaînes (boutons créés une fois, seuls leur libellé et leur présence changent : la sélection n'est jamais perdue).
   const fl = $('.tvs-filters', v), chips = {};
   [['all', 'Tout'], ['movie', 'Films'], ['series', 'Séries'], ['live', 'TV']].forEach(([k, l]) => {
@@ -2192,12 +2193,12 @@ function searchViewTv(main) {
   const keepQ = () => { const t = q.trim(); if (t.length < 2) return; kv.set('recentQ', [t].concat(recentQ().filter((x) => x !== t)).slice(0, 8)); };
   grid.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.card')) keepQ(); });
   // Sans recherche : les derniers ajouts du catalogue, pour que la page ne soit jamais vide.
-  const fresh = () => top([].concat(cat.movies, cat.series).filter((x) => x.added), 24, byAdded);
+  const fresh = () => top([].concat(S.cat.movies, S.cat.series).filter((x) => x.added), 24, byAdded);
   const draw = (items0, done) => {
     const idle = q.trim().length < 2;
     ttl.textContent = idle ? 'Ajoutés récemment' : 'Résultats';
     base = items0;
-    const every = idle ? fresh() : items0.concat(ps.hits(lastQuery, items0));
+    const every = idle ? fresh() : items0.concat(ps.hits(S.lastQuery, items0));
     done = done && !ps.busy();
     const cnt = { movie: 0, series: 0, live: 0 };
     every.forEach((x) => { if (cnt[x.type] != null) cnt[x.type]++; });
@@ -2227,20 +2228,20 @@ function searchViewTv(main) {
   };
   const run = () => {
     clearTimeout(remote); if (ctrl) ctrl.abort();
-    lastQuery = q.trim();
-    ps.start(lastQuery);
-    if (lastQuery.length < 2) { peopleSection($('.tvs-res', v), null); draw([]); return suggest([]); }
+    S.lastQuery = q.trim();
+    ps.start(S.lastQuery);
+    if (S.lastQuery.length < 2) { peopleSection($('.tvs-res', v), null); draw([]); return suggest([]); }
     const search = index();
-    const local = search(lastQuery);
-    const online = !!tmdbKey.get() && lastQuery.length >= 3;
+    const local = search(S.lastQuery);
+    const online = !!tmdbKey.get() && S.lastQuery.length >= 3;
     draw(local.map((r) => r.item), !online);
     suggest(local.map((r) => r.item));
     if (!online) return;
-    const mine = lastQuery;
+    const mine = S.lastQuery;
     remote = setTimeout(async () => {
       ctrl = window.AbortController ? new AbortController() : null;
       const [alts, people] = await Promise.all([altTitles(mine, ctrl && ctrl.signal), searchPeople(mine, ctrl && ctrl.signal)]);
-      if (mine !== lastQuery || !v.isConnected) return;
+      if (mine !== S.lastQuery || !v.isConnected) return;
       peopleSection($('.tvs-res', v), people);
       const found = local.map((r) => r.item);
       alts.forEach((alt) => search(alt.title, 10).forEach(({ item }) => {
@@ -2280,8 +2281,8 @@ const OPT = {
   // Une seule option pour l'animation de démarrage et son son.
   intro: {
     kind: 'seg', label: 'Animation de démarrage', vals: ['sound', 'silent', 'off'], fmt: (v) => ({ sound: 'Avec le son', silent: 'Sans le son', off: 'Désactivée' }[v]), seg: (v) => ({ sound: 'Avec le son', silent: 'Sans le son', off: 'Aucune' }[v]),
-    get: () => (st.intro === false ? 'off' : st.introSound === false ? 'silent' : 'sound'),
-    set: (v) => { st.intro = v !== 'off'; st.introSound = v === 'sound'; },
+    get: () => (S.st.intro === false ? 'off' : S.st.introSound === false ? 'silent' : 'sound'),
+    set: (v) => { S.st.intro = v !== 'off'; S.st.introSound = v === 'sound'; },
   },
   menu: { kind: 'seg', label: 'Menu', hint: 'Auto : barre latérale sur télévision', vals: ['auto', 'top', 'side'], fmt: (v) => ({ auto: 'Auto', top: 'Barre du haut', side: 'Barre latérale' }[v]), seg: (v) => ({ auto: 'Auto', top: 'En haut', side: 'Sur le côté' }[v]) },
   lowPower: { kind: 'switch', label: 'Animations réduites', hint: 'Pour les anciennes TV et appareils lents' },
@@ -2294,16 +2295,16 @@ const OPT = {
 // Enregistre une valeur de réglage et prévient l'appelant.
 function applyOpt(key, val, onChange) {
   const o = OPT[key];
-  if (o.set) o.set(val); else st[key] = val;
-  settings.set(st);
-  document.documentElement.classList.toggle('low', st.lowPower);
+  if (o.set) o.set(val); else S.st[key] = val;
+  settings.set(S.st);
+  document.documentElement.classList.toggle('low', S.st.lowPower);
   if (key === 'menu') applyMenu();
   onChange && onChange(key);
 }
 // Un réglage = le contrôle qui lui convient : interrupteur, sélecteur à segments ou liste de choix.
 function optButton(key, onChange) {
   const o = OPT[key];
-  const get = o.get || (() => st[key]);
+  const get = o.get || (() => S.st[key]);
   const label = `<span>${o.label}${o.hint ? '<small>' + o.hint + '</small>' : ''}</span>`;
   if (o.kind === 'switch') {
     const b = h(`<button data-f class="opt sw" role="switch">${label}<i class="knob"></i></button>`);
@@ -2333,7 +2334,7 @@ function optButton(key, onChange) {
 }
 // Liste de choix en plein écran (réglages à valeurs longues) : coche sur la valeur actuelle, Retour pour fermer.
 function chooseOpt(key, done, from) {
-  const o = OPT[key], get = o.get || (() => st[key]);
+  const o = OPT[key], get = o.get || (() => S.st[key]);
   const m = h(`<div class="modal pickopt pop"><div class="cp-in"><div class="cp-head"><h2>${o.label}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"></div></div></div>`);
   const list = $('.cp-list', m);
   const last = from || current();
@@ -2418,17 +2419,17 @@ function settingsView(main) {
   app_.appendChild(actionRow('Nouveautés', justUpdated() ? '<i class="new-dot">Nouveau</i>' : '›', whatsNewView));
   app_.appendChild(actionRow('À propos et licences', '›', aboutView));
   const cpt = section('Compte');
-  const host = acct && acct.server ? String(acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
-  cpt.appendChild(actionRow('Se déconnecter', esc(acct && acct.demo ? 'Mode démonstration' : host), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { idbSet(ckey(), null); account.clear(); acct = null; loginView(); }), 'danger'));
+  const host = S.acct && S.acct.server ? String(S.acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
+  cpt.appendChild(actionRow('Se déconnecter', esc(S.acct && S.acct.demo ? 'Mode démonstration' : host), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { idbSet(ckey(), null); account.clear(); S.acct = null; loginView(); }), 'danger'));
   // Réglages techniques : repliés par défaut pour garder l'écran net.
   const adv = section('');
   const advBody = h('<div class="adv hidden"></div>');
   (isPhone ? [] : ['menu']).concat(['lowPower', 'buffer', 'liveFormat']).concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
   // Le catalogue se met à jour seul au plus toutes les 3 h ; ce bouton force la vérification (visible à l'onglet suivant ouvert).
-  if (!(acct && acct.demo)) advBody.appendChild(actionRow('Actualiser le catalogue', 'Nouveautés du serveur', (b) => {
+  if (!(S.acct && S.acct.demo)) advBody.appendChild(actionRow('Actualiser le catalogue', 'Nouveautés du serveur', (b) => {
     const m = kv.get('catAt', {}); delete m[ckey()]; kv.set('catAt', m);
     b.querySelector('b').textContent = 'En cours…';
-    refreshCatalog().then(() => { b.querySelector('b').textContent = pending ? 'Prêt : s’applique au prochain onglet' : 'Déjà à jour'; });
+    refreshCatalog().then(() => { b.querySelector('b').textContent = S.pending ? 'Prêt : s’applique au prochain onglet' : 'Déjà à jour'; });
   }));
   advBody.appendChild(actionRow('Vider le cache', 'Catalogue et affiches', (b) => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); b.querySelector('b').textContent = 'Cache vidé'; }));
   const toggle = actionRow('Avancé', '▾', (b) => { const open = advBody.classList.toggle('hidden') === false; b.querySelector('b').textContent = open ? '▴' : '▾'; if (open) focus($('.opt', advBody), true); }, 'adv-toggle');
@@ -2441,34 +2442,34 @@ function settingsView(main) {
 function panel() {
   const p = h('<div class="modal panel"><h2>Réglages du lecteur</h2><div class="opts"></div></div>');
   const host = $('.opts', p);
-  const tr = P.tracks();
+  const tr = S.P.tracks();
   if (tr.audio.length > 1 || tr.subs.length) {
     const b = h('<button data-f class="opt"><span>Audio et sous-titres</span><b>›</b></button>');
     b.onclick = () => { p.remove(); avPanel(); };
     host.appendChild(b);
   }
   ['maxQuality', 'aspect'].forEach((key) => host.appendChild(optButton(key, (k) => {
-    const v = $('video', pv);
-    if (k === 'aspect') v.style.objectFit = st.aspect;
-    if (k === 'maxQuality') P.setQuality(st.maxQuality);
+    const v = $('video', S.pv);
+    if (k === 'aspect') v.style.objectFit = S.st.aspect;
+    if (k === 'maxQuality') S.P.setQuality(S.st.maxQuality);
   })));
   if (tr.subs.length) {
     const sw = h('<button data-f class="opt"><span>Sous-titres</span><b></b></button>');
-    const paint = () => { $('b', sw).textContent = P.tracks().subs.some((x) => x.on) ? 'Activés' : 'Désactivés'; };
-    sw.onclick = () => { const t = P.tracks(); if (t.subs.some((x) => x.on)) P.setTracks(null, -1); else P.setTracks(null, t.subs[0].i); paint(); };
+    const paint = () => { $('b', sw).textContent = S.P.tracks().subs.some((x) => x.on) ? 'Activés' : 'Désactivés'; };
+    sw.onclick = () => { const t = S.P.tracks(); if (t.subs.some((x) => x.on)) S.P.setTracks(null, -1); else S.P.setTracks(null, t.subs[0].i); paint(); };
     paint();
     host.appendChild(sw);
   }
-  pv.appendChild(p); focus($('.opt', p), false);
+  S.pv.appendChild(p); focus($('.opt', p), false);
 }
 
 // ---------- mise à jour ----------
 // Une carte en tête des Réglages dit tout : version installée, état de la vérification, ce qui change, progression, bouton. Rien ne s'ouvre tout seul ;
 // une pastille rouge sur les Réglages signale seulement qu'une version attend. Android : télécharge l'APK puis ouvre l'installateur d'Android.
 // Windows : télécharge en arrière-plan, puis « Redémarrer et installer » (sinon l'installation se fait à la fermeture de l'application).
-let updInfo = null, desk = null;                 // Android : { version, url } ; Windows : état d'electron-updater
-let updPct = -1, updLoaded = 0, updTotal = 0;    // Android : téléchargement en cours (-1 = aucun)
-let updErr = '', updPerm = false, updChecking = false, updCheckFail = false, updAt = Date.now(), upCard = null;
+S.updInfo = null; S.desk = null;                 // Android : { version, url } ; Windows : état d'electron-updater
+S.updPct = -1; S.updLoaded = 0; S.updTotal = 0;    // Android : téléchargement en cours (-1 = aucun)
+S.updErr = ''; S.updPerm = false; S.updChecking = false; S.updCheckFail = false; S.updAt = Date.now(); S.upCard = null;
 const ver = (v) => '1.0.' + String(v || '').split('.').pop();
 const mo = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace('.', ',');
 const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'à l’instant' : m < 60 ? 'il y a ' + m + ' min' : 'il y a ' + Math.floor(m / 60) + ' h'; };
@@ -2482,55 +2483,55 @@ function updError(e) {
   return m || 'Le téléchargement n’a pas abouti.';
 }
 function updPhase() {
-  const d = desk && desk.state && desk.state !== 'idle' ? desk.state : '';
+  const d = S.desk && S.desk.state && S.desk.state !== 'idle' ? S.desk.state : '';
   if (d === 'ready') return 'ready';
-  if (d === 'downloading' || updPct >= 0) return 'downloading';
-  if (updPerm) return 'perm';
-  if (updErr || (desk && desk.error)) return 'error';
-  if (d === 'available' || updInfo) return 'available';
-  return updChecking ? 'checking' : 'idle';
+  if (d === 'downloading' || S.updPct >= 0) return 'downloading';
+  if (S.updPerm) return 'perm';
+  if (S.updErr || (S.desk && S.desk.error)) return 'error';
+  if (d === 'available' || S.updInfo) return 'available';
+  return S.updChecking ? 'checking' : 'idle';
 }
-const updTarget = () => (desk && desk.version) || (updInfo && updInfo.version) || '';
+const updTarget = () => (S.desk && S.desk.version) || (S.updInfo && S.updInfo.version) || '';
 // Ce qui change dans la version proposée : les notes de toutes les versions publiées depuis celle qui est installée, sans doublon, la ligne neutre en dernier.
-let notesFor = '', upNotes = [];
+S.notesFor = ''; S.upNotes = [];
 function loadNotes() {
   const v = updTarget();
-  if (!v || notesFor === v || !installedBuild) return;
-  notesFor = v;
+  if (!v || S.notesFor === v || !installedBuild) return;
+  S.notesFor = v;
   releaseNotes(installedBuild, 12).then((l) => {
-    if (notesFor !== v) return;
+    if (S.notesFor !== v) return;
     const seen = {}, items = [];
     l.forEach((r) => r.items.forEach((t) => { if (!seen[t]) { seen[t] = 1; items.push(t); } }));
     const neutral = items.filter((t) => /^Optimisations et améliorations/.test(t)), real = items.filter((t) => neutral.indexOf(t) < 0);
     const list = real.slice(0, 5);
     if (real.length > 5) list.push('Et ' + (real.length - 5) + ' autre' + (real.length - 5 > 1 ? 's' : '') + ' nouveauté' + (real.length - 5 > 1 ? 's' : '') + '…');
     else if (neutral.length) list.push(neutral[0]);
-    upNotes = list; renderUpdate();
+    S.upNotes = list; renderUpdate();
   });
 }
 async function startUpdate() {
   const ph = updPhase();
   if (ph === 'ready') return installDesktop();
-  if (desk && desk.state === 'available') { desk = Object.assign({}, desk, { state: 'downloading', percent: 0, error: '' }); renderUpdate(); return downloadDesktop(); }
-  if (!updInfo || updPct >= 0) return;
-  updErr = ''; updPerm = false; updPct = 0; updLoaded = updTotal = 0; renderUpdate();
+  if (S.desk && S.desk.state === 'available') { S.desk = Object.assign({}, S.desk, { state: 'downloading', percent: 0, error: '' }); renderUpdate(); return downloadDesktop(); }
+  if (!S.updInfo || S.updPct >= 0) return;
+  S.updErr = ''; S.updPerm = false; S.updPct = 0; S.updLoaded = S.updTotal = 0; renderUpdate();
   try {
-    const r = await installUpdate(updInfo.url, (e) => { if (e && e.total > 0) { updPct = Math.min(100, Math.round((e.loaded / e.total) * 100)); updLoaded = e.loaded; updTotal = e.total; renderUpdate(); } });
+    const r = await installUpdate(S.updInfo.url, (e) => { if (e && e.total > 0) { S.updPct = Math.min(100, Math.round((e.loaded / e.total) * 100)); S.updLoaded = e.loaded; S.updTotal = e.total; renderUpdate(); } });
     // Android demande une fois l'autorisation d'installer une application : ses réglages s'ouvrent par-dessus l'application ; à ton retour, la carte rappelle la marche à suivre.
-    if (r && r.needPermission) updPerm = true;
-  } catch (e) { updErr = updError(e); }
-  updPct = -1; renderUpdate();
+    if (r && r.needPermission) S.updPerm = true;
+  } catch (e) { S.updErr = updError(e); }
+  S.updPct = -1; renderUpdate();
 }
 async function checkNow() {
-  if (updChecking || updPct >= 0) return;
-  updChecking = true; updCheckFail = false; renderUpdate();
+  if (S.updChecking || S.updPct >= 0) return;
+  S.updChecking = true; S.updCheckFail = false; renderUpdate();
   const t0 = Date.now();
   checkDesktop();
   await checkUpdate(true);
-  const left = (desk ? 1600 : 900) - (Date.now() - t0); // Windows répond par un événement : on lui laisse le temps d'arriver
+  const left = (S.desk ? 1600 : 900) - (Date.now() - t0); // Windows répond par un événement : on lui laisse le temps d'arriver
   if (left > 0) await new Promise((r) => setTimeout(r, left));
-  updChecking = false; updAt = Date.now(); renderUpdate();
-  if (updPhase() === 'idle' && !updCheckFail) toast('Tu as la dernière version');
+  S.updChecking = false; S.updAt = Date.now(); renderUpdate();
+  if (updPhase() === 'idle' && !S.updCheckFail) toast('Tu as la dernière version');
 }
 // La carte : structure créée une fois, seuls textes, barre et boutons changent (le focus n'est jamais perdu).
 function updateCard() {
@@ -2544,38 +2545,38 @@ function updateCard() {
   chk.onclick = checkNow;
   more.onclick = whatsNewView;
   const paint = () => {
-    const ph = updPhase(), tgt = ver(updTarget()), cur = buildLabel(), web = !isNative && !desk && !updInfo;
+    const ph = updPhase(), tgt = ver(updTarget()), cur = buildLabel(), web = !isNative && !S.desk && !S.updInfo;
     el.className = 'upc ph-' + ph;
     let title = '', s = '', i = '', goL = '', chkL = '', pct = -1;
     if (ph === 'available') { title = 'Version ' + tgt + ' disponible'; s = 'Tu as la ' + cur; goL = 'Mettre à jour'; i = window.fluxDesktop ? 'Le téléchargement se fait en arrière-plan : tu peux continuer à regarder. L’installation a lieu quand tu choisis de redémarrer.' : 'Le téléchargement dure moins d’une minute, puis Android te demande de confirmer l’installation.'; }
     else if (ph === 'downloading') {
-      const p = desk && desk.state === 'downloading' ? desk.percent || 0 : updPct, l = desk && desk.state === 'downloading' ? desk.loaded : updLoaded, tt = desk && desk.state === 'downloading' ? desk.total : updTotal;
+      const p = S.desk && S.desk.state === 'downloading' ? S.desk.percent || 0 : S.updPct, l = S.desk && S.desk.state === 'downloading' ? S.desk.loaded : S.updLoaded, tt = S.desk && S.desk.state === 'downloading' ? S.desk.total : S.updTotal;
       pct = p; title = 'Téléchargement de la ' + tgt; s = 'Tu as la ' + cur; goL = 'Téléchargement… ' + p + ' %';
       i = tt > 0 ? mo(l) + ' sur ' + mo(tt) + ' Mo' : p + ' %'; if (window.fluxDesktop) i += ' · Tu peux quitter cet écran, ça continue.';
     } else if (ph === 'ready') { pct = 100; title = 'Version ' + tgt + ' prête'; s = 'Tu as la ' + cur; goL = 'Redémarrer et installer'; i = 'L’application se ferme et se relance en quelques secondes. Sinon, elle s’installera à ta prochaine fermeture.'; }
     else if (ph === 'perm') { title = 'Autorisation nécessaire'; s = 'Version ' + tgt; goL = 'Réessayer'; i = 'Android vient d’ouvrir ses réglages : autorise Potimarron TV à installer des applications (« Autoriser depuis cette source »), puis reviens ici avec Retour et choisis « Réessayer ».'; }
-    else if (ph === 'error') { title = 'Mise à jour impossible'; s = 'Version ' + tgt; goL = 'Réessayer'; i = updErr || (desk && desk.error ? updError(desk.error) : ''); }
+    else if (ph === 'error') { title = 'Mise à jour impossible'; s = 'Version ' + tgt; goL = 'Réessayer'; i = S.updErr || (S.desk && S.desk.error ? updError(S.desk.error) : ''); }
     else {
       const jr = justUpdated();
       title = jr ? 'Mise à jour installée' : web ? 'Version web' : 'Tu as la dernière version';
-      s = web ? (/^\d/.test(cur) ? 'Version ' + cur + ' · ' : '') + 'mise à jour à chaque ouverture' : (/^\d/.test(cur) ? 'Version ' + cur : 'Version locale') + (isNative ? ' · ' + (updCheckFail ? 'vérification impossible' : ph === 'checking' ? 'recherche en cours…' : 'vérifié ' + ago(updAt)) : '');
-      i = jr ? 'Découvre ce qui a changé.' : updCheckFail ? 'Impossible de joindre le serveur de mises à jour : vérifie la connexion internet de l’appareil.' : '';
+      s = web ? (/^\d/.test(cur) ? 'Version ' + cur + ' · ' : '') + 'mise à jour à chaque ouverture' : (/^\d/.test(cur) ? 'Version ' + cur : 'Version locale') + (isNative ? ' · ' + (S.updCheckFail ? 'vérification impossible' : ph === 'checking' ? 'recherche en cours…' : 'vérifié ' + ago(S.updAt)) : '');
+      i = jr ? 'Découvre ce qui a changé.' : S.updCheckFail ? 'Impossible de joindre le serveur de mises à jour : vérifie la connexion internet de l’appareil.' : '';
       // Pendant la recherche la carte garde exactement le même contenu (titre, ligne d'infos, boutons) : seule la ligne d'état et le bouton changent, la case ne bouge pas.
-      chkL = isNative ? (ph === 'checking' ? 'Recherche…' : updCheckFail ? 'Réessayer' : 'Rechercher une mise à jour') : '';
+      chkL = isNative ? (ph === 'checking' ? 'Recherche…' : S.updCheckFail ? 'Réessayer' : 'Rechercher une mise à jour') : '';
     }
     put(t, title); put(sub, s); put(info, i); info.classList.toggle('hidden', !i);
     go.classList.toggle('hidden', !goL); put(go, goL); go.classList.toggle('dis', ph === 'downloading');
     chk.classList.toggle('hidden', !chkL); put(chk, chkL); chk.classList.toggle('dis', ph === 'checking');
     const quiet = ph === 'idle' || ph === 'checking';
-    more.classList.toggle('hidden', !(quiet && justUpdated()) && !(upNotes.length && (ph === 'available' || ph === 'ready')));
+    more.classList.toggle('hidden', !(quiet && justUpdated()) && !(S.upNotes.length && (ph === 'available' || ph === 'ready')));
     put(more, quiet ? 'Voir les nouveautés ›' : 'Toutes les nouveautés ›');
     bar.classList.toggle('hidden', pct < 0); if (pct >= 0) $('u', bar).style.width = pct + '%';
-    const wantNotes = ph === 'available' || ph === 'ready' || ph === 'downloading' ? upNotes : [];
+    const wantNotes = ph === 'available' || ph === 'ready' || ph === 'downloading' ? S.upNotes : [];
     if (shownNotes !== wantNotes) { shownNotes = wantNotes; fillNotes(notes, wantNotes.length ? [{ items: wantNotes }] : []); }
     // Un bouton qui disparaît ne doit pas emporter le focus.
     const cur2 = current(); if (cur2 && cur2.classList.contains('hidden') && el.contains(cur2)) focus(go.classList.contains('hidden') ? chk.classList.contains('hidden') ? more : chk : go, false);
   };
-  upCard = { el, paint };
+  S.upCard = { el, paint };
   paint();
   return el;
 }
@@ -2584,24 +2585,24 @@ function renderUpdate() {
   const ph = updPhase();
   document.documentElement.classList.toggle('has-update', ph !== 'idle' && ph !== 'checking');
   if (ph === 'available' || ph === 'ready') loadNotes();
-  if (upCard) { if (upCard.el.isConnected) upCard.paint(); else upCard = null; }
+  if (S.upCard) { if (S.upCard.el.isConnected) S.upCard.paint(); else S.upCard = null; }
 }
-const checkUpdate = (manual) => findUpdate().then((u) => { updInfo = u; updAt = Date.now(); updCheckFail = false; renderUpdate(); }, () => { if (manual) updCheckFail = true; renderUpdate(); });
+const checkUpdate = (manual) => findUpdate().then((u) => { S.updInfo = u; S.updAt = Date.now(); S.updCheckFail = false; renderUpdate(); }, () => { if (manual) S.updCheckFail = true; renderUpdate(); });
 
 // ---------- démarrage ----------
-if (acct) boot(); else loginView();
-if (new URLSearchParams(location.search).has('demo')) { acct = { demo: true }; boot(); }
+if (S.acct) boot(); else loginView();
+if (new URLSearchParams(location.search).has('demo')) { S.acct = { demo: true }; boot(); }
 setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 15 * 60000);
 setInterval(renderUpdate, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
-watchDesktopUpdate((d) => { const was = desk && desk.state; desk = d; renderUpdate(); if (d.state === 'ready' && was !== 'ready') toast('Mise à jour prête : redémarre pour l’installer'); });
+watchDesktopUpdate((d) => { const was = S.desk && S.desk.state; S.desk = d; renderUpdate(); if (d.state === 'ready' && was !== 'ready') toast('Mise à jour prête : redémarre pour l’installer'); });
 // Aperçu de l'écran de mise à jour (mode démo seulement) : ?demo=1&demoupdate=1
-const watchDemo = (d) => { desk = d; renderUpdate(); };
+const watchDemo = (d) => { S.desk = d; renderUpdate(); };
 // ?demo=1&demoupdate=1 : téléchargement simulé puis « prête » ; =avail : version proposée ; =error : téléchargement échoué ; =new : « mise à jour installée ».
 const demoUp = new URLSearchParams(location.search).get('demoupdate');
 if (demoUp) setTimeout(() => {
-  notesFor = '1.0.200'; upNotes = ['La recherche retrouve aussi les chaînes par nom d’émission.', 'Sur PC, la barre des tâches montre l’icône du potimarron pendant la lecture.', 'Le volume ne s’ouvre plus que sur le bouton volume.', 'Optimisations et améliorations diverses.'];
+  S.notesFor = '1.0.200'; S.upNotes = ['La recherche retrouve aussi les chaînes par nom d’émission.', 'Sur PC, la barre des tâches montre l’icône du potimarron pendant la lecture.', 'Le volume ne s’ouvre plus que sur le bouton volume.', 'Optimisations et améliorations diverses.'];
   if (demoUp === 'new') { kv.set('seenBuild', 0); return renderUpdate(); }
   if (demoUp === 'avail') return watchDemo({ state: 'available', version: '1.0.200', percent: 0 });
   if (demoUp === 'error') return watchDemo({ state: 'available', version: '1.0.200', percent: 0, error: 'net::ERR_CONNECTION_RESET' });
