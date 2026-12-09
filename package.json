@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
-    "@capacitor/app": "^7.1.2",
+    "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^7.6.11",
     "hls.js": "1.5.17",
     "mpegts.js": "1.7.3"
