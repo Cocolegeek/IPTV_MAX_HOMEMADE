@@ -1,6 +1,14 @@
 // Stockage local (identifiants, réglages, caches). Rien n'est envoyé ailleurs qu'à ton serveur IPTV et TMDB.
 const get = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
-const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+// Écouteur de changement pour la progression et les favoris (synchronisation entre appareils, voir sync.js).
+let onSet = null;
+export const watchSet = (f) => { onSet = f; };
+const set = (k, v) => {
+  const watched = onSet && (k === 'prog' || k === 'likes');
+  const before = watched ? get(k, {}) : null;
+  try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+  if (watched) { try { onSet(k, before, v); } catch {} }
+};
 
 export const defaults = {
   buffer: 0,           // secondes préchargées ; 0 = auto (15 s en direct, 45 s en film)
@@ -18,6 +26,7 @@ export const defaults = {
   engine: 'exo',       // exo | vlc (Android : moteur vidéo)
   intro: true,         // animation de démarrage
   introSound: true,    // son de démarrage (tudum)
+  sync: true,          // synchronisation de la progression et des favoris entre appareils (si un Worker est configuré)
 };
 export const account = { get: () => get('acct', null), set: (v) => set('acct', v), clear: () => localStorage.removeItem('acct') };
 // Dernier lien M3U utilisé : conservé après déconnexion pour préremplir la connexion.

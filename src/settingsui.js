@@ -15,6 +15,7 @@ import { go } from './playback.js';
 import { top, open } from './detailui.js';
 import { confirmPop, outsideClose, toast } from './ui.js';
 import { avPanel } from './playerpanels.js';
+import { syncStart, syncAvailable, profileName } from './sync.js';
 
 // ---------- réglages ----------
 // Chaque réglage : libellé, explication courte, valeurs possibles (cliquer fait défiler), affichage.
@@ -39,6 +40,7 @@ const OPT = {
   liveFormat: { kind: 'seg', label: 'Format du direct', hint: 'Auto : HLS, puis MPEG-TS en cas de problème', vals: ['auto', 'm3u8', 'ts'], fmt: (v) => ({ auto: 'Auto', ts: 'MPEG-TS', m3u8: 'HLS' }[v]) },
   thumbs: { kind: 'switch', label: 'Aperçus d’images', hint: 'Image du film pendant l’avance à la télécommande. Ouvre une brève 2ᵉ connexion au serveur : à activer seulement si ton abonnement le permet' },
   engine: { kind: 'seg', label: 'Moteur vidéo', hint: 'ExoPlayer par défaut ; VLC lit certains flux difficiles (réservé à Android)', vals: ['exo', 'vlc'], fmt: (v) => ({ exo: 'ExoPlayer', vlc: 'VLC' }[v]) },
+  sync: { kind: 'switch', label: 'Synchroniser entre mes appareils', hint: 'Reprise des films et favoris identiques partout, sans rien partager de tes identifiants' },
   aspect: { kind: 'seg', label: 'Format de l’image', vals: ['contain', 'cover', 'fill'], fmt: (v) => ({ contain: 'Ajusté', cover: 'Remplir', fill: 'Étiré' }[v]) },
 };
 // Enregistre une valeur de réglage et prévient l'appelant.
@@ -48,6 +50,7 @@ function applyOpt(key, val, onChange) {
   settings.set(S.st);
   document.documentElement.classList.toggle('low', S.st.lowPower);
   if (key === 'menu') applyMenu();
+  if (key === 'sync') syncStart(S.acct);
   onChange && onChange(key);
 }
 // Un réglage = le contrôle qui lui convient : interrupteur, sélecteur à segments ou liste de choix.
@@ -150,6 +153,24 @@ function aboutView() {
   outsideClose(m);
   focus($('.d-close', m));
 }
+// Nom de profil (facultatif) : deux personnes sur le même compte IPTV, chacune avec ses favoris et sa progression.
+function profileDlg(from) {
+  const m = h(`<div class="modal pickopt pop"><div class="cp-in"><div class="cp-head"><h2>Nom de profil</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><p class="meta cf-t">Facultatif. Si plusieurs personnes utilisent le même compte IPTV, donne à chacune un nom différent : chacune retrouve ses propres favoris et sa progression. Utilise le même nom sur tes appareils.</p><input data-f class="cp-q" maxlength="30" placeholder="Ex. Corentin" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" value="${esc(profileName())}"><div class="cf-b"><button data-f class="btn cf-ok">Enregistrer</button></div></div></div>`);
+  const last = from || current();
+  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
+  const save = () => {
+    const v = $('input', m).value.trim();
+    if (v !== profileName()) { kv.set('profile', v); syncStart(S.acct); }
+    const b = last && last.querySelector && last.querySelector('b'); if (b) b.textContent = v || 'Aucun';
+    m._close();
+  };
+  $('.cf-ok', m).onclick = save;
+  $('input', m).addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
+  $('.d-close', m).onclick = m._close;
+  app.appendChild(m);
+  outsideClose(m);
+  focus($('input', m), false);
+}
 export function settingsView(main) {
   // Écran épuré : seulement ce qui relève d'un choix personnel. Le reste a une bonne valeur par défaut (épisode suivant
   // automatique, menu selon l'appareil, tampon, format du direct…) et se règle, si besoin, dans « Avancé ».
@@ -167,6 +188,11 @@ export function settingsView(main) {
   app_.appendChild(optButton('intro'));
   app_.appendChild(actionRow('Nouveautés', justUpdated() ? '<i class="new-dot">Nouveau</i>' : '›', whatsNewView));
   app_.appendChild(actionRow('À propos et licences', '›', aboutView));
+  if (syncAvailable() && !(S.acct && S.acct.demo)) {
+    const sy = section('Synchronisation');
+    sy.appendChild(optButton('sync'));
+    sy.appendChild(actionRow('Nom de profil', esc(profileName()) || 'Aucun', profileDlg));
+  }
   const cpt = section('Compte');
   const host = S.acct && S.acct.server ? String(S.acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
   cpt.appendChild(actionRow('Se déconnecter', esc(S.acct && S.acct.demo ? 'Mode démonstration' : host), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { idbSet(ckey(), null); account.clear(); S.acct = null; loginView(); }), 'danger'));
