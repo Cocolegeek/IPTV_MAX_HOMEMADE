@@ -1,6 +1,6 @@
 // Synchronisation de la progression de lecture et des favoris entre appareils (Worker Cloudflare « flux-sync », voir worker-sync/).
 // Sans adresse de synchronisation configurée (ou en mode démonstration), tout reste local, comme avant.
-// La clé de stockage est une empreinte SHA-256 du compte : le Worker ne reçoit ni l'adresse du serveur IPTV, ni l'identifiant, ni le mot de passe.
+// La clé de stockage est une empreinte SHA-256 de l'identifiant et du mot de passe : le Worker ne reçoit ni l'adresse du serveur IPTV, ni l'identifiant, ni le mot de passe.
 import { kv, watchSet, settings } from './store.js';
 import { log } from './log.js';
 
@@ -51,7 +51,8 @@ async function digest(acct) {
   if (!enabled() || !acct || acct.demo || !acct.server || !globalThis.crypto || !crypto.subtle) return '';
   // Le nom de profil (facultatif) sépare les personnes qui partagent un même compte IPTV ; sans nom, l'empreinte est celle d'avant.
   const prof = profileName().toLowerCase();
-  const raw = String(acct.server).toLowerCase().replace(/\/+$/, '') + '|' + acct.user + '|' + acct.pass + (prof ? '|' + prof : '');
+  // Identifiant + mot de passe seulement (pas l'adresse du serveur) : le même compte saisi sous une autre forme (http/https, port, miroir) retrouve ses données.
+  const raw = acct.user + '|' + acct.pass + (prof ? '|' + prof : '');
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
@@ -98,6 +99,7 @@ async function run() {
       if (!w.ok) throw new Error('écriture ' + w.status);
     }
     dirty = false; lastRun = Date.now();
+    log('synchronisation OK', 'clé ' + id.slice(0, 6) + ' · ' + Object.keys(merged.prog).length + ' en cours, ' + Object.keys(merged.likes).length + ' favoris');
     if (changed) onRemote();
   } catch (e) { log('synchronisation', e); } finally { busy = false; }
 }
