@@ -2458,6 +2458,8 @@ public class PlayerActivity extends AppCompatActivity {
             case KeyEvent.KEYCODE_SPACE:
                 if (repeat == 0) toggle();
                 showControls(true);
+                // Touche lecture / pause de la télécommande : la sélection revient dessus, même si elle était sur Retour.
+                if (code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && !phone && !tvLive && playIcon != null && playIcon.isFocusable()) playIcon.requestFocus();
                 return true;
             case KeyEvent.KEYCODE_MEDIA_PLAY:
                 player.play();
