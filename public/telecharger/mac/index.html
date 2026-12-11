@@ -50,21 +50,26 @@ a.b{background:transparent;border:0;box-shadow:none;margin-top:1.2rem;font-size:
 <img src="../../icon-192.png" alt="">
 <h1 class="wm"><b>POTIMARRON</b><i>TV</i></h1>
 <a class="p" href="https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/PotimarronTV-mac.dmg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Télécharger pour Mac</a>
-<p class="n">Pour les Mac avec une puce Apple (M1, M2, M3, M4). Pour vérifier : menu Pomme, « À propos de ce Mac ». Si c’est écrit « Intel », cette version ne marche pas.</p>
+<p class="n">Pour les Mac avec une puce Apple (M1, M2, M3, M4). Pour vérifier : clique sur la pomme en haut à gauche de l’écran, puis « À propos de ce Mac ». Ligne « Puce » : si tu lis « Apple M… », c’est bon. Si tu lis « Intel », cette version ne marche pas.</p>
 <h2>Installer</h2>
 <ol>
 <li>Appuie sur le bouton rouge. Un fichier <b>PotimarronTV-mac.dmg</b> arrive dans Téléchargements.</li>
-<li>Double-clique dessus.</li>
+<li>Ouvre le Finder (l’icône du visage bleu et blanc dans le Dock), puis Téléchargements dans la colonne de gauche, et double-clique sur ce fichier.</li>
 <li>Dans la fenêtre qui s’ouvre, glisse Potimarron TV sur le dossier Applications.</li>
 </ol>
 <h2>Premier lancement</h2>
 <p class="n">macOS bloque les apps qui ne viennent pas de l’App Store. C’est normal, ça n’arrive qu’une fois.</p>
 <ol>
-<li>Ouvre le dossier Applications. Fais un clic droit sur Potimarron TV, puis Ouvrir, puis Ouvrir encore.</li>
-<li>Si macOS refuse sans proposer Ouvrir : va dans Réglages Système, Confidentialité et sécurité, descends en bas et appuie sur « Ouvrir quand même ». Relance ensuite l’app.</li>
+<li>Ouvre le Finder, puis Applications dans la colonne de gauche. Fais un clic droit sur Potimarron TV (ou Ctrl + clic, ou clic à deux doigts sur le pavé), choisis Ouvrir, puis Ouvrir encore dans la fenêtre.</li>
+<li>Si macOS refuse sans proposer Ouvrir : clique sur la pomme en haut à gauche, puis Réglages Système. Dans la colonne de gauche, choisis Confidentialité et sécurité, descends vers le bas de la page et appuie sur « Ouvrir quand même ». Relance ensuite l’app.</li>
 </ol>
 <h2>Si macOS dit « app endommagée »</h2>
-<p class="n">L’app n’est pas abîmée : c’est le même blocage. Ouvre l’app Terminal, colle cette ligne, appuie sur Entrée, puis relance Potimarron TV.</p>
+<p class="n">L’app n’est pas abîmée : c’est le même blocage. </p>
+<ol>
+<li>Ouvre le Terminal : appuie sur les touches Cmd (⌘) et Espace en même temps, tape « Terminal », puis appuie sur Entrée. Autre chemin : Finder, Applications, dossier Utilitaires, Terminal.</li>
+<li>Copie la ligne grise ci-dessous (appuie longtemps dessus, ou sélectionne-la), colle-la dans la fenêtre du Terminal avec Cmd + V, puis appuie sur Entrée. Il n’affiche rien si ça a marché.</li>
+<li>Relance Potimarron TV depuis Applications.</li>
+</ol>
 <code>xattr -cr "/Applications/Potimarron TV.app"</code>
 <a class="b" href="../../telecharger.html">Retour</a>
 </main>
