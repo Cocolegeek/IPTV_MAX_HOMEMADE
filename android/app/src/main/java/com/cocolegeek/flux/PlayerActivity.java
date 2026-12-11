@@ -2054,6 +2054,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void showControls(boolean show) {
         if (show && locked) return;
+        boolean wasShown = controls;
         controls = show;
         int v = show ? View.VISIBLE : View.GONE;
         top.setVisibility(v);
@@ -2062,6 +2063,8 @@ public class PlayerActivity extends AppCompatActivity {
         if (lum != null) lum.setVisibility(v);
         handler.removeCallbacks(autoHide);
         if (show) {
+            // Télécommande : à chaque réapparition des commandes, la sélection revient sur lecture / pause (et non sur retour).
+            if (!wasShown && !phone && !tvLive && playIcon != null && playIcon.isFocusable()) playIcon.requestFocus();
             refresh();
             handler.postDelayed(autoHide, phone ? 3500 : 5500);
         }
