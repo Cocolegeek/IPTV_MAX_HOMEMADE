@@ -125,7 +125,8 @@ function play(bin, o, launch = spawn) {
   let replayT = 0; // 0 : direct ; sinon heure (secondes Unix) de départ du replay en cours
   let epgTimer = null;
   const unit = (i) => (variants[i] ? variants[i].list[vcur[i]] : { u: urls[i], a: alts[i] });
-  const pipe = '\\\\.\\pipe\\flux-' + crypto.randomBytes(12).toString('hex');
+  const id = 'flux-' + crypto.randomBytes(12).toString('hex');
+  const pipe = process.platform === 'win32' ? '\\\\.\\pipe\\' + id : path.join(require('os').tmpdir(), id + '.sock');
 
   return new Promise((resolve, reject) => {
     const proc = launch(bin, args(o, pipe), { stdio: 'ignore' });

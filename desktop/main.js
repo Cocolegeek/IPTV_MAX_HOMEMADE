@@ -166,7 +166,7 @@ ipcMain.handle('flux:play', async (event, options) => {
   trace('lecture début');
   const hideT = setTimeout(() => { if (playing && win && !win.isDestroyed()) win.setSkipTaskbar(true); }, 900);
   try {
-    const bin = path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, 'vendor'), 'mpv', 'mpv.exe');
+    const bin = path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, 'vendor'), 'mpv', process.platform === 'win32' ? 'mpv.exe' : 'mpv');
     return await mpv.play(bin, { ...options, userAgent, ui: app.isPackaged ? path.join(process.resourcesPath, 'mpv-ui', 'potimarron.lua') : path.join(__dirname, 'mpv-ui', 'potimarron.lua') });
   } finally {
     playing = false;
@@ -178,7 +178,8 @@ ipcMain.handle('flux:play', async (event, options) => {
 
 // Les nouvelles versions sont signalées ; le téléchargement ne démarre que sur demande, l'installation a lieu au redémarrage.
 function watchUpdates() {
-  if (!app.isPackaged) return;
+  // Mac : application non signée, la mise à jour automatique n'y est pas possible (nouveau dmg à télécharger à la main).
+  if (!app.isPackaged || process.platform === 'darwin') return;
   // Rien ne se télécharge sans accord : la version disponible est seulement signalée (pastille sur les Réglages), l'utilisateur choisit quand la prendre.
   autoUpdater.autoDownload = false;
   // Un téléchargement qui échoue revient à « disponible » avec la raison : la carte des Réglages propose de réessayer.

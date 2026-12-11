@@ -19,6 +19,8 @@
     "files": ["main.js", "preload.js", "mpv.js", "netdiag.js", "app/**"],
     "extraResources": [{ "from": "vendor/mpv", "to": "mpv" }, { "from": "mpv-ui", "to": "mpv-ui" }],
     "win": { "target": "nsis", "icon": "icon.ico" },
+    "mac": { "target": [{ "target": "dmg", "arch": ["arm64"] }], "icon": "icon.png", "category": "public.app-category.video", "identity": null },
+    "dmg": { "artifactName": "PotimarronTV-mac.${ext}" },
     "nsis": { "oneClick": true, "perMachine": false, "artifactName": "FluxSetup.${ext}" },
     "publish": [{ "provider": "github", "owner": "Cocolegeek", "repo": "IPTV_MAX_HOMEMADE" }]
   }

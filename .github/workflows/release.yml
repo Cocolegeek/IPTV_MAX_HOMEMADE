@@ -152,9 +152,48 @@ jobs:
             desktop/dist/FluxSetup.exe.blockmap
             desktop/dist/latest.yml
           if-no-files-found: error
+  # Mac : application non signée (pas de compte Apple Developer) ; échec sans conséquence sur la publication des autres applications.
+  macos:
+    needs: version
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
+          VITE_PROXY_URL: ${{ vars.PROXY_URL }}
+          VITE_SYNC_URL: ${{ vars.SYNC_URL }}
+          VITE_BUILD: ${{ needs.version.outputs.build }}
+      # mpv (GPL) de Homebrew, avec ses bibliothèques copiées à côté pour que l'application tienne seule.
+      - name: Préparer mpv
+        run: |
+          brew install mpv dylibbundler
+          mkdir -p desktop/vendor/mpv/libs
+          cp "$(brew --prefix mpv)/bin/mpv" desktop/vendor/mpv/mpv
+          dylibbundler -od -b -x desktop/vendor/mpv/mpv -d desktop/vendor/mpv/libs -p @executable_path/libs/
+          desktop/vendor/mpv/mpv --version | head -n 1
+          cp -r dist desktop/app
+      - run: npm ci
+        working-directory: desktop
+      - run: npx electron-builder --mac --publish never -c.extraMetadata.version=1.0.${{ needs.version.outputs.build }}
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flux-macos
+          path: desktop/dist/PotimarronTV-mac.dmg
+          if-no-files-found: error
   publish:
     if: github.ref == 'refs/heads/main'
-    needs: [version, android, windows]
+    needs: [version, android, windows, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
