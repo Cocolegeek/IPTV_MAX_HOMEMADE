@@ -28,7 +28,7 @@ jobs:
           VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
           # Adresse du Worker de synchronisation (vide : déduite de PROXY_URL, « flux-proxy » → « flux-sync »)
           VITE_SYNC_URL: ${{ vars.SYNC_URL }}
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
   deploy:
