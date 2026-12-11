@@ -192,7 +192,8 @@ jobs:
           path: desktop/dist/PotimarronTV-mac.dmg
           if-no-files-found: error
   publish:
-    if: github.ref == 'refs/heads/main'
+    # Le Mac est facultatif (runners parfois indisponibles) : son absence ne doit pas bloquer la publication.
+    if: always() && github.ref == 'refs/heads/main' && needs.version.result == 'success' && needs.android.result == 'success' && needs.windows.result == 'success'
     needs: [version, android, windows, macos]
     runs-on: ubuntu-latest
     permissions:
