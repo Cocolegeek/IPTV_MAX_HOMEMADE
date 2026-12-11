@@ -50,14 +50,22 @@ public class UpdatePlugin extends Plugin {
         new Thread(() -> {
             try {
                 File apk = download(url);
+                // Terminé : plus de téléchargement en cours, l'écran peut relancer sans attendre l'installateur.
                 // Android 6 n'accepte qu'une adresse de fichier ; les versions suivantes exigent le FileProvider.
                 Uri uri = Build.VERSION.SDK_INT < Build.VERSION_CODES.N ? Uri.fromFile(apk)
                         : FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", apk);
                 Intent intent = new Intent(Intent.ACTION_VIEW)
                         .setDataAndType(uri, "application/vnd.android.package-archive")
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(intent);
-                call.resolve(new JSObject());
+                // L'installateur doit être lancé depuis l'activité, sur le fil principal (sur Android TV, le lancement depuis un fil de téléchargement était ignoré).
+                getActivity().runOnUiThread(() -> {
+                    try {
+                        getActivity().startActivity(intent);
+                        call.resolve(new JSObject());
+                    } catch (Exception e) {
+                        call.reject("Installation impossible : " + e.getMessage());
+                    }
+                });
             } catch (Exception e) {
                 call.reject("Mise à jour impossible : " + e.getMessage());
             } finally {
@@ -73,10 +81,18 @@ public class UpdatePlugin extends Plugin {
         try {
             if (connection.getResponseCode() != 200) throw new IOException("HTTP " + connection.getResponseCode());
             File folder = Build.VERSION.SDK_INT < Build.VERSION_CODES.N ? getContext().getExternalCacheDir() : getContext().getCacheDir();
-            File apk = new File(folder, "flux-update.apk");
+            // Un nom par version : un fichier déjà complet est réutilisé sans retélécharger.
+            File apk = new File(folder, "flux-update-" + Integer.toHexString(url.hashCode()) + ".apk");
             long total = connection.getContentLength();
+            if (apk.exists() && total > 0 && apk.length() == total) {
+                notifyListeners("progress", new JSObject().put("loaded", total).put("total", total));
+                return apk;
+            }
+            File part = new File(folder, apk.getName() + ".part");
+            File[] old = folder.listFiles((d, n) -> n.startsWith("flux-update"));
+            if (old != null) for (File f : old) if (!f.equals(apk)) f.delete();
             long loaded = 0, last = 0;
-            try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(apk)) {
+            try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(part)) {
                 byte[] buffer = new byte[65536];
                 int read;
                 while ((read = in.read(buffer)) != -1) {
@@ -91,6 +107,7 @@ public class UpdatePlugin extends Plugin {
                 }
             }
             notifyListeners("progress", new JSObject().put("loaded", loaded).put("total", total));
+            if (!part.renameTo(apk)) throw new IOException("Fichier téléchargé inutilisable");
             return apk;
         } finally {
             connection.disconnect();
