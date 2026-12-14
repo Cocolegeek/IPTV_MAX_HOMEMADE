@@ -6,10 +6,10 @@ import { focus, onKey } from './nav.js';
 import { $, h, esc } from './dom.js';
 import { S } from './state.js';
 import { fresh, titleOf2, cardEl, wireCards } from './rows.js';
-import { progSearch } from './livetv.js';
 import { top, byAdded, actorView } from './detailui.js';
 
-const allItems = () => [...S.cat.movies, ...S.cat.series, ...S.cat.live];
+// Films et séries seulement : les chaînes se cherchent dans l'onglet TV (livesearch.js).
+const allItems = () => [...S.cat.movies, ...S.cat.series];
 export function index() {
   if (S.searchCat !== S.cat) {
     S.searchCat = S.cat;
@@ -53,13 +53,12 @@ function textCol(c) {
 export function searchView(main) {
   prepareIndex();
   if (document.documentElement.classList.contains('side')) return searchViewTv(main);
-  const v = h(`<section class="search"><h2 class="s-title">Rechercher</h2><input data-f type="search" placeholder="Film, série, chaîne ou match…" value="${esc(S.lastQuery)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+  const v = h(`<section class="search"><h2 class="s-title">Rechercher</h2><input data-f type="search" placeholder="Film ou série…" value="${esc(S.lastQuery)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
     <h3 class="s-sub"></h3><p class="meta"></p><div class="grid"></div></section>`);
   main.appendChild(v);
   const input = $('input', v), info = $('.meta', v), grid = $('.grid', v);
   wireCards(grid);
   let wait = 0, remote = 0, ctrl = null, shown = [], base = [];
-  const ps = progSearch((q) => q === S.lastQuery && v.isConnected, () => draw(base, true));
   // Sans recherche : « Séries et films suggérés » (derniers ajouts du catalogue), pour que la page ne soit jamais vide.
   const suggested = () => { const l = [].concat(S.cat.movies, S.cat.series), n = l.filter((x) => x.added); return n.length >= 12 ? top(n, 24, byAdded) : l.slice(0, 24); };
   const sub = $('.s-sub', v);
@@ -67,13 +66,12 @@ export function searchView(main) {
     base = items0;
     const idle = S.lastQuery.length < 2;
     sub.textContent = idle ? 'Séries et films suggérés' : '';
-    const items = idle ? suggested() : items0.concat(ps.hits(S.lastQuery, items0));
-    done = done && !ps.busy();
+    const items = idle ? suggested() : items0;
     // Rien à redessiner si la liste n'a pas changé (évite de perdre la sélection).
     if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
       shown = items; grid.innerHTML = '';
       const f = document.createDocumentFragment();
-      items.forEach((it) => { const c = cardEl(it); if (it.type === 'live') c.classList.add('live'); textCol(c); f.appendChild(c); });
+      items.forEach((it) => { const c = cardEl(it); textCol(c); f.appendChild(c); });
       grid.appendChild(f);
     }
     info.textContent = S.lastQuery.length < 2 ? '' : items.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';
@@ -81,7 +79,6 @@ export function searchView(main) {
   const run = () => {
     clearTimeout(remote); if (ctrl) ctrl.abort();
     const q = (S.lastQuery = input.value.trim());
-    ps.start(q);
     if (q.length < 2) { peopleSection(v, null); return draw([]); }
     const search = index();
     const local = search(q);
@@ -115,15 +112,14 @@ function searchViewTv(main) {
   const field = $('.tvs-q', v), keysBox = $('.tvs-keys', v), sugg = $('.tvs-sugg', v), info = $('.meta', v), grid = $('.grid', v), ttl = $('.tvs-title', v);
   wireCards(grid);
   let q = S.lastQuery || '', wait = 0, remote = 0, ctrl = null, shown = [], base = [], kind = 'all';
-  const ps = progSearch((x) => x === S.lastQuery && v.isConnected, () => draw(base, true));
   // Filtres : tout, films, séries, chaînes (boutons créés une fois, seuls leur libellé et leur présence changent : la sélection n'est jamais perdue).
   const fl = $('.tvs-filters', v), chips = {};
-  [['all', 'Tout'], ['movie', 'Films'], ['series', 'Séries'], ['live', 'TV']].forEach(([k, l]) => {
+  [['all', 'Tout'], ['movie', 'Films'], ['series', 'Séries']].forEach(([k, l]) => {
     const b = h(`<button data-f class="btn chip g hidden"></button>`); b._l = l;
     b.onclick = () => { kind = k; draw(base, true); };
     chips[k] = b; fl.appendChild(b);
   });
-  const paint = () => { field.textContent = q || 'Film, série ou chaîne'; field.classList.toggle('ph', !q); };
+  const paint = () => { field.textContent = q || 'Film ou série'; field.classList.toggle('ph', !q); };
   const recentQ = () => kv.get('recentQ', []);
   const keepQ = () => { const t = q.trim(); if (t.length < 2) return; kv.set('recentQ', [t].concat(recentQ().filter((x) => x !== t)).slice(0, 8)); };
   grid.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.card')) keepQ(); });
@@ -133,9 +129,8 @@ function searchViewTv(main) {
     const idle = q.trim().length < 2;
     ttl.textContent = idle ? 'Ajoutés récemment' : 'Résultats';
     base = items0;
-    const every = idle ? fresh() : items0.concat(ps.hits(S.lastQuery, items0));
-    done = done && !ps.busy();
-    const cnt = { movie: 0, series: 0, live: 0 };
+    const every = idle ? fresh() : items0;
+    const cnt = { movie: 0, series: 0 };
     every.forEach((x) => { if (cnt[x.type] != null) cnt[x.type]++; });
     if (kind !== 'all' && !cnt[kind]) kind = 'all';
     Object.keys(chips).forEach((k) => {
@@ -149,7 +144,7 @@ function searchViewTv(main) {
     if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
       shown = items; grid.innerHTML = '';
       const f = document.createDocumentFragment();
-      items.forEach((it) => { const c = cardEl(it); if (it.type === 'live') c.classList.add('live'); f.appendChild(c); });
+      items.forEach((it) => { const c = cardEl(it); f.appendChild(c); });
       grid.appendChild(f);
     }
     info.textContent = idle ? '' : items.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';
@@ -164,7 +159,6 @@ function searchViewTv(main) {
   const run = () => {
     clearTimeout(remote); if (ctrl) ctrl.abort();
     S.lastQuery = q.trim();
-    ps.start(S.lastQuery);
     if (S.lastQuery.length < 2) { peopleSection($('.tvs-res', v), null); draw([]); return suggest([]); }
     const search = index();
     const local = search(S.lastQuery);

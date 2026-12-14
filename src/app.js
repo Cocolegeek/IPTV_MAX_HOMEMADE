@@ -378,8 +378,8 @@ function buildCatalogPane(t, pane) {
       pane._gbar = gw;
     }
   }
-  // Téléphone, onglet TV : champ de recherche de chaînes en haut ; les catégories deviennent une puce au début de la rangée des groupes.
-  const phoneLive = t === 'live' && !document.documentElement.classList.contains('side');
+  // Onglet TV (tous appareils) : champ de recherche de chaînes en haut ; les catégories deviennent une puce au début de la rangée des groupes.
+  const phoneLive = t === 'live';
   if (phoneLive) {
     if (!pane._gbar) { const gb = h('<div class="gbar"></div>'), gw = h('<div class="gb-host"></div>'); gw.appendChild(gb); rowHints(gb, gw); pane._gbar = gw; }
     const gb = $('.gbar', pane._gbar);
