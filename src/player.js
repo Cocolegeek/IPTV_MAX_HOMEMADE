@@ -32,7 +32,13 @@ export function createPlayer(video) {
             backBufferLength: live ? 300 : 20, enableWorker: true, lowLatencyMode: false,
             capLevelToPlayerSize: false, startFragPrefetch: true, // pas de plafond d'après la taille de la fenêtre : 4K possible, le plafond se règle dans les réglages
             liveSyncDurationCount: live ? 4 : undefined,
+            liveMaxLatencyDurationCount: live ? 12 : undefined, // trop en retard sur le direct : on recolle au direct (par défaut, jamais)
+            // Serveurs IPTV capricieux : plus d'essais, avec attente croissante, avant de déclarer une erreur fatale.
+            manifestLoadPolicy: { default: { maxTimeToFirstByteMs: 15000, maxLoadTimeMs: 30000, timeoutRetry: { maxNumRetry: 4, retryDelayMs: 1000, maxRetryDelayMs: 8000 }, errorRetry: { maxNumRetry: 4, retryDelayMs: 1000, maxRetryDelayMs: 8000 } } },
+            playlistLoadPolicy: { default: { maxTimeToFirstByteMs: 10000, maxLoadTimeMs: 20000, timeoutRetry: { maxNumRetry: 4, retryDelayMs: 500, maxRetryDelayMs: 6000 }, errorRetry: { maxNumRetry: 6, retryDelayMs: 500, maxRetryDelayMs: 6000 } } },
+            fragLoadPolicy: { default: { maxTimeToFirstByteMs: 15000, maxLoadTimeMs: 60000, timeoutRetry: { maxNumRetry: 5, retryDelayMs: 500, maxRetryDelayMs: 6000 }, errorRetry: { maxNumRetry: 6, retryDelayMs: 500, maxRetryDelayMs: 6000 } } },
           });
+          let netTries = 0, mediaTries = 0, lastMedia = 0;
           hls.on(Hls.Events.MANIFEST_PARSED, (_, d) => {
             api.levels = d.levels.map((l, i) => ({ i, h: l.height, br: l.bitrate }));
             api.setQuality(st.maxQuality || 1080);
@@ -41,10 +47,20 @@ export function createPlayer(video) {
           hls.on(Hls.Events.ERROR, (_, d) => {
             if (!d.fatal) return;
             log('lecture ' + d.type, d.details);
-            if (d.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
-            else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
-            else api.onError('Flux indisponible');
+            if (d.type === Hls.ErrorTypes.NETWORK_ERROR) {
+              // Reprise avec attente croissante (1 s, 2 s… 5 s), au lieu d'une boucle immédiate ; au bout de 6 essais, l'erreur remonte (repli MPEG-TS).
+              if (++netTries > 6) return api.onError('Flux indisponible');
+              setTimeout(() => { if (hls) hls.startLoad(video.currentTime || -1); }, Math.min(5000, 1000 * netTries));
+            } else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) {
+              // Méthode conseillée par hls.js : recoverMediaError, puis, si l'erreur revient vite, changement de codec audio, puis abandon.
+              const now = Date.now(), quick = now - lastMedia < 5000; lastMedia = now;
+              mediaTries = quick ? mediaTries + 1 : 1;
+              if (mediaTries > 3) return api.onError('Flux indisponible');
+              if (mediaTries === 2) hls.swapAudioCodec();
+              hls.recoverMediaError();
+            } else api.onError('Flux indisponible');
           });
+          hls.on(Hls.Events.FRAG_LOADED, () => { netTries = 0; }); // flux revenu : le compteur repart de zéro
           hls.loadSource(src); hls.attachMedia(video);
           // Retour du réseau (Wi-Fi coupé, veille) : on relance le chargement à la position actuelle.
           offline = () => { if (hls) hls.startLoad(video.currentTime || -1); };
