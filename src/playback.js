@@ -2,6 +2,7 @@
 import * as api from './api.js';
 import { settings, kv } from './store.js';
 import { enrich, cleanTitle, nice } from './tmdb.js';
+import { capLive } from './channels.js';
 import { pickVariant } from './quality.js';
 import { isNative, isTv, playNative } from './native.js';
 import { createPlayer } from './player.js';
@@ -72,7 +73,7 @@ export function play(it, q, i, resume) {
   app.appendChild(S.pv);
   startItem(resume);
 }
-export const titleOf = (it) => { const t = (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name; return it.type === 'live' ? t : nice(t); };
+export const titleOf = (it) => { const t = (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name; return it.type === 'live' ? capLive(it, '') : nice(t); };
 // Chaîne en plusieurs qualités : flux choisi (celui retenu dans le lecteur, sinon la meilleure qualité qui ne dépasse pas le réglage).
 const liveQ = () => kv.get('liveQ', {});
 // Chaîne en plusieurs qualités ou film en plusieurs versions : le choix mémorisé est rangé sous l'identifiant de la chaîne (ou « m » + film).

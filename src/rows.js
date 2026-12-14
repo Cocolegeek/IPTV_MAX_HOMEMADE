@@ -142,7 +142,7 @@ export function rowEl(r) {
   return el;
 }
 // Films et séries : seule la première lettre en majuscule (nice) ; les chaînes gardent leur nom (TF1, BFM TV…).
-export const titleOf2 = (it) => it._t || (it._t = it.type === 'live' ? cleanTitle(it.name).title || it.name : nice(cleanTitle(it.name).title || it.name));
+export const titleOf2 = (it) => it._t || (it._t = it.type === 'live' ? capLive(it, '') : nice(cleanTitle(it.name).title || it.name));
 export function cardEl(it, wide, resume, label) {
   const c = document.createElement('div');
   c.setAttribute('data-f', '');

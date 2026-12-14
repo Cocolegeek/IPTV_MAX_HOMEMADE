@@ -9,7 +9,7 @@ const TAGS = [
   [1, 'SD', 'SD|LQ|480P?'],
 ];
 // Mentions qui ne changent pas la chaîne : codec, cadence, « (Résolution Exclusive) »… retirées du nom pour regrouper.
-const CODEC = 'HEVC|H\\.?26[45]|50 ?FPS|60 ?FPS|R[ée]solution Exclu\\w*';
+const CODEC = 'HEVC|H\\.?26[45]|50 ?FPS|60 ?FPS|R[ée]solution Exclu\\w*|EXCLUS\\w*';
 // HDR : une variante à part (plus haute que la 4K de même nom), souvent annoncée « HDR » ou « HDR10+ ».
 const HDR = 'HDR10\\+?|HDR|DOLBY ?VISION';
 // Flux allégé (« Canal+ Foot Low ») et flux de secours (« beIN SPORTS 1 Bkp ») : la même chaîne, rangés comme qualités dans le lecteur.
