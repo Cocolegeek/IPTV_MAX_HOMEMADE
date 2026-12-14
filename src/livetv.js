@@ -3,7 +3,7 @@ import * as api from './api.js';
 import { kv } from './store.js';
 import { programArt } from './tmdb.js';
 import { norm } from './search.js';
-import { cleanCat, LIVE_GROUPS, PRIO, chName } from './channels.js';
+import { cleanCat, LIVE_GROUPS, PRIO, chName, eventInfo } from './channels.js';
 import { hm } from './format.js';
 import { S } from './state.js';
 import { src, go } from './playback.js';
@@ -135,6 +135,14 @@ export function epgNow(it) {
 }
 export async function liveNow(c, it) {
   await snapsReady(); applySnap(c, it); // dernière image vue de la chaîne, si on en a une
+  const ev = eventInfo(it);
+  if (ev && c.isConnected && it.type === 'live') { // chaîne événement : le match écrit dans le nom passe avant le guide (souvent absent ou générique)
+    const m = document.createElement('div');
+    m.className = 'cap now ev';
+    m.textContent = '▶ ' + ev;
+    (c._txt || c).appendChild(m);
+    return;
+  }
   const e = await epgNow(it);
   if (!e || !c.isConnected) return;
   const now = document.createElement('div');

@@ -79,6 +79,21 @@ export const capLive = (it, label) => {
   }
   return cap;
 };
+// Chaînes « événement » (NBA Prime Video 3, Ligue 1+ Match 2…) : le serveur met le match dans le nom, souvent entre parenthèses
+// (« NBA PRIME VIDEO 1 (LIVE: Lakers vs Celtics) ») ou après un deux-points. On le sort pour l'écrire sous la chaîne.
+const VS = /\b(vs?\.?|contre|@)\b|\s[-–]\s.*\s[-–]\s|\b\d{1,2}\s*[h:]\s*\d{0,2}\b/i;
+export function eventInfo(it) {
+  if (it._ev !== undefined) return it._ev;
+  const n = chBase(it.name);
+  let d = '';
+  const p = /[(\[]([^)\]]{3,})[)\]]?\s*$/.exec(n) || /[(\[]([^)\]]{3,})[)\]]/.exec(n);
+  if (p) d = p[1];
+  else { const i = n.search(/\s[:|]\s|:\s/); if (i > 0) d = n.slice(i).replace(/^[\s:|]+/, ''); }
+  d = d.replace(/^\s*(live|en direct|direct|multi\s*-?\s*live)\s*[:\-–|]*\s*/i, '').replace(/\s{2,}/g, ' ').trim();
+  // Qualité ou mention technique seules (« FHD », « Multi-audio ») : pas un match.
+  if (/^(4k|uhd|fhd|hd|sd|hevc|raw|vip|backup|multi.*|fr|vf|vo|\d+\s*fps)$/i.test(d) || d.length < 4 || !(VS.test(d) || /[A-Za-zÀ-ÿ]{3,}/.test(d) && /(match|vs|live|nba|ligue|foot)/i.test(it.name))) d = '';
+  return (it._ev = d.split(/\s+/).map((w, i) => (w === w.toUpperCase() && /[A-Z]{4,}/.test(w) ? casing(w, i === 0) : w)).join(' '));
+}
 export const chName = (x) => String(x.name || '').replace(CTRY, '');
 // Un groupe (Sport, Cinéma…) : une rangée par chaîne (Canal+, beIN SPORTS, DAZN…) au lieu des catégories du serveur.
 const BRANDS = { 'canal+': 'Canal+', bein: 'beIN SPORTS', dazn: 'DAZN', ocs: 'OCS', eurosport: 'Eurosport' };

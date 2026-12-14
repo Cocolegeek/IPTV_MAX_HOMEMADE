@@ -1357,3 +1357,5 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 .card .art video.pvv.on{opacity:1}
 .card .snap-age{position:absolute;top:.45rem;right:.45rem;z-index:2;padding:.1rem .35rem;border-radius:.3rem;background:rgba(11,12,17,.72);color:#fff;font-size:.6rem;font-weight:700}
 .card .art.pv-on .snap-age{display:none}
+/* Chaînes événement : le match sur deux lignes au lieu d'une seule tronquée */
+.card .cap.now.ev{white-space:normal;line-height:1.25;color:#fff;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
