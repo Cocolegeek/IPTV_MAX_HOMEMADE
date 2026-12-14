@@ -22,6 +22,7 @@ export const defaults = {
   subColor: 'white',   // white | yellow
   subBg: 'outline',    // outline | shadow | box (contour, ombre ou bandeau)
   menu: 'auto',        // auto | top | side (auto : barre latérale sur télévision)
+  livePreview: true,   // aperçu en miniature de la chaîne sélectionnée dans le direct (ouvre une 2e connexion brève au serveur)
   thumbs: true,        // Android : aperçus d'images pendant l'avance à la télécommande (2e connexion brève au serveur)
   engine: 'exo',       // exo | vlc (Android : moteur vidéo)
   intro: true,         // animation de démarrage

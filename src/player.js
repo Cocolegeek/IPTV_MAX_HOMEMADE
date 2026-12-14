@@ -28,8 +28,8 @@ export function createPlayer(video) {
         if (Hls.isSupported()) {
           hls = new Hls({
             // Direct : on garde jusqu'à 5 min vues et 1 à 2 min d'avance (pause et retour en arrière).
-            maxBufferLength: live ? Math.max(st.buffer, 60) : st.buffer, maxMaxBufferLength: live ? 120 : st.buffer * 2,
-            backBufferLength: live ? 300 : 20, enableWorker: true, lowLatencyMode: false,
+            maxBufferLength: st.light ? 8 : live ? Math.max(st.buffer, 60) : st.buffer, maxMaxBufferLength: st.light ? 12 : live ? 120 : st.buffer * 2,
+            backBufferLength: st.light ? 0 : live ? 300 : 20, startLevel: st.light ? 0 : undefined, enableWorker: true, lowLatencyMode: false,
             capLevelToPlayerSize: false, startFragPrefetch: true, // pas de plafond d'après la taille de la fenêtre : 4K possible, le plafond se règle dans les réglages
             liveSyncDurationCount: live ? 4 : undefined,
             liveMaxLatencyDurationCount: live ? 12 : undefined, // trop en retard sur le direct : on recolle au direct (par défaut, jamais)
@@ -41,7 +41,7 @@ export function createPlayer(video) {
           let netTries = 0, mediaTries = 0, lastMedia = 0;
           hls.on(Hls.Events.MANIFEST_PARSED, (_, d) => {
             api.levels = d.levels.map((l, i) => ({ i, h: l.height, br: l.bitrate }));
-            api.setQuality(st.maxQuality || 1080);
+            if (st.light) { let lo = 0; d.levels.forEach((l, i) => { if ((l.bitrate || 1e12) < (d.levels[lo].bitrate || 1e12)) lo = i; }); hls.currentLevel = lo; } else api.setQuality(st.maxQuality || 1080);
             api.onState('levels');
           });
           hls.on(Hls.Events.ERROR, (_, d) => {

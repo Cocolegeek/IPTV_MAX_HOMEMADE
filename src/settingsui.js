@@ -38,6 +38,7 @@ const OPT = {
   lowPower: { kind: 'switch', label: 'Animations réduites', hint: 'Pour les anciennes TV et appareils lents' },
   buffer: { kind: 'seg', label: 'Mémoire tampon', hint: 'Plus elle est grande, moins la vidéo saccade (démarrage plus lent)', vals: [0, 10, 20, 30, 60, 90], fmt: (v) => (v ? v + ' s' : 'Auto') },
   liveFormat: { kind: 'seg', label: 'Format du direct', hint: 'Auto : HLS, puis MPEG-TS en cas de problème', vals: ['auto', 'm3u8', 'ts'], fmt: (v) => ({ auto: 'Auto', ts: 'MPEG-TS', m3u8: 'HLS' }[v]) },
+  livePreview: { kind: 'switch', label: 'Aperçu des chaînes', hint: 'La chaîne sélectionnée passe en miniature après une seconde, et sa dernière image reste affichée. Ouvre une brève 2ᵉ connexion au serveur : à couper si ton abonnement n’en permet qu’une' },
   thumbs: { kind: 'switch', label: 'Aperçus d’images', hint: 'Image du film pendant l’avance à la télécommande. Ouvre une brève 2ᵉ connexion au serveur : à activer seulement si ton abonnement le permet' },
   engine: { kind: 'seg', label: 'Moteur vidéo', hint: 'ExoPlayer par défaut ; VLC lit certains flux difficiles (réservé à Android)', vals: ['exo', 'vlc'], fmt: (v) => ({ exo: 'ExoPlayer', vlc: 'VLC' }[v]) },
   sync: { kind: 'switch', label: 'Synchroniser entre mes appareils', hint: 'Reprise des films et favoris identiques partout, sans rien partager de tes identifiants' },
@@ -199,7 +200,7 @@ export function settingsView(main) {
   // Réglages techniques : repliés par défaut pour garder l'écran net.
   const adv = section('');
   const advBody = h('<div class="adv hidden"></div>');
-  (isPhone ? [] : ['menu']).concat(['lowPower', 'buffer', 'liveFormat']).concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
+  (isPhone ? [] : ['menu']).concat(['lowPower', 'livePreview', 'buffer', 'liveFormat']).concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
   // Le catalogue se met à jour seul au plus toutes les 3 h ; ce bouton force la vérification (visible à l'onglet suivant ouvert).
   if (!(S.acct && S.acct.demo)) advBody.appendChild(actionRow('Actualiser le catalogue', 'Nouveautés du serveur', (b) => {
     const m = kv.get('catAt', {}); delete m[ckey()]; kv.set('catAt', m);

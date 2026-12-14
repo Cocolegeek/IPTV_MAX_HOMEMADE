@@ -9,6 +9,7 @@ import { S } from './state.js';
 import { src, go } from './playback.js';
 import { panes, catSel } from './app.js';
 import { fresh, seen, getImage, setPic } from './rows.js';
+import { snapsReady, applySnap } from './preview.js';
 
 export function liveGroups() {
   if (S.lg && S.lg.cat === S.cat) return S.lg.list;
@@ -123,6 +124,7 @@ export function epgNow(it) {
   return p;
 }
 export async function liveNow(c, it) {
+  await snapsReady(); applySnap(c, it); // dernière image vue de la chaîne, si on en a une
   const e = await epgNow(it);
   if (!e || !c.isConnected) return;
   const now = document.createElement('div');
@@ -143,7 +145,8 @@ export async function liveNow(c, it) {
   // Vignette du programme (visuel large TMDB, sinon affiche) ; le logo de la chaîne passe en pastille.
   const p = await programArt(e.title);
   const src = p && (p.backdrop || p.poster);
-  if (src && c.isConnected) getImage(src, (u) => {
+  if (src && c.isConnected && !c._snap) getImage(src, (u) => {
+    if (c._snap) return;
     const art = c._art; art._prog = true;
     art.classList.add(p.backdrop ? 'prog' : 'poster');
     setPic(art, u);

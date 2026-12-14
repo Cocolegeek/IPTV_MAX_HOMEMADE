@@ -9,6 +9,7 @@ import { S } from './state.js';
 import { guideMenu } from './guide.js';
 import { outsideClose, toast } from './ui.js';
 import { loadArt, hash, hover } from './heroui.js';
+import { armPreview, stopPreview } from './preview.js';
 import { top, byAdded, byRating, rowHints, open } from './detailui.js';
 import { src, strip } from './playback.js';
 import { liveGroups, liveFlat, liveRecent } from './livetv.js';
@@ -189,7 +190,7 @@ export function wireCards(el) {
     c._fv = Date.now();
     if (c._resume) resumeMenu(c); else guideMenu(c);
   });
-  el.addEventListener('focusitem', (e) => { const c = e.target; if (c && c._item) hover(c, c._item); });
+  el.addEventListener('focusitem', (e) => { const c = e.target; if (c && c._item) { hover(c, c._item); if (c._item.type === 'live') armPreview(c, c._item); else stopPreview(); } });
 }
 // Miniatures chargées seulement quand la carte approche de l'écran (marge : un écran en hauteur, deux en largeur).
 // (La marge ne s'applique pas à l'intérieur d'une rangée qui défile : on précharge donc aussi les 8 affiches suivantes.)

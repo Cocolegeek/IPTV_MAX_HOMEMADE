@@ -17,8 +17,10 @@ import { touchUi, barDrag, holdFast, tchTap, tchTools, tchInit } from './touchui
 import { episodesPanel, qualityPanel, showOsd, onTime } from './playerpanels.js';
 import { backToCard } from './detailui.js';
 import { app, panes, showTab } from './app.js';
+import { stopPreview } from './preview.js';
 
 export function play(it, q, i, resume) {
+  stopPreview();
   if (isNative) return playOnDevice(q, i, resume);
   S.queue = q; S.qi = i;
   if (!S.pv) {
@@ -90,6 +92,7 @@ function showLoading(title) {
 }
 function hideLoading() { if (S.ldg) { S.ldg.style.transition = ''; S.ldg.classList.remove('on'); const e = S.ldg; setTimeout(() => { if (!e.classList.contains('on') && e.parentNode) e.remove(); }, 220); } }
 async function playOnDevice(q, i, resume) {
+  stopPreview();
   if (S.playing) return;
   S.playing = true;
   showLoading(titleOf(q[i]));
