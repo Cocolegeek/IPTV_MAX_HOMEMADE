@@ -1103,7 +1103,8 @@ html.has-update .up-row b{color:var(--acc)}
   html:not(.side) .search .s-title{display:block;margin:.2rem 0 1rem;font-size:2rem;font-weight:800;letter-spacing:-.02em}
   html:not(.side) .search .s-sub{display:block;margin:1.4rem 0 .9rem;font-size:1.3rem;font-weight:700}
   html:not(.side) .search .s-sub:empty{display:none}
-  html:not(.side) .search input{max-width:none;width:100%;height:3rem;padding:0 1rem 0 3rem;border:0;border-radius:.8rem;background:#2b2c34 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9ca6' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") no-repeat 1rem center;background-size:1.3rem;font-size:1.05rem;box-shadow:none}
+  html:not(.side) .lsearch .s-sub{margin:.9rem 0 .8rem;font-size:1.1rem}
+  html:not(.side) .search input,html:not(.side) .lsfield input{max-width:none;width:100%;height:3rem;padding:0 1rem 0 3rem;border:0;border-radius:.8rem;background:#2b2c34 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9ca6' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") no-repeat 1rem center;background-size:1.3rem;font-size:1.05rem;box-shadow:none}
   html:not(.side) .search .grid{display:block;padding-top:0}
   html:not(.side) .search .grid .card{display:-webkit-box;display:flex;align-items:center;width:100%;margin:0 0 .9rem}
   html:not(.side) .search .grid .card .art{flex:0 0 42%;width:42%;padding-top:0;height:0;border-radius:.45rem}
@@ -1336,3 +1337,18 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 /* Mode économie d'énergie : décor figé (rien ne boucle), sans faisceaux */
 .low .cn-logo,.low .cn-obj,.low .cn-mir,.low .cn-glint i,.low .cn-shim::after{-webkit-animation:none;animation:none}
 .low .cn-beams{display:none}
+
+/* Téléphone, onglet TV : recherche de chaînes (champ en haut, liste à la place des rangées) */
+.lsbar{display:block}
+.lsbar.solo{padding-bottom:0}
+.p-live.ls-on .lsbar + .lsearch{padding-top:.2rem}
+.lsfield input{display:block;width:100%;box-sizing:border-box;max-width:40rem}
+.search.lsearch{display:none;padding:.4rem 4vw 2rem}
+.p-live.ls-on .lsearch{display:block}
+.p-live.ls-on .rows,.p-live.ls-on .gb-host{display:none}
+.lsbar + .lsearch + .gb-host{margin-top:.1rem}
+.gbar .catchip{flex:0 0 auto;margin:0 .5rem 0 0;padding:.5rem 1.15rem;border-radius:2rem;font-size:.95rem;font-weight:600;color:#c9ccd8}
+.gbar .catchip.sel{border-color:#fff;color:#fff}
+.gbar .catchip.catx{padding-left:.9rem;padding-right:.9rem}
+.gbar .catchip.focus{background:#fff;color:#000}
+@media (max-width:640px){.gbar .catchip{font-size:.9rem;padding:.55rem 1rem}}

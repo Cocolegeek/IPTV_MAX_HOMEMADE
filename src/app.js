@@ -23,6 +23,7 @@ import { featureHero, hash, heroEl, updateHero } from './heroui.js';
 import { warmTitles, rowHints, dropDetails } from './detailui.js';
 import { startItem, go, closePlayer, playerOpen, goBack } from './playback.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
+import { liveSearchBar } from './livesearch.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
 
 // Version web seulement : le site se garde en cache (retour instantané, démarrage hors ligne). Inactif dans les applications Android / Windows et en développement.
@@ -377,7 +378,18 @@ function buildCatalogPane(t, pane) {
       pane._gbar = gw;
     }
   }
-  if (t !== 'home') {
+  // Téléphone, onglet TV : champ de recherche de chaînes en haut ; les catégories deviennent une puce au début de la rangée des groupes.
+  const phoneLive = t === 'live' && !document.documentElement.classList.contains('side');
+  if (phoneLive) {
+    if (!pane._gbar) { const gb = h('<div class="gbar"></div>'), gw = h('<div class="gb-host"></div>'); gw.appendChild(gb); rowHints(gb, gw); pane._gbar = gw; }
+    const gb = $('.gbar', pane._gbar);
+    const pick = h(`<button data-f class="btn chip catchip${catSel.live ? ' sel' : ''}">${catSel.live ? esc(catSel.live) : 'Catégories'} ▾</button>`);
+    pick.onclick = () => pickCat('live');
+    gb.insertBefore(pick, gb.firstChild);
+    if (catSel.live) { const x = h('<button data-f class="btn chip catchip catx" aria-label="Retirer la catégorie">✕</button>'); x.onclick = () => setCat('live', null); gb.insertBefore(x, pick.nextSibling); }
+    liveSearchBar(pane, host);
+    pane.insertBefore(pane._gbar, host);
+  } else if (t !== 'home') {
     const bar = catBar(t);
     const hero = $('#hero', pane);
     if (hero) { bar.className += ' on-hero'; hero.appendChild(bar); } else { bar.className += ' solo'; pane.insertBefore(bar, host); if (pane._gbar) pane.insertBefore(pane._gbar, host); }
