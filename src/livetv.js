@@ -104,6 +104,14 @@ export function pushRecent(it) {
 // Sans image du serveur (ou image cassée), on prend l'affiche TMDB si une clé est disponible.
 // Programme en cours d'une chaîne : titre sous le nom, et affiche du film ou de la série si elle est trouvée.
 const epgMem = new Map();
+const sibKey = (n) => norm(chName({ name: n }).replace(/\s*[(\[][^)\]]*[)\]]?/g, ' ')).replace(/\b(4k|uhd|fhd|hd|sd|hdr|hevc|raw|vip|exclus|\+)\b/g, ' ').replace(/\s+/g, ' ').trim();
+// Identifiants des autres versions de la même chaîne (qualités regroupées, ou même nom sans 4K / HDR / FHD…), 3 au plus.
+function epgAlts(it) {
+  const out = (it.vars || []).map((v) => v.id).filter((i) => i !== it.id);
+  if (!S.sib || S.sib.cat !== S.cat) { const m = new Map(); S.cat.live.forEach((x) => { const k = sibKey(x.name); if (k) { if (!m.has(k)) m.set(k, []); m.get(k).push(x.id); } }); S.sib = { cat: S.cat, m }; }
+  (S.sib.m.get(sibKey(it.name)) || []).forEach((i) => { if (i !== it.id && out.indexOf(i) < 0) out.push(i); });
+  return out.slice(0, 3);
+}
 const epgWait = [];
 const epgLive = new Map();
 export function epgNow(it) {
@@ -113,7 +121,9 @@ export function epgNow(it) {
   const p = new Promise((resolve) => {
     const go = async () => {
       S.epgBusy++;
-      const v = await api.shortEpg(S.acct, it.id);
+      let v = await api.shortEpg(S.acct, it.id);
+      // Pas de programme pour cette version (TF1 4K, M6 HDR…) : celui d'une autre version de la même chaîne.
+      if (!v) { const alt = epgAlts(it); for (let k = 0; k < alt.length && !v; k++) v = await api.shortEpg(S.acct, alt[k]); }
       epgMem.set(it.id, { v, at: Date.now() });
       S.epgBusy--; resolve(v);
       const n = epgWait.shift(); if (n) n();
