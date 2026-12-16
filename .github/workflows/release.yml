@@ -157,6 +157,7 @@ jobs:
     needs: version
     runs-on: macos-latest
     continue-on-error: true
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -192,7 +193,8 @@ jobs:
           path: desktop/dist/PotimarronTV-mac.dmg
           if-no-files-found: error
   publish:
-    if: github.ref == 'refs/heads/main'
+    # Le Mac est facultatif : un échec ou une annulation de son job ne bloque pas la publication de l'APK et de Windows.
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.android.result == 'success' && needs.windows.result == 'success' }}
     needs: [version, android, windows, macos]
     runs-on: ubuntu-latest
     permissions:
