@@ -32,6 +32,21 @@ describe('qualité', () => {
     const g = groupLive([{ stream_id: 1, name: 'TF1 HD' }, { stream_id: 2, name: 'TF1 FHD' }, { stream_id: 3, name: 'Arte' }]);
     expect(g.length).toBe(2);
   });
+  it('fusionne au maximum les doublons du serveur (bouquet, exposants, ++, casse)', () => {
+    const g = groupLive([
+      { id: 1, name: 'FR| beIN SPORTS 1 FHD' }, { id: 2, name: '|FR| beIN Sports 1 ᴴᴰ' }, { id: 3, name: 'beIN SPORTS 1 ++' },
+      { id: 4, name: 'beIN SPORTS 1 ᴿᴬᵂ' }, { id: 5, name: '|AR| beIN SPORTS 1' }, { id: 6, name: 'Ligue 1+' }, { id: 7, name: 'Ligue 1' },
+    ]);
+    expect(g.length).toBe(4);
+    const b = g.find((x) => x.vars && x.vars.length === 4);
+    expect(b).toBeTruthy();
+    expect(b.name).toMatch(/beIN SPORTS 1$/);
+    expect(b.vars.map((v) => v.label)).toContain('Full HD');
+  });
+  it('regroupe de nouveau un ancien catalogue déjà regroupé', () => {
+    const old = groupLive([{ id: 1, name: 'FR| TF1 HD' }, { id: 2, name: 'FR| TF1 4K' }, { id: 3, name: 'TF1 ᶠᴴᴰ' }]);
+    expect(groupLive(old)[0].vars.length).toBe(3);
+  });
 });
 
 describe('recherche', () => {

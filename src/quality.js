@@ -9,7 +9,7 @@ const TAGS = [
   [1, 'SD', 'SD|LQ|480P?'],
 ];
 // Mentions qui ne changent pas la chaîne : codec, cadence, « (Résolution Exclusive) »… retirées du nom pour regrouper.
-const CODEC = 'HEVC|H\\.?26[45]|50 ?FPS|60 ?FPS|R[ée]solution Exclu\\w*|EXCLUS\\w*';
+const CODEC = 'HEVC|H\\.?26[45]|50 ?FPS|60 ?FPS|RAW|R[ée]solution Exclu\\w*|EXCLUS\\w*';
 // HDR : une variante à part (plus haute que la 4K de même nom), souvent annoncée « HDR » ou « HDR10+ ».
 const HDR = 'HDR10\\+?|HDR|DOLBY ?VISION';
 // Flux allégé (« Canal+ Foot Low ») et flux de secours (« beIN SPORTS 1 Bkp ») : la même chaîne, rangés comme qualités dans le lecteur.
@@ -49,6 +49,30 @@ export function baseName(name) {
 const norm = (s) => { let t = s.toLowerCase(); if (/[^\x00-\x7f]/.test(t)) t = t.normalize('NFD').replace(/[̀-ͯ]/g, ''); return t.replace(/[^a-z0-9+]+/g, ' ').trim(); };
 export const groupKey = (name) => norm(baseName(name)).replace(/ /g, ''); // sans espaces : « MY Sports 1 » = « Mysports 1 »
 
+// Chaînes du direct : clé de regroupement la plus large possible. Les écritures du serveur varient (« FR| beIN SPORTS 1 », « |FR| beIN Sports 1 ᴴᴰ »,
+// « beIN SPORTS 1 ++ », « ᴿᴬᵂ »…) mais c'est la même chaîne : on ignore l'étiquette de bouquet, les exposants, « ++ » et la casse.
+// Seul le pays reste dans la clé (beIN FR et beIN AR sont deux chaînes) ; sans pays, ou pays francophone, on compte la France.
+const CC_KNOWN = 'de|uk|us|es|it|pt|nl|ar|tr|pl|ro|ru|gr|se|no|dk|fi|ma|dz|tn|al|at|ie|br|in|pk|ir|il|cz|hu|bg|rs|hr|sk|ua|ng|sa|ae|eg';
+const LEAD_RE = new RegExp('^\\s*(?:[|\\[(]\\s*([^|\\])]{1,24}?)\\s*[|\\])]|(' + CC_KNOWN + '|fr|fra|be|ch|ca)\\s*[|:\\-–]+)\\s*[-–:|]*\\s*', 'i');
+const CC_ONLY = new RegExp('^(?:' + CC_KNOWN + ')$');
+export function liveKey(name) {
+  let n = String(name || '');
+  if (/[^\x00-\x7f]/.test(n)) n = n.normalize('NFKD'); // « ᴴᴰ » → « HD », « ⁶⁰ᶠᵖˢ » → « 60fps »
+  let cc = '';
+  for (let i = 0; i < 2; i++) {
+    const m = LEAD_RE.exec(n);
+    if (!m || m[0].length >= n.length) break;
+    const t = (m[1] || m[2]).trim().toLowerCase();
+    if (!cc && CC_ONLY.test(t)) cc = t;
+    n = n.slice(m[0].length);
+  }
+  n = n.replace(/\s*\+\+/g, ' ');
+  const k = norm(baseName(n)).replace(/ /g, '');
+  return k ? cc + '~' + k : '';
+};
+// Nom d'affichage d'un groupe : sans « ++ » et sans exposants de qualité.
+const cleanName = (n) => baseName(String(n || '').replace(/\s*\+\+/g, ' ')) || String(n || '');
+
 // Ordre stable de deux identifiants (numériques le plus souvent) : pas de localeCompare, 50 fois plus lent sur un gros catalogue.
 const idCmp = (a, b) => { const x = +a, y = +b; return x === x && y === y ? x - y : a < b ? -1 : a > b ? 1 : 0; };
 
@@ -57,8 +81,11 @@ const idCmp = (a, b) => { const x = +a, y = +b; return x === x && y === y ? x - 
 export function groupLive(list) {
   const by = new Map();
   const order = [];
-  (list || []).forEach((x) => {
-    const k = groupKey(x.name);
+  // Ancien catalogue déjà regroupé : on redéplie les qualités pour les regrouper avec la règle actuelle.
+  const flat = [];
+  (list || []).forEach((x) => { if (x.vars && x.vars.length) x.vars.forEach((v) => flat.push({ ...x, id: v.id, name: v.name, arch: v.arch, vars: undefined })); else flat.push(x); });
+  flat.forEach((x) => {
+    const k = liveKey(x.name);
     if (!k) { order.push(x); return; }
     let g = by.get(k);
     if (!g) { g = []; by.set(k, g); order.push(g); }
@@ -67,7 +94,7 @@ export function groupLive(list) {
   return order.map((g) => {
     if (!Array.isArray(g)) return g;
     if (g.length < 2) return g[0];
-    const v = g.map((x) => { const q = qualityOf(x.name), bk = BKP_RE.test(x.name); return { x, w: q.w, sw: q.w - (bk ? 0.2 : 0), label: q.label + (HEVC_RE.test(x.name) ? ' HEVC' : '') + (bk ? ' secours' : '') }; });
+    const v = g.map((x) => { const q = qualityOf(x.name), bk = BKP_RE.test(x.name); return { x, w: q.w, sw: q.w - (bk ? 0.2 : 0), label: q.label + (HEVC_RE.test(x.name) ? ' HEVC' : '') + (/\+\+/.test(x.name) ? ' ++' : '') + (bk ? ' secours' : '') }; });
     v.sort((a, b) => b.sw - a.sw || idCmp(a.x.id, b.x.id)); // à qualité égale, le flux de secours passe après
     // deux flux de même qualité : « HD », « HD 2 »…
     const seen = {};
@@ -78,7 +105,7 @@ export function groupLive(list) {
     const best = v[0].x;
     // Logo : celui de la version au nom « propre » (« TF1 »), plutôt que celui d'une variante au logo « 4K » ou « HDR ».
     const plain = g.filter((x) => baseName(x.name) === String(x.name).trim() && x.icon)[0];
-    return { ...best, icon: plain ? plain.icon : best.icon, name: baseName(best.name) || best.name, vars };
+    return { ...best, icon: plain ? plain.icon : best.icon, name: cleanName(best.name), vars };
   });
 }
 
