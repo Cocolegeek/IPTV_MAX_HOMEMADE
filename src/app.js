@@ -221,9 +221,9 @@ async function boot() {
     const scr = quickIntro() ? null : startIntro({ sound: S.st.introSound !== false, progress: true, free: true });
     if (scr) await firstFrame();
     app.innerHTML = '';
-    if (!(cached.q >= 3)) cached.live = groupLive(cached.live); // ancien cache : regrouper les qualités des chaînes…
+    if (!(cached.q >= 4)) cached.live = groupLive(cached.live); // ancien cache : regrouper les qualités des chaînes…
     if (!(cached.q >= 2)) cached.movies = groupMovies(cached.movies); // …et les versions des films
-    cached.q = 3;
+    cached.q = 4;
     S.cat = cached; shell(); showTab('home'); refreshCatalog(); warmUp();
     if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 6500, 3200)); }
     return;

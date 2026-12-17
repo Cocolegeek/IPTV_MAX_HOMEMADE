@@ -75,7 +75,7 @@ const group = (cats, items) => {
 };
 
 export async function loadCatalog(a, onProgress = () => {}) {
-  if (a.demo) { const d = demoCatalog(); return { ...d, live: groupLive(d.live), movies: groupMovies(d.movies), q: 3 }; }
+  if (a.demo) { const d = demoCatalog(); return { ...d, live: groupLive(d.live), movies: groupMovies(d.movies), q: 4 }; }
   // Deux vagues : les trois petites listes de catégories, puis les trois grosses listes en parallèle (ni 6 d'un coup, ni 3 à la suite).
   // onProgress(message, fraction 0-1, étape) alimente l'écran d'installation (étapes : 0 connexion et catégories, 1 grosses listes, 2 accueil : voir `startInstall`).
   onProgress('Connexion au serveur…', 0.04, 0);
@@ -90,7 +90,7 @@ export async function loadCatalog(a, onProgress = () => {}) {
   group(lc, live); group(vc, movies); group(sc, series);
   // Une chaîne en plusieurs qualités (HD, FHD, 4K…) n'occupe qu'une case ; le lecteur propose les qualités.
   // Un film en plusieurs versions (4K, Full HD, multi-pistes, VF…) n'occupe aussi qu'une affiche.
-  return { live: groupLive(live), movies: groupMovies(movies), series, q: 3 };
+  return { live: groupLive(live), movies: groupMovies(movies), series, q: 4 };
 }
 
 // Appels d'arrière-plan (programme en cours, fiches pour les bannières) : un seul à la fois, espacés, et suspendus 10 minutes
