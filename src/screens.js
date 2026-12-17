@@ -359,7 +359,7 @@ export function fillNotes(box, list) {
     if (list.length > 1) {
       const h = document.createElement('h3');
       const d = r.date ? new Date(r.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '';
-      h.textContent = 'Version 1.0.' + r.n + (d ? '  ·  ' + d : '');
+      h.textContent = 'Version ' + r.version + (d ? '  ·  ' + d : '');
       box.appendChild(h);
     }
     const ul = document.createElement('ul');

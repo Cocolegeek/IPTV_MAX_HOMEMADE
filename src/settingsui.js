@@ -3,6 +3,7 @@ import { logText } from './log.js';
 import { account, settings, kv } from './store.js';
 import { isNative, isPhone } from './native.js';
 import { findUpdate, installUpdate, installDesktop, downloadDesktop, checkDesktop, releaseNotes, installedBuild } from './update.js';
+import { versionLabel, showVersion } from './version.js';
 import { logoMark, wordmark, hideUpdateBanner, fillNotes } from './screens.js';
 import { focus, current } from './nav.js';
 import { idbSet } from './cache.js';
@@ -108,7 +109,7 @@ function actionRow(label, value, fn, cls) {
   b.onclick = () => fn(b);
   return b;
 }
-const buildLabel = () => (Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale');
+const buildLabel = versionLabel;
 // Fenêtre de lecture (texte `data-rd` qui défile aux flèches haut / bas, voir nav.js) : un dégradé et une flèche en bas signalent une suite tant que le texte n'est pas au bout.
 function readMore(m) {
   const box = $('[data-rd]', m), card = box.parentNode;
@@ -137,7 +138,7 @@ async function whatsNewView() {
 function aboutView() {
   const m = h(`<div class="modal about pop"><div class="ab-in"><div class="cp-head"><h1 class="wm">${wordmark()}</h1><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="ab-body scroll-y" data-rd>
     <p>Potimarron TV est un lecteur. Il ne fournit, n’héberge et ne recommande aucun contenu : tu dois disposer des droits sur les flux que tu lis.</p>
-    <p>Version ${Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale'}. Logiciel libre sous licence GPL-3.0, code source sur GitHub (Cocolegeek/IPTV_MAX_HOMEMADE).</p>
+    <p>Version ${versionLabel()}. Logiciel libre sous licence GPL-3.0, code source sur GitHub (Cocolegeek/IPTV_MAX_HOMEMADE).</p>
     <h3>Données</h3>
     <p>Ce produit utilise l’API de TMDB mais n’est ni approuvé ni certifié par TMDB. Affiches, visuels, synopsis, distributions et avis : The Movie Database (themoviedb.org).</p>
     <p>Vignettes d’épisodes et de programmes : TVmaze (tvmaze.com, licence CC BY-SA).</p>
@@ -238,7 +239,7 @@ export function panel() {
   }
   S.pv.appendChild(p); focus($('.opt', p), false);
 }
-const ver = (v) => '1.0.' + String(v || '').split('.').pop();
+const ver = showVersion;
 const mo = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace('.', ',');
 const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'à l’instant' : m < 60 ? 'il y a ' + m + ' min' : 'il y a ' + Math.floor(m / 60) + ' h'; };
 const justUpdated = () => !!installedBuild && kv.get('seenBuild', 0) < installedBuild;

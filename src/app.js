@@ -5,6 +5,7 @@ import { groupLive, groupMovies } from './quality.js';
 import { norm } from './search.js';
 import { isNative, isTv, isPhone, onNativeBack } from './native.js';
 import { watchDesktopUpdate, installedBuild } from './update.js';
+import { versionLabel } from './version.js';
 import { logoMark, wordmark, startIntro, startInstall, prepareAudio } from './screens.js';
 import { cnReady } from './pumpkin.js';
 import { focus, current, onBack, onMenu, onKey, onLongOk } from './nav.js';
@@ -63,7 +64,7 @@ export function loginView(err, typed) {
     <input data-f id="pwd" placeholder="Mot de passe" type="password" value="${esc(val.pass)}" autocomplete="off">
     <button data-f class="btn primary" id="go">Se connecter</button>
     ${isNative || api.defaultProxy() || custom ? '' : '<button data-f class="btn" id="adv">Options avancées</button>'}
-    <p class="ver">Version ${Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale'}${window.fluxDesktop ? ' · Windows' : ''}</p>
+    <p class="ver">Version ${versionLabel()}${window.fluxDesktop ? ' · Windows' : ''}</p>
     ${isNative || (api.defaultProxy() && !custom) ? '' : `<input data-f id="prx" class="${custom ? '' : 'hidden'}" placeholder="URL du proxy" value="${esc(custom)}" autocapitalize="off" autocomplete="off">`}
   </div></div>`);
   app.appendChild(v);

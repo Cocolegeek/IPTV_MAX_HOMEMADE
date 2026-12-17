@@ -18,14 +18,23 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.v.outputs.build }}
+      label: ${{ steps.v.outputs.label }}
     steps:
+      # build : numéro interne qui ne fait que croître (versionCode Android, comparaison des mises à jour).
+      # label : version affichée « 2.k », k = nombre de versions 2.x déjà publiées (2.0, 2.1, 2.2…).
       - id: v
-        run: echo "build=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "build=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+          K=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.tag_name | test("^v2\\."))] | length')
+          echo "label=2.${K:-0}" >> "$GITHUB_OUTPUT"
   android:
     needs: version
     runs-on: ubuntu-latest
     env:
       APP_BUILD: ${{ needs.version.outputs.build }}
+      APP_VERSION: ${{ needs.version.outputs.label }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -76,6 +85,7 @@ jobs:
           VITE_PROXY_URL: ${{ vars.PROXY_URL }}
           VITE_SYNC_URL: ${{ vars.SYNC_URL }}
           VITE_BUILD: ${{ needs.version.outputs.build }}
+          VITE_VERSION: ${{ needs.version.outputs.label }}
       - run: npx cap sync android
       - run: ./gradlew assembleDebug --no-daemon
         working-directory: android
@@ -110,6 +120,7 @@ jobs:
           VITE_PROXY_URL: ${{ vars.PROXY_URL }}
           VITE_SYNC_URL: ${{ vars.SYNC_URL }}
           VITE_BUILD: ${{ needs.version.outputs.build }}
+          VITE_VERSION: ${{ needs.version.outputs.label }}
       - uses: actions/cache@v4
         id: mpv
         with:
@@ -141,7 +152,7 @@ jobs:
           desktop/vendor/mpv/mpv.exe --version > /dev/null || { cp mpv-orig.exe desktop/vendor/mpv/mpv.exe; echo "mpv ne démarre plus : exécutable d'origine remis"; exit 1; }
       - run: npm ci
         working-directory: desktop
-      - run: npx electron-builder --win --publish never -c.extraMetadata.version=1.0.${{ needs.version.outputs.build }}
+      - run: npx electron-builder --win --publish never -c.extraMetadata.version=${{ needs.version.outputs.label }}.${{ needs.version.outputs.build }}
         shell: bash
         working-directory: desktop
       - uses: actions/upload-artifact@v4
@@ -174,6 +185,7 @@ jobs:
           VITE_PROXY_URL: ${{ vars.PROXY_URL }}
           VITE_SYNC_URL: ${{ vars.SYNC_URL }}
           VITE_BUILD: ${{ needs.version.outputs.build }}
+          VITE_VERSION: ${{ needs.version.outputs.label }}
       # mpv (GPL) de Homebrew, avec ses bibliothèques copiées à côté pour que l'application tienne seule.
       - name: Préparer mpv
         run: |
@@ -185,7 +197,7 @@ jobs:
           cp -r dist desktop/app
       - run: npm ci
         working-directory: desktop
-      - run: npx electron-builder --mac --publish never -c.extraMetadata.version=1.0.${{ needs.version.outputs.build }}
+      - run: npx electron-builder --mac --publish never -c.extraMetadata.version=${{ needs.version.outputs.label }}.${{ needs.version.outputs.build }}
         working-directory: desktop
       - uses: actions/upload-artifact@v4
         with:
@@ -221,5 +233,7 @@ jobs:
       - name: Publier la version
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: v1.0.${{ needs.version.outputs.build }}
-        run: gh release create "$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Potimarron TV $VERSION" --notes-file notes.md --latest
+          # Étiquette « v2.k.N » : les anciennes applications ne lisent que le dernier nombre (N, qui croît toujours) ; le titre montre « 2.k ».
+          VERSION: v${{ needs.version.outputs.label }}.${{ needs.version.outputs.build }}
+          LABEL: ${{ needs.version.outputs.label }}
+        run: gh release create "$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Potimarron TV $LABEL" --notes-file notes.md --latest
