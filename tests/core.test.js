@@ -37,8 +37,8 @@ describe('qualité', () => {
       { id: 1, name: 'FR| beIN SPORTS 1 FHD' }, { id: 2, name: '|FR| beIN Sports 1 ᴴᴰ' }, { id: 3, name: 'beIN SPORTS 1 ++' },
       { id: 4, name: 'beIN SPORTS 1 ᴿᴬᵂ' }, { id: 5, name: '|AR| beIN SPORTS 1' }, { id: 6, name: 'Ligue 1+' }, { id: 7, name: 'Ligue 1' },
     ]);
-    expect(g.length).toBe(4);
-    const b = g.find((x) => x.vars && x.vars.length === 4);
+    expect(g.length).toBe(3);
+    const b = g.find((x) => x.vars && x.vars.length === 5);
     expect(b).toBeTruthy();
     expect(b.name).toMatch(/beIN SPORTS 1$/);
     expect(b.vars.map((v) => v.label)).toContain('Full HD');

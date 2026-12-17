@@ -51,11 +51,11 @@ export const groupKey = (name) => norm(baseName(name)).replace(/ /g, ''); // san
 
 // Chaînes du direct : clé de regroupement la plus large possible. Les écritures du serveur varient (« FR| beIN SPORTS 1 », « |FR| beIN Sports 1 ᴴᴰ »,
 // « beIN SPORTS 1 ++ », « ᴿᴬᵂ »…) mais c'est la même chaîne : on ignore l'étiquette de bouquet, les exposants, « ++ » et la casse.
-// Seul le pays reste dans la clé (beIN FR et beIN AR sont deux chaînes) ; sans pays, ou pays francophone, on compte la France.
+// Les pays sont aussi fusionnés : la version française passe en premier, les autres portent leur pays dans l'étiquette (« Full HD · AR »).
 const CC_KNOWN = 'de|uk|us|es|it|pt|nl|ar|tr|pl|ro|ru|gr|se|no|dk|fi|ma|dz|tn|al|at|ie|br|in|pk|ir|il|cz|hu|bg|rs|hr|sk|ua|ng|sa|ae|eg';
 const LEAD_RE = new RegExp('^\\s*(?:[|\\[(]\\s*([^|\\])]{1,24}?)\\s*[|\\])]|(' + CC_KNOWN + '|fr|fra|be|ch|ca)\\s*[|:\\-–]+)\\s*[-–:|]*\\s*', 'i');
 const CC_ONLY = new RegExp('^(?:' + CC_KNOWN + ')$');
-export function liveKey(name) {
+export function liveParse(name) {
   let n = String(name || '');
   if (/[^\x00-\x7f]/.test(n)) n = n.normalize('NFKD'); // « ᴴᴰ » → « HD », « ⁶⁰ᶠᵖˢ » → « 60fps »
   let cc = '';
@@ -68,8 +68,9 @@ export function liveKey(name) {
   }
   n = n.replace(/\s*\+\+/g, ' ');
   const k = norm(baseName(n)).replace(/ /g, '');
-  return k ? cc + '~' + k : '';
-};
+  return { k, cc };
+}
+export const liveKey = (name) => liveParse(name).k;
 // Nom d'affichage d'un groupe : sans « ++ » et sans exposants de qualité.
 const cleanName = (n) => baseName(String(n || '').replace(/\s*\+\+/g, ' ')) || String(n || '');
 
@@ -94,8 +95,8 @@ export function groupLive(list) {
   return order.map((g) => {
     if (!Array.isArray(g)) return g;
     if (g.length < 2) return g[0];
-    const v = g.map((x) => { const q = qualityOf(x.name), bk = BKP_RE.test(x.name); return { x, w: q.w, sw: q.w - (bk ? 0.2 : 0), label: q.label + (HEVC_RE.test(x.name) ? ' HEVC' : '') + (/\+\+/.test(x.name) ? ' ++' : '') + (bk ? ' secours' : '') }; });
-    v.sort((a, b) => b.sw - a.sw || idCmp(a.x.id, b.x.id)); // à qualité égale, le flux de secours passe après
+    const v = g.map((x) => { const q = qualityOf(x.name), bk = BKP_RE.test(x.name), cc = liveParse(x.name).cc; return { x, fr: !cc, w: q.w, sw: q.w - (bk ? 0.2 : 0), label: q.label + (HEVC_RE.test(x.name) ? ' HEVC' : '') + (/\+\+/.test(x.name) ? ' ++' : '') + (bk ? ' secours' : '') + (cc ? ' · ' + cc.toUpperCase() : '') }; });
+    v.sort((a, b) => (b.fr - a.fr) || b.sw - a.sw || idCmp(a.x.id, b.x.id)); // à qualité égale, le flux de secours passe après
     // deux flux de même qualité : « HD », « HD 2 »…
     const seen = {};
     const vars = v.map((e) => {
