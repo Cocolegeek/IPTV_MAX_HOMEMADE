@@ -10,6 +10,7 @@ import { src, go } from './playback.js';
 import { panes, catSel } from './app.js';
 import { fresh, seen, getImage, setPic } from './rows.js';
 import { snapsReady, applySnap } from './preview.js';
+import { publishHome } from './homerow.js';
 
 export function liveGroups() {
   if (S.lg && S.lg.cat === S.cat) return S.lg.list;
@@ -100,6 +101,7 @@ export function pushRecent(it) {
   l.unshift(slim(it));
   kv.set('liveRecent', l.slice(0, 16));
   const pn = panes.live; if (pn && pn.el && pn.el._pin) pn.el._pin();
+  publishHome();
 }
 // Sans image du serveur (ou image cassée), on prend l'affiche TMDB si une clé est disponible.
 // Programme en cours d'une chaîne : titre sous le nom, et affiche du film ou de la série si elle est trouvée.

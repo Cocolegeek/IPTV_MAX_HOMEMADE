@@ -23,6 +23,7 @@ import { outsideClose, toast } from './ui.js';
 import { featureHero, hash, heroEl, updateHero } from './heroui.js';
 import { warmTitles, rowHints, dropDetails } from './detailui.js';
 import { startItem, go, closePlayer, playerOpen, goBack } from './playback.js';
+import { homeRowInit } from './homerow.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { liveSearchBar } from './livesearch.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
@@ -653,6 +654,7 @@ onMenu(() => { if (playerOpen() && !$('.modal.panel')) panel(); });
 
 onBack(goBack);
 onNativeBack(goBack);
+homeRowInit();
 // Téléphone (navigateur ou appli installée depuis le site) : le geste Retour d'Android passe par l'historique ; une entrée est ajoutée
 // au premier toucher (sinon Chrome l'ignore) et on la remet à chaque Retour tant qu'il reste une fiche, le lecteur ou un autre onglet à fermer.
 if (!isNative && !isTv && navigator.maxTouchPoints > 0 && window.history && history.pushState) {

@@ -16,6 +16,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativePlayerPlugin.class);
         registerPlugin(UpdatePlugin.class);
+        registerPlugin(HomeRowPlugin.class);
         super.onCreate(savedInstanceState);
         immersive();
         // Affiches et miniatures : servies depuis le cache dès qu'elles y sont (le réseau seulement si absentes).
