@@ -294,6 +294,8 @@ function goHome() {
 
 export function showTab(t, enter) {
   if (S.pending) { S.cat = S.pending; S.pending = null; for (const k in panes) delete panes[k]; setTimeout(prepareIndex, 3000); }
+  // Un appui sur l'onglet TV (en venant d'ailleurs ou depuis la recherche) revient toujours au menu TV par défaut : recherche, groupe et catégorie effacés.
+  if (t === 'live' && enter) { S.liveQuery = ''; S.liveGroup = null; catSel.live = null; delete panes.live; }
   const main = $('#main');
   // On range l'onglet quitté tel quel (défilement, rangées, sélection) pour y revenir instantanément.
   const prev = panes[S.tab];
