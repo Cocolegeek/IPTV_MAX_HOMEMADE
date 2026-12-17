@@ -29,7 +29,8 @@ const HEIGHT = { 0.5: 360, 1: 480, 1.5: 576, 2: 720, 3: 1080, 4: 2160, 4.5: 2160
 
 // Qualité annoncée par le nom : { w: poids, label }. Sans étiquette : « Standard » (entre SD et HD).
 export function qualityOf(name) {
-  const n = String(name || '');
+  let n = String(name || '');
+  if (/[^\x00-\x7f]/.test(n)) n = n.normalize('NFKD'); // « ᴴᴰ » → « HD »
   if (LOW_RE.test(n)) return { w: 0.5, label: 'Basse' };
   // HDR : classé au-dessus de la 4K ; sans autre indication, on le suppose en ultra haute définition.
   const hdr = HDR_RE.test(n);
