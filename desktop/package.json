@@ -16,7 +16,7 @@
   "build": {
     "appId": "com.cocolegeek.flux",
     "productName": "Potimarron TV",
-    "files": ["main.js", "preload.js", "mpv.js", "netdiag.js", "app/**"],
+    "files": ["main.js", "preload.js", "mpv.js", "netdiag.js", "macupdate.js", "app/**"],
     "extraResources": [{ "from": "vendor/mpv", "to": "mpv" }, { "from": "mpv-ui", "to": "mpv-ui" }],
     "win": { "target": "nsis", "icon": "icon.ico" },
     "mac": { "target": [{ "target": "dmg", "arch": ["arm64"] }], "icon": "icon.png", "category": "public.app-category.video", "identity": null },
