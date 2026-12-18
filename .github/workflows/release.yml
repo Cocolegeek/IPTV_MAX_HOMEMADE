@@ -193,7 +193,18 @@ jobs:
           mkdir -p desktop/vendor/mpv/libs
           cp "$(brew --prefix mpv)/bin/mpv" desktop/vendor/mpv/mpv
           dylibbundler -od -b -x desktop/vendor/mpv/mpv -d desktop/vendor/mpv/libs -p @executable_path/libs/
+          # dylibbundler laisse deux fois le même chemin de bibliothèques dans mpv : macOS refuse alors de le lancer
+          # (« duplicate LC_RPATH »), et le lecteur ne s'ouvrait jamais. On les retire tous, on en remet un seul, puis on re-signe.
+          for f in desktop/vendor/mpv/mpv desktop/vendor/mpv/libs/*.dylib; do
+            for r in $(otool -l "$f" | awk '/cmd LC_RPATH/{g=1} g&&/ path /{print $2; g=0}' | sort -u); do
+              while otool -l "$f" | grep -q " path $r "; do install_name_tool -delete_rpath "$r" "$f" 2>/dev/null || break; done
+            done
+          done
+          install_name_tool -add_rpath @executable_path/libs/ desktop/vendor/mpv/mpv
+          for f in desktop/vendor/mpv/libs/*.dylib desktop/vendor/mpv/mpv; do codesign --force --sign - "$f"; done
+          # Le lecteur doit démarrer vraiment (sans quoi la publication du Mac échoue au lieu de livrer un lecteur muet).
           desktop/vendor/mpv/mpv --version | head -n 1
+          test "${PIPESTATUS[0]}" = 0
           cp -r dist desktop/app
       - run: npm ci
         working-directory: desktop
