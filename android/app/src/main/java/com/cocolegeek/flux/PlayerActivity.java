@@ -560,7 +560,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
         bottom = b;
         root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-        if (!phone && !live) {
+        if (!live) {
             // Aperçu au-dessus de la barre pendant le déplacement : image du film à la position visée (si le serveur le permet) et heure.
             previewBox = new LinearLayout(this);
             previewBox.setOrientation(LinearLayout.VERTICAL);
@@ -865,6 +865,9 @@ public class PlayerActivity extends AppCompatActivity {
                     mode = 4;
                     bar.big = true;
                     scrubLiveStart();
+                    handler.removeCallbacks(frameRelease);
+                    frameAt = -100000;
+                    if (previewImg != null) previewImg.setVisibility(View.GONE);
                 }
             }
             if (mode == 5) {
@@ -884,8 +887,16 @@ public class PlayerActivity extends AppCompatActivity {
                 bar.frac = f;
                 bar.invalidate();
                 timeView.setText(timeText(seekTo, player.getDuration()));
-                scrubLiveTo(seekTo);
+                // Aperçus actifs : la vignette suit le doigt et la vidéo attend le relâchement. Sinon la vidéo suit elle-même.
+                scrubPos = seekTo;
+                if (phone && previewBox != null) {
+                    // Nouvelle image seulement si le doigt a vraiment bougé, pour ne pas annuler sans cesse celle qui arrive.
+                    if (Math.abs(seekTo - frameAt) > 5000) requestFrame();
+                    if (!framesOff) placePreview();
+                    if (framesOff) scrubLiveTo(seekTo);
+                } else scrubLiveTo(seekTo);
                 if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    if (phone) hidePreview();
                     scrubLiveEnd(action == MotionEvent.ACTION_UP, seekTo);
                     mode = 0;
                     bar.big = false;
@@ -1904,22 +1915,41 @@ public class PlayerActivity extends AppCompatActivity {
         // Aperçus d'images actifs : l'image du film suit la barre et la vidéo attend la validation (rien à décoder pendant le déplacement). Sinon la vidéo suit elle-même.
         requestFrame();
         if (framesOff) scrubLiveTo(scrubPos);
-        if (previewBox != null) {
-            previewTime.setText(clock(scrubPos));
-            int w = root.getWidth();
-            int bw = bar.getWidth() > 0 ? bar.getWidth() : w - dp(56);
-            int bl = dp(28);
-            if (tvVod && bar.getWidth() > 0) {
-                int[] at = new int[2];
-                bar.getLocationOnScreen(at);
-                bl = at[0];
+        placePreview();
+    }
+
+    /** Vignette et heure au-dessus de la barre, à l'aplomb de la position visée. */
+    private void placePreview() {
+        if (previewBox == null) return;
+        previewTime.setText(clock(scrubPos));
+        int w = root.getWidth();
+        int bw = bar.getWidth() > 0 ? bar.getWidth() : w - dp(56);
+        int bl = dp(28);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) previewBox.getLayoutParams();
+        if ((tvVod || phone) && bar.getWidth() > 0) {
+            int[] at = new int[2];
+            bar.getLocationOnScreen(at);
+            bl = at[0];
+            if (phone) {
+                int[] top0 = new int[2];
+                root.getLocationOnScreen(top0);
+                lp.bottomMargin = Math.max(0, root.getHeight() - (at[1] - top0[1]) + dp(8));
             }
-            int x = bl + (int) (bar.frac * bw) - dp(108);
-            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) previewBox.getLayoutParams();
-            lp.leftMargin = Math.max(dp(16), Math.min(w - dp(232), x));
-            previewBox.setLayoutParams(lp);
-            previewBox.setVisibility(View.VISIBLE);
         }
+        int x = bl + (int) (bar.frac * bw) - dp(108);
+        lp.leftMargin = Math.max(dp(16), Math.min(w - dp(232), x));
+        previewBox.setLayoutParams(lp);
+        previewBox.setVisibility(View.VISIBLE);
+    }
+
+    /** Fin du déplacement au doigt : la vignette disparaît et la 2e connexion au serveur se referme peu après. */
+    private void hidePreview() {
+        handler.removeCallbacks(frameGo);
+        frameToken++;
+        frameBusy = false;
+        if (previewBox != null) previewBox.setVisibility(View.GONE);
+        handler.removeCallbacks(frameRelease);
+        handler.postDelayed(frameRelease, 4000);
     }
 
     private void endScrub(boolean commit) {
@@ -1979,12 +2009,14 @@ public class PlayerActivity extends AppCompatActivity {
                 handler.post(() -> {
                     if (tok != frameToken) return;
                     frameBusy = false;
-                    if (tvScrub && previewImg != null) {
+                    if ((tvScrub || mode == 4) && previewImg != null) {
                         previewImg.setImageBitmap(sm);
                         previewImg.setVisibility(View.VISIBLE);
-                        // L'image est là : on la laisse voir un instant avant de valider la position.
-                        handler.removeCallbacks(scrubCommit);
-                        handler.postDelayed(scrubCommit, 500);
+                        // Télécommande : l'image est là, on la laisse voir un instant avant de valider la position.
+                        if (tvScrub) {
+                            handler.removeCallbacks(scrubCommit);
+                            handler.postDelayed(scrubCommit, 500);
+                        }
                     }
                 });
             } catch (final Throwable t) {
@@ -1998,7 +2030,8 @@ public class PlayerActivity extends AppCompatActivity {
                         framesOff = true;
                         if (previewImg != null) previewImg.setVisibility(View.GONE);
                         Toast.makeText(this, "Aperçus d'images indisponibles avec ce serveur (" + t.getClass().getSimpleName() + ")", Toast.LENGTH_LONG).show();
-                        if (tvScrub) scrubLiveTo(scrubPos);
+                        if (tvScrub || mode == 4) scrubLiveTo(scrubPos);
+                        if (mode == 4 && previewBox != null) previewBox.setVisibility(View.GONE);
                     }
                 });
             }

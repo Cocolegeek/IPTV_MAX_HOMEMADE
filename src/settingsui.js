@@ -40,7 +40,7 @@ const OPT = {
   buffer: { kind: 'seg', label: 'Mémoire tampon', hint: 'Plus elle est grande, moins la vidéo saccade (démarrage plus lent)', vals: [0, 10, 20, 30, 60, 90], fmt: (v) => (v ? v + ' s' : 'Auto') },
   liveFormat: { kind: 'seg', label: 'Format du direct', hint: 'Auto : HLS, puis MPEG-TS en cas de problème', vals: ['auto', 'm3u8', 'ts'], fmt: (v) => ({ auto: 'Auto', ts: 'MPEG-TS', m3u8: 'HLS' }[v]) },
   livePreview: { kind: 'switch', label: 'Aperçu des chaînes', hint: 'La chaîne sélectionnée passe en miniature après une seconde, et sa dernière image reste affichée. Ouvre une brève 2ᵉ connexion au serveur : à couper si ton abonnement n’en permet qu’une' },
-  thumbs: { kind: 'switch', label: 'Aperçus d’images', hint: 'Image du film pendant l’avance à la télécommande. Ouvre une brève 2ᵉ connexion au serveur : à activer seulement si ton abonnement le permet' },
+  thumbs: { kind: 'switch', label: 'Aperçus d’images', hint: 'Image du film pendant l’avance. Ouvre une brève 2ᵉ connexion au serveur : à activer seulement si ton abonnement le permet' },
   engine: { kind: 'seg', label: 'Moteur vidéo', hint: 'ExoPlayer par défaut ; VLC lit certains flux difficiles (réservé à Android)', vals: ['exo', 'vlc'], fmt: (v) => ({ exo: 'ExoPlayer', vlc: 'VLC' }[v]) },
   sync: { kind: 'switch', label: 'Synchroniser entre mes appareils', hint: 'Reprise des films et favoris identiques partout, sans rien partager de tes identifiants' },
   aspect: { kind: 'seg', label: 'Format de l’image', vals: ['contain', 'cover', 'fill'], fmt: (v) => ({ contain: 'Ajusté', cover: 'Remplir', fill: 'Étiré' }[v]) },

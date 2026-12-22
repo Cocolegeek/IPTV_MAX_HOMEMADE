@@ -329,3 +329,9 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - Démo personnelle avec playlist M3U iptv-org et films/séries archive.org (rien de visible pour les utilisateurs).
 - Audit par sous-agents (télécommande, souris/clavier, tactile) et correctifs de navigation.
 - Ouverture : de ≈ 5,6 s à ≈ 2,1 s jusqu'à l'accueil (mesure Chromium), peinture+raster ≈ 500 ms → ≈ 100 ms. Rayons, rubans, signature et étapes retirés ; CSS et images de l'ancienne scène encore présents (à nettoyer).
+
+## 22 déc. (suite) : tests par support, irritants, aperçu au doigt
+
+- `tests/e2e` + `.github/workflows/tests-supports.yml` : même parcours sur navigateur (TV, Windows, téléphone), logiciel Windows réel et émulateurs Android téléphone et TV.
+- Irritants relevés par sous-agents et corrigés (sélection TV, direct, téléphone couché, raccourcis PC).
+- Android téléphone : vignette au-dessus de la barre pendant le glissement (réutilise le code TV, réglage « Aperçus d’images »). À confirmer sur l'appareil.
