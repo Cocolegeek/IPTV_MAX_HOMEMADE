@@ -1,0 +1,95 @@
+name: Tests par support (TV, Windows, téléphone)
+# Joue le même parcours sur chaque support (tests/e2e). Ne publie rien.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/**', 'android/**', 'desktop/**', 'tests/**', 'index.html', 'package*.json', 'capacitor.config.json', 'vite.config.js', '.github/workflows/tests-supports.yml']
+permissions:
+  contents: read
+concurrency:
+  group: tests-supports-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  web:
+    name: Navigateur (TV, Windows, téléphone)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm i --no-save playwright@1.56.1 && npx playwright install --with-deps chromium
+      - run: node tests/e2e/web.mjs
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: captures-web, path: shots }
+  windows:
+    name: Logiciel Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: cp -r dist desktop/app
+        shell: bash
+      - run: npm ci
+        working-directory: desktop
+      - run: npm i --no-save playwright@1.56.1
+      - run: node tests/e2e/windows.mjs
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: captures-windows, path: shots }
+  android:
+    name: Android (${{ matrix.support }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { support: phone, target: default, arch: x86_64, profile: pixel_5 }
+          - { support: tv, target: android-tv, arch: x86, profile: tv_1080p }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      # APK de test : bibliothèques de l'émulateur (modifié sur la copie de la construction, jamais dans le dépôt).
+      - run: sed -i 's/abiFilters "arm64-v8a", "armeabi-v7a"/abiFilters "x86_64", "x86"/' android/app/build.gradle
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - name: Autoriser KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: ${{ matrix.profile }}
+          force-avd-creation: false
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: node tests/e2e/android.mjs ${{ matrix.support }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: 'captures-android-${{ matrix.support }}', path: shots }
