@@ -2,6 +2,7 @@
 import { account } from './store.js';
 import { isNative } from './native.js';
 import { groupLive, groupMovies } from './quality.js';
+import { demoVod, demoEpisodes } from './demovod.js';
 
 // Proxy : URL du Worker Cloudflare (version hébergée en https) ou proxy de dev (npm run dev).
 let proxyUrl = '';
@@ -110,7 +111,7 @@ function quiet(fn) {
 const maybeQuiet = (bg, fn) => (bg ? quiet(fn) : fn());
 
 export async function seriesInfo(a, id, bg) {
-  if (a.demo) return demoSeries();
+  if (a.demo) return a.m3u ? demoEpisodes(id, m3uUrls) : demoSeries();
   const j = await maybeQuiet(bg, () => call(a, 'get_series_info', '&series_id=' + id));
   const seasons = {};
   Object.entries(j.episodes || {}).forEach(([s, eps]) => {
@@ -165,7 +166,7 @@ export async function shortEpg(a, id) {
 }
 
 export function streamUrl(a, item, settings) {
-  if (a.demo) return m3uUrls.get(item.id) || 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
+  if (a.demo) return (a.m3u && m3uUrls.get(item.type + item.id)) || 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
   const b = `${base(a)}`;
   const c = `${encodeURIComponent(a.user)}/${encodeURIComponent(a.pass)}`;
   if (item.type === 'live') return `${b}/live/${c}/${item.id}.${settings.liveFormat}`;
@@ -200,10 +201,11 @@ async function loadM3u(src) {
   const live = parseM3u(body).map((x, i) => {
     const g = x.group || 'Autres';
     let c = cats.indexOf(g); if (c < 0) c = cats.push(g) - 1;
-    m3uUrls.set(i + 1, x.url);
+    m3uUrls.set('live' + (i + 1), x.url);
     return { type: 'live', id: i + 1, name: x.name, icon: x.icon, cat: c, catName: g, epg: x.epg, arch: 0 };
   });
-  return { live: groupLive(live), movies: [], series: [], q: 4 };
+  const vod = demoVod(m3uUrls);
+  return { live: groupLive(live), movies: groupMovies(vod.movies), series: vod.series, q: 4 };
 }
 
 // ---------- démo (aucun serveur requis) ----------
