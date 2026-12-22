@@ -5,6 +5,9 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const mpv = require('./mpv');
 const { diagnose } = require('./netdiag');
+const macUpdate = require('./macupdate');
+const isMac = process.platform === 'darwin';
+let macInfo = null;
 
 // Identifiant demandé par le fournisseur (voir aussi capacitor.config.json).
 const userAgent = 'VLC/3.0.20 LibVLC/3.0.20';
@@ -127,15 +130,15 @@ ipcMain.handle('flux:http', async (event, url) => {
 ipcMain.handle('flux:update-state', () => update);
 ipcMain.handle('flux:download', (event) => {
   if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
-  if (update.state === 'available') autoUpdater.downloadUpdate().catch(() => {});
+  if (update.state === 'available') downloadNow();
 });
 ipcMain.handle('flux:check', (event) => {
   if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
-  if (app.isPackaged) autoUpdater.checkForUpdates().catch(() => {});
+  if (app.isPackaged) checkNow();
 });
 ipcMain.handle('flux:install', (event) => {
   if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
-  if (update.state === 'ready') autoUpdater.quitAndInstall(true, true);
+  if (update.state === 'ready') { if (isMac) macUpdate.install(); else autoUpdater.quitAndInstall(true, true); }
 });
 
 // Journal d'événements (noms seulement, jamais d'adresse ni d'identifiant) : %APPDATA%\Potimarron TV\debug.log. Sert à comprendre un « l'application s'est fermée ».
@@ -177,9 +180,35 @@ ipcMain.handle('flux:play', async (event, options) => {
 });
 
 // Les nouvelles versions sont signalées ; le téléchargement ne démarre que sur demande, l'installation a lieu au redémarrage.
+const sendUpdate = (data) => { update = data; if (win && !win.isDestroyed()) win.webContents.send('flux:update', data); };
+const checkNow = () => { if (isMac) macCheck(); else autoUpdater.checkForUpdates().catch(() => {}); };
+const downloadNow = () => { if (isMac) macDownload(); else autoUpdater.downloadUpdate().catch(() => {}); };
+// Mac : même parcours que Windows (signalée, téléchargée sur demande, installée au redémarrage), par notre propre mécanisme (application non signée).
+async function macCheck() {
+  if (update.state === 'downloading' || update.state === 'ready') return;
+  try {
+    const info = await macUpdate.find();
+    if (info) { macInfo = info; sendUpdate({ state: 'available', version: info.version, percent: 0 }); } else if (update.state === 'available') sendUpdate({ state: 'idle' });
+  } catch { /* hors ligne : on réessaiera */ }
+}
+async function macDownload() {
+  if (!macInfo || update.state !== 'available') return;
+  const version = macInfo.version;
+  sendUpdate({ state: 'downloading', version, percent: 0 });
+  try {
+    await macUpdate.fetchUpdate(macInfo, (loaded, total) => sendUpdate({ state: 'downloading', version, percent: total ? Math.round(loaded * 100 / total) : 0, loaded, total }));
+    sendUpdate({ state: 'ready', version, percent: 100 });
+  } catch (e) { sendUpdate({ state: 'available', version, percent: 0, error: String((e && e.message) || 'erreur').slice(0, 200) }); }
+}
+function watchMacUpdates() {
+  macCheck();
+  setInterval(macCheck, 30 * 60 * 1000);
+  let last = Date.now();
+  app.on('browser-window-focus', () => { if (Date.now() - last > 10 * 60 * 1000) { last = Date.now(); macCheck(); } });
+}
 function watchUpdates() {
-  // Mac : application non signée, la mise à jour automatique n'y est pas possible (nouveau dmg à télécharger à la main).
-  if (!app.isPackaged || process.platform === 'darwin') return;
+  if (!app.isPackaged) return;
+  if (isMac) return watchMacUpdates();
   // Rien ne se télécharge sans accord : la version disponible est seulement signalée (pastille sur les Réglages), l'utilisateur choisit quand la prendre.
   autoUpdater.autoDownload = false;
   // Un téléchargement qui échoue revient à « disponible » avec la raison : la carte des Réglages propose de réessayer.

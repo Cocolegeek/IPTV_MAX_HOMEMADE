@@ -320,3 +320,6 @@ recherche français/anglais (plus vrai depuis le 3 déc. : clé par défaut dans
 ## 10 déc. 2026 : synchronisation réactivée
 Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (modèle Edit Cloudflare Workers + KV, sans politique de zone) et `CLOUDFLARE_ACCOUNT_ID` collés par l'utilisateur. Ajouts : réglage `sync` (défaut oui, section « Synchronisation », visible seulement si une adresse de Worker est connue et hors démo) et nom de profil facultatif (`kv 'profile'`, ajouté à l'empreinte SHA-256 ; vide = empreinte d'avant). Adresse du Worker déduite de `PROXY_URL` ou `SYNC_URL`.
 - 10 déc. : clé de synchronisation = empreinte de identifiant+mot de passe (sans l'adresse du serveur) ; le journal « À propos » affiche « synchronisation OK · clé xxxxxx · N en cours, M favoris » pour comparer deux appareils.
+
+## 14 déc. 2026 (soir) : aperçu des chaînes
+`src/preview.js` : armé par `focusitem` d'une carte live (rows.js), 1 s d'attente, une seule lecture à la fois, stoppée à l'ouverture du lecteur. Image 320x180 JPEG via canvas, IndexedDB `snaps:<ckey>`. `liveNow` applique l'image gardée (`c._snap`) avant l'affiche TMDB. Test : Playwright, `test-streams.mux.dev` redirigé vers un HLS ffmpeg local.

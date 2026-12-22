@@ -3,6 +3,7 @@ import { logText } from './log.js';
 import { account, settings, kv } from './store.js';
 import { isNative, isPhone } from './native.js';
 import { findUpdate, installUpdate, installDesktop, downloadDesktop, checkDesktop, releaseNotes, installedBuild } from './update.js';
+import { versionLabel, showVersion } from './version.js';
 import { logoMark, wordmark, hideUpdateBanner, fillNotes } from './screens.js';
 import { focus, current } from './nav.js';
 import { idbSet } from './cache.js';
@@ -38,6 +39,7 @@ const OPT = {
   lowPower: { kind: 'switch', label: 'Animations réduites', hint: 'Pour les anciennes TV et appareils lents' },
   buffer: { kind: 'seg', label: 'Mémoire tampon', hint: 'Plus elle est grande, moins la vidéo saccade (démarrage plus lent)', vals: [0, 10, 20, 30, 60, 90], fmt: (v) => (v ? v + ' s' : 'Auto') },
   liveFormat: { kind: 'seg', label: 'Format du direct', hint: 'Auto : HLS, puis MPEG-TS en cas de problème', vals: ['auto', 'm3u8', 'ts'], fmt: (v) => ({ auto: 'Auto', ts: 'MPEG-TS', m3u8: 'HLS' }[v]) },
+  livePreview: { kind: 'switch', label: 'Aperçu des chaînes', hint: 'La chaîne sélectionnée passe en miniature après une seconde, et sa dernière image reste affichée. Ouvre une brève 2ᵉ connexion au serveur : à couper si ton abonnement n’en permet qu’une' },
   thumbs: { kind: 'switch', label: 'Aperçus d’images', hint: 'Image du film pendant l’avance à la télécommande. Ouvre une brève 2ᵉ connexion au serveur : à activer seulement si ton abonnement le permet' },
   engine: { kind: 'seg', label: 'Moteur vidéo', hint: 'ExoPlayer par défaut ; VLC lit certains flux difficiles (réservé à Android)', vals: ['exo', 'vlc'], fmt: (v) => ({ exo: 'ExoPlayer', vlc: 'VLC' }[v]) },
   sync: { kind: 'switch', label: 'Synchroniser entre mes appareils', hint: 'Reprise des films et favoris identiques partout, sans rien partager de tes identifiants' },
@@ -107,7 +109,7 @@ function actionRow(label, value, fn, cls) {
   b.onclick = () => fn(b);
   return b;
 }
-const buildLabel = () => (Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale');
+const buildLabel = versionLabel;
 // Fenêtre de lecture (texte `data-rd` qui défile aux flèches haut / bas, voir nav.js) : un dégradé et une flèche en bas signalent une suite tant que le texte n'est pas au bout.
 function readMore(m) {
   const box = $('[data-rd]', m), card = box.parentNode;
@@ -136,7 +138,7 @@ async function whatsNewView() {
 function aboutView() {
   const m = h(`<div class="modal about pop"><div class="ab-in"><div class="cp-head"><h1 class="wm">${wordmark()}</h1><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="ab-body scroll-y" data-rd>
     <p>Potimarron TV est un lecteur. Il ne fournit, n’héberge et ne recommande aucun contenu : tu dois disposer des droits sur les flux que tu lis.</p>
-    <p>Version ${Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale'}. Logiciel libre sous licence GPL-3.0, code source sur GitHub (Cocolegeek/IPTV_MAX_HOMEMADE).</p>
+    <p>Version ${versionLabel()}. Logiciel libre sous licence GPL-3.0, code source sur GitHub (Cocolegeek/IPTV_MAX_HOMEMADE).</p>
     <h3>Données</h3>
     <p>Ce produit utilise l’API de TMDB mais n’est ni approuvé ni certifié par TMDB. Affiches, visuels, synopsis, distributions et avis : The Movie Database (themoviedb.org).</p>
     <p>Vignettes d’épisodes et de programmes : TVmaze (tvmaze.com, licence CC BY-SA).</p>
@@ -199,7 +201,7 @@ export function settingsView(main) {
   // Réglages techniques : repliés par défaut pour garder l'écran net.
   const adv = section('');
   const advBody = h('<div class="adv hidden"></div>');
-  (isPhone ? [] : ['menu']).concat(['lowPower', 'buffer', 'liveFormat']).concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
+  (isPhone ? [] : ['menu']).concat(['lowPower', 'livePreview', 'buffer', 'liveFormat']).concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
   // Le catalogue se met à jour seul au plus toutes les 3 h ; ce bouton force la vérification (visible à l'onglet suivant ouvert).
   if (!(S.acct && S.acct.demo)) advBody.appendChild(actionRow('Actualiser le catalogue', 'Nouveautés du serveur', (b) => {
     const m = kv.get('catAt', {}); delete m[ckey()]; kv.set('catAt', m);
@@ -237,7 +239,7 @@ export function panel() {
   }
   S.pv.appendChild(p); focus($('.opt', p), false);
 }
-const ver = (v) => '1.0.' + String(v || '').split('.').pop();
+const ver = showVersion;
 const mo = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace('.', ',');
 const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'à l’instant' : m < 60 ? 'il y a ' + m + ' min' : 'il y a ' + Math.floor(m / 60) + ' h'; };
 const justUpdated = () => !!installedBuild && kv.get('seenBuild', 0) < installedBuild;

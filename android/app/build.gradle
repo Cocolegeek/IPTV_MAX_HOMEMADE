@@ -9,7 +9,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Numéro fourni par la construction GitHub : il doit augmenter à chaque version.
         versionCode((System.getenv("APP_BUILD") ?: "1") as Integer)
-        versionName "1.0." + (System.getenv("APP_BUILD") ?: "1")
+        versionName (System.getenv("APP_VERSION") ?: ("1.0." + (System.getenv("APP_BUILD") ?: "1")))
         // Appareils 64 et 32 bits (Pixel, Google TV Streamer…) : pas de x86, pour garder l'application légère.
         ndk { abiFilters "arm64-v8a", "armeabi-v7a" }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -55,6 +55,7 @@ dependencies {
     implementation "androidx.media3:media3-exoplayer:1.5.1"
     implementation "androidx.media3:media3-exoplayer-hls:1.5.1"
     implementation "androidx.media3:media3-ui:1.5.1"
+    implementation "androidx.tvprovider:tvprovider:1.0.0"
     // Second moteur vidéo (réglage « Moteur vidéo »), LGPL.
     implementation "org.videolan.android:libvlc-all:3.6.0"
     // Décodeurs audio FFmpeg (licence GPL-3.0), compilés par le projet Jellyfin.

@@ -3,12 +3,14 @@ import * as api from './api.js';
 import { kv } from './store.js';
 import { programArt } from './tmdb.js';
 import { norm } from './search.js';
-import { cleanCat, LIVE_GROUPS, PRIO, chName } from './channels.js';
+import { cleanCat, LIVE_GROUPS, PRIO, chName, eventInfo } from './channels.js';
 import { hm } from './format.js';
 import { S } from './state.js';
 import { src, go } from './playback.js';
 import { panes, catSel } from './app.js';
 import { fresh, seen, getImage, setPic } from './rows.js';
+import { snapsReady, applySnap } from './preview.js';
+import { publishHome } from './homerow.js';
 
 export function liveGroups() {
   if (S.lg && S.lg.cat === S.cat) return S.lg.list;
@@ -99,10 +101,19 @@ export function pushRecent(it) {
   l.unshift(slim(it));
   kv.set('liveRecent', l.slice(0, 16));
   const pn = panes.live; if (pn && pn.el && pn.el._pin) pn.el._pin();
+  publishHome();
 }
 // Sans image du serveur (ou image cassée), on prend l'affiche TMDB si une clé est disponible.
 // Programme en cours d'une chaîne : titre sous le nom, et affiche du film ou de la série si elle est trouvée.
 const epgMem = new Map();
+const sibKey = (n) => norm(chName({ name: n }).replace(/\s*[(\[][^)\]]*[)\]]?/g, ' ')).replace(/\b(4k|uhd|fhd|hd|sd|hdr|hevc|raw|vip|exclus|\+)\b/g, ' ').replace(/\s+/g, ' ').trim();
+// Identifiants des autres versions de la même chaîne (qualités regroupées, ou même nom sans 4K / HDR / FHD…), 3 au plus.
+function epgAlts(it) {
+  const out = (it.vars || []).map((v) => v.id).filter((i) => i !== it.id);
+  if (!S.sib || S.sib.cat !== S.cat) { const m = new Map(); S.cat.live.forEach((x) => { const k = sibKey(x.name); if (k) { if (!m.has(k)) m.set(k, []); m.get(k).push(x.id); } }); S.sib = { cat: S.cat, m }; }
+  (S.sib.m.get(sibKey(it.name)) || []).forEach((i) => { if (i !== it.id && out.indexOf(i) < 0) out.push(i); });
+  return out.slice(0, 3);
+}
 const epgWait = [];
 const epgLive = new Map();
 export function epgNow(it) {
@@ -112,7 +123,9 @@ export function epgNow(it) {
   const p = new Promise((resolve) => {
     const go = async () => {
       S.epgBusy++;
-      const v = await api.shortEpg(S.acct, it.id);
+      let v = await api.shortEpg(S.acct, it.id);
+      // Pas de programme pour cette version (TF1 4K, M6 HDR…) : celui d'une autre version de la même chaîne.
+      if (!v) { const alt = epgAlts(it); for (let k = 0; k < alt.length && !v; k++) v = await api.shortEpg(S.acct, alt[k]); }
       epgMem.set(it.id, { v, at: Date.now() });
       S.epgBusy--; resolve(v);
       const n = epgWait.shift(); if (n) n();
@@ -123,6 +136,15 @@ export function epgNow(it) {
   return p;
 }
 export async function liveNow(c, it) {
+  await snapsReady(); applySnap(c, it); // dernière image vue de la chaîne, si on en a une
+  const ev = eventInfo(it);
+  if (ev && c.isConnected && it.type === 'live') { // chaîne événement : le match écrit dans le nom passe avant le guide (souvent absent ou générique)
+    const m = document.createElement('div');
+    m.className = 'cap now ev';
+    m.textContent = '▶ ' + ev;
+    (c._txt || c).appendChild(m);
+    return;
+  }
   const e = await epgNow(it);
   if (!e || !c.isConnected) return;
   const now = document.createElement('div');
@@ -143,7 +165,8 @@ export async function liveNow(c, it) {
   // Vignette du programme (visuel large TMDB, sinon affiche) ; le logo de la chaîne passe en pastille.
   const p = await programArt(e.title);
   const src = p && (p.backdrop || p.poster);
-  if (src && c.isConnected) getImage(src, (u) => {
+  if (src && c.isConnected && !c._snap) getImage(src, (u) => {
+    if (c._snap) return;
     const art = c._art; art._prog = true;
     art.classList.add(p.backdrop ? 'prog' : 'poster');
     setPic(art, u);

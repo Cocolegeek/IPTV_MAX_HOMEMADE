@@ -5,6 +5,7 @@ import { groupLive, groupMovies } from './quality.js';
 import { norm } from './search.js';
 import { isNative, isTv, isPhone, onNativeBack } from './native.js';
 import { watchDesktopUpdate, installedBuild } from './update.js';
+import { versionLabel } from './version.js';
 import { logoMark, wordmark, startIntro, startInstall, prepareAudio } from './screens.js';
 import { cnReady } from './pumpkin.js';
 import { focus, current, onBack, onMenu, onKey, onLongOk } from './nav.js';
@@ -22,7 +23,9 @@ import { outsideClose, toast } from './ui.js';
 import { featureHero, hash, heroEl, updateHero } from './heroui.js';
 import { warmTitles, rowHints, dropDetails } from './detailui.js';
 import { startItem, go, closePlayer, playerOpen, goBack } from './playback.js';
+import { homeRowInit } from './homerow.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
+import { liveSearchBar } from './livesearch.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
 
 // Version web seulement : le site se garde en cache (retour instantané, démarrage hors ligne). Inactif dans les applications Android / Windows et en développement.
@@ -62,7 +65,7 @@ export function loginView(err, typed) {
     <input data-f id="pwd" placeholder="Mot de passe" type="password" value="${esc(val.pass)}" autocomplete="off">
     <button data-f class="btn primary" id="go">Se connecter</button>
     ${isNative || api.defaultProxy() || custom ? '' : '<button data-f class="btn" id="adv">Options avancées</button>'}
-    <p class="ver">Version ${Number(import.meta.env.VITE_BUILD) ? '1.0.' + Number(import.meta.env.VITE_BUILD) : 'locale'}${window.fluxDesktop ? ' · Windows' : ''}</p>
+    <p class="ver">Version ${versionLabel()}${window.fluxDesktop ? ' · Windows' : ''}</p>
     ${isNative || (api.defaultProxy() && !custom) ? '' : `<input data-f id="prx" class="${custom ? '' : 'hidden'}" placeholder="URL du proxy" value="${esc(custom)}" autocapitalize="off" autocomplete="off">`}
   </div></div>`);
   app.appendChild(v);
@@ -80,6 +83,8 @@ export function loginView(err, typed) {
   const adv = $('#adv', v);
   if (adv) adv.onclick = () => { $('#prx', v).classList.remove('hidden'); adv.remove(); focus($('#prx', v)); };
   $('#go', v).onclick = async () => {
+    // Accès caché pour les essais personnels : « demo » dans le champ serveur ouvre la démo avec une vraie playlist M3U (rien n'est enregistré).
+    if (srv.value.trim().toLowerCase() === 'demo') { S.acct = { demo: true, m3u: api.DEMO_M3U }; return boot(); }
     if (isLink(srv.value)) S.pasted = srv.value.trim();
     const a = api.parseAccount($('#srv', v).value, $('#usr', v).value, $('#pwd', v).value);
     const prx = $('#prx', v);
@@ -220,9 +225,9 @@ async function boot() {
     const scr = quickIntro() ? null : startIntro({ sound: S.st.introSound !== false, progress: true, free: true });
     if (scr) await firstFrame();
     app.innerHTML = '';
-    if (!(cached.q >= 1)) cached.live = groupLive(cached.live); // ancien cache : regrouper les qualités des chaînes…
+    if (!(cached.q >= 4)) cached.live = groupLive(cached.live); // ancien cache : regrouper les qualités des chaînes…
     if (!(cached.q >= 2)) cached.movies = groupMovies(cached.movies); // …et les versions des films
-    cached.q = 2;
+    cached.q = 4;
     S.cat = cached; shell(); showTab('home'); refreshCatalog(); warmUp();
     if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 6500, 3200)); }
     return;
@@ -293,6 +298,8 @@ function goHome() {
 
 export function showTab(t, enter) {
   if (S.pending) { S.cat = S.pending; S.pending = null; for (const k in panes) delete panes[k]; setTimeout(prepareIndex, 3000); }
+  // Un appui sur l'onglet TV (en venant d'ailleurs ou depuis la recherche) revient toujours au menu TV par défaut : recherche, groupe et catégorie effacés.
+  if (t === 'live' && enter) { S.liveQuery = ''; S.liveGroup = null; catSel.live = null; delete panes.live; }
   const main = $('#main');
   // On range l'onglet quitté tel quel (défilement, rangées, sélection) pour y revenir instantanément.
   const prev = panes[S.tab];
@@ -331,7 +338,7 @@ export function showTab(t, enter) {
 }
 function buildCatalogPane(t, pane) {
   let rows = buildRows(t);
-  if (t !== 'live') { const he = heroEl(); he.classList.toggle('mono', t === 'movies' || t === 'series'); pane.appendChild(he); featureHero(t, pane); }
+  if (t !== 'live' && !(t === 'home' && !S.cat.movies.length && !S.cat.series.length)) { const he = heroEl(); he.classList.toggle('mono', t === 'movies' || t === 'series'); pane.appendChild(he); featureHero(t, pane); }
   const host = h('<div class="rows"></div>');
   pane.appendChild(host);
   wireCards(host);
@@ -377,7 +384,18 @@ function buildCatalogPane(t, pane) {
       pane._gbar = gw;
     }
   }
-  if (t !== 'home') {
+  // Onglet TV (tous appareils) : champ de recherche de chaînes en haut ; les catégories deviennent une puce au début de la rangée des groupes.
+  const phoneLive = t === 'live';
+  if (phoneLive) {
+    if (!pane._gbar) { const gb = h('<div class="gbar"></div>'), gw = h('<div class="gb-host"></div>'); gw.appendChild(gb); rowHints(gb, gw); pane._gbar = gw; }
+    const gb = $('.gbar', pane._gbar);
+    const pick = h(`<button data-f class="btn chip catchip${catSel.live ? ' sel' : ''}">${catSel.live ? esc(catSel.live) : 'Catégories'} ▾</button>`);
+    pick.onclick = () => pickCat('live');
+    gb.insertBefore(pick, gb.firstChild);
+    if (catSel.live) { const x = h('<button data-f class="btn chip catchip catx" aria-label="Retirer la catégorie">✕</button>'); x.onclick = () => setCat('live', null); gb.insertBefore(x, pick.nextSibling); }
+    liveSearchBar(pane, host);
+    pane.insertBefore(pane._gbar, host);
+  } else if (t !== 'home') {
     const bar = catBar(t);
     const hero = $('#hero', pane);
     if (hero) { bar.className += ' on-hero'; hero.appendChild(bar); } else { bar.className += ' solo'; pane.insertBefore(bar, host); if (pane._gbar) pane.insertBefore(pane._gbar, host); }
@@ -638,6 +656,7 @@ onMenu(() => { if (playerOpen() && !$('.modal.panel')) panel(); });
 
 onBack(goBack);
 onNativeBack(goBack);
+homeRowInit();
 // Téléphone (navigateur ou appli installée depuis le site) : le geste Retour d'Android passe par l'historique ; une entrée est ajoutée
 // au premier toucher (sinon Chrome l'ignore) et on la remet à chaque Retour tant qu'il reste une fiche, le lecteur ou un autre onglet à fermer.
 if (!isNative && !isTv && navigator.maxTouchPoints > 0 && window.history && history.pushState) {
@@ -704,7 +723,7 @@ S.notesFor = ''; S.upNotes = [];
 
 // ---------- démarrage ----------
 if (S.acct) boot(); else loginView();
-if (new URLSearchParams(location.search).has('demo')) { S.acct = { demo: true }; boot(); }
+if (new URLSearchParams(location.search).has('demo')) { S.acct = { demo: true, m3u: new URLSearchParams(location.search).get('demo') === 'iptv' ? api.DEMO_M3U : '' }; boot(); }
 setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 15 * 60000);
 setInterval(renderUpdate, 30000);

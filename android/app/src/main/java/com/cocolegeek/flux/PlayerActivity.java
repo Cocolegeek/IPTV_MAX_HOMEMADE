@@ -59,6 +59,7 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -1782,6 +1783,23 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private long vodRetryAt = 0;
+    private int liveRetries = 0;
+
+    private static boolean isTransient(PlaybackException e) {
+        switch (e.errorCode) {
+            case PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED:
+            case PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT:
+            case PlaybackException.ERROR_CODE_IO_UNSPECIFIED:
+            case PlaybackException.ERROR_CODE_TIMEOUT:
+                return true;
+            case PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS:
+                Throwable c = e.getCause();
+                return c instanceof HttpDataSource.InvalidResponseCodeException
+                        && ((HttpDataSource.InvalidResponseCodeException) c).responseCode >= 500;
+            default:
+                return false;
+        }
+    }
 
     private void reconnectVod() {
         if (player == null) return;
@@ -2136,7 +2154,9 @@ public class PlayerActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true);
+        // Délais plus larges que les 8 s par défaut : les serveurs IPTV répondent parfois lentement, surtout au changement de chaîne.
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(15000).setReadTimeoutMs(15000);
         String agent = getIntent().getStringExtra("userAgent");
         if (agent != null) http.setUserAgent(agent);
         int buffer = Math.max(10, getIntent().getIntExtra("buffer", 30)) * 1000;
@@ -2154,7 +2174,9 @@ public class PlayerActivity extends AppCompatActivity {
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(this, new DefaultExtractorsFactory()
                         // Flux MPEG-TS des fournisseurs IPTV : démarrage et reprise plus tolérants.
                         .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS))
-                        .setDataSourceFactory(http))
+                        .setDataSourceFactory(http)
+                        // Segments HLS : 6 essais (au lieu de 3) avant d'abandonner, pour traverser un petit trou du serveur.
+                        .setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy(6)))
                 .setSeekBackIncrementMs(10000)
                 .setSeekForwardIncrementMs(10000)
                 .build();
@@ -2203,6 +2225,17 @@ public class PlayerActivity extends AppCompatActivity {
                     player.prepare();
                     return;
                 }
+                // Direct : coupure réseau, délai dépassé ou erreur serveur passagère : on réessaie (1 s, 2 s… 5 essais) avant de changer de format.
+                if (live && liveRetries < 5 && isTransient(error)) {
+                    liveRetries++;
+                    handler.postDelayed(() -> {
+                        if (player == null) return;
+                        player.seekToDefaultPosition();
+                        player.prepare();
+                        player.play();
+                    }, 1000L * liveRetries);
+                    return;
+                }
                 if (swapToAlt()) return;
                 // Film ou série restés longtemps en pause : le serveur a coupé la connexion. On se reconnecte à la même position (une fois toutes les 20 s).
                 if (!live && System.currentTimeMillis() - vodRetryAt > 20000) {
@@ -2233,6 +2266,7 @@ public class PlayerActivity extends AppCompatActivity {
             @Override
             public void onPlaybackStateChanged(int state) {
                 refresh();
+                if (state == Player.STATE_READY) liveRetries = 0;
                 if (liveScrub && state == Player.STATE_READY) {
                     liveBusy = false;
                     pumpLive();

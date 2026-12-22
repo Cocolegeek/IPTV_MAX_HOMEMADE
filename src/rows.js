@@ -9,6 +9,7 @@ import { S } from './state.js';
 import { guideMenu } from './guide.js';
 import { outsideClose, toast } from './ui.js';
 import { loadArt, hash, hover } from './heroui.js';
+import { armPreview, stopPreview } from './preview.js';
 import { top, byAdded, byRating, rowHints, open } from './detailui.js';
 import { src, strip } from './playback.js';
 import { liveGroups, liveFlat, liveRecent } from './livetv.js';
@@ -120,6 +121,8 @@ export function buildRows(t) {
     add('Mieux notés', top([...S.cat.movies, ...S.cat.series], 40, byRating));
     byCat(S.cat.movies).slice(0, 4).forEach(([k, v]) => add(k, v));
     byCat(S.cat.series).slice(0, 3).forEach(([k, v]) => add('Séries · ' + k, v));
+    // Abonnement sans films ni séries (playlist de chaînes seulement) : l'accueil montre les chaînes, sinon il resterait vide.
+    if (!rows.length) byCat(S.cat.live).slice(0, 8).forEach(([k, v]) => add(k, v, true));
   } else if (t === 'live') {
     // Tout : une seule liste de chaînes (sans catégories), servie par tranches au fil du défilement.
     const l = liveFlat(), head = pinRows(t).length ? 'Toutes les chaînes' : '';
@@ -141,7 +144,7 @@ export function rowEl(r) {
   return el;
 }
 // Films et séries : seule la première lettre en majuscule (nice) ; les chaînes gardent leur nom (TF1, BFM TV…).
-export const titleOf2 = (it) => it._t || (it._t = it.type === 'live' ? cleanTitle(it.name).title || it.name : nice(cleanTitle(it.name).title || it.name));
+export const titleOf2 = (it) => it._t || (it._t = it.type === 'live' ? capLive(it, '') : nice(cleanTitle(it.name).title || it.name));
 export function cardEl(it, wide, resume, label) {
   const c = document.createElement('div');
   c.setAttribute('data-f', '');
@@ -189,7 +192,7 @@ export function wireCards(el) {
     c._fv = Date.now();
     if (c._resume) resumeMenu(c); else guideMenu(c);
   });
-  el.addEventListener('focusitem', (e) => { const c = e.target; if (c && c._item) hover(c, c._item); });
+  el.addEventListener('focusitem', (e) => { const c = e.target; if (c && c._item) { hover(c, c._item); if (c._item.type === 'live') armPreview(c, c._item); else stopPreview(); } });
 }
 // Miniatures chargées seulement quand la carte approche de l'écran (marge : un écran en hauteur, deux en largeur).
 // (La marge ne s'applique pas à l'intérieur d'une rangée qui défile : on précharge donc aussi les 8 affiches suivantes.)

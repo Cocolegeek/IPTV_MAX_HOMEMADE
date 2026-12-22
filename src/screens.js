@@ -22,7 +22,7 @@ export function prepareAudio() {
     return actx;
   } catch { return null; }
 }
-export function tudum() {
+export function tudum(K = 0.62) { // K : échelle de temps (0,62 = ouverture accélérée)
   const ctx = prepareAudio();
   if (!ctx) return;
   try {
@@ -48,27 +48,27 @@ export function tudum() {
     };
     const hit = (at, vol, f) => {
       const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
-      s.buffer = noise(0.08); fl.type = 'lowpass'; fl.frequency.value = f; g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.07);
+      s.buffer = noise(0.08); fl.type = 'lowpass'; fl.frequency.value = f; g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.07 * K);
       s.connect(fl); fl.connect(g); g.connect(master); s.start(at);
     };
     // Premier temps (rubans qui convergent), montée de souffle, second temps puissant (flash) et nappe brillante.
-    thump(t + 0.5, 118, 52, 0.4, 0.75); hit(t + 0.5, 0.5, 600);
+    thump(t + 0.5 * K, 118, 52, 0.4, 0.75); hit(t + 0.5 * K, 0.5, 600);
     const rs = ctx.createBufferSource(), rb = ctx.createBiquadFilter(), rg = ctx.createGain();
     rs.buffer = noise(0.7); rb.type = 'bandpass'; rb.Q.value = 1.2;
-    rb.frequency.setValueAtTime(300, t + 0.55); rb.frequency.exponentialRampToValueAtTime(7000, t + 1.05);
-    rg.gain.setValueAtTime(0.0001, t + 0.55); rg.gain.exponentialRampToValueAtTime(0.35, t + 1.02); rg.gain.linearRampToValueAtTime(0.0001, t + 1.08);
-    rs.connect(rb); rb.connect(rg); rg.connect(master); rs.start(t + 0.55);
-    thump(t + 1.05, 100, 32, 0.9, 1.0); hit(t + 1.05, 0.8, 900);
+    rb.frequency.setValueAtTime(300, t + 0.55 * K); rb.frequency.exponentialRampToValueAtTime(7000, t + 1.05 * K);
+    rg.gain.setValueAtTime(0.0001, t + 0.55 * K); rg.gain.exponentialRampToValueAtTime(0.35, t + 1.02 * K); rg.gain.linearRampToValueAtTime(0.0001, t + 1.08 * K);
+    rs.connect(rb); rb.connect(rg); rg.connect(master); rs.start(t + 0.55 * K);
+    thump(t + 1.05 * K, 100, 32, 0.9, 1.0); hit(t + 1.05 * K, 0.8, 900);
     const lp = ctx.createBiquadFilter(), pad = ctx.createGain();
     lp.type = 'lowpass'; lp.Q.value = 2;
-    lp.frequency.setValueAtTime(220, t + 1.05); lp.frequency.exponentialRampToValueAtTime(3200, t + 2.2);
-    pad.gain.setValueAtTime(0.0001, t + 1.05); pad.gain.linearRampToValueAtTime(0.17, t + 1.3); pad.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
-    [110, 110.8, 165, 220.5].forEach((f) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(t + 1.05); o.stop(t + 2.9); });
+    lp.frequency.setValueAtTime(220, t + 1.05 * K); lp.frequency.exponentialRampToValueAtTime(3200, t + 2.2 * K);
+    pad.gain.setValueAtTime(0.0001, t + 1.05 * K); pad.gain.linearRampToValueAtTime(0.17, t + 1.3 * K); pad.gain.exponentialRampToValueAtTime(0.0001, t + 2.8 * K);
+    [110, 110.8, 165, 220.5].forEach((f) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(t + 1.05 * K); o.stop(t + 2.9 * K); });
     lp.connect(pad); pad.connect(master);
     [1319, 1976, 2637].forEach((f, k) => {   // scintillement aigu sur le flash
       const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sine'; o.frequency.value = f; env(g, t + 1.12 + k * 0.07, 0.05, 0.01, 0.9);
-      o.connect(g); g.connect(master); o.start(t + 1.12 + k * 0.07); o.stop(t + 2.3);
+      o.type = 'sine'; o.frequency.value = f; env(g, t + 1.12 * K + k * 0.07, 0.05, 0.01, 0.9);
+      o.connect(g); g.connect(master); o.start(t + 1.12 * K + k * 0.07); o.stop(t + 2.3 * K);
     });
   } catch { /* le son est un bonus : jamais bloquant */ }
 }
@@ -214,7 +214,7 @@ const cnWord = (from, step) => [...WORD].map((c, i) => { const d = (from + i * s
 // nervures l'une après l'autre), puis au second temps (1,05 s) tout s'allume d'un coup : flash, rayons de lumière qui jaillissent, sol brillant et
 // reflet, bouton lecture, tige, éclat qui balaie le logo ; le nom se lève lettre par lettre, « By Coco » apparaît très discrètement et la caméra
 // « entre » dans la marque à la sortie. Le logo tourne doucement pendant tout ce temps (en volume : le corps tourne vraiment ; dessiné : la caméra orbite).
-const INTRO_MS = 4400;
+const INTRO_MS = 2800;
 // Traînées de lumière verticales qui s'écartent du potimarron au second temps (comme les rubans de l'intro Netflix) : valeurs fixes, pas de hasard.
 const strands = (n) => Array.from({ length: n }, (_, i) => {
   const u = ((i + 0.5) / n) * 2 - 1;
@@ -228,30 +228,30 @@ export function startIntro({ sound, progress, free }) {
   // `progress` : l'ouverture sert aussi d'écran de chargement, dans la même scène (pas deux animations à la suite) : la barre et les étapes se glissent
   // sous le nom pendant que le catalogue arrive (première connexion, reconnexion) ou que les programmes et les miniatures se préchargent (lancement
   // habituel), puis « By Coco » signe quand tout est prêt. `free` : lancement avec cache, tout est déjà prêt, un toucher ou OK passe la scène à tout moment.
-  const sig = Array.from('By Coco').map((c, i) => `<span style="animation-delay:${(progress ? 0.15 + i * 0.07 : 2.6 + i * 0.09).toFixed(2)}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+  const sig = Array.from('By Coco').map((c, i) => `<span style="animation-delay:${(progress ? 0.1 + i * 0.05 : 1.6 + i * 0.06).toFixed(2)}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
   const el = mount(node('intro film cine cn-intro' + (progress ? ' prog' : ''), `<div class="cn-bg"><div class="cn-beams">${beams(7)}</div><div class="vig"></div><div class="cn-haze"></div></div>
     <div class="flash"></div>
     <div class="cn-in">${scene3d(`<div class="strands">${strands(22)}</div><div class="streak"></div>`)}
-      <div class="cn-title"><b>${cnWord(1.55, 0.05)}</b><i>TV</i></div>${progress ? `<div class="cn-under">${progHTML()}</div>` : ''}<div class="rule"></div>
+      <div class="cn-title"><b>${cnWord(0.96, 0.03)}</b><i>TV</i></div>${progress ? `<div class="cn-under">${progHTML()}</div>` : ''}<div class="rule"></div>
       <div class="by">${sig}</div></div>
     <div class="wait"><i></i><i></i><i></i></div>`));
   // L'accueil se construit derrière : on ne le dessine pas tant que la scène joue (voir `.cn-hold` dans la feuille de style).
   holdHome(true);
   // La barre ne bouge qu'à partir de 2 s : elle apparaît à 2,3 s, on la voit partir de zéro au lieu de la découvrir à moitié pleine.
-  const ui = progress ? progressUI(el, 2000) : null;
+  const ui = progress ? progressUI(el, 1300) : null;
   const t0 = Date.now();
-  const minMs = free ? 4200 : 4800, hold = free ? 1700 : 2600; // durée mini avant la signature ; temps où « By Coco » reste affiché
+  const minMs = free ? 2700 : 3100, hold = free ? 1100 : 1700; // durée mini avant la signature ; temps où « By Coco » reste affiché
   // Les nervures sont posées à 1,5 s : on retire alors leurs animations (même rendu), le compositeur libère leurs calques.
-  setTimeout(() => el.classList.add('settled'), 1700);
+  setTimeout(() => el.classList.add('settled'), 1100);
   // Traînées, reflet et flash ont fini de jouer à 3,4 s : on les retire pour de bon (un élément animé, même invisible, garde son propre calque).
-  setTimeout(() => el.querySelectorAll('.strands,.streak,.flash').forEach((n) => n.remove()), 3600);
+  setTimeout(() => el.querySelectorAll('.strands,.streak,.flash').forEach((n) => n.remove()), 2300);
   let skip, signed = false; const skipped = new Promise((ok) => (skip = ok));
   // Tant que le catalogue n'est pas là (première connexion), un toucher n'écourte rien : seule la signature finale peut être passée.
   el.onclick = () => { if (!progress || free || signed) skip(); };
   // Le son part avec la première image affichée, pas à la création : pendant que l'accueil se construit, le fil principal peut rester occupé un
   // moment, et l'image arriverait en retard sur le son.
   if (sound) requestAnimationFrame(() => requestAnimationFrame(tudum));
-  const leave = () => { holdHome(false); el.classList.add('out'); setTimeout(() => el.remove(), 900); };
+  const leave = () => { holdHome(false); el.classList.add('out'); setTimeout(() => el.remove(), 600); };
   return {
     el, skip,
     progress(frac) { if (ui) ui.progress(frac); },
@@ -264,7 +264,7 @@ export function startIntro({ sound, progress, free }) {
       if (ui) {
         let go = true; skipped.then(() => { go = false; });
         await Promise.race([Promise.resolve(ready).catch(() => {}), skipped]);
-        if (go) { ui.progress(1); await Promise.race([wait(Math.max(free ? 700 : 900, minMs - (Date.now() - t0))), skipped]); } // « Bonne dégustation ! » : la barre rattrape jusqu'à 100 %
+        if (go) { ui.progress(1); await Promise.race([wait(Math.max(free ? 450 : 600, minMs - (Date.now() - t0))), skipped]); } // « Bonne dégustation ! » : la barre rattrape jusqu'à 100 %
         ui.stop();
         if (go) {
           signed = true;
@@ -278,7 +278,7 @@ export function startIntro({ sound, progress, free }) {
       let done = false;
       Promise.resolve(ready).then(() => { done = true; }, () => { done = true; });
       setTimeout(() => { if (!done && el.isConnected) el.classList.add('waiting'); }, Math.max(0, INTRO_MS - used) + 200);
-      await Promise.race([Promise.all([wait(Math.max(0, INTRO_MS - used)), ready]), wait(Math.max(0, 6000 - used)), skipped]);
+      await Promise.race([Promise.all([wait(Math.max(0, INTRO_MS - used)), ready]), wait(Math.max(0, 4500 - used)), skipped]);
       leave();
     },
   };
@@ -359,7 +359,7 @@ export function fillNotes(box, list) {
     if (list.length > 1) {
       const h = document.createElement('h3');
       const d = r.date ? new Date(r.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '';
-      h.textContent = 'Version 1.0.' + r.n + (d ? '  ·  ' + d : '');
+      h.textContent = 'Version ' + r.version + (d ? '  ·  ' + d : '');
       box.appendChild(h);
     }
     const ul = document.createElement('ul');

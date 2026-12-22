@@ -2,6 +2,7 @@
 import * as api from './api.js';
 import { settings, kv } from './store.js';
 import { enrich, cleanTitle, nice } from './tmdb.js';
+import { capLive } from './channels.js';
 import { pickVariant } from './quality.js';
 import { isNative, isTv, playNative } from './native.js';
 import { createPlayer } from './player.js';
@@ -17,8 +18,10 @@ import { touchUi, barDrag, holdFast, tchTap, tchTools, tchInit } from './touchui
 import { episodesPanel, qualityPanel, showOsd, onTime } from './playerpanels.js';
 import { backToCard } from './detailui.js';
 import { app, panes, showTab } from './app.js';
+import { stopPreview } from './preview.js';
 
 export function play(it, q, i, resume) {
+  stopPreview();
   if (isNative) return playOnDevice(q, i, resume);
   S.queue = q; S.qi = i;
   if (!S.pv) {
@@ -70,7 +73,7 @@ export function play(it, q, i, resume) {
   app.appendChild(S.pv);
   startItem(resume);
 }
-export const titleOf = (it) => { const t = (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name; return it.type === 'live' ? t : nice(t); };
+export const titleOf = (it) => { const t = (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name; return it.type === 'live' ? capLive(it, '') : nice(t); };
 // Chaîne en plusieurs qualités : flux choisi (celui retenu dans le lecteur, sinon la meilleure qualité qui ne dépasse pas le réglage).
 const liveQ = () => kv.get('liveQ', {});
 // Chaîne en plusieurs qualités ou film en plusieurs versions : le choix mémorisé est rangé sous l'identifiant de la chaîne (ou « m » + film).
@@ -90,6 +93,7 @@ function showLoading(title) {
 }
 function hideLoading() { if (S.ldg) { S.ldg.style.transition = ''; S.ldg.classList.remove('on'); const e = S.ldg; setTimeout(() => { if (!e.classList.contains('on') && e.parentNode) e.remove(); }, 220); } }
 async function playOnDevice(q, i, resume) {
+  stopPreview();
   if (S.playing) return;
   S.playing = true;
   showLoading(titleOf(q[i]));
