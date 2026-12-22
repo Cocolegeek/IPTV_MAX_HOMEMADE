@@ -83,6 +83,8 @@ export function loginView(err, typed) {
   const adv = $('#adv', v);
   if (adv) adv.onclick = () => { $('#prx', v).classList.remove('hidden'); adv.remove(); focus($('#prx', v)); };
   $('#go', v).onclick = async () => {
+    // Accès caché pour les essais personnels : « demo » dans le champ serveur ouvre la démo avec une vraie playlist M3U (rien n'est enregistré).
+    if (srv.value.trim().toLowerCase() === 'demo') { S.acct = { demo: true, m3u: api.DEMO_M3U }; return boot(); }
     if (isLink(srv.value)) S.pasted = srv.value.trim();
     const a = api.parseAccount($('#srv', v).value, $('#usr', v).value, $('#pwd', v).value);
     const prx = $('#prx', v);
@@ -721,7 +723,7 @@ S.notesFor = ''; S.upNotes = [];
 
 // ---------- démarrage ----------
 if (S.acct) boot(); else loginView();
-if (new URLSearchParams(location.search).has('demo')) { S.acct = { demo: true }; boot(); }
+if (new URLSearchParams(location.search).has('demo')) { S.acct = { demo: true, m3u: new URLSearchParams(location.search).get('demo') === 'iptv' ? api.DEMO_M3U : '' }; boot(); }
 setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 15 * 60000);
 setInterval(renderUpdate, 30000);

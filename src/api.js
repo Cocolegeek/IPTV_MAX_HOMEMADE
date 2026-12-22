@@ -75,6 +75,7 @@ const group = (cats, items) => {
 };
 
 export async function loadCatalog(a, onProgress = () => {}) {
+  if (a.demo && a.m3u) return loadM3u(a.m3u);
   if (a.demo) { const d = demoCatalog(); return { ...d, live: groupLive(d.live), movies: groupMovies(d.movies), q: 4 }; }
   // Deux vagues : les trois petites listes de catégories, puis les trois grosses listes en parallèle (ni 6 d'un coup, ni 3 à la suite).
   // onProgress(message, fraction 0-1, étape) alimente l'écran d'installation (étapes : 0 connexion et catégories, 1 grosses listes, 2 accueil : voir `startInstall`).
@@ -164,7 +165,7 @@ export async function shortEpg(a, id) {
 }
 
 export function streamUrl(a, item, settings) {
-  if (a.demo) return 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
+  if (a.demo) return m3uUrls.get(item.id) || 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
   const b = `${base(a)}`;
   const c = `${encodeURIComponent(a.user)}/${encodeURIComponent(a.pass)}`;
   if (item.type === 'live') return `${b}/live/${c}/${item.id}.${settings.liveFormat}`;
@@ -172,6 +173,38 @@ export function streamUrl(a, item, settings) {
   return `${b}/series/${c}/${item.id}.${item.ext}`;
 }
 export const proxied = px;
+
+// ---------- démo avec une vraie playlist M3U (essais personnels : « demo » dans le champ serveur) ----------
+export const DEMO_M3U = 'https://iptv-org.github.io/iptv/countries/fr.m3u';
+const m3uUrls = new Map();
+export function parseM3u(text) {
+  const out = [];
+  let cur = null;
+  String(text).split(/\r?\n/).forEach((raw) => {
+    const l = raw.trim();
+    if (l.startsWith('#EXTINF')) {
+      const at = (k) => { const m = l.match(new RegExp(k + '="([^"]*)"')); return m ? m[1] : ''; };
+      cur = { name: l.slice(l.lastIndexOf(',') + 1).trim(), icon: at('tvg-logo'), group: at('group-title').split(';')[0], epg: at('tvg-id') };
+    } else if (cur && /^https?:\/\//i.test(l)) { out.push({ ...cur, url: l }); cur = null; }
+  });
+  return out;
+}
+async function loadM3u(src) {
+  const url = src;
+  const desktop = window.fluxDesktop;
+  let body;
+  if (desktop && desktop.http) { const r = await desktop.http(url); if (r.error) throw new Error('Playlist injoignable (' + r.error + ')'); body = r.body; }
+  else { const r = await fetch(px(url)); if (!r.ok) throw new Error('Playlist injoignable (HTTP ' + r.status + ')'); body = await r.text(); }
+  const cats = [];
+  m3uUrls.clear();
+  const live = parseM3u(body).map((x, i) => {
+    const g = x.group || 'Autres';
+    let c = cats.indexOf(g); if (c < 0) c = cats.push(g) - 1;
+    m3uUrls.set(i + 1, x.url);
+    return { type: 'live', id: i + 1, name: x.name, icon: x.icon, cat: c, catName: g, epg: x.epg, arch: 0 };
+  });
+  return { live: groupLive(live), movies: [], series: [], q: 4 };
+}
 
 // ---------- démo (aucun serveur requis) ----------
 const T = ['Nova', 'Écho', 'Zénith', 'Horizon', 'Aurore', 'Vertige', 'Mirage', 'Orbite', 'Cobalt', 'Éclipse', 'Phénix', 'Solstice', 'Rafale', 'Lumen', 'Atlas', 'Nomade', 'Cyclone', 'Opale', 'Tempête', 'Vortex'];
