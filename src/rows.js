@@ -121,6 +121,8 @@ export function buildRows(t) {
     add('Mieux notés', top([...S.cat.movies, ...S.cat.series], 40, byRating));
     byCat(S.cat.movies).slice(0, 4).forEach(([k, v]) => add(k, v));
     byCat(S.cat.series).slice(0, 3).forEach(([k, v]) => add('Séries · ' + k, v));
+    // Abonnement sans films ni séries (playlist de chaînes seulement) : l'accueil montre les chaînes, sinon il resterait vide.
+    if (!rows.length) byCat(S.cat.live).slice(0, 8).forEach(([k, v]) => add(k, v, true));
   } else if (t === 'live') {
     // Tout : une seule liste de chaînes (sans catégories), servie par tranches au fil du défilement.
     const l = liveFlat(), head = pinRows(t).length ? 'Toutes les chaînes' : '';

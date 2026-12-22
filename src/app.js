@@ -338,7 +338,7 @@ export function showTab(t, enter) {
 }
 function buildCatalogPane(t, pane) {
   let rows = buildRows(t);
-  if (t !== 'live') { const he = heroEl(); he.classList.toggle('mono', t === 'movies' || t === 'series'); pane.appendChild(he); featureHero(t, pane); }
+  if (t !== 'live' && !(t === 'home' && !S.cat.movies.length && !S.cat.series.length)) { const he = heroEl(); he.classList.toggle('mono', t === 'movies' || t === 'series'); pane.appendChild(he); featureHero(t, pane); }
   const host = h('<div class="rows"></div>');
   pane.appendChild(host);
   wireCards(host);
