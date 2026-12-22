@@ -17,7 +17,8 @@ let bad = 0;
 try {
   const url = 'http://localhost:4180/';
   for (let i = 0; i < 60; i++) { if (await fetch(url).then((r) => r.ok, () => false)) break; await sleep(500); }
-  const browser = await chromium.launch();
+  // Sur GitHub, le Chrome déjà installé sur la machine (CHANNEL=chrome) : aucun navigateur à télécharger.
+  const browser = await chromium.launch(process.env.CHANNEL ? { channel: process.env.CHANNEL } : {});
   mkdirSync('shots', { recursive: true });
   for (const [name, s] of Object.entries(SUPPORTS)) {
     const context = await browser.newContext(s.ctx);
