@@ -323,3 +323,9 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 
 ## 14 déc. 2026 (soir) : aperçu des chaînes
 `src/preview.js` : armé par `focusitem` d'une carte live (rows.js), 1 s d'attente, une seule lecture à la fois, stoppée à l'ouverture du lecteur. Image 320x180 JPEG via canvas, IndexedDB `snaps:<ckey>`. `liveNow` applique l'image gardée (`c._snap`) avant l'affiche TMDB. Test : Playwright, `test-streams.mux.dev` redirigé vers un HLS ffmpeg local.
+
+## 22 déc. : démo réelle, audit navigation, ouverture épurée
+
+- Démo personnelle avec playlist M3U iptv-org et films/séries archive.org (rien de visible pour les utilisateurs).
+- Audit par sous-agents (télécommande, souris/clavier, tactile) et correctifs de navigation.
+- Ouverture : de ≈ 5,6 s à ≈ 2,1 s jusqu'à l'accueil (mesure Chromium), peinture+raster ≈ 500 ms → ≈ 100 ms. Rayons, rubans, signature et étapes retirés ; CSS et images de l'ancienne scène encore présents (à nettoyer).

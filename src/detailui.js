@@ -308,7 +308,7 @@ export async function open(it) {
     const pr = prog()['movie' + it.id];
     const b = h(`<button data-f class="btn primary">▶ ${pr && pr.t > 30 ? 'Reprendre' : 'Lecture'}</button>`);
     b.onclick = () => { leaveFor(m); play(it, [it], 0, pr && pr.t); };
-    act.appendChild(b); focus(b);
+    act.appendChild(b); focus(b, false, document.documentElement.classList.contains('touch'));
     act.appendChild(likeButton(it));
   } else {
     const info = await infoP;
@@ -372,7 +372,7 @@ export async function open(it) {
     } else seasons.forEach((s, i) => { const b = h(`<button data-f class="btn sb">Saison ${esc(s)}</button>`); b.onclick = () => { act.querySelectorAll('.sb').forEach((x) => x.classList.remove('primary')); b.classList.add('primary'); showSeason(s); }; act.appendChild(b); });
     if (seasons.length) showSeason(startS);
     // Télévision sans épisode à reprendre : la zone des boutons est vide, le focus va directement au premier épisode.
-    if (!act.firstChild) { act.style.display = 'none'; focus($('.ep', eps) || $('.sn.sel', m)); } else focus(act.firstChild);
+    if (!act.firstChild) { act.style.display = 'none'; focus($('.ep', eps) || $('.sn.sel', m), false, document.documentElement.classList.contains('touch')); } else focus(act.firstChild, false, document.documentElement.classList.contains('touch'));
   }
 }
 // Liste des saisons (séries à nombreuses saisons) : feuille qui apparaît et disparaît en fondu (opacité + translation seulement, rien qui recalcule la page).

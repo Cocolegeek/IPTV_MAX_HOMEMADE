@@ -227,7 +227,7 @@ async function boot() {
   S.pending = null; for (const k in panes) delete panes[k];
   if (!quickIntro() && S.st.introSound !== false) prepareAudio(); // contexte audio créé seulement si l'animation joue le son
   const cached = S.acct.demo ? null : await idbGet(ckey());
-  await cnReady(800); // le potimarron en volume est un jeu d'images chargé dès le démarrage ; on les attend un instant, sinon la scène prend le dessin vectoriel
+  await cnReady(300); // la vidéo du potimarron est chargée dès le démarrage ; au-delà, l'ouverture prend l'image fixe
   if (cached && cached.live && cached.movies && cached.series) {
     // Lancement habituel : l'animation joue pendant que l'accueil se construit ; sa barre suit le préchargement des programmes et des miniatures.
     const scr = quickIntro() ? null : startIntro({ sound: S.st.introSound !== false, progress: true, free: true });
@@ -237,7 +237,7 @@ async function boot() {
     if (!(cached.q >= 2)) cached.movies = groupMovies(cached.movies); // …et les versions des films
     cached.q = 4;
     S.cat = cached; shell(); showTab('home'); refreshCatalog(); warmUp();
-    if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 6500, 3200)); }
+    if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 1500, 0)); }
     return;
   }
   if (S.acct.demo) {
@@ -245,7 +245,7 @@ async function boot() {
     if (scr) await firstFrame();
     app.innerHTML = '';
     S.cat = await api.loadCatalog(S.acct); shell(); showTab('home'); warmUp();
-    if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 4500, 3200)); }
+    if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 1500, 0)); }
     return;
   }
   // Première fois (ou cache vidé, ou reconnexion) : une seule scène. L'animation d'ouverture sert aussi d'écran de chargement (la barre se glisse
@@ -259,7 +259,7 @@ async function boot() {
   { const c0 = S.cat, k0 = ckey(); setTimeout(() => idbSet(k0, c0), 2500); } markCat(); // l'écriture (copie du catalogue entier) attend que l'accueil soit affiché
   scr.progress(0.55);
   shell(); showTab('home'); warmUp();
-  await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 9500, 3500));
+  await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 3000, 0));
 }
 // Mise à jour du catalogue en arrière-plan : au plus une fois toutes les 3 h (le téléchargement pèse des dizaines de Mo et le serveur IPTV
 // n'aime pas les rafales). « Vider le cache » ou une première installation repart de zéro.

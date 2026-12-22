@@ -213,7 +213,7 @@ export function settingsView(main) {
   adv.appendChild(toggle);
   adv.appendChild(advBody);
   main.appendChild(v);
-  focus($('.upc-go:not(.hidden)', v) || $('[data-f]', v), false);
+  focus($('.upc-go:not(.hidden)', v) || $('[data-f]:not(.hidden)', v), false);
 }
 // Touche Menu (télécommande) : réglages du lecteur = qualité de l'image, format, sous-titres activés ou non ; « Audio et sous-titres » ouvre le choix des pistes.
 export function panel() {
