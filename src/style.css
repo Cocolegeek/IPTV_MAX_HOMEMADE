@@ -1423,3 +1423,15 @@ html.touch .nextup .np-skip{top:.25rem;right:.5rem;padding:.7rem}
   html:not(.side) .modal.detail .d-body{padding-top:1.5rem}
   html.touch .nextup{right:.8rem;left:auto;width:15rem}
 }
+
+/* Fin de lecture : la suite proposée sur l'image du titre, rien d'autre. */
+.modal.endnext{z-index:26;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-justify-content:flex-end;justify-content:flex-end;overflow:hidden;animation:fadeIn .25s ease-out both}
+.en-bg{position:absolute;top:0;right:0;bottom:0;left:0;background-size:cover;background-position:center 20%;opacity:.5}
+.en-bg::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(0deg,#0b0c11 14%,rgba(11,12,17,0) 72%)}
+.en-body{position:relative;max-height:100%;overflow-y:auto;padding-bottom:1.5rem;padding-bottom:calc(1.5rem + env(safe-area-inset-bottom,0px))}
+.en-body .row h2{margin-bottom:.9rem}
+.en-next{padding:0 4vw 2rem}
+.en-next h2{margin:0 0 .5rem;font-size:1rem;font-weight:600;color:rgba(255,255,255,.65)}
+.en-next h1{margin:0 0 .4rem;font-size:2.4rem}
+.en-next p{margin:0 0 1.3rem;color:rgba(255,255,255,.65)}
+.modal.detail.back::before,.modal.detail.back .d-card,.modal.detail.back .d-main>*,.modal.detail.back #eps,.modal.detail.back .d-extra{-webkit-animation:none !important;animation:none !important}

@@ -71,6 +71,7 @@ public class NativePlayerPlugin extends Plugin {
         JSObject out = new JSObject();
         if (data != null) {
             out.put("index", data.getIntExtra("index", 0));
+            out.put("ended", data.getBooleanExtra("ended", false));
             out.put("position", data.getDoubleExtra("position", 0));
             out.put("duration", data.getDoubleExtra("duration", 0));
             out.put("skipIl", data.getIntExtra("skipIl", -1));

@@ -46,6 +46,7 @@ public class VlcPlayerActivity extends AppCompatActivity {
     private String audioMode = "auto";
     private String agent;
     private boolean live;
+    private boolean ended = false;
     private boolean autoNext;
     private int buffer;
     private int index;
@@ -310,6 +311,7 @@ public class VlcPlayerActivity extends AppCompatActivity {
                     startPos = 0;
                     load(index + 1);
                 } else {
+                    ended = true;
                     finish();
                 }
                 break;
@@ -511,6 +513,7 @@ public class VlcPlayerActivity extends AppCompatActivity {
         long len = mp == null ? length : mp.getLength();
         setResult(RESULT_OK, new Intent()
                 .putExtra("index", index)
+                .putExtra("ended", ended)
                 .putExtra("position", pos / 1000.0)
                 .putExtra("duration", len <= 0 ? 0 : len / 1000.0));
         super.finish();

@@ -335,3 +335,9 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - `tests/e2e` + `.github/workflows/tests-supports.yml` : même parcours sur navigateur (TV, Windows, téléphone), logiciel Windows réel et émulateurs Android téléphone et TV.
 - Irritants relevés par sous-agents et corrigés (sélection TV, direct, téléphone couché, raccourcis PC).
 - Android téléphone : vignette au-dessus de la barre pendant le glissement (réutilise le code TV, réglage « Aperçus d’images »). À confirmer sur l'appareil.
+
+## 22 déc. (suite) : la suite après la lecture
+
+- Fermer le lecteur ramène à la fiche (`leaveFor` retient `S.retFiche`, `afterPlayback` la rouvre sans animation).
+- Vidéo allée au bout : écran sur l'image du titre (`.modal.endnext`) : « Films similaires », « Épisode suivant » (quand la file du lecteur s'arrête avant : fin de saison, ou enchaînement coupé sur PC / VLC) ou « Séries similaires ». Retour → fiche.
+- Les lecteurs signalent la fin : `ended` (mpv.js, PlayerActivity, VlcPlayerActivity, événement `ended` du web). Parcours testé dans Chromium avec une courte vidéo de substitution ; lecteurs natifs à confirmer sur les appareils.

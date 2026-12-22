@@ -17,7 +17,7 @@ import { S } from './state.js';
 import { index } from './searchui.js';
 import { touchUi, barDrag, holdFast, tchTap, tchTools, tchInit } from './touchui.js';
 import { episodesPanel, qualityPanel, showOsd, onTime } from './playerpanels.js';
-import { backToCard } from './detailui.js';
+import { afterPlayback } from './endscreen.js';
 import { app, panes, showTab } from './app.js';
 import { stopPreview } from './preview.js';
 
@@ -71,7 +71,10 @@ export function play(it, q, i, resume) {
     $('video', S.pv).addEventListener('playing', () => { $('.p-err', S.pv).classList.add('hidden'); S.pv.classList.remove('loading'); });
     $('video', S.pv).addEventListener('waiting', () => S.pv.classList.add('loading'));
     $('video', S.pv).addEventListener('canplay', () => S.pv.classList.remove('loading'));
-    $('video', S.pv).addEventListener('ended', () => { if (S.st.autoNext && S.queue[S.qi].type !== 'live' && S.qi < S.queue.length - 1) go(1); });
+    $('video', S.pv).addEventListener('ended', () => {
+      if (S.queue[S.qi].type === 'live') return;
+      if (S.qi >= S.queue.length - 1) closePlayer(true); else if (S.st.autoNext) go(1);
+    });
   }
   app.appendChild(S.pv);
   startItem(resume);
@@ -114,6 +117,7 @@ async function playOnDevice(q, i, resume) {
       origLang = await Promise.race([look, new Promise((ok) => setTimeout(() => ok(''), 150))]);
     }
   }
+  let seen = q[i], ended = false;
   try {
     const r = await playNative({
       urls: list.map((x) => api.streamUrl(S.acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...S.st, liveFormat: 'm3u8' } : S.st)),
@@ -134,6 +138,8 @@ async function playOnDevice(q, i, resume) {
     // Qualités choisies dans le lecteur (index de la chaîne dans la liste → index de la qualité) : retenues pour la prochaine fois.
     if (r.picks) { try { const pk = typeof r.picks === 'string' ? JSON.parse(r.picks) : r.picks; Object.keys(pk).forEach((n) => { const x = list[+n]; if (x && x.vars && x.vars[pk[n]]) rememberQ(x, x.vars[pk[n]].id); }); } catch { /* ignoré */ } }
     const it = list[r.index];
+    if (it) seen = it;
+    ended = !!r.ended && r.duration > 0 && r.position >= r.duration * 0.9;
     if (it && it.type === 'live') { pushRecent(it); if (S.retCard) S.retCard = { isConnected: false, _item: it }; }
     // Durées apprises dans le lecteur (intro, générique de fin), retenues pour la série.
     if (it && (r.skipCr > 0)) learnSkip(it, { cr: r.skipCr > 0 ? r.skipCr : null });
@@ -146,7 +152,7 @@ async function playOnDevice(q, i, resume) {
   S.playing = false;
   delete panes.home;
   if (S.tab === 'home' && $('#main') && !$('.modal')) showTab('home');
-  backToCard();
+  afterPlayback(seen, ended);
 }
 export function saveProgress(it, t, duration, next) {
   const p = prog(); const base = it.type === 'ep' ? it.parent : it; const k = it.type === 'ep' ? 'series' + base.id : 'movie' + it.id;
@@ -190,7 +196,15 @@ export function go(d) {
   if (now.type === 'live') { pushRecent(now); if (S.retCard) S.retCard = { isConnected: false, _item: now }; }
 }
 export const strip = (i) => { const { tmdb, _t, ...r } = i; return r; };
-export function closePlayer() { const pan = $('.modal.panel', S.pv); if (pan) pan.remove(); S.P.stop(); S.pv.remove(); delete panes.home; const v = $('#main'); if (S.tab === 'home' && v) showTab('home'); backToCard(); }
+export function closePlayer(done) {
+  const ended = done === true, it = S.queue[S.qi], video = $('video', S.pv);
+  // Position exacte retenue en sortant (la sauvegarde pendant la lecture n'a lieu que toutes les 10 s).
+  if (it && it.type !== 'live' && video.duration && (ended || video.currentTime > 5)) saveProgress(it, ended ? video.duration : video.currentTime, video.duration, S.queue[S.qi + 1]);
+  const pan = $('.modal.panel', S.pv); if (pan) pan.remove();
+  S.P.stop(); S.pv.remove(); delete panes.home;
+  const v = $('#main'); if (S.tab === 'home' && v) showTab('home');
+  afterPlayback(it, ended);
+}
 export function playerOpen() { return S.pv && S.pv.isConnected; }
 export const goBack = () => {
   const anim = document.querySelector('.intro:not(.upd):not(.out)'); if (anim) return anim.click();
@@ -203,6 +217,7 @@ export const goBack = () => {
   const wn = $('.modal.whatsnew'); if (wn) return wn._close();
   const po = $('.modal.pickopt'); if (po) return po._close();
   const cp = $('.modal.catpick'); if (cp) return cp._close();
+  const en = $('.modal.endnext'); if (en) return en._close();
   const dm = document.querySelectorAll('.modal.detail'), m = dm[dm.length - 1]; if (m) return m._back ? m._back() : m._close(); // la fiche ou l'acteur du dessus : Retour revient à la précédente s'il y en a une
   // Téléphone : comme toute appli Android, Retour depuis un autre onglet ramène à l'accueil, puis depuis l'accueil quitte l'appli.
   if (!isTv && (matchMedia('(max-width:640px)').matches || (isPhone && !window.fluxDesktop))) { // téléphone, y compris en paysage

@@ -572,6 +572,7 @@ S.warmT = 0;
 
 // Lancer une lecture depuis une fiche : à la fin (ou au retour du lecteur), la sélection revient sur l'affiche d'origine.
 S.retCard = null;
+S.retFiche = null;
 
 
 

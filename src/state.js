@@ -22,6 +22,7 @@ export const S = {
   heroItem: undefined,
   warmT: undefined,
   retCard: undefined,
+  retFiche: undefined,
   P: undefined,
   pv: undefined,
   queue: undefined,

@@ -48,6 +48,17 @@ export function warmTitles(list, then) {
   const run = () => { t.t = 0; fillTitles(t, Math.min(list.length, t.at + 700)); if (t.at < list.length) t.t = setTimeout(run, 20); else if (then) then(); };
   if (t.at < list.length) { if (!t.t) t.t = setTimeout(run, 20); } else if (then) then();
 }
+// Titres à proposer quand la vidéo est finie : les proches, complétés au besoin par les mieux notés pour ne jamais proposer un écran vide.
+export async function similarTo(it) {
+  const d = await details(it).catch(() => null);
+  const out = nearInCatalog(it, d).filter((x) => x.id !== it.id);
+  if (out.length < 6) {
+    const have = new Set(out.map((x) => x.id)).add(it.id);
+    top((it.type === 'series' ? S.cat.series : S.cat.movies).filter((x) => !have.has(x.id)), 14 - out.length, byRating).forEach((x) => out.push(x));
+  }
+  return { items: out, backdrop: d && d.backdrop };
+}
+export const episodesOf = (series, info, s) => info.seasons[s].map((x) => ({ type: 'ep', id: x.id, ext: x.ext, name: `${series.name} · S${s}E${x.num}`, key: 'ep' + x.id, parent: series, season: s, num: x.num, ept: epName(x.title, series.name, x.num) }));
 function nearInCatalog(it, d) {
   const list = it.type === 'series' ? S.cat.series : S.cat.movies;
   const map = titleMap(list);
@@ -157,7 +168,8 @@ function sameCard(c) {
   const it = c._item; if (!it) return null;
   return [...document.querySelectorAll('#main .card')].filter((x) => x._item && x._item.id === it.id && x._item.type === it.type)[0] || null;
 }
-function leaveFor(m) { S.retCard = m._origin || null; m.remove(); }
+// Lecture lancée depuis une fiche : on la quitte en la retenant, pour y revenir à la fermeture du lecteur (voir endscreen.js).
+export function leaveFor(m) { S.retCard = m._origin || null; S.retFiche = { it: m._item, prev: m._prev, sy: m._sy }; m.remove(); }
 export function backToCard() {
   const c = sameCard(S.retCard); S.retCard = null;
   if (c) { focus(c, false); c.scrollIntoView && c.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
@@ -286,6 +298,7 @@ export async function open(it) {
     <div class="actions"></div>
     <p class="plot">${esc((it.tmdb && it.tmdb.plot) || it.plot || '')}</p><button data-f class="more hidden">Voir plus</button></div></div>
     <div id="eps"></div><div class="d-extra"></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div></div>`);
+  m._item = it;
   const lastFocus = takeOver(m);
   m._enter = Date.now() + 420; // fin de l'animation d'entrée (voir `dRise` dans style.css)
   app.appendChild(m);
@@ -316,7 +329,7 @@ export async function open(it) {
     const seasons = Object.keys(info.seasons);
     const eps = $('#eps', m);
     if (info.info && info.info.plot && !it.plot) { $('.plot', m).textContent = info.info.plot; plotMore(m); }
-    const queueOf = (s) => info.seasons[s].map((x) => ({ type: 'ep', id: x.id, ext: x.ext, name: `${it.name} · S${s}E${x.num}`, key: 'ep' + x.id, parent: it, season: s, num: x.num, ept: epName(x.title, it.name, x.num) }));
+    const queueOf = (s) => episodesOf(it, info, s);
     const showSeason = (s) => {
       eps.innerHTML = '';
       const thumbs = [];

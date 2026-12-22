@@ -184,6 +184,7 @@ public class PlayerActivity extends AppCompatActivity {
     private long nextShownAt = -1;
     private boolean episodesView;
     private boolean autoNextOn = true;
+    private boolean ended = false; // vidéo allée au bout : l'application propose la suite
     private LinearLayout panelList;
     /** Colonne en cours de remplissage (réglages en colonnes sur télévision) ; panelList sinon. */
     private LinearLayout target;
@@ -2300,6 +2301,7 @@ public class PlayerActivity extends AppCompatActivity {
             public void onPlaybackStateChanged(int state) {
                 refresh();
                 if (state == Player.STATE_READY) liveRetries = 0;
+                if (state == Player.STATE_ENDED && !live && !player.hasNextMediaItem() && !isFinishing()) { ended = true; finish(); }
                 if (liveScrub && state == Player.STATE_READY) {
                     liveBusy = false;
                     pumpLive();
@@ -2577,6 +2579,7 @@ public class PlayerActivity extends AppCompatActivity {
                 .putExtra("skipIl", learnedIl)
                 .putExtra("skipCr", learnedCr)
                 .putExtra("index", index)
+                .putExtra("ended", ended)
                 .putExtra("position", position / 1000.0)
                 .putExtra("duration", duration == C.TIME_UNSET ? 0 : duration / 1000.0));
         super.finish();

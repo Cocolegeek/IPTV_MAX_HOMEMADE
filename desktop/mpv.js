@@ -258,7 +258,7 @@ function play(bin, o, launch = spawn) {
             if (retries++ < 5) retry = setTimeout(() => open(state.index), 2000);
             else send('show-text', 'Flux interrompu. Échap pour revenir.', 600000);
           } else if (o.autoNext && state.index < urls.length - 1) open(state.index + 1);
-          else send('quit');
+          else { state.ended = true; send('quit'); } // l'application propose la suite
         }
       };
       socket.on('data', (chunk) => {
