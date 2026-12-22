@@ -22,7 +22,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: npm i --no-save playwright@1.56.1 && npx playwright install --with-deps chromium
+      - run: npm i --no-save playwright@1.56.1
+      - run: npx playwright install chromium
       - run: node tests/e2e/web.mjs
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}

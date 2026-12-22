@@ -67,7 +67,11 @@ function createWindow() {
   win.maximize(); win.show();
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('flux://app/')) e.preventDefault(); });
+  // Bouton « précédent » de la souris et Alt+Gauche : comme Échap.
+  const goBack = () => ['keyDown', 'keyUp'].forEach((type) => win.webContents.sendInputEvent({ type, keyCode: 'Escape' }));
+  win.on('app-command', (e, cmd) => { if (cmd === 'browser-backward') goBack(); });
   win.webContents.on('before-input-event', (e, input) => {
+    if (input.type === 'keyDown' && input.alt && input.key === 'ArrowLeft') { goBack(); e.preventDefault(); }
     if (input.type === 'keyDown' && input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
   });
   win.on('close', () => trace('fenêtre close (playing=' + playing + ')'));

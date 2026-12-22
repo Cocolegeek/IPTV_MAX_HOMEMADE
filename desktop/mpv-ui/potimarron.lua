@@ -1305,10 +1305,7 @@ local function on_dbl()
   S.mx, S.my = mp.get_mouse_pos()
   if S.menu or now() - (S.swallow or 0) < 0.5 then return end
   if hit() then return end
-  local third = S.W / 3
-  if (o.live or mp.get_property_bool('seekable')) and S.mx < third then seek_rel(-10)
-  elseif (o.live or mp.get_property_bool('seekable')) and S.mx > 2 * third then seek_rel(10)
-  else toggle_fs() end
+  toggle_fs()
 end
 local function on_wheel(d)
   local m = S.menu
@@ -1362,6 +1359,7 @@ local function k_down()
 end
 local function k_enter()
   if not S.menu and next_due() then next_play(); return end
+  if intro_due() then skip_intro(); return end
   local m = S.menu
   if m and m.kind == 'langs' then
     local row = m.rows[m.cur]
@@ -1397,9 +1395,10 @@ bind('Shift+RIGHT', 'pt_sright', function() if not S.menu then seek_rel(60) end 
 bind('END', 'pt_golive', function() if o.live and not S.menu then go_live() end end)
 bind('a', 'pt_audio', function() open_langs(1, nil, 'av') end)
 bind('s', 'pt_subs', function() open_langs(2, nil, 'av') end)
-bind('z', 'pt_sub_early', function() sub_delay(-0.1) end, { repeatable = true })
-bind('x', 'pt_sub_late', function() sub_delay(0.1) end, { repeatable = true })
+bind('Z', 'pt_sub_early', function() sub_delay(-0.1) end, { repeatable = true })
+bind('X', 'pt_sub_late', function() sub_delay(0.1) end, { repeatable = true })
 bind('MENU', 'pt_menukey', toggle_menu)
+bind('n', 'pt_nextep', function() if not o.live and not S.menu and S.count > 1 then learn_early(); next_play() end end)
 
 -- ---------- propriétés et événements ----------
 local function watch(name, kind, fn) mp.observe_property(name, kind, function(_, v) fn(v); redraw() end) end

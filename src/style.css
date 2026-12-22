@@ -1385,3 +1385,41 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 @keyframes nxIn{to{opacity:1}}
 @-webkit-keyframes nxPop{from{opacity:0;-webkit-transform:scale(.86)}to{opacity:1;-webkit-transform:none}}
 @keyframes nxPop{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:none}}
+
+/* ---------- retouches de confort ---------- */
+/* Télé : seule la sélection est blanche, les boutons principaux et les filtres actifs restent discrets. */
+html.side .btn.primary:not(.focus),html.side .modal.detail .d-main .actions .btn.primary:not(.focus){background:rgba(255,255,255,.16);color:#fff;border-color:transparent}
+html.side .modal.detail .d-main .actions .btn.primary:not(.focus){border-color:rgba(255,255,255,.85)}
+html.side .btn.cp-item.primary:not(.focus){background:rgba(255,255,255,.34)}
+html.side .gbar .g.sel:not(.focus){background:rgba(255,255,255,.28);color:#fff;border-color:transparent}
+html.side .card.focus .art{box-shadow:0 0 0 3px #fff,0 8px 18px rgba(0,0,0,.55)}
+html.side .card.wide:not(.focus) .cap.when{visibility:hidden}
+html.side .row.grid .card.wide{width:calc(25% - .76rem)}
+/* Saison affichée */
+.d-main .actions .btn.sb.sel:not(.focus){background:rgba(255,255,255,.3)}
+/* Onglet TV : titre dégagé des puces ; « Toutes les chaînes » seulement sous une autre rangée. */
+.gb-host + .rows{margin-top:.2rem}
+.p-live .rows > .row.grid:first-child h2{display:none}
+.grid .card.wide.live .art{padding-top:56.25%}
+/* Souris : les flèches de rangée n'apparaissent qu'au survol de la rangée. */
+@media (hover:hover) and (pointer:fine){
+  html:not(.side) .can-l > .rh-arrow.l,html:not(.side) .can-r > .rh-arrow.r{opacity:0}
+  html:not(.side) .can-l:hover > .rh-arrow.l,html:not(.side) .can-r:hover > .rh-arrow.r{opacity:1}
+}
+/* Toucher */
+html.touch .rh-arrow{display:none!important}
+html.touch .card .rm::after{content:'';position:absolute;top:-.5rem;right:-.5rem;bottom:-.5rem;left:-.5rem}
+.player.loading .tch-pp{visibility:hidden}
+html.touch .nextup{bottom:9rem}
+html.touch .nextup .np-skip{top:.25rem;right:.5rem;padding:.7rem}
+@media (max-width:640px){
+  .row.recent .card.wide{width:43vw}
+  .phbar.solid .ph-set{opacity:0;pointer-events:none}
+}
+/* Téléphone couché : bannière et fiche tiennent dans l'écran. */
+@media (max-height:500px){
+  html .hero{min-height:0}
+  html:not(.side) .modal.detail{padding:4.6rem 2vw .4rem}
+  html:not(.side) .modal.detail .d-body{padding-top:1.5rem}
+  html.touch .nextup{right:.8rem;left:auto;width:15rem}
+}

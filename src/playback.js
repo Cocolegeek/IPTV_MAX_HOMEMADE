@@ -10,6 +10,7 @@ import { focus, toMenu, current } from './nav.js';
 import { $, h } from './dom.js';
 import { TI } from './icons.js';
 import { lv } from './livetime.js';
+import { pushRecent } from './livetv.js';
 import { prog } from './library.js';
 import { skGet, learnSkip } from './skip.js';
 import { S } from './state.js';
@@ -133,6 +134,7 @@ async function playOnDevice(q, i, resume) {
     // Qualités choisies dans le lecteur (index de la chaîne dans la liste → index de la qualité) : retenues pour la prochaine fois.
     if (r.picks) { try { const pk = typeof r.picks === 'string' ? JSON.parse(r.picks) : r.picks; Object.keys(pk).forEach((n) => { const x = list[+n]; if (x && x.vars && x.vars[pk[n]]) rememberQ(x, x.vars[pk[n]].id); }); } catch { /* ignoré */ } }
     const it = list[r.index];
+    if (it && it.type === 'live') { pushRecent(it); if (S.retCard) S.retCard = { isConnected: false, _item: it }; }
     // Durées apprises dans le lecteur (intro, générique de fin), retenues pour la série.
     if (it && (r.skipCr > 0)) learnSkip(it, { cr: r.skipCr > 0 ? r.skipCr : null });
     if (it && it.type !== 'live' && r.duration && r.position > 5) saveProgress(it, r.position, r.duration, list[r.index + 1]);
@@ -165,7 +167,10 @@ export async function startItem(resume) {
   S.pv.classList.add('loading');
   $('.osd-title', S.pv).textContent = titleOf(it);
   $('.osd-sub', S.pv).textContent = '';
-  if (it.type === 'live') api.shortEpg(S.acct, it.id).then((e) => { if (e && S.queue[S.qi] === it) $('.osd-sub', S.pv).textContent = 'En cours : ' + e.title; });
+  // Rien ne doit rester du film précédent : barre et temps remis à zéro, et pas de barre sur un direct.
+  $('.bar-fill', S.pv).style.width = '0'; $('.osd-time', S.pv).textContent = '';
+  $('.bar', S.pv).classList.toggle('hidden', it.type === 'live');
+  if (it.type === 'live') api.shortEpg(S.acct, it.id).then((e) => { if (e && S.queue[S.qi] === it) $('.osd-sub', S.pv).textContent = e.title; });
   showOsd();
   tchTools();
   $('.p-eps', S.pv).classList.toggle('hidden', !(it.type === 'ep' && S.queue.length > 1));
@@ -180,6 +185,9 @@ export function go(d) {
   const v = $('video', S.pv), it = S.queue[S.qi];
   if (d === 1 && v && v.duration && $('.nextup', S.pv).classList.contains('hidden') && v.duration - v.currentTime > 20) learnSkip(it, { cr: v.duration - v.currentTime });
   S.qi = (S.qi + d + S.queue.length) % S.queue.length; $('.nextup', S.pv).classList.add('hidden'); startItem();
+  // Chaîne atteinte en zappant : retenue dans « Regardées récemment » et sélectionnée au retour.
+  const now = S.queue[S.qi];
+  if (now.type === 'live') { pushRecent(now); if (S.retCard) S.retCard = { isConnected: false, _item: now }; }
 }
 export const strip = (i) => { const { tmdb, _t, ...r } = i; return r; };
 export function closePlayer() { const pan = $('.modal.panel', S.pv); if (pan) pan.remove(); S.P.stop(); S.pv.remove(); delete panes.home; const v = $('#main'); if (S.tab === 'home' && v) showTab('home'); backToCard(); }
@@ -202,5 +210,8 @@ export const goBack = () => {
     if (S.tab !== 'home') { showTab('home'); const mn = $('#main'); if (mn) mn.scrollTop = 0; return; }
     return 'exit';
   }
-  const t = document.querySelector('.tab.focus'); if (!t && $('.topbar') && !toMenu()) focus($('.tab.active') || $('.tab'));
+  // Recherche de chaînes remplie : Retour l'efface avant de quitter l'onglet.
+  const ls = $('#main .lsbar input');
+  if (ls && ls.value) { ls.value = ''; ls.dispatchEvent(new Event('input')); return; }
+  const t = document.querySelector('.tab.focus'); if (!t && $('.topbar') && !toMenu()) { focus($('.tab.active') || $('.tab')); const mn = $('#main'); if (mn) mn.scrollTop = 0; }
 };

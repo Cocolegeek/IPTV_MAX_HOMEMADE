@@ -369,7 +369,7 @@ export async function open(it) {
       label();
       sb.onclick = () => chooseSeason(seasons.map((x) => [x, info.seasons[x].length]), curS, (v) => { curS = v; label(); showSeason(v); }, sb);
       act.appendChild(sb);
-    } else seasons.forEach((s, i) => { const b = h(`<button data-f class="btn sb">Saison ${esc(s)}</button>`); b.onclick = () => { act.querySelectorAll('.sb').forEach((x) => x.classList.remove('primary')); b.classList.add('primary'); showSeason(s); }; act.appendChild(b); });
+    } else if (seasons.length > 1) seasons.forEach((s) => { const b = h(`<button data-f class="btn sb${String(s) === String(startS) ? ' sel' : ''}">Saison ${esc(s)}</button>`); b.onclick = () => { act.querySelectorAll('.sb').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); showSeason(s); }; act.appendChild(b); });
     if (seasons.length) showSeason(startS);
     // Télévision sans épisode à reprendre : la zone des boutons est vide, le focus va directement au premier épisode.
     if (!act.firstChild) { act.style.display = 'none'; focus($('.ep', eps) || $('.sn.sel', m), false, document.documentElement.classList.contains('touch')); } else focus(act.firstChild, false, document.documentElement.classList.contains('touch'));

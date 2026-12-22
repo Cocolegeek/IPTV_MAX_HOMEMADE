@@ -2,6 +2,7 @@
 // Le champ est en haut de la page TV ; dès qu'on tape, les rangées laissent la place à une liste de chaînes (logo, nom, programme en cours),
 // puis, dessous, les chaînes dont le programme en cours porte ce nom (match, émission…).
 import { norm } from './search.js';
+import { isTv } from './native.js';
 import { cleanCat, chName, capLive } from './channels.js';
 import { S } from './state.js';
 import { $, h, esc } from './dom.js';
@@ -69,7 +70,11 @@ export function liveSearchBar(pane, host, opts) {
   };
   input.oninput = () => { clearTimeout(wait); wait = setTimeout(run, 120); };
   // Touche « Rechercher » du clavier : referme le clavier pour voir la liste en entier.
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+  input.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return;
+    input.blur();
+    // Au clavier d'un PC, Entrée ouvre le premier résultat.
+    const first = !isTv && !document.documentElement.classList.contains('touch') && gCh.querySelector('.card');
+    if (first) first.click(); });
   pane.insertBefore(bar, host);
   pane.insertBefore(res, host);
   if (S.liveQuery) { input.value = S.liveQuery; run(); }

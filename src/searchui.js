@@ -99,8 +99,14 @@ export function searchView(main) {
     }, 450);
   };
   input.oninput = () => { clearTimeout(wait); wait = setTimeout(run, 150); };
+  // PC : Entrée ouvre le premier résultat.
+  input.addEventListener('keydown', (e) => {
+    const first = e.key === 'Enter' && !document.documentElement.classList.contains('touch') && input.value.trim() && grid.querySelector('.card');
+    if (first) first.click();
+  });
   run();
-  focus(input, false);
+  // Au doigt, le clavier ne s'ouvre pas tout seul : les suggestions restent visibles.
+  focus(input, false, document.documentElement.classList.contains('touch'));
 }
 // ---------- recherche sur télévision : clavier AZERTY à gauche (télécommande), suggestions dessous, résultats à droite ----------
 const TV_KEYS = ['AZERTYUIOP', 'QSDFGHJKLM', "WXCVBN'-.:", '1234567890'];

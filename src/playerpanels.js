@@ -23,8 +23,18 @@ export function langDialog() {
     if (!tr.subs.length) ls.appendChild(h('<p class="lg-none">Aucun sous-titre sur ce flux.</p>'));
     tr.subs.forEach((x, i) => { const b = h(`<button class="lg-it${s === i ? ' on' : ''}"><i></i><span>${esc(x.name)}</span></button>`); b.onclick = () => { s = i; draw(); }; ls.appendChild(b); });
   };
-  draw();
   const close = () => { m.remove(); showOsd(); };
+  // Rien à choisir : une phrase et un bouton.
+  if (tr.audio.length < 2 && !tr.subs.length) {
+    $('.lg-cols', m).innerHTML = '<p class="lg-none">Pas d’autre piste audio ni de sous-titres sur ce flux.</p>';
+    $('.lg-cancel', m).remove();
+    $('.lg-ok', m).textContent = 'Fermer';
+    $('.lg-ok', m).onclick = close;
+    m.addEventListener('click', (e) => { if (e.target === m) close(); });
+    S.pv.appendChild(m);
+    return;
+  }
+  draw();
   $('.lg-cancel', m).onclick = close;
   $('.lg-ok', m).onclick = () => { S.P.setTracks(a >= 0 ? a : null, s); close(); };
   m.addEventListener('click', (e) => { if (e.target === m || (e.target.classList && e.target.classList.contains('lg-cols'))) close(); }); // un clic à côté = annuler
@@ -35,7 +45,7 @@ export function episodesPanel() {
   const p = h('<div class="modal panel"><h2>Épisodes</h2><div class="opts"></div></div>');
   const box = $('.opts', p);
   S.queue.forEach((e, n) => {
-    const b = h(`<button data-f class="opt choice${n === S.qi ? ' on' : ''}" role="radio"><span>${esc(titleOf(e))}</span><i class="tick"></i></button>`);
+    const b = h(`<button data-f class="opt choice${n === S.qi ? ' on' : ''}" role="radio"><span>${esc(e.type === 'ep' ? `${e.num}. ${e.ept || 'Épisode ' + e.num}` : titleOf(e))}</span><i class="tick"></i></button>`);
     b.onclick = () => { p.remove(); S.qi = n; startItem(); };
     box.appendChild(b);
   });

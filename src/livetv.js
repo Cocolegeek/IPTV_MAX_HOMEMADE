@@ -141,7 +141,7 @@ export async function liveNow(c, it) {
   if (ev && c.isConnected && it.type === 'live') { // chaîne événement : le match écrit dans le nom passe avant le guide (souvent absent ou générique)
     const m = document.createElement('div');
     m.className = 'cap now ev';
-    m.textContent = '▶ ' + ev;
+    m.textContent = ev;
     (c._txt || c).appendChild(m);
     return;
   }
@@ -149,7 +149,7 @@ export async function liveNow(c, it) {
   if (!e || !c.isConnected) return;
   const now = document.createElement('div');
   now.className = 'cap now';
-  now.textContent = '▶ ' + e.title;
+  now.textContent = e.title;
   (c._txt || c).appendChild(now);
   // Horaires et avancement du programme en cours.
   if (e.start && e.end && e.end > e.start) {

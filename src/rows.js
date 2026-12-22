@@ -117,7 +117,7 @@ export function buildRows(t) {
   }
   if (t === 'home') {
     add('Films récemment ajoutés', top(S.cat.movies, 40, byAdded));
-    add('Séries à suivre', top(S.cat.series, 40, byAdded));
+    add('Séries récemment ajoutées', top(S.cat.series, 40, byAdded));
     add('Mieux notés', top([...S.cat.movies, ...S.cat.series], 40, byRating));
     byCat(S.cat.movies).slice(0, 4).forEach(([k, v]) => add(k, v));
     byCat(S.cat.series).slice(0, 3).forEach(([k, v]) => add('Séries · ' + k, v));
@@ -125,7 +125,7 @@ export function buildRows(t) {
     if (!rows.length) byCat(S.cat.live).slice(0, 8).forEach(([k, v]) => add(k, v, true));
   } else if (t === 'live') {
     // Tout : une seule liste de chaînes (sans catégories), servie par tranches au fil du défilement.
-    const l = liveFlat(), head = pinRows(t).length ? 'Toutes les chaînes' : '';
+    const l = liveFlat(), head = 'Toutes les chaînes'; // masqué par la feuille de style quand aucune rangée ne précède
     for (let i = 0; i < l.length; i += 24) rows.push({ title: i ? '' : head, items: l.slice(i, i + 24), wide: true, grid: true });
   }
   else byCat(S.cat[t]).forEach(([k, v]) => add(k, v));

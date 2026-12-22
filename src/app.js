@@ -18,7 +18,7 @@ import { syncStart, onRemoteChange } from './sync.js';
 import { prepareIndex, indexReady, searchView } from './searchui.js';
 import { settingsView, panel, renderUpdate, checkUpdate, watchDemo, demoUp } from './settingsui.js';
 import { touchUi, holdSeek } from './touchui.js';
-import { avPanel, showOsd, episodesPanel } from './playerpanels.js';
+import { avPanel, showOsd, episodesPanel, qualityPanel } from './playerpanels.js';
 import { outsideClose, toast } from './ui.js';
 import { featureHero, hash, heroEl, updateHero } from './heroui.js';
 import { warmTitles, rowHints, dropDetails } from './detailui.js';
@@ -244,7 +244,8 @@ async function boot() {
     const scr = quickIntro() ? null : startIntro({ sound: S.st.introSound !== false, progress: true, free: true });
     if (scr) await firstFrame();
     app.innerHTML = '';
-    S.cat = await api.loadCatalog(S.acct); shell(); showTab('home'); warmUp();
+    try { S.cat = await api.loadCatalog(S.acct); } catch (e) { if (scr) scr.cancel(); S.acct = null; return loginView('Impossible de charger : ' + e.message); }
+    shell(); showTab('home'); warmUp();
     if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 1500, 0)); }
     return;
   }
@@ -386,6 +387,9 @@ function buildCatalogPane(t, pane) {
         const b = e.target.closest ? e.target.closest('.g') : null;
         if (!b) return;
         S.liveGroup = b._g; catSel.live = null;
+        // La catégorie choisie avant est abandonnée : sa puce ne doit pas rester affichée.
+        const pk = gb.querySelector('.catchip:not(.catx)'); if (pk) { pk.textContent = 'Catégories ▾'; pk.classList.remove('sel'); }
+        const cx = gb.querySelector('.catx'); if (cx) cx.remove();
         gb.querySelectorAll('.g').forEach((x) => x.classList.toggle('sel', x === b));
         rerender();
         const mainEl = $('#main'); if (mainEl) mainEl.scrollTop = 0;
@@ -660,6 +664,7 @@ onKey((k) => {
   showOsd();
   if (k === 'ok' || k === 'play' || k === 'pause') { v.paused ? v.play() : v.pause(); return true; }
   if (k === 'left' || k === 'rw') { if (!live) holdSeek(v, -1); return true; }
+  if (k === 'right' && live && !$('.p-qual', S.pv).classList.contains('hidden')) { qualityPanel(); return true; } // chaîne : droite = qualité
   if (k === 'right' || k === 'ff') { if (!live) holdSeek(v, 1); return true; }
   if (k === 'up') { if (live) go(-1); else if (it.type === 'ep' && S.queue.length > 1 && !touchUi()) episodesPanel(); return true; } // série : haut = épisodes
   if (k === 'down') { if (live) go(1); else if (!touchUi()) avPanel(); return true; } // film ou série : bas = audio et sous-titres (comme sur l'app Android TV)
@@ -668,6 +673,12 @@ onKey((k) => {
 onMenu(() => { if (playerOpen() && !$('.modal.panel')) panel(); });
 
 onBack(goBack);
+// PC : « / » ou Ctrl+F ouvre la recherche.
+addEventListener('keydown', (e) => {
+  if (!((e.ctrlKey && e.keyCode === 70) || e.key === '/') || /INPUT|TEXTAREA/.test(e.target.tagName) || !$('.topbar') || playerOpen() || $('.modal')) return;
+  e.preventDefault();
+  showTab('search');
+});
 onNativeBack(goBack);
 homeRowInit();
 // Téléphone (navigateur ou appli installée depuis le site) : le geste Retour d'Android passe par l'historique ; une entrée est ajoutée
