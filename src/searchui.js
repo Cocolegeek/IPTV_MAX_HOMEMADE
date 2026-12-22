@@ -65,7 +65,7 @@ export function searchView(main) {
   const draw = (items0, done) => {
     base = items0;
     const idle = S.lastQuery.length < 2;
-    sub.textContent = idle ? 'Séries et films suggérés' : '';
+    sub.textContent = idle && S.cat.movies.length + S.cat.series.length ? 'Séries et films suggérés' : '';
     const items = idle ? suggested() : items0;
     // Rien à redessiner si la liste n'a pas changé (évite de perdre la sélection).
     if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {

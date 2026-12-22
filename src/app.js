@@ -18,7 +18,7 @@ import { syncStart, onRemoteChange } from './sync.js';
 import { prepareIndex, indexReady, searchView } from './searchui.js';
 import { settingsView, panel, renderUpdate, checkUpdate, watchDemo, demoUp } from './settingsui.js';
 import { touchUi, holdSeek } from './touchui.js';
-import { avPanel, showOsd } from './playerpanels.js';
+import { avPanel, showOsd, episodesPanel } from './playerpanels.js';
 import { outsideClose, toast } from './ui.js';
 import { featureHero, hash, heroEl, updateHero } from './heroui.js';
 import { warmTitles, rowHints, dropDetails } from './detailui.js';
@@ -45,7 +45,13 @@ export const applyMenu = () => document.documentElement.classList.toggle('side',
 applyMenu();
 if (window.matchMedia && matchMedia('(pointer:coarse)').matches && !isTv) {
   document.documentElement.classList.add('touch');
-  window.addEventListener('keydown', () => document.documentElement.classList.remove('touch'), { once: true });
+  // Un vrai clavier retire le mode tactile ; le clavier virtuel (code 229, ou frappe dans un champ) n'en est pas un.
+  const hardKey = (e) => {
+    if (e.keyCode === 229 || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    document.documentElement.classList.remove('touch');
+    window.removeEventListener('keydown', hardKey);
+  };
+  window.addEventListener('keydown', hardKey);
 }
 
 // ---------- écran de connexion ----------
@@ -104,6 +110,8 @@ export function loginView(err, typed) {
       S.acct = a; account.set(a); boot();
     } catch (e) { loginView('Échec : ' + e.message, a); }
   };
+  // Entrée dans un champ = Se connecter (sur la télé, OK sert à ouvrir le clavier).
+  if (!isTv) v.addEventListener('keydown', (e) => { if (e.keyCode === 13 && e.target.tagName === 'INPUT' && !$('#go', v).disabled) { e.preventDefault(); $('#go', v).click(); } });
   focus($('#srv', v));
 }
 
@@ -312,7 +320,7 @@ export function showTab(t, enter) {
   { const ph = app.querySelector('#phtitle'); if (ph) ph.textContent = (tabs.find((x) => x[0] === t) || [0, ''])[1]; }
   // Barre latérale : choisir un onglet (OK) ouvre la page et referme le menu, le focus passe sur la page ; un rafraîchissement automatique, lui, ne vole pas le focus du menu.
   const cur0 = current(), inRail = !enter && document.documentElement.classList.contains('side') && cur0 && cur0.closest && cur0.closest('.topbar');
-  const fcs = (el, sm) => { if (!inRail) focus(el, sm); };
+  const fcs = (el, sm) => { if (!inRail) focus(el, sm, document.documentElement.classList.contains('touch')); };
   app.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
   while (main.firstChild) main.removeChild(main.firstChild);
   const cacheable = t !== 'settings' && t !== 'search';
@@ -337,6 +345,10 @@ export function showTab(t, enter) {
   if (first) { fcs(first, false); if (!p.el._feat) updateHero(first._item); else { S.heroItem = p.el._feat; updateHero(p.el._feat); } }
 }
 function buildCatalogPane(t, pane) {
+  if ((t === 'movies' || t === 'series') && !S.cat[t].length) {
+    pane.appendChild(h(`<p class="tab-empty">${t === 'movies' ? 'Aucun film' : 'Aucune série'} dans cet abonnement.</p>`));
+    return null;
+  }
   let rows = buildRows(t);
   if (t !== 'live' && !(t === 'home' && !S.cat.movies.length && !S.cat.series.length)) { const he = heroEl(); he.classList.toggle('mono', t === 'movies' || t === 'series'); pane.appendChild(he); featureHero(t, pane); }
   const host = h('<div class="rows"></div>');
@@ -443,6 +455,7 @@ function pickCat(t) {
   };
   draw('');
   $('.cp-q', m).oninput = (e) => draw(e.target.value);
+  if (!isTv) $('.cp-q', m).onkeydown = (e) => { const first = e.keyCode === 13 && $('.cp-item', m); if (first) { e.preventDefault(); first.click(); } };
   const last = current();
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
   $('.d-close', m).onclick = m._close;
@@ -648,7 +661,7 @@ onKey((k) => {
   if (k === 'ok' || k === 'play' || k === 'pause') { v.paused ? v.play() : v.pause(); return true; }
   if (k === 'left' || k === 'rw') { if (!live) holdSeek(v, -1); return true; }
   if (k === 'right' || k === 'ff') { if (!live) holdSeek(v, 1); return true; }
-  if (k === 'up') { if (live) go(-1); return true; }
+  if (k === 'up') { if (live) go(-1); else if (it.type === 'ep' && S.queue.length > 1 && !touchUi()) episodesPanel(); return true; } // série : haut = épisodes
   if (k === 'down') { if (live) go(1); else if (!touchUi()) avPanel(); return true; } // film ou série : bas = audio et sous-titres (comme sur l'app Android TV)
   return false;
 });

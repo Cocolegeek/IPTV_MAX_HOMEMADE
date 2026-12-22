@@ -45,7 +45,7 @@ export function liveSearchBar(pane, host, opts) {
     if (list.length === old.length && list.every((it, i) => it === old[i])) return old; // rien à redessiner : le défilement et la sélection restent en place
     grid.innerHTML = '';
     const f = document.createDocumentFragment();
-    list.forEach((it) => { const c = cardEl(it); c.classList.add('live'); textCol(c); f.appendChild(c); });
+    list.forEach((it) => { const c = cardEl(it, !matchMedia('(max-width:640px)').matches); c.classList.add('live'); textCol(c); f.appendChild(c); });
     grid.appendChild(f);
     return list;
   };

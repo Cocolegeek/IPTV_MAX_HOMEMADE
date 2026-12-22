@@ -168,6 +168,8 @@ function closeDetail(m, last) {
   const lc = sameCard(last) || sameCard(m._origin);
   if (lc) focus(lc, false);
   if (mn && m._sy != null) mn.scrollTop = m._sy;
+  // Une rangée ajoutée entre-temps (favoris, reprise) a pu pousser l'affiche hors de l'écran.
+  if (lc && lc.getBoundingClientRect) { const r = lc.getBoundingClientRect(); if (r.bottom > innerHeight - 8 || r.top < 70) lc.scrollIntoView({ block: 'center', inline: 'nearest' }); }
 }
 export async function actorView(a) {
   if (!a || !a.id || $('.modal.actor[data-pid="' + a.id + '"]')) return;
@@ -267,7 +269,7 @@ async function fillDetails(m, it, infoP) {
       const row = rowEl({ title: it.type === 'series' ? 'Séries similaires' : 'Films similaires', items: near });
       row.classList.add('near');
       nearArrows(row);
-      row.addEventListener('click', (e) => { const c = e.target.closest ? e.target.closest('.card') : null; if (c && c._item) { m.remove(); open(c._item); } });
+      row.addEventListener('click', (e) => { const c = e.target.closest ? e.target.closest('.card') : null; if (c && c._item) open(c._item); });
       x.appendChild(row);
     }
   };

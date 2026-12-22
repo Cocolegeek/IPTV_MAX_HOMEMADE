@@ -1359,3 +1359,10 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 .card .art.pv-on .snap-age{display:none}
 /* Chaînes événement : le match sur deux lignes au lieu d'une seule tronquée */
 .card .cap.now.ev{white-space:normal;line-height:1.25;color:#fff;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+
+.tab-empty{padding:30vh 6vw 0;text-align:center;color:var(--mut)}
+@media (max-width:640px){
+  .panel{max-width:85%}
+  .tch-tool{flex:1 1 0;flex-direction:column;white-space:normal;text-align:center;line-height:1.2;font-size:.72rem;padding:.4rem .15rem!important}
+  .tch-tool svg{margin:0 0 .3rem}
+}

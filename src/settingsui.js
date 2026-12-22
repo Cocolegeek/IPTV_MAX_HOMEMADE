@@ -209,11 +209,11 @@ export function settingsView(main) {
     refreshCatalog().then(() => { b.querySelector('b').textContent = S.pending ? 'Prêt : s’applique au prochain onglet' : 'Déjà à jour'; });
   }));
   advBody.appendChild(actionRow('Vider le cache', 'Catalogue et affiches', (b) => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); b.querySelector('b').textContent = 'Cache vidé'; }));
-  const toggle = actionRow('Avancé', '▾', (b) => { const open = advBody.classList.toggle('hidden') === false; b.querySelector('b').textContent = open ? '▴' : '▾'; if (open) focus($('.opt', advBody), true); }, 'adv-toggle');
+  const toggle = actionRow('Avancé', '▾', (b) => { const open = advBody.classList.toggle('hidden') === false; b.querySelector('b').textContent = open ? '▴' : '▾'; if (open) focus($('.segb.on', advBody) || $('[data-f]', advBody), true); }, 'adv-toggle');
   adv.appendChild(toggle);
   adv.appendChild(advBody);
   main.appendChild(v);
-  focus($('.upc-go:not(.hidden)', v) || $('.opt', v), false);
+  focus($('.upc-go:not(.hidden)', v) || $('[data-f]', v), false);
 }
 // Touche Menu (télécommande) : réglages du lecteur = qualité de l'image, format, sous-titres activés ou non ; « Audio et sous-titres » ouvre le choix des pistes.
 export function panel() {
@@ -237,7 +237,7 @@ export function panel() {
     paint();
     host.appendChild(sw);
   }
-  S.pv.appendChild(p); focus($('.opt', p), false);
+  S.pv.appendChild(p); focus($('[data-f]', p), false);
 }
 const ver = showVersion;
 const mo = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace('.', ',');

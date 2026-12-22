@@ -25,7 +25,12 @@ export function focus(el, smooth = true, still = false) {
   const prev = cur;
   if (cur) cur.classList.remove('focus');
   cur = el; el.classList.add('focus');
-  if (!still) el.focus({ preventScroll: true });
+  if (!still) {
+    // Aux flèches, quitter un champ lui retire aussi la saisie (sinon Entrée et Retour arrière restent dans le champ).
+    const a = document.activeElement;
+    if (keyNav && a && a !== el && /INPUT|TEXTAREA/.test(a.tagName)) a.blur();
+    el.focus({ preventScroll: true });
+  }
   else { el.dispatchEvent(new CustomEvent('focusitem', { bubbles: true })); return; }
   document.documentElement.classList.toggle('railopen', !!(el.closest && el.closest('.topbar')));
   // Défilement horizontal seulement si la carte sort de la rangée visible (pas de saccade à chaque pas).
@@ -64,6 +69,16 @@ export function focus(el, smooth = true, still = false) {
   el.dispatchEvent(new CustomEvent('focusitem', { bubbles: true }));
 }
 export const current = () => cur;
+// Clic, toucher ou Tab : la sélection suit, sans défilement ; les flèches et OK repartent de cet élément.
+function adopt(e) {
+  const t = e.target && e.target.closest ? e.target.closest(sel) : null;
+  if (!t || t === cur) return;
+  if (cur) cur.classList.remove('focus');
+  cur = t;
+  if (!document.documentElement.classList.contains('touch')) t.classList.add('focus');
+}
+addEventListener('pointerdown', adopt, true);
+addEventListener('focusin', adopt);
 // Retour (télécommande) depuis la page : le focus passe au menu latéral, et « droite » ramène exactement à l'élément quitté.
 export const toMenu = () => (cur && cur.isConnected && !inRail(cur) ? toRail() : false);
 // Souris : survoler une affiche la sélectionne (zoom comme au clavier) ; les flèches repartent ensuite de là, pas de l'ancienne sélection.
@@ -198,7 +213,16 @@ function move(dir) {
   }
   const open = document.querySelectorAll('.modal:not(.hidden)'); // fenêtres superposées (fiche, acteur…) : celle du dessus, la dernière, répond
   const scope = open.length ? open[open.length - 1] : document;
-  if (cur && cur.isConnected && !scope.querySelector('.modal') && rowMove(dir)) return;
+  if (cur && cur.isConnected && cur.offsetParent !== null && !scope.querySelector('.modal') && rowMove(dir)) return;
+  // Réglages : haut / bas passent à la ligne voisine, sur le choix déjà coché (sinon les choix alignés à droite étaient sautés).
+  const form = cur && cur.isConnected && (dir === 'up' || dir === 'down') && cur.closest && cur.closest('.settings, .panel');
+  if (form) {
+    const lineOf = (e) => e.closest('.opt') || e;
+    const items = [...form.querySelectorAll(sel)].filter((e) => e.offsetParent !== null);
+    const lines = [...new Set(items.map(lineOf))];
+    const line = lines[lines.indexOf(lineOf(cur)) + (dir === 'down' ? 1 : -1)];
+    if (line) { const inLine = items.filter((e) => lineOf(e) === line); return focus(inLine.find((e) => e.classList.contains('on')) || inLine[0]); }
+  }
   // Depuis le bouton de la bannière, « bas » mène à la première rangée.
   if (cur && cur.id === 'hplay' && dir === 'down') {
     const first = scope.querySelector('.rows .row .row-scroll');
@@ -273,6 +297,14 @@ let lastKey = 0, lpT = 0, lpCur = null;
 addEventListener('keydown', (e) => {
   // Dans un champ, un caractère imprimable (dont « m ») reste de la saisie.
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && e.key && e.key.length === 1) return;
+  // Tab reste dans la fiche ou la fenêtre du dessus.
+  if (e.keyCode === 9) {
+    const open = document.querySelectorAll('.modal:not(.hidden)');
+    if (!open.length) return;
+    const list = [...open[open.length - 1].querySelectorAll(sel + ', input')].filter((x) => x.offsetParent !== null);
+    if (list.length) { e.preventDefault(); const i = list.indexOf(cur); focus(list[i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + list.length) % list.length]); }
+    return;
+  }
   const k = map[e.keyCode];
   if (!k) return;
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && (k === 'left' || k === 'right' || k === 'back' || k === 'ok')) {
@@ -300,7 +332,7 @@ addEventListener('keydown', (e) => {
       lpT = setTimeout(() => { lpT = 0; if (lpCur && lpCur.isConnected) handlers.long(lpCur); lpCur = null; }, 600);
       return;
     }
-    cur && cur.click();
+    if (cur && cur.isConnected) cur.click();
   }
   else if (['left', 'right', 'up', 'down'].includes(k)) {
     keyNav = true;

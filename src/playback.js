@@ -4,9 +4,9 @@ import { settings, kv } from './store.js';
 import { enrich, cleanTitle, nice } from './tmdb.js';
 import { capLive } from './channels.js';
 import { pickVariant } from './quality.js';
-import { isNative, isTv, playNative } from './native.js';
+import { isNative, isTv, isPhone, playNative } from './native.js';
 import { createPlayer } from './player.js';
-import { focus, toMenu } from './nav.js';
+import { focus, toMenu, current } from './nav.js';
 import { $, h } from './dom.js';
 import { TI } from './icons.js';
 import { lv } from './livetime.js';
@@ -22,6 +22,8 @@ import { stopPreview } from './preview.js';
 
 export function play(it, q, i, resume) {
   stopPreview();
+  // Lecture lancée depuis une affiche (direct) : on la retient pour rendre la sélection au même endroit à la fermeture.
+  if (!S.retCard) { const c = current(); if (c && c._item && c.classList.contains('card')) S.retCard = c; }
   if (isNative) return playOnDevice(q, i, resume);
   S.queue = q; S.qi = i;
   if (!S.pv) {
@@ -86,7 +88,7 @@ export const src = (x) => { const v = chosen(x); return v ? { ...x, id: v.id, ar
 function showLoading(title) {
   if (!S.ldg) S.ldg = h('<div class="ldg"><i></i><b></b></div>');
   $('b', S.ldg).textContent = title || '';
-  if (!S.ldg.parentNode) app.appendChild(S.ldg);
+  if (!S.ldg.isConnected) app.appendChild(S.ldg);
   // Instantané, sans fondu : sinon l'écran d'avant (liste) reste visible une fraction de seconde entre le clic et le chargement.
   S.ldg.style.transition = 'none';
   void S.ldg.offsetWidth; S.ldg.classList.add('on');
@@ -195,7 +197,7 @@ export const goBack = () => {
   const cp = $('.modal.catpick'); if (cp) return cp._close();
   const dm = document.querySelectorAll('.modal.detail'), m = dm[dm.length - 1]; if (m) return m._back ? m._back() : m._close(); // la fiche ou l'acteur du dessus : Retour revient à la précédente s'il y en a une
   // Téléphone : comme toute appli Android, Retour depuis un autre onglet ramène à l'accueil, puis depuis l'accueil quitte l'appli.
-  if (!isTv && matchMedia('(max-width:640px)').matches) {
+  if (!isTv && (matchMedia('(max-width:640px)').matches || (isPhone && !window.fluxDesktop))) { // téléphone, y compris en paysage
     if (!$('.topbar')) return 'exit';
     if (S.tab !== 'home') { showTab('home'); const mn = $('#main'); if (mn) mn.scrollTop = 0; return; }
     return 'exit';
