@@ -74,6 +74,12 @@ async function setup(engine) {
 // Moteurs ouverts depuis la dernière remise à zéro du journal, dans l'ordre.
 const started = () => [...adb('logcat', '-d', '-s', 'ActivityTaskManager:I').toString().matchAll(/START u\d+ \{[^}]*cmp=com\.cocolegeek\.flux\/\.(\w*PlayerActivity)/g)].map((m) => (m[1] === 'PlayerActivity' ? 'exo' : 'vlc'));
 const front = () => { const m = /ResumedActivity[^\n]*?\/\.?([\w.]+)/.exec(adb('shell', 'dumpsys', 'activity', 'activities').toString()); return m ? m[1].split('.').pop() : '?'; };
+// Le lecteur a-t-il la main ? La liste des activités désigne parfois l'écran du dessous : on regarde la fenêtre active.
+const inPlayer = () => /mCurrentFocus=[^\n]*PlayerActivity/.test(adb('shell', 'dumpsys', 'window').toString());
+async function home() { // Retour jusqu'à l'accueil, sans quitter l'application
+  for (let i = 0; i < 4 && inPlayer(); i++) { adb('shell', 'input', 'keyevent', '4'); await sleep(2000); }
+  await sleep(1500);
+}
 const shot = (file) => writeFileSync(file, adb('exec-out', 'screencap', '-p'));
 // Essai raté : ce que montrent l'appareil et la page (serveur et vidéos de test uniquement, rien de privé).
 function diag(label) {
@@ -129,8 +135,7 @@ async function play(engine, tab, name, want, moving) {
     r.ok = r.got === r.want && a.ok === moving;
   } catch (e) { r.got = r.got || 'erreur : ' + e.message.slice(0, 100); shot(`shots/${tag}.png`); }
   if (!r.ok) diag(`${engine} ${name}`);
-  for (let i = 0; i < 4 && front() !== 'MainActivity'; i++) { adb('shell', 'input', 'keyevent', '4'); await sleep(2000); }
-  await sleep(1500);
+  await home();
   console.log(`${r.ok ? 'OK   ' : 'ÉCART'} ${engine.padEnd(4)} ${name} : ${r.got}, image ${r.image || '?'} (attendu ${r.want})`);
 }
 
@@ -167,8 +172,7 @@ async function screens(engine, tab, name, tag, panels) {
       await sleep(1000);
     }
   } catch (e) { console.log(`captures ${engine} ${name} : ${e.message.slice(0, 100)}`); }
-  for (let i = 0; i < 4 && front() !== 'MainActivity'; i++) { key(4); await sleep(2000); }
-  await sleep(1500);
+  await home();
 }
 
 const FILMS = ['Banc MP4 standard', 'Banc MKV deux langues', 'Banc MKV dernière génération', 'Banc AVI ancien', 'Banc WMV ancien'];
