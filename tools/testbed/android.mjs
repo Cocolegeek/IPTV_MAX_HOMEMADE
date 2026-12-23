@@ -1,7 +1,7 @@
 // Essai des lecteurs Android sur émulateur : l'APK lit les vidéos du faux serveur (server.mjs). Pour chaque titre on note quel moteur
 // s'ouvre (ExoPlayer, VLC, et dans quel ordre : la bascule automatique), et si l'image bouge. `node tools/testbed/android.mjs [tv|phone]`
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 const support = process.argv[2] === 'tv' ? 'tv' : 'phone';
 const PKG = 'com.cocolegeek.flux';
@@ -37,7 +37,15 @@ async function connect() {
 const ws = await connect();
 let id = 0;
 const waiting = new Map();
-ws.onmessage = (m) => { const msg = JSON.parse(m.data); const w = waiting.get(msg.id); if (w) { waiting.delete(msg.id); w(msg); } };
+const consoleLines = []; // messages et erreurs de la page, recopiés dans le journal quand un essai échoue
+ws.onmessage = (m) => {
+  const msg = JSON.parse(m.data);
+  if (msg.method === 'Runtime.consoleAPICalled') consoleLines.push(msg.params.type + ' ' + msg.params.args.map((a) => a.value ?? a.description ?? a.type).join(' '));
+  if (msg.method === 'Runtime.exceptionThrown') consoleLines.push('exception ' + (msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text));
+  const w = waiting.get(msg.id);
+  if (w) { waiting.delete(msg.id); w(msg); }
+};
+ws.send(JSON.stringify({ id: 0, method: 'Runtime.enable' }));
 const ev = (expression) => new Promise((ok, no) => {
   const n = ++id;
   const timer = setTimeout(() => no(new Error('pas de réponse de la WebView')), 15000);
@@ -67,6 +75,18 @@ async function setup(engine) {
 const started = () => [...adb('logcat', '-d', '-s', 'ActivityTaskManager:I').toString().matchAll(/START u\d+ \{[^}]*cmp=com\.cocolegeek\.flux\/\.(\w*PlayerActivity)/g)].map((m) => (m[1] === 'PlayerActivity' ? 'exo' : 'vlc'));
 const front = () => { const m = /ResumedActivity[^\n]*?\/\.?([\w.]+)/.exec(adb('shell', 'dumpsys', 'activity', 'activities').toString()); return m ? m[1].split('.').pop() : '?'; };
 const shot = (file) => writeFileSync(file, adb('exec-out', 'screencap', '-p'));
+// Essai raté : ce que montrent l'appareil et la page (serveur et vidéos de test uniquement, rien de privé).
+function diag(label) {
+  try {
+    console.log(`--- ${label} : au premier plan ${front()} ; ${(/mCurrentFocus=[^\n]*/.exec(adb('shell', 'dumpsys', 'window').toString()) || ['?'])[0]}`);
+    for (const l of consoleLines.splice(0).slice(-15)) console.log('  page : ' + l.slice(0, 200));
+    const lines = adb('logcat', '-d', '-t', '1500').toString().split('\n').filter((l) => /FATAL|AndroidRuntime|ANR in|Capacitor|flux.*(Exception|died)|has died/.test(l));
+    for (const l of lines.slice(-25)) console.log('  logcat : ' + l.slice(0, 220));
+    shot('shots/diag.png');
+    spawnSync('ffmpeg', ['-y', '-i', 'shots/diag.png', '-vf', 'scale=320:-1', '-q:v', '12', 'shots/diag.jpg']);
+    console.log('SHOT:' + readFileSync('shots/diag.jpg').toString('base64'));
+  } catch (e) { console.log('diagnostic impossible : ' + e.message.slice(0, 100)); }
+}
 const CROP = 'crop=iw*0.5:ih*0.4';
 function alive(a, b) { // image éclairée et qui change : la vidéo joue (les barres et messages sont hors du centre ou immobiles)
   const s = spawnSync('ffmpeg', ['-i', a, '-i', b, '-lavfi', `[0:v]${CROP}[x];[1:v]${CROP}[y];[x][y]ssim`, '-f', 'null', '-']).stderr.toString();
@@ -108,6 +128,7 @@ async function play(engine, tab, name, want, moving) {
     r.image = a.ok ? 'bouge' : a.luma > 40 ? 'figée' : 'noire';
     r.ok = r.got === r.want && a.ok === moving;
   } catch (e) { r.got = r.got || 'erreur : ' + e.message.slice(0, 100); shot(`shots/${tag}.png`); }
+  if (!r.ok) diag(`${engine} ${name}`);
   for (let i = 0; i < 4 && front() !== 'MainActivity'; i++) { adb('shell', 'input', 'keyevent', '4'); await sleep(2000); }
   await sleep(1500);
   console.log(`${r.ok ? 'OK   ' : 'ÉCART'} ${engine.padEnd(4)} ${name} : ${r.got}, image ${r.image || '?'} (attendu ${r.want})`);
@@ -152,7 +173,7 @@ async function screens(engine, tab, name, tag, panels) {
 
 const FILMS = ['Banc MP4 standard', 'Banc MKV deux langues', 'Banc MKV dernière génération', 'Banc AVI ancien', 'Banc WMV ancien'];
 for (const engine of ['exo', 'vlc']) {
-  await setup(engine);
+  try { await setup(engine); } catch (e) { diag(`préparation ${engine} : ${e.message.slice(0, 80)}`); }
   const other = engine === 'exo' ? 'vlc' : 'exo';
   for (const name of FILMS) await play(engine, 'movies', name, engine === 'exo' && name === 'Banc WMV ancien' ? ['exo', 'vlc'] : [engine], true);
   await play(engine, 'movies', 'Banc fichier absent', [engine, other], false); // les deux essaient, puis le message d'erreur
@@ -170,9 +191,15 @@ const table = ['| Réglage | Titre | Moteurs ouverts | Image | Attendu |', '|---
 console.log('\n' + title);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ${title}\n\n${table}\n`);
 // Planche des captures dans le journal (les artefacts ne sont pas toujours téléchargeables) : mires de test uniquement, rien de privé.
-spawnSync('ffmpeg', ['-y', '-pattern_type', 'glob', '-i', 'shots/[0-9]*.png', '-vf', 'scale=384:216:force_original_aspect_ratio=decrease,pad=384:216:-1:-1,tile=4x4', '-frames:v', '1', '-q:v', '7', 'shots/planche.jpg']);
-try { readFileSync('shots/planche.jpg').toString('base64').match(/.{1,8000}/g).forEach((l) => console.log('PLANCHE:' + l)); } catch { /* pas de planche */ }
+// Chaque capture est d'abord mise à la même taille : une capture en portrait dans le lot faisait échouer la planche entière.
+function sheet(tag, match, width, height, tile, quality) {
+  const dir = `shots/${tag}`;
+  mkdirSync(dir, { recursive: true });
+  readdirSync('shots').filter((f) => match.test(f)).sort().forEach((f, i) => spawnSync('ffmpeg', ['-y', '-i', `shots/${f}`, '-vf', `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:-1:-1`, `${dir}/${String(i).padStart(2, '0')}.png`]));
+  spawnSync('ffmpeg', ['-y', '-pattern_type', 'glob', '-i', `${dir}/*.png`, '-vf', `tile=${tile}:padding=6`, '-frames:v', '1', '-q:v', String(quality), `${dir}.jpg`]);
+  try { readFileSync(`${dir}.jpg`).toString('base64').match(/.{1,8000}/g).forEach((l) => console.log(`${tag}:${l}`)); } catch { /* pas de planche */ }
+}
+sheet('PLANCHE', /^\d.*\.png$/, 384, 216, '4x4', 7);
 // Seconde planche : une ligne par moteur (ExoPlayer en haut, VLC en bas), mêmes écrans dans le même ordre.
-spawnSync('ffmpeg', ['-y', '-pattern_type', 'glob', '-i', 'shots/ui-*.png', '-vf', 'scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:-1:-1,tile=4x2:padding=6', '-frames:v', '1', '-q:v', '5', 'shots/visuel.jpg']);
-try { readFileSync('shots/visuel.jpg').toString('base64').match(/.{1,8000}/g).forEach((l) => console.log('VISUEL:' + l)); } catch { /* pas de planche */ }
+sheet('VISUEL', /^ui-.*\.png$/, 640, 360, '4x2', 5);
 process.exitCode = results.every((r) => r.ok) ? 0 : 1; // sans process.exit : la fin du journal (planche) serait coupée
