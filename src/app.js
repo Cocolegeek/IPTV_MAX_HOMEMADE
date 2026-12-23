@@ -1,7 +1,7 @@
 import * as api from './api.js';
 import { account, settings, kv, m3u } from './store.js';
 import { enrich } from './tmdb.js';
-import { groupLive, groupMovies } from './quality.js';
+import { groupLive, groupMovies, groupSeries, liveCat } from './quality.js';
 import { norm } from './search.js';
 import { isNative, isTv, isPhone, onNativeBack } from './native.js';
 import { watchDesktopUpdate, installedBuild } from './update.js';
@@ -120,7 +120,7 @@ export function loginView(err, typed) {
 // en arrière-plan. Le nouveau catalogue n'est appliqué qu'au prochain changement d'onglet (jamais de bascule en plein écran).
 export const ckey = () => 'catalog:' + hash(String(S.acct.server || '') + '|' + String(S.acct.user || ''));
 const maxOf = (l) => l.reduce((m, i) => (i.added > m ? i.added : m), 0);
-const catSig = (c) => [c.live.length, c.movies.length, c.series.length, maxOf(c.movies), maxOf(c.series)].join(':');
+const catSig = (c) => [c.live.length, c.movies.length, c.series.length, maxOf(c.movies), maxOf(c.series), c.old || 0].join(':');
 S.pending = null;
 export const panes = {}; // onglets déjà construits, gardés pour y revenir sans rien reconstruire
 
@@ -233,9 +233,14 @@ async function boot() {
     const scr = quickIntro() ? null : startIntro({ sound: S.st.introSound !== false, progress: true, free: true });
     if (scr) await firstFrame();
     app.innerHTML = '';
-    if (!(cached.q >= 4)) cached.live = groupLive(cached.live); // ancien cache : regrouper les qualités des chaînes…
-    if (!(cached.q >= 2)) cached.movies = groupMovies(cached.movies); // …et les versions des films
-    cached.q = 4;
+    if (!(cached.q >= 5)) {
+      // Ancien cache : regrouper avec la règle actuelle, puis recharger le catalogue sans attendre (les numéros TMDB n'y étaient pas).
+      cached.live = groupLive(cached.live.map((x) => ({ ...x, catName: liveCat(x.catName) })));
+      cached.movies = groupMovies(cached.movies);
+      cached.series = groupSeries(cached.series);
+      cached.q = 5; cached.old = 1;
+      const m = kv.get('catAt', {}); delete m[ckey()]; kv.set('catAt', m);
+    }
     S.cat = cached; shell(); showTab('home'); refreshCatalog(); warmUp();
     if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 1500, 0)); }
     return;

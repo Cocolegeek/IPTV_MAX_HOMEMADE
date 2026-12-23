@@ -21,7 +21,9 @@ export function cleanTitle(raw) {
   t = t.replace(/\b(4K|UHD|FHD|HEVC|H\.?265|MULTI|VOSTFR|TRUEFRENCH|1080p|720p)\b/gi, '');
   const y = t.match(/[\(\[]?\b(19|20)\d{2}\b[\)\]]?\s*$/);
   const year = y ? y[0].replace(/\D/g, '') : '';
-  t = t.replace(/[\(\[]?\b(19|20)\d{2}\b[\)\]]?\s*$/, '').replace(/[._]/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  t = t.replace(/[\(\[]?\b(19|20)\d{2}\b[\)\]]?\s*$/, '').replace(/_/g, ' ');
+  if (!/ /.test(t.trim())) t = t.replace(/\./g, ' '); // « Le.Film » ; « M3GAN 2.0 » garde son point
+  t = t.replace(/\s{2,}/g, ' ').trim();
   return { title: t, year };
 }
 
@@ -86,25 +88,37 @@ export async function enrich(item) {
   if (!key || item.type === 'live') return null;
   const { title, year } = cleanTitle(item.name);
   if (!title) return null;
-  const ck = `${item.type}:${title}:${year}`;
+  const tid = +item.tid || 0; // numéro TMDB donné par le serveur : la bonne fiche, même pour un titre ambigu
+  const ck = tid ? `${item.type}:#${tid}` : `${item.type}:${title}:${year}`;
   if (cache[ck] !== undefined) return cache[ck];
   if (inflight.has(ck)) return inflight.get(ck);
-  const p = lookup(item, title, year, ck);
+  const p = lookup(item, title, year, ck, tid);
   const clear = () => inflight.delete(ck);
   p.then(clear, clear);
   inflight.set(ck, p);
   return p;
 }
 
-async function lookup(item, title, year, ck) {
+const same = (a, b) => !!a && a.toLowerCase().replace(/[^a-z0-9à-ÿ]/g, '') === String(b || '').toLowerCase().replace(/[^a-z0-9à-ÿ]/g, '');
+async function lookup(item, title, year, ck, tid) {
   const key = tmdbKey.get();
   await slot();
   try {
     const kind = item.type === 'movie' ? 'movie' : 'tv';
     const yp = year ? `&${kind === 'movie' ? 'year' : 'first_air_date_year'}=${year}` : '';
-    const r = await fetch(`https://api.themoviedb.org/3/search/${kind}?api_key=${encodeURIComponent(key)}&language=fr-FR&query=${encodeURIComponent(title)}${yp}`);
-    const j = await r.json();
-    const m = (j.results || [])[0];
+    let m = null;
+    if (tid) {
+      const d = await fetch(`https://api.themoviedb.org/3/${kind}/${tid}?api_key=${encodeURIComponent(key)}&language=fr-FR`);
+      const x = d.ok ? await d.json() : null;
+      // Le serveur se trompe parfois de numéro : si l'année et le titre diffèrent tous les deux, on cherche par le titre.
+      const y = x && +String(x.release_date || x.first_air_date || '').slice(0, 4);
+      if (x && x.id && (!year || !y || Math.abs(y - +year) <= 1 || same(x.title || x.name, title) || same(x.original_title || x.original_name, title))) m = x;
+    }
+    if (!m) {
+      const r = await fetch(`https://api.themoviedb.org/3/search/${kind}?api_key=${encodeURIComponent(key)}&language=fr-FR&query=${encodeURIComponent(title)}${yp}`);
+      const j = await r.json();
+      m = (j.results || [])[0];
+    }
     const out = m ? { id: m.id, kind, lang: m.original_language, poster: img(m.poster_path, 'w342'), backdrop: img(m.backdrop_path, 'w1280'), plot: m.overview, rating: m.vote_average, year: (m.release_date || m.first_air_date || '').slice(0, 4), title: m.title || m.name } : null;
     cache[ck] = out; save();
     return out;

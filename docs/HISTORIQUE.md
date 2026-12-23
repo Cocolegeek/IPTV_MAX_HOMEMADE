@@ -341,3 +341,12 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - Fermer le lecteur ramène à la fiche (`leaveFor` retient `S.retFiche`, `afterPlayback` la rouvre sans animation).
 - Vidéo allée au bout : écran sur l'image du titre (`.modal.endnext`) : « Films similaires », « Épisode suivant » (quand la file du lecteur s'arrête avant : fin de saison, ou enchaînement coupé sur PC / VLC) ou « Séries similaires ». Retour → fiche.
 - Les lecteurs signalent la fin : `ended` (mpv.js, PlayerActivity, VlcPlayerActivity, événement `ended` du web). Parcours testé dans Chromium avec une courte vidéo de substitution ; lecteurs natifs à confirmer sur les appareils.
+
+## 23 déc. 2026 : bascule des lecteurs Android, catalogue nettoyé
+
+- Lecteurs : si un film ou un épisode ne démarre pas (erreur ou 25 s), l'autre moteur reprend à la même position, une seule fois (`failed` / `fallback`, `NativePlayerPlugin`, `src/playback.js`). Lecteur VLC aligné sur ExoPlayer : icônes, barre, boîte audio et sous-titres, épisodes, réglages, luminosité.
+- Essai avec un compte réel depuis GitHub (`film-test.yml`) : le serveur exige l'agent `VLC/3.0.20 LibVLC/3.0.20` (HTTP 461 sinon) et refuse les flux vidéo vers GitHub (404 ou rien). Non contourné.
+- Catalogue : `parseName` / `groupMovies` / `groupSeries` (titre et année, ou même numéro TMDB, jamais deux numéros différents ; parties, suites et saisons séparées ; alphabets non latins conservés, sinon des titres arabes se confondaient), chaînes (`liveParse`, `isSeparator`, `liveCat`, régions de France 3), 3D jamais choisie d'office.
+- Favoris, reprise et « passer l'intro » retrouvés quand ils sont rangés sous une version (`keysOf`, `library.js`) ; version d'une série mémorisée (`serVer`). Cache `q: 5` : l'ancien est regroupé au démarrage puis rechargé aussitôt.
+- Fiche TMDB demandée par numéro (`enrich`), recherche qui trouve aussi le titre original.
+

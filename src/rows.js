@@ -4,7 +4,7 @@ import { cleanTitle, nice } from './tmdb.js';
 import { focus, current } from './nav.js';
 import { $, h, esc } from './dom.js';
 import { cleanCat, capLive, brandRows } from './channels.js';
-import { prog, likes, likeKey, isLiked, HEART, progKey, progPct, progSub } from './library.js';
+import { prog, likes, likeKey, isLiked, HEART, progKey, progPct, progSub, keysOf } from './library.js';
 import { S } from './state.js';
 import { guideMenu } from './guide.js';
 import { outsideClose, toast } from './ui.js';
@@ -25,7 +25,7 @@ export function likeButton(it) {
   draw();
   b.onclick = () => {
     const m = likes(), k = likeKey(it);
-    if (m[k]) { delete m[k]; toast('Retiré de tes favoris'); } else { m[k] = { at: Date.now(), item: strip(it) }; toast('Ajouté à tes favoris'); }
+    if (m[k]) { keysOf(it).forEach((x) => delete m[x]); toast('Retiré de tes favoris'); } else { m[keysOf(it)[0]] = { at: Date.now(), item: strip(it) }; toast('Ajouté à tes favoris'); }
     kv.set('likes', m); draw();
     Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); });
   };
@@ -47,7 +47,7 @@ function removeProg(it, c, refocus) {
   const i = c && c.parentElement ? Array.prototype.indexOf.call(c.parentElement.children, c) : -1;
   const wasFocused = refocus || (!!c && current() === c);
   const pane = c && c.closest ? c.closest('.pane') : null;
-  delete p[k];
+  keysOf(it).forEach((x) => delete p[x]);
   kv.set('prog', p);
   Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); });
   toast('Retiré de « Poursuivre la lecture »');
@@ -92,9 +92,10 @@ export function pinRows(t) {
   if (catSel[t] || (t === 'live' && S.liveGroup)) return [];
   const types = t === 'movies' ? ['movie'] : t === 'series' ? ['series'] : t === 'live' ? ['live'] : ['movie', 'series'];
   const rows = [];
-  const resume = t === 'live' ? [] : Object.values(prog()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).slice(0, 20).map((p) => fresh(p.item));
+  const uniq = (x, i, a) => a.indexOf(x) === i; // deux versions d'un même titre réuni : une seule carte
+  const resume = t === 'live' ? [] : Object.values(prog()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).map((p) => fresh(p.item)).filter(uniq).slice(0, 20);
   if (resume.length) rows.push({ id: 'resume', title: 'Poursuivre la lecture', items: resume, resume: true });
-  const liked = t === 'live' ? [] : Object.values(likes()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).slice(0, 40).map((p) => fresh(p.item));
+  const liked = t === 'live' ? [] : Object.values(likes()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).map((p) => fresh(p.item)).filter(uniq).slice(0, 40);
   if (liked.length) rows.push({ id: 'liked', title: 'Mes favoris', items: liked });
   if (t === 'live') { const rec = liveRecent(); if (rec.length) rows.push({ id: 'recent', title: 'Regardées récemment', items: rec, wide: true, resume: 'recent' }); }
   return rows;

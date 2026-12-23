@@ -1,7 +1,7 @@
 // Client API Xtream Codes + données de démo.
 import { account } from './store.js';
 import { isNative } from './native.js';
-import { groupLive, groupMovies } from './quality.js';
+import { groupLive, groupMovies, groupSeries, liveCat } from './quality.js';
 import { demoVod, demoEpisodes } from './demovod.js';
 
 // Proxy : URL du Worker Cloudflare (version hébergée en https) ou proxy de dev (npm run dev).
@@ -77,7 +77,7 @@ const group = (cats, items) => {
 
 export async function loadCatalog(a, onProgress = () => {}) {
   if (a.demo && a.m3u) return loadM3u(a.m3u);
-  if (a.demo) { const d = demoCatalog(); return { ...d, live: groupLive(d.live), movies: groupMovies(d.movies), q: 4 }; }
+  if (a.demo) { const d = demoCatalog(); return { live: groupLive(d.live), movies: groupMovies(d.movies), series: groupSeries(d.series), q: 5 }; }
   // Deux vagues : les trois petites listes de catégories, puis les trois grosses listes en parallèle (ni 6 d'un coup, ni 3 à la suite).
   // onProgress(message, fraction 0-1, étape) alimente l'écran d'installation (étapes : 0 connexion et catégories, 1 grosses listes, 2 accueil : voir `startInstall`).
   onProgress('Connexion au serveur…', 0.04, 0);
@@ -87,12 +87,14 @@ export async function loadCatalog(a, onProgress = () => {}) {
   const track = (p) => p.then((v) => { onProgress('Chaînes, films et séries…', 0.15 + ++done * 0.25, 1); return v; });
   const [ls, vs, ss] = await Promise.all([track(call(a, 'get_live_streams')), track(call(a, 'get_vod_streams')), track(call(a, 'get_series'))]);
   const live = (ls || []).map((x) => ({ type: 'live', id: x.stream_id, name: x.name, icon: x.stream_icon, cat: x.category_id, epg: x.epg_channel_id, arch: +x.tv_archive ? Math.max(1, +x.tv_archive_duration || 1) : 0 }));
-  const movies = (vs || []).map((x) => ({ type: 'movie', id: x.stream_id, name: x.name, poster: x.stream_icon, cat: x.category_id, rating: +x.rating || 0, added: +x.added || 0, ext: x.container_extension || 'mp4' }));
-  const series = (ss || []).map((x) => ({ type: 'series', id: x.series_id, name: x.name, poster: x.cover, backdrop: (x.backdrop_path || [])[0], plot: x.plot, cat: x.category_id, rating: +x.rating || 0, added: +x.last_modified || 0 }));
+  const tmdbOf = (x) => (+x.tmdb > 0 ? { tid: +x.tmdb } : {}); // numéro TMDB donné par le serveur : réunit les versions et trouve la bonne fiche
+  const movies = (vs || []).map((x) => ({ type: 'movie', id: x.stream_id, name: x.name, poster: x.stream_icon, cat: x.category_id, rating: +x.rating || 0, added: +x.added || 0, ext: x.container_extension || 'mp4', ...tmdbOf(x) }));
+  const series = (ss || []).map((x) => ({ type: 'series', id: x.series_id, name: x.name, poster: x.cover, backdrop: (x.backdrop_path || [])[0], plot: x.plot, cat: x.category_id, rating: +x.rating || 0, added: +x.last_modified || 0, ...tmdbOf(x) }));
   group(lc, live); group(vc, movies); group(sc, series);
+  live.forEach((x) => (x.catName = liveCat(x.catName))); // « FR TV SD », « FR TV HD »… : une seule catégorie
   // Une chaîne en plusieurs qualités (HD, FHD, 4K…) n'occupe qu'une case ; le lecteur propose les qualités.
-  // Un film en plusieurs versions (4K, Full HD, multi-pistes, VF…) n'occupe aussi qu'une affiche.
-  return { live: groupLive(live), movies: groupMovies(movies), series, q: 4 };
+  // Un film ou une série en plusieurs versions (4K, Full HD, multi-pistes, VF…) n'occupe aussi qu'une affiche.
+  return { live: groupLive(live), movies: groupMovies(movies), series: groupSeries(series), q: 5 };
 }
 
 // Appels d'arrière-plan (programme en cours, fiches pour les bannières) : un seul à la fois, espacés, et suspendus 10 minutes
@@ -205,7 +207,7 @@ async function loadM3u(src) {
     return { type: 'live', id: i + 1, name: x.name, icon: x.icon, cat: c, catName: g, epg: x.epg, arch: 0 };
   });
   const vod = demoVod(m3uUrls);
-  return { live: groupLive(live), movies: groupMovies(vod.movies), series: vod.series, q: 4 };
+  return { live: groupLive(live), movies: groupMovies(vod.movies), series: groupSeries(vod.series), q: 5 };
 }
 
 // ---------- démo (aucun serveur requis) ----------

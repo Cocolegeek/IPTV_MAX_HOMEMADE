@@ -11,7 +11,7 @@ import { $, h } from './dom.js';
 import { TI } from './icons.js';
 import { lv } from './livetime.js';
 import { pushRecent } from './livetv.js';
-import { prog } from './library.js';
+import { prog, keysOf } from './library.js';
 import { skGet, learnSkip } from './skip.js';
 import { S } from './state.js';
 import { index } from './searchui.js';
@@ -158,7 +158,9 @@ async function playOnDevice(q, i, resume) {
   afterPlayback(seen, ended);
 }
 export function saveProgress(it, t, duration, next) {
-  const p = prog(); const base = it.type === 'ep' ? it.parent : it; const k = it.type === 'ep' ? 'series' + base.id : 'movie' + it.id;
+  const p = prog(); const base = it.type === 'ep' ? it.parent : it;
+  const [k, ...others] = keysOf(base);
+  others.forEach((x) => delete p[x]); // une seule entrée par titre, même réuni à partir de plusieurs versions
   const ref = (e) => ({ id: e.id, season: e.season, num: e.num });
   if (duration - t < 90) {
     // Épisode terminé : la série reprend à l'épisode suivant s'il y en a un ; un film terminé sort de la liste.

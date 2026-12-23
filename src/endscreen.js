@@ -6,18 +6,21 @@ import { S } from './state.js';
 import { app } from './app.js';
 import { rowEl, titleOf2 } from './rows.js';
 import { infoReady } from './heroui.js';
+import { verId } from './library.js';
 import { open, backToCard, leaveFor, similarTo, episodesOf } from './detailui.js';
 import { play, saveProgress } from './playback.js';
 
 // Épisode qui suit `ep`, saisons suivantes comprises (la file du lecteur s’arrête à la fin d’une saison).
 async function nextEpisode(ep) {
   try {
-    const info = infoReady(ep.parent) || await api.seriesInfo(S.acct, ep.parent.id);
+    const info = infoReady(ep.parent) || await api.seriesInfo(S.acct, verId(ep.parent));
     const seasons = Object.keys(info.seasons);
     let n = seasons.indexOf(String(ep.season));
     if (n < 0) return null;
     let q = episodesOf(ep.parent, info, seasons[n]);
-    let at = q.findIndex((x) => String(x.id) === String(ep.id)) + 1;
+    let at = q.findIndex((x) => String(x.id) === String(ep.id));
+    if (at < 0) at = q.findIndex((x) => String(x.num) === String(ep.num)); // version changée entre-temps
+    at += 1;
     if (!at) return null;
     while (at >= q.length) {
       if (++n >= seasons.length) return null;

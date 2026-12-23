@@ -10,11 +10,12 @@ import { top, byAdded, actorView } from './detailui.js';
 
 // Films et séries seulement : les chaînes se cherchent dans l'onglet TV (livesearch.js).
 const allItems = () => [...S.cat.movies, ...S.cat.series];
+const otherNames = (x) => (x.alt ? [].concat(x.alt).join(' ') : ''); // titre original, autre langue
 export function index() {
   if (S.searchCat !== S.cat) {
     S.searchCat = S.cat;
     if (S.building && S.building.cat === S.cat) { S.searchIdx = S.building.job.now(); S.building = null; } // on cherche avant la fin : on termine ce qui reste
-    else S.searchIdx = createIndex(allItems(), titleOf2);
+    else S.searchIdx = createIndex(allItems(), titleOf2, otherNames);
   }
   return S.searchIdx;
 }
@@ -22,7 +23,7 @@ export function index() {
 export function prepareIndex() {
   const c = S.cat;
   if (!c || S.searchCat === c || (S.building && S.building.cat === c)) return;
-  const job = indexBuilder(allItems(), titleOf2);
+  const job = indexBuilder(allItems(), titleOf2, undefined, undefined, otherNames);
   S.building = { cat: c, job };
   job.promise.then((idx) => {
     if (S.building && S.building.job === job) S.building = null;

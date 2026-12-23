@@ -5,7 +5,7 @@ import { createIndex, norm } from './search.js';
 import { focus, current } from './nav.js';
 import { $, h, esc } from './dom.js';
 import { cleanCat } from './channels.js';
-import { prog } from './library.js';
+import { progOf, verId, setVer } from './library.js';
 import { epName, hours, born } from './format.js';
 import { S } from './state.js';
 import { toast } from './ui.js';
@@ -35,7 +35,10 @@ const titleSt = new WeakMap(); // liste -> { map, at } : dictionnaire des titres
 function titleState(list) { let t = titleSt.get(list); if (!t) titleSt.set(list, (t = { list, map: new Map(), at: 0, t: 0 })); return t; }
 function fillTitles(t, to) {
   const list = t.list, map = t.map;
-  for (; t.at < to; t.at++) { const x = list[t.at], k = norm(cleanTitle(x.name).title); if (!k) continue; const l = map.get(k); if (l) l.push(x); else map.set(k, [x]); }
+  for (; t.at < to; t.at++) { // titre affiché, puis les autres noms du même titre (original, autre langue) réunis avec lui
+    const x = list[t.at];
+    [cleanTitle(x.name).title].concat(x.alt || []).forEach((n) => { const k = norm(n); if (!k) return; const l = map.get(k); if (!l) map.set(k, [x]); else if (l[l.length - 1] !== x) l.push(x); });
+  }
 }
 // Construit en arrière-plan par tranches (la première fiche ouverte n'attend plus 50 000 titres) ; terminé d'un coup si on en a besoin avant.
 function titleMap(list) {
@@ -249,7 +252,7 @@ async function fillDetails(m, it, infoP) {
   if (plot) $('.plot', m).textContent = plot;
   plotMore(m);
   const r = +((d && d.rating) || i.rating || it.rating) || 0;
-  const meta = [(d && d.year) || String(i.releasedate || i.releaseDate || '').slice(0, 4), r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', hours(d && d.runtime) || i.duration || '', ((d && d.genres) || String(i.genre || '').split(/[,|/;]/).map((g) => g.trim()).filter(Boolean)).slice(0, 3).join(', ') || cleanCat(it.catName).split(/\s*\|\s*/).join(', ')].filter(Boolean).join('  ·  ');
+  const meta = [(d && d.year) || String(i.releasedate || i.releaseDate || '').slice(0, 4), r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', hours(d && d.runtime) || i.duration || '', ((d && d.genres) || String(i.genre || '').split(/[,|/;]/).map((g) => g.trim()).filter(Boolean)).slice(0, 3).join(', ') || cleanCat(it.catName).split(/\s*\|\s*/).join(', '), it.note].filter(Boolean).join('  ·  ');
   $('.meta', m).textContent = meta;
   if (d && d.tagline) $('.tag', m).textContent = d.tagline;
   const poster = (d && d.poster) || i.movie_image || i.cover || it.tmdbPoster || it.poster;
@@ -293,7 +296,7 @@ export async function open(it) {
   const m = h(`<div class="modal detail"><div class="d-card scroll-y"><div class="d-bg"></div><div class="d-fade"></div><div class="d-body">
     <div class="d-head"><div class="d-poster"></div><div class="d-main">
     <h1>${esc(nice((it.tmdb && it.tmdb.title) || cleanTitle(it.name).title))}</h1>
-    <div class="meta">${esc([(it.tmdb && it.tmdb.year) || '', ((it.tmdb && it.tmdb.rating) || it.rating) > 0 && ((it.tmdb && it.tmdb.rating) || it.rating) < 10 ? '★ ' + (+((it.tmdb && it.tmdb.rating) || it.rating)).toFixed(1) : '', cleanCat(it.catName)].filter(Boolean).join('  ·  '))}</div>
+    <div class="meta">${esc([(it.tmdb && it.tmdb.year) || '', ((it.tmdb && it.tmdb.rating) || it.rating) > 0 && ((it.tmdb && it.tmdb.rating) || it.rating) < 10 ? '★ ' + (+((it.tmdb && it.tmdb.rating) || it.rating)).toFixed(1) : '', cleanCat(it.catName), it.note].filter(Boolean).join('  ·  '))}</div>
     <p class="tag"></p>
     <div class="actions"></div>
     <p class="plot">${esc((it.tmdb && it.tmdb.plot) || it.plot || '')}</p><button data-f class="more hidden">Voir plus</button></div></div>
@@ -310,7 +313,8 @@ export async function open(it) {
   // Visuel et dégradé apparaissent ensemble, une fois l'image chargée (sinon le dégradé s'affiche seul, puis l'image arrive par-dessus).
   if (bg) { const im = new Image(), on = () => { im.onload = im.onerror = null; m.classList.add('bd-on'); }; im.onload = im.onerror = on; im.src = bg; setTimeout(on, 900); } else m.classList.add('bd-on');
   const warm = infoReady(it);
-  const infoP = warm ? Promise.resolve(warm) : it.type === 'series' ? api.seriesInfo(S.acct, it.id).catch(() => ({ seasons: {}, info: {} })) : api.vodInfo(S.acct, it.id);
+  const noInfo = () => ({ seasons: {}, info: {} });
+  const infoP = warm ? Promise.resolve(warm) : it.type === 'series' ? api.seriesInfo(S.acct, verId(it)).catch(noInfo) : api.vodInfo(S.acct, it.id);
   plotMore(m);
   fillDetails(m, it, infoP);
   const close = () => closeDetail(m, lastFocus);
@@ -318,83 +322,111 @@ export async function open(it) {
   $('.d-close', m).onclick = close;
   const act = $('.actions', m);
   if (it.type === 'movie') {
-    const pr = prog()['movie' + it.id];
+    const pr = progOf(it);
     const b = h(`<button data-f class="btn primary">▶ ${pr && pr.t > 30 ? 'Reprendre' : 'Lecture'}</button>`);
     b.onclick = () => { leaveFor(m); play(it, [it], 0, pr && pr.t); };
     act.appendChild(b); focus(b, false, document.documentElement.classList.contains('touch'));
     act.appendChild(likeButton(it));
   } else {
-    const info = await infoP;
+    let info = await infoP;
     if (!m.parentNode) return; // fiche fermée pendant le chargement
-    const seasons = Object.keys(info.seasons);
-    const eps = $('#eps', m);
-    if (info.info && info.info.plot && !it.plot) { $('.plot', m).textContent = info.info.plot; plotMore(m); }
-    const queueOf = (s) => episodesOf(it, info, s);
-    const showSeason = (s) => {
-      eps.innerHTML = '';
-      const thumbs = [];
-      info.seasons[s].forEach((e) => {
-        const row = h(`<div data-f class="ep"><div class="eth"><div class="n">${esc(e.num)}</div></div><div class="et"><b>${esc(epName(e.title, it.name, e.num))}</b><small>${esc(e.dur || '')}</small><div class="pl">${esc(e.plot || '')}</div></div></div>`);
-        row.onclick = () => { const q = queueOf(s), at = info.seasons[s].indexOf(e); leaveFor(m); play(q[at], q, at); };
-        const th = $('.eth', row);
-        const setTh = (u) => { th.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; th.classList.add('on'); };
-        if (e.img) getImage(e.img, setTh, () => thumbs.push([e, th, setTh]));
-        else thumbs.push([e, th, setTh]);
-        eps.appendChild(row);
-      });
-      // Épisodes sans vignette du serveur : images TMDB, sinon TVmaze.
-      if (thumbs.length) episodeStills(it, s).then((st) => { thumbs.forEach(([e, th, setTh]) => { const u = st && st[e.num]; if (u && !th.classList.contains('on') && th.isConnected) getImage(u, setTh); }); });
+    let turn = 0;
+    const switchVer = async (id) => {
+      setVer(it, id);
+      const n = ++turn;
+      const bar = m.querySelector('.sn-bar'); if (bar) bar.remove();
+      act.innerHTML = ''; act.style.display = ''; $('#eps', m).innerHTML = '';
+      focus($('.d-close', m), false);
+      info = await api.seriesInfo(S.acct, id).catch(noInfo);
+      if (m.parentNode && n === turn) render(true);
     };
-    // Dernier épisode regardé : bouton « Reprendre » (ou « Continuer » vers l'épisode suivant) en premier.
-    const pr = prog()['series' + it.id];
-    const at = pr && pr.ep && info.seasons[pr.ep.season] ? info.seasons[pr.ep.season].findIndex((x) => String(x.id) === String(pr.ep.id)) : -1;
-    if (at >= 0) {
-      const b = h(`<button data-f class="btn primary">▶ ${pr.t > 30 ? 'Reprendre' : 'Continuer'} S${esc(pr.ep.season)} · E${esc(pr.ep.num)}</button>`);
-      b.onclick = () => { const q = queueOf(pr.ep.season); leaveFor(m); play(q[at], q, at, pr.t > 30 ? pr.t : 0); };
-      act.appendChild(b);
-    } else if (seasons.length && info.seasons[seasons[0]].length) {
-      // Rien de regardé : bouton de lecture qui dit précisément ce qui va démarrer.
-      const s0 = seasons[0], e0 = info.seasons[s0][0];
-      const b = h(`<button data-f class="btn primary">▶ Jouer l'épisode ${esc(e0.num)} · Saison ${esc(s0)}</button>`);
-      b.onclick = () => { const q = queueOf(s0); leaveFor(m); play(q[0], q, 0); };
-      act.appendChild(b);
-    }
-    act.appendChild(likeButton(it));
-    const startS = at >= 0 ? pr.ep.season : seasons[0];
-    const side = document.documentElement.classList.contains('side');
-    if (side) {
-      // Télévision : une rangée de pastilles « Saison N » entre les boutons et les épisodes. Gauche / droite change de saison (après une courte
-      // pause, ou tout de suite avec OK), sans fenêtre à ouvrir ; bas mène aux épisodes de la saison affichée.
-      if (seasons.length > 1) {
-        const bar = h('<div class="gbar sn-bar"></div>');
-        let curS = startS, dw = 0;
-        seasons.forEach((x) => { const b = h(`<button data-f class="btn chip g sn${String(x) === String(curS) ? ' sel' : ''}">Saison ${esc(x)}</button>`); b._s = x; bar.appendChild(b); });
-        const go = (b) => { if (String(b._s) === String(curS)) return; curS = b._s; bar.querySelectorAll('.g').forEach((y) => y.classList.toggle('sel', y === b)); showSeason(curS); };
-        bar.addEventListener('click', (e) => { const b = e.target.closest ? e.target.closest('.g') : null; if (b) { clearTimeout(dw); go(b); } });
-        bar.addEventListener('focusitem', (e) => { const b = e.target.closest ? e.target.closest('.g') : null; if (!b) return; clearTimeout(dw); dw = setTimeout(() => { if (b.classList.contains('focus')) go(b); }, 220); });
-        eps.parentNode.insertBefore(bar, eps);
+    const render = (changed) => {
+      const seasons = Object.keys(info.seasons);
+      const eps = $('#eps', m);
+      if (info.info && info.info.plot && !it.plot) { $('.plot', m).textContent = info.info.plot; plotMore(m); }
+      const queueOf = (s) => episodesOf(it, info, s);
+      const showSeason = (s) => {
+        eps.innerHTML = '';
+        const thumbs = [];
+        info.seasons[s].forEach((e) => {
+          const row = h(`<div data-f class="ep"><div class="eth"><div class="n">${esc(e.num)}</div></div><div class="et"><b>${esc(epName(e.title, it.name, e.num))}</b><small>${esc(e.dur || '')}</small><div class="pl">${esc(e.plot || '')}</div></div></div>`);
+          row.onclick = () => { const q = queueOf(s), at = info.seasons[s].indexOf(e); leaveFor(m); play(q[at], q, at); };
+          const th = $('.eth', row);
+          const setTh = (u) => { th.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; th.classList.add('on'); };
+          if (e.img) getImage(e.img, setTh, () => thumbs.push([e, th, setTh]));
+          else thumbs.push([e, th, setTh]);
+          eps.appendChild(row);
+        });
+        // Épisodes sans vignette du serveur : images TMDB, sinon TVmaze.
+        if (thumbs.length) episodeStills(it, s).then((st) => { thumbs.forEach(([e, th, setTh]) => { const u = st && st[e.num]; if (u && !th.classList.contains('on') && th.isConnected) getImage(u, setTh); }); });
+      };
+      // Dernier épisode regardé : bouton « Reprendre » (ou « Continuer » vers l'épisode suivant) en premier.
+      const pr = progOf(it);
+      const list = pr && pr.ep && info.seasons[pr.ep.season];
+      let at = list ? list.findIndex((x) => String(x.id) === String(pr.ep.id)) : -1;
+      if (list && at < 0) at = list.findIndex((x) => String(x.num) === String(pr.ep.num)); // repris depuis une autre version
+      if (at >= 0) {
+        const b = h(`<button data-f class="btn primary">▶ ${pr.t > 30 ? 'Reprendre' : 'Continuer'} S${esc(pr.ep.season)} · E${esc(pr.ep.num)}</button>`);
+        b.onclick = () => { const q = queueOf(pr.ep.season); leaveFor(m); play(q[at], q, at, pr.t > 30 ? pr.t : 0); };
+        act.appendChild(b);
+      } else if (seasons.length && info.seasons[seasons[0]].length) {
+        // Rien de regardé : bouton de lecture qui dit précisément ce qui va démarrer.
+        const s0 = seasons[0], e0 = info.seasons[s0][0];
+        const b = h(`<button data-f class="btn primary">▶ Jouer l'épisode ${esc(e0.num)} · Saison ${esc(s0)}</button>`);
+        b.onclick = () => { const q = queueOf(s0); leaveFor(m); play(q[0], q, 0); };
+        act.appendChild(b);
       }
-    } else if (seasons.length > 3) {
-      // Beaucoup de saisons : un seul bouton « Saison N ▾ » qui ouvre la liste, au lieu d'une rangée de boutons qui déborde.
-      const sb = h('<button data-f class="btn season-pick"></button>');
-      let curS = startS;
-      const label = () => { sb.textContent = 'Saison ' + curS + ' ▾'; };
-      label();
-      sb.onclick = () => chooseSeason(seasons.map((x) => [x, info.seasons[x].length]), curS, (v) => { curS = v; label(); showSeason(v); }, sb);
-      act.appendChild(sb);
-    } else if (seasons.length > 1) seasons.forEach((s) => { const b = h(`<button data-f class="btn sb${String(s) === String(startS) ? ' sel' : ''}">Saison ${esc(s)}</button>`); b.onclick = () => { act.querySelectorAll('.sb').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); showSeason(s); }; act.appendChild(b); });
-    if (seasons.length) showSeason(startS);
-    // Télévision sans épisode à reprendre : la zone des boutons est vide, le focus va directement au premier épisode.
-    if (!act.firstChild) { act.style.display = 'none'; focus($('.ep', eps) || $('.sn.sel', m), false, document.documentElement.classList.contains('touch')); } else focus(act.firstChild, false, document.documentElement.classList.contains('touch'));
+      act.appendChild(likeButton(it));
+      // Plusieurs versions (Multi, 4K, VF…) : le bouton dit laquelle est affichée et permet d'en changer.
+      if (it.vars && it.vars.length > 1) {
+        const curV = it.vars.filter((v) => v.id === verId(it))[0] || it.vars[0];
+        const verBtn = h(`<button data-f class="btn ver-pick">${esc(curV.label)} ▾</button>`);
+        verBtn.setAttribute('aria-label', 'Version : ' + curV.label);
+        verBtn.onclick = () => chooseSheet('Versions', it.vars.map((v) => [v.id, v.label, '']), curV.id, (id) => { if (id !== curV.id) switchVer(id); }, verBtn);
+        act.appendChild(verBtn);
+      }
+      const startS = at >= 0 ? pr.ep.season : seasons[0];
+      const side = document.documentElement.classList.contains('side');
+      if (side) {
+        // Télévision : une rangée de pastilles « Saison N » entre les boutons et les épisodes. Gauche / droite change de saison (après une courte
+        // pause, ou tout de suite avec OK), sans fenêtre à ouvrir ; bas mène aux épisodes de la saison affichée.
+        if (seasons.length > 1) {
+          const bar = h('<div class="gbar sn-bar"></div>');
+          let curS = startS, dw = 0;
+          seasons.forEach((x) => { const b = h(`<button data-f class="btn chip g sn${String(x) === String(curS) ? ' sel' : ''}">Saison ${esc(x)}</button>`); b._s = x; bar.appendChild(b); });
+          const go = (b) => { if (String(b._s) === String(curS)) return; curS = b._s; bar.querySelectorAll('.g').forEach((y) => y.classList.toggle('sel', y === b)); showSeason(curS); };
+          bar.addEventListener('click', (e) => { const b = e.target.closest ? e.target.closest('.g') : null; if (b) { clearTimeout(dw); go(b); } });
+          bar.addEventListener('focusitem', (e) => { const b = e.target.closest ? e.target.closest('.g') : null; if (!b) return; clearTimeout(dw); dw = setTimeout(() => { if (b.classList.contains('focus')) go(b); }, 220); });
+          eps.parentNode.insertBefore(bar, eps);
+        }
+      } else if (seasons.length > 3) {
+        // Beaucoup de saisons : un seul bouton « Saison N ▾ » qui ouvre la liste, au lieu d'une rangée de boutons qui déborde.
+        const sb = h('<button data-f class="btn season-pick"></button>');
+        let curS = startS;
+        const label = () => { sb.textContent = 'Saison ' + curS + ' ▾'; };
+        label();
+        sb.onclick = () => chooseSeason(seasons.map((x) => [x, info.seasons[x].length]), curS, (v) => { curS = v; label(); showSeason(v); }, sb);
+        act.appendChild(sb);
+      } else if (seasons.length > 1) seasons.forEach((s) => { const b = h(`<button data-f class="btn sb${String(s) === String(startS) ? ' sel' : ''}">Saison ${esc(s)}</button>`); b.onclick = () => { act.querySelectorAll('.sb').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); showSeason(s); }; act.appendChild(b); });
+      if (seasons.length) showSeason(startS);
+      // Télévision sans épisode à reprendre : la zone des boutons est vide, le focus va directement au premier épisode.
+      if (!act.firstChild) { act.style.display = 'none'; focus($('.ep', eps) || $('.sn.sel', m), false, document.documentElement.classList.contains('touch')); } else focus(act.firstChild, false, document.documentElement.classList.contains('touch'));
+      if (changed && $('.ver-pick', m)) focus($('.ver-pick', m), false);
+    };
+    render(false);
   }
 }
-// Liste des saisons (séries à nombreuses saisons) : feuille qui apparaît et disparaît en fondu (opacité + translation seulement, rien qui recalcule la page).
+// Liste des saisons (séries à nombreuses saisons) ou des versions : feuille qui apparaît et disparaît en fondu (opacité + translation seulement, rien qui recalcule la page).
 function chooseSeason(list, cur, pick, from) {
-  const m = h('<div class="modal seasons"><div class="sn-bg"></div><div class="sn-sheet" role="listbox"><h3>Saisons</h3><div class="sn-list scroll-y"></div></div></div>');
+  chooseSheet('Saisons', list.map(([v, n]) => [v, 'Saison ' + v, n + ' épisode' + (n > 1 ? 's' : '')]), cur, pick, from);
+}
+// Feuille de choix (saisons, versions) : [valeur, titre, détail].
+function chooseSheet(title, list, cur, pick, from) {
+  const m = h(`<div class="modal seasons"><div class="sn-bg"></div><div class="sn-sheet" role="listbox"><h3>${title}</h3><div class="sn-list scroll-y"></div></div></div>`);
   const box = $('.sn-list', m), last = from || current();
-  list.forEach(([v, n]) => {
+  list.forEach(([v, label, sub]) => {
     const on = String(v) === String(cur);
-    const b = h(`<button data-f class="sn-item${on ? ' on' : ''}" role="option" aria-selected="${on}"><span>Saison ${esc(v)}</span><small>${n} épisode${n > 1 ? 's' : ''}</small></button>`);
+    const b = h(`<button data-f class="sn-item${on ? ' on' : ''}" role="option" aria-selected="${on}"><span>${esc(label)}</span><small>${esc(sub)}</small></button>`);
     b.onclick = () => { pick(v); m._close(); };
     box.appendChild(b);
   });

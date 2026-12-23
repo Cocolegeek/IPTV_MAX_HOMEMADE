@@ -1,8 +1,10 @@
-# État du projet (au 9 décembre 2026)
+# État du projet (au 23 décembre 2026)
 
 Résumé court, à lire en premier. Le journal détaillé de toutes les sessions est dans `docs/HISTORIQUE.md` (≈150 Ko : ne pas le lire en entier ; `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`). Le graphe du code est dans `graphify-out/` (voir CLAUDE.md). À la fin d'un lot de travail : ajouter le détail dans `docs/HISTORIQUE.md` et ne mettre ici que le résumé.
 
 ## Où on en est
+- 23 déc. : catalogue nettoyé (`src/quality.js`) : une seule carte par film, série ou chaîne (versions réunies par titre et numéro TMDB du serveur), titres sans étiquettes, intertitres retirés ; les séries choisissent la version sur leur fiche. Vérifié sur une vraie liste dans Chromium, pas sur appareil.
+- 23 déc. : Android, bascule automatique VLC ↔ ExoPlayer si un film ne démarre pas, et lecteur VLC au même visuel et menus qu'ExoPlayer. À confirmer sur appareil (le fournisseur refuse les flux vers GitHub : pas d'essai réel possible ici).
 - 22 déc. : démo personnelle (`demo` dans le champ serveur, ou `?demo=iptv`) : chaînes iptv-org + 10 films et 3 séries libres (`src/demovod.js`). Audit navigation TV/PC/téléphone corrigé. Ouverture refaite, courte et épurée (≈ 1,5 s, sans « By Coco » ni étapes) ; reste à faire le ménage du CSS/images de l'ancienne ouverture.
 - 22 déc. : tests par support dans GitHub (`tests/e2e`). Aperçu d'image au doigt ajouté sur Android téléphone, à confirmer sur l'appareil. Ouvert : aperçu sur PC (second mpv).
 - 22 déc. : fin de lecture (`src/endscreen.js`) : retour à la fiche ; vidéo finie → films similaires, épisode suivant (saison suivante comprise) ou séries similaires. « Regarder » continue d'ouvrir la fiche (choix de l'utilisateur).

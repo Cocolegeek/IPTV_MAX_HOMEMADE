@@ -1,4 +1,5 @@
 // Bandeau d’accueil et informations du fournisseur sur un titre.
+import { verId } from './library.js';
 import * as api from './api.js';
 import { enrich, details, nice } from './tmdb.js';
 import { idbGet, idbSet } from './cache.js';
@@ -143,7 +144,7 @@ function bindHeroSwipe(hero) {
 // Les appels au serveur IPTV passent par la file discrète (un à la fois, espacés, suspendus en cas d'erreur) ; au clic, on n'utilise
 // que ce qui est déjà arrivé, sans jamais attendre un préchargement en cours.
 const infoMem = new Map();
-const infoKey = (it) => it.type + it.id;
+const infoKey = (it) => it.type + verId(it);
 export function infoReady(it) { const h = infoMem.get(infoKey(it)); return h && h.v && Date.now() - h.at < 180000 ? h.v : null; }
 function warmInfo(it) {
   if (!it || it.type === 'live') return;
@@ -152,7 +153,7 @@ function warmInfo(it) {
   if (old && (old.busy || Date.now() - old.at < 180000)) return;
   const rec = { busy: true, at: Date.now(), v: null };
   infoMem.set(k, rec);
-  (it.type === 'series' ? api.seriesInfo(S.acct, it.id, true) : api.vodInfo(S.acct, it.id, true))
+  (it.type === 'series' ? api.seriesInfo(S.acct, verId(it), true) : api.vodInfo(S.acct, it.id, true))
     .then((v) => { rec.v = v || null; rec.at = Date.now(); }).catch(() => {}).then(() => { rec.busy = false; if (!rec.v) infoMem.delete(k); });
   if (infoMem.size > 40) infoMem.delete(infoMem.keys().next().value);
 }

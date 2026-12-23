@@ -28,13 +28,14 @@ function distance(a, b, max) {
 }
 
 // L'index se construit par tranches (`add`) : sur un petit appareil, 65 000 titres d'un seul bloc gèleraient l'écran plusieurs centaines de ms.
-function builder(items, title) {
+function builder(items, title, extra) {
   const names = new Array(items.length);
   const words = new Map(); // mot -> positions des titres
   const add = (from, to) => {
     for (let i = from; i < to; i++) {
       const n = (names[i] = norm(title(items[i])));
-      n.split(' ').forEach((w) => {
+      const x = extra && extra(items[i]); // autres noms : cherchables, sans compter dans le classement
+      (x ? n + ' ' + norm(x) : n).split(' ').forEach((w) => {
         if (!w) return;
         const l = words.get(w);
         if (!l) words.set(w, [i]); else if (l[l.length - 1] !== i) l.push(i);
@@ -43,15 +44,15 @@ function builder(items, title) {
   };
   return { add, done: () => searcher(items, names, words) };
 }
-export function createIndex(items, title = (i) => i.name) {
-  const b = builder(items, title);
+export function createIndex(items, title = (i) => i.name, extra) {
+  const b = builder(items, title, extra);
   b.add(0, items.length);
   return b.done();
 }
 // Même index, construit en arrière-plan : une tranche de `step` titres, puis la main est rendue (`pause` ms) à l'affichage et au défilement.
 // `promise` donne la fonction de recherche ; `now()` termine aussitôt ce qui reste (si on cherche avant la fin) et la renvoie.
-export function indexBuilder(items, title = (i) => i.name, step = 1000, pause = 8) {
-  const b = builder(items, title);
+export function indexBuilder(items, title = (i) => i.name, step = 1000, pause = 8, extra) {
+  const b = builder(items, title, extra);
   let at = 0, timer = 0, ok;
   const promise = new Promise((r) => (ok = r));
   const run = () => {
