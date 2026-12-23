@@ -23,6 +23,16 @@ for x in m[:30]: sys.stderr.write('trouvé : %s (%s)\n' % (x.get('name'), x.get(
 for x in m[:30]: print('%s %s' % (x['stream_id'], x.get('container_extension') or 'mp4'))
 P
 grep -q '^[0-9]' pick.txt || { echo "Film introuvable ou liste illisible : $(head -c 80 pick.txt)"; exit 1; }
+# Témoin : cinq autres films du compte (si aucun ne répond, c'est le serveur qui refuse GitHub, pas le film).
+python3 - <<'P' > temoins.txt
+import json,random
+d=json.load(open('vod.json')); random.seed(3)
+for x in random.sample(d,8): print(x['stream_id'], x.get('container_extension') or 'mp4')
+P
+while read ID EXT; do
+  hc=$(curl -s -m 20 -A "VLC/3.0.20 LibVLC/3.0.20" -o /dev/null -r 0-1000 -w '%{http_code}' "$BASE/movie/$IPTV_USER/$IPTV_PASS/$ID.$EXT")
+  echo "témoin $ID : HTTP $hc"
+done < temoins.txt
 # Premiers titres dont le flux répond (le serveur renvoie 404 pour certains).
 N=0
 while read ID EXT; do
@@ -31,6 +41,7 @@ while read ID EXT; do
   echo "flux $ID : HTTP $hc"
   if [ "$hc" = 200 ] || [ "$hc" = 206 ]; then echo "$U" >> ok.txt; N=$((N+1)); fi
   [ $N -ge 2 ] && break
+  [ $((++T)) -ge 6 ] && break
 done < pick.txt
 [ -s ok.txt ] || { echo "Aucun flux ne répond"; exit 1; }
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk >/dev/null || exit 1
