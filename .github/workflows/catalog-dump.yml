@@ -1,0 +1,84 @@
+name: Export chiffré du catalogue (ponctuel)
+# Sert une fois à analyser les noms et les doublons du catalogue. Le journal ne contient que des données chiffrées (RSA + AES) :
+# seule la session de travail a la clé. À supprimer après usage.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/catalog-dump.yml']
+permissions:
+  contents: read
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Exporter le catalogue, chiffré
+        env:
+          IPTV_URL: ${{ secrets.IPTV_URL }}
+          IPTV_USER: ${{ secrets.IPTV_USER }}
+          IPTV_PASS: ${{ secrets.IPTV_PASS }}
+        run: |
+          set -euo pipefail
+          cat > pub.pem <<'K'
+          -----BEGIN PUBLIC KEY-----
+          MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA3RxPygjk+sYBW7jJapYb
+          u4FbZBQvzm/FomX3NIVj0JU7Xe9UXyb49GA8pS0JgdJZv6AL8t5oOorqMn7zowwc
+          FPXSMQdBakAplhJYVwtmQKN0gIq7p+vdLDYLeC5lJt6u/b1bGAEtQ5OfTsgHy0HB
+          urHEwgU8COTrQ0GzwtRzA5rUEW6IK3V8esZwvkjuD4B5KoZl/Fjp6Vf12J9SG3Gj
+          yeqB9c1OleTt0/6tc9waRxwZQh3XA8Ymaa5m3A9vkjVLp68Z185kj7Qyt6H/tbIm
+          FPVQCOeUItc7C3fOUtEYRmBb6M58+ddmsmqrQKcoJkQ6I+pivfSWiO0Lsk94yPFL
+          ij/UXERY0GxRgsCo8E04+HD56o30sUGzfHHIk6GO3tzX3/Vul6BcbUUC8yWENYbB
+          Rps4X6qm3CdDZRSKi377glNnXIB9Wqb9cD0M8Lnr+e2efoO+meVh51fAy7vJqHwd
+          U8pRzA+7Qb21/FTSF2dKBfzP14s9FMDiFObE2plNUwdU9jbLPedsSZf1b69TtXyF
+          qO/woT4CcemFy4a5P6EuA5nL4HE3qXJy08TAWlKBud7kZBwMuWKQPfxxFtIqxPcp
+          TigoGa6hfGFuPP/y/3pRZam32fp4PPw+fXXsuxTkzLZOejwVhAxrgbFwC0aICfCK
+          ZQ7gWxiCXY7LBxAnSJyac4kCAwEAAQ==
+          -----END PUBLIC KEY-----
+          K
+          python3 - <<'P'
+          import gzip, hashlib, json, os, sys, urllib.parse, urllib.request
+          base = os.environ['IPTV_URL'].strip().rstrip('/')
+          user, pwd = os.environ['IPTV_USER'], os.environ['IPTV_PASS']
+          def call(action):
+              url = base + '/player_api.php?' + urllib.parse.urlencode({'username': user, 'password': pwd, 'action': action})
+              req = urllib.request.Request(url, headers={'User-Agent': 'VLC/3.0.20 LibVLC/3.0.20'})
+              try:
+                  with urllib.request.urlopen(req, timeout=120) as r:
+                      return json.load(r)
+              except Exception as e:
+                  # Jamais l'adresse dans le journal (elle contient les identifiants).
+                  print('échec', action, type(e).__name__, getattr(e, 'code', ''))
+                  sys.exit(1)
+          def art(u):
+              u = str(u or '')
+              if not u: return ''
+              if 'image.tmdb.org' in u: return 't:' + u.rsplit('/', 1)[-1]
+              return 'h:' + hashlib.sha1(u.encode()).hexdigest()[:10]
+          KEEP = ('name', 'title', 'stream_id', 'series_id', 'category_id', 'container_extension', 'tmdb', 'tmdb_id', 'year', 'releaseDate', 'release_date', 'rating', 'added', 'last_modified', 'epg_channel_id', 'tv_archive', 'stream_type', 'direct_source', 'custom_sid', 'num')
+          out = {}
+          for key, action in (('lc', 'get_live_categories'), ('vc', 'get_vod_categories'), ('sc', 'get_series_categories'), ('live', 'get_live_streams'), ('vod', 'get_vod_streams'), ('series', 'get_series')):
+              data = call(action) or []
+              if key in ('lc', 'vc', 'sc'):
+                  out[key] = [{'id': c.get('category_id'), 'name': c.get('category_name')} for c in data]
+              else:
+                  print(key, len(data), 'éléments ; champs :', ','.join(sorted(data[0].keys())) if data else '')
+                  rows = []
+                  for x in data:
+                      y = {k: x[k] for k in KEEP if x.get(k) not in (None, '', 0, '0') and k != 'direct_source'}
+                      a = art(x.get('stream_icon') or x.get('cover'))
+                      if a: y['art'] = a
+                      rows.append(y)
+                  out[key] = rows
+          text = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
+          for secret in (pwd, user, urllib.parse.urlparse(base).netloc):
+              if len(secret) >= 4: text = text.replace(secret, '***')
+          with gzip.open('cat.json.gz', 'wb', compresslevel=9) as f:
+              f.write(text.encode())
+          print('compressé :', os.path.getsize('cat.json.gz'), 'octets')
+          P
+          openssl rand -hex 32 > key.txt
+          openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -pass file:key.txt -in cat.json.gz -out cat.enc
+          openssl pkeyutl -encrypt -pubin -inkey pub.pem -pkeyopt rsa_padding_mode:oaep -in key.txt -out key.enc
+          rm -f key.txt cat.json.gz
+          echo "KEY:$(base64 -w0 key.enc)"
+          base64 -w 400 cat.enc | sed 's/^/CAT:/'
