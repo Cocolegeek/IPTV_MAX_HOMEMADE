@@ -349,4 +349,7 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - Catalogue : `parseName` / `groupMovies` / `groupSeries` (titre et année, ou même numéro TMDB, jamais deux numéros différents ; parties, suites et saisons séparées ; alphabets non latins conservés, sinon des titres arabes se confondaient), chaînes (`liveParse`, `isSeparator`, `liveCat`, régions de France 3), 3D jamais choisie d'office.
 - Favoris, reprise et « passer l'intro » retrouvés quand ils sont rangés sous une version (`keysOf`, `library.js`) ; version d'une série mémorisée (`serVer`). Cache `q: 5` : l'ancien est regroupé au démarrage puis rechargé aussitôt.
 - Fiche TMDB demandée par numéro (`enrich`), recherche qui trouve aussi le titre original.
+- Lecteur VLC : plus d'interface à part. `VlcPlayer` (un `SimpleBasePlayer` Media3 autour de libVLC) est le second moteur de `PlayerActivity`, et `VlcPlayerActivity` n'est plus qu'une sous-classe : commandes, télécommande, gestes, épisodes, versions, épisode suivant, verrouillage et aperçus sont communs. Sous-titres VLC réglés par les options `freetype`, surface de sous-titres activée.
+- Corrigé au passage : `fallback` n'était lu qu'au premier aperçu d'image (un ExoPlayer lancé en secours se refermait sans message), et la bascule après 25 s ignorait les reprises.
+- Banc d'essai : `tools/testbed` (faux serveur Xtream, vidéos ffmpeg) + `banc-essai.yml` (émulateurs téléphone et TV) ; captures en base64 dans le journal (`PLANCHE:` lecture, `VISUEL:` commandes des deux moteurs).
 

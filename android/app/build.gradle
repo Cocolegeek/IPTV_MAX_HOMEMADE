@@ -58,6 +58,8 @@ dependencies {
     implementation "androidx.tvprovider:tvprovider:1.0.0"
     // Second moteur vidéo (réglage « Moteur vidéo »), LGPL.
     implementation "org.videolan.android:libvlc-all:3.6.0"
+    // Guava (déjà utilisé par Media3) : listes et futures de VlcPlayer.
+    implementation "com.google.guava:guava:33.3.1-android"
     // Décodeurs audio FFmpeg (licence GPL-3.0), compilés par le projet Jellyfin.
     implementation "org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1"
     testImplementation "junit:junit:$junitVersion"

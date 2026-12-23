@@ -113,6 +113,43 @@ async function play(engine, tab, name, want, moving) {
   console.log(`${r.ok ? 'OK   ' : 'ÉCART'} ${engine.padEnd(4)} ${name} : ${r.got}, image ${r.image || '?'} (attendu ${r.want})`);
 }
 
+// Captures des commandes, moteur par moteur : les deux doivent avoir le même visuel.
+const key = (k) => adb('shell', 'input', 'keyevent', String(k));
+function showControls() {
+  if (support === 'tv') return key(19); // flèche haut : commandes affichées, sélection sur lecture
+  const png = adb('exec-out', 'screencap', '-p'); // le lecteur est en paysage : on touche le milieu de l'écran tel qu'il est
+  adb('shell', 'input', 'tap', String(png.readUInt32BE(16) >> 1), String(png.readUInt32BE(20) >> 1));
+}
+async function screens(engine, tab, name, tag, panels) {
+  const card = `[...document.querySelectorAll('.card')].find((c) => c._item && c._item.name === ${JSON.stringify(name)})`;
+  try {
+    await ev(`document.querySelectorAll('.modal').forEach((m) => m._close && m._close()); document.querySelector('.tab[data-tab="${tab}"]').click()`);
+    await waitFor(`!!(${card})`);
+    await ev(`(${card}).click()`);
+    await waitFor("!!document.querySelector('.modal.detail .btn.primary')");
+    await sleep(800);
+    await ev("document.querySelector('.modal.detail .btn.primary').click()");
+    await sleep(10000); // la lecture est lancée et les commandes se sont masquées
+    showControls();
+    await sleep(900);
+    shot(`shots/ui-${engine}-${tag}-1-commandes.png`);
+    if (panels) {
+      key(82); // menu : réglages
+      await sleep(1500);
+      shot(`shots/ui-${engine}-${tag}-2-reglages.png`);
+      key(4);
+      await sleep(1000);
+      key(175); // audio et sous-titres
+      await sleep(1500);
+      shot(`shots/ui-${engine}-${tag}-3-langues.png`);
+      key(4);
+      await sleep(1000);
+    }
+  } catch (e) { console.log(`captures ${engine} ${name} : ${e.message.slice(0, 100)}`); }
+  for (let i = 0; i < 4 && front() !== 'MainActivity'; i++) { key(4); await sleep(2000); }
+  await sleep(1500);
+}
+
 const FILMS = ['Banc MP4 standard', 'Banc MKV deux langues', 'Banc MKV dernière génération', 'Banc AVI ancien', 'Banc WMV ancien'];
 for (const engine of ['exo', 'vlc']) {
   await setup(engine);
@@ -120,7 +157,9 @@ for (const engine of ['exo', 'vlc']) {
   for (const name of FILMS) await play(engine, 'movies', name, engine === 'exo' && name === 'Banc WMV ancien' ? ['exo', 'vlc'] : [engine], true);
   await play(engine, 'movies', 'Banc fichier absent', [engine, other], false); // les deux essaient, puis le message d'erreur
   await play(engine, 'live', 'Chaîne d’essai', [engine], true);
-  if (engine === 'exo') await play(engine, 'series', 'Banc série', [engine], true);
+  await play(engine, 'series', 'Banc série', [engine], true);
+  await screens(engine, 'movies', 'Banc MKV deux langues', 'a-film', true);
+  await screens(engine, 'series', 'Banc série', 'b-serie', false);
 }
 ws.close();
 server.kill();
@@ -133,4 +172,7 @@ if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMM
 // Planche des captures dans le journal (les artefacts ne sont pas toujours téléchargeables) : mires de test uniquement, rien de privé.
 spawnSync('ffmpeg', ['-y', '-pattern_type', 'glob', '-i', 'shots/[0-9]*.png', '-vf', 'scale=384:216:force_original_aspect_ratio=decrease,pad=384:216:-1:-1,tile=4x4', '-frames:v', '1', '-q:v', '7', 'shots/planche.jpg']);
 try { readFileSync('shots/planche.jpg').toString('base64').match(/.{1,8000}/g).forEach((l) => console.log('PLANCHE:' + l)); } catch { /* pas de planche */ }
-process.exit(results.every((r) => r.ok) ? 0 : 1);
+// Seconde planche : une ligne par moteur (ExoPlayer en haut, VLC en bas), mêmes écrans dans le même ordre.
+spawnSync('ffmpeg', ['-y', '-pattern_type', 'glob', '-i', 'shots/ui-*.png', '-vf', 'scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:-1:-1,tile=4x2:padding=6', '-frames:v', '1', '-q:v', '5', 'shots/visuel.jpg']);
+try { readFileSync('shots/visuel.jpg').toString('base64').match(/.{1,8000}/g).forEach((l) => console.log('VISUEL:' + l)); } catch { /* pas de planche */ }
+process.exitCode = results.every((r) => r.ok) ? 0 : 1; // sans process.exit : la fin du journal (planche) serait coupée

@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "android/app/build.gradle": {
-    "mtime": 1798024241.637326,
-    "seen": 1798035820.8711905,
-    "ast_hash": "8fa881657c79ea0c3932c2940bc45218",
+    "mtime": 1798037497.1620283,
+    "seen": 1798037590.9846485,
+    "ast_hash": "a2ff6a72361ea80861d64185681961f4",
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
@@ -72,9 +72,9 @@
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/PlayerActivity.java": {
-    "mtime": 1798024275.437228,
-    "seen": 1798035820.8712075,
-    "ast_hash": "6bf3ec01773b495d7bc9028784072e90",
+    "mtime": 1798037471.0820267,
+    "seen": 1798037590.9846694,
+    "ast_hash": "27f324819b6d0cea2d9981690ec3d87b",
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/UpdatePlugin.java": {
@@ -84,9 +84,9 @@
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/VlcPlayerActivity.java": {
-    "mtime": 1798025389.0845819,
-    "seen": 1798035820.871212,
-    "ast_hash": "e5c1c8b8f167fc14f357f24284440292",
+    "mtime": 1798037474.414027,
+    "seen": 1798037590.9846761,
+    "ast_hash": "ff1af1cbf9abe65eadf4808085ebfb26",
     "semantic_hash": ""
   },
   "android/app/src/test/java/com/getcapacitor/myapp/ExampleUnitTest.java": {
@@ -372,9 +372,9 @@
     "semantic_hash": ""
   },
   "MEMORY.md": {
-    "mtime": 1798024241.6366873,
-    "seen": 1798035820.8713636,
-    "ast_hash": "a98f997f1facc460734913742932f703",
+    "mtime": 1798037587.7820337,
+    "seen": 1798037590.9848258,
+    "ast_hash": "2123ba35eeb74b0e592ec28ed0cc8b0a",
     "semantic_hash": ""
   },
   "NOTICE.md": {
@@ -834,9 +834,9 @@
     "semantic_hash": ""
   },
   "docs/HISTORIQUE.md": {
-    "mtime": 1798024241.6690357,
-    "seen": 1798035820.8713677,
-    "ast_hash": "da445e9b41dfac7117eee79eeeacae8e",
+    "mtime": 1798037587.5940337,
+    "seen": 1798037590.9848313,
+    "ast_hash": "17ec41bbcd60a115b3313199bd71c790",
     "semantic_hash": ""
   },
   ".github/dependabot.yml": {
@@ -1134,15 +1134,33 @@
     "semantic_hash": ""
   },
   "tools/testbed/server.mjs": {
-    "mtime": 1798034765.1380424,
-    "seen": 1798035820.8713527,
-    "ast_hash": "d35a7a280debe9b874b0b989622ceabf",
+    "mtime": 1798036033.9451625,
+    "seen": 1798037590.9848144,
+    "ast_hash": "9504baab10428aab2999084763016434",
     "semantic_hash": ""
   },
   "tests/e2e/README.md": {
     "mtime": 1798024241.697195,
     "seen": 1798035820.8713784,
     "ast_hash": "6f571d39a7b7cf8b2db673be9461a6de",
+    "semantic_hash": ""
+  },
+  ".github/workflows/banc-essai.yml": {
+    "mtime": 1798036033.9708083,
+    "seen": 1798037590.9846277,
+    "ast_hash": "cdcc2d3b7a33c3e2ddb049baa5d65333",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/java/com/cocolegeek/flux/VlcPlayer.java": {
+    "mtime": 1798037409.234762,
+    "seen": 1798037590.9846742,
+    "ast_hash": "5d45fbb6fd5f0bbce1d73a9b313e52ee",
+    "semantic_hash": ""
+  },
+  "tools/testbed/android.mjs": {
+    "mtime": 1798037528.67003,
+    "seen": 1798037590.9848115,
+    "ast_hash": "80ce92e3332e84b5f19b99129d87fab2",
     "semantic_hash": ""
   },
   "desktop/package-lock.json": {

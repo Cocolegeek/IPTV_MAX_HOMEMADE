@@ -72,13 +72,21 @@ import java.util.HashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.List;
+import org.videolan.libvlc.util.VLCVideoLayout;
 
-/** Lecteur plein écran : interface épurée, gestes (tactile) et télécommande (TV). Les adresses ne sont ni affichées ni journalisées. */
+/**
+ * Lecteur plein écran : interface épurée, gestes (tactile) et télécommande (TV). Les adresses ne sont ni affichées ni journalisées.
+ * La même interface sert aux deux moteurs : ExoPlayer ici, VLC dans {@link VlcPlayerActivity}.
+ */
 @OptIn(markerClass = UnstableApi.class)
 public class PlayerActivity extends AppCompatActivity {
     static final int RED = 0xFFE5322D;
-    private ExoPlayer player;
-    private PlayerView view;
+    private Player player;
+    private PlayerView view; // image ExoPlayer (null avec VLC)
+    private VLCVideoLayout vlcVideo; // image VLC (null avec ExoPlayer)
+    private VlcPlayer vlc; // le même objet que player quand le moteur est VLC
+    private int vlcResize = AspectRatioFrameLayout.RESIZE_MODE_FIT;
+    private boolean everReady; // la lecture a démarré au moins une fois
     private SubtitleView subs;
     private boolean live;
     private int index;
@@ -269,14 +277,19 @@ public class PlayerActivity extends AppCompatActivity {
     private void buildUi() {
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
-        view = new PlayerView(this);
-        view.setBackgroundColor(Color.BLACK);
-        view.setUseController(false);
-        view.setKeepContentOnPlayerReset(true);
-        root.addView(view, new FrameLayout.LayoutParams(-1, -1));
-        // Sous-titres : vue à part, posée sur tout l'écran (et non dans le cadre de l'image). En « Remplir » l'image dépasse
-        // de l'écran et rognait les sous-titres ; ici ils gardent une position fixe, en bas, quel que soit le format.
-        if (view.getSubtitleView() != null) view.getSubtitleView().setVisibility(View.GONE);
+        if (vlcEngine()) {
+            vlcVideo = new VLCVideoLayout(this);
+            root.addView(vlcVideo, new FrameLayout.LayoutParams(-1, -1));
+        } else {
+            view = new PlayerView(this);
+            view.setBackgroundColor(Color.BLACK);
+            view.setUseController(false);
+            view.setKeepContentOnPlayerReset(true);
+            root.addView(view, new FrameLayout.LayoutParams(-1, -1));
+            // Sous-titres : vue à part, posée sur tout l'écran (et non dans le cadre de l'image). En « Remplir » l'image dépasse
+            // de l'écran et rognait les sous-titres ; ici ils gardent une position fixe, en bas, quel que soit le format.
+            if (view.getSubtitleView() != null) view.getSubtitleView().setVisibility(View.GONE);
+        }
         subs = new SubtitleView(this);
         subs.setApplyEmbeddedStyles(false);
         subs.setApplyEmbeddedFontSizes(false);
@@ -1036,7 +1049,7 @@ public class PlayerActivity extends AppCompatActivity {
             if (!fr && frG != null) opts.add(new Object[] {name + " + sous-titres", a[0], a[1], frG, frI, sel && subsOn});
         }
         boolean showAv = audioCount > 1 || textCount > 0;
-        int modeNow = view.getResizeMode();
+        int modeNow = resizeMode();
         StringBuilder sig = new StringBuilder();
         final int cap = seriesMode ? 3 : 4; // la rangée doit tenir en largeur
         if (showAv && opts.size() > 1) for (int i = 0; i < Math.min(cap, opts.size()); i++) sig.append(opts.get(i)[0]).append(opts.get(i)[5]).append('|');
@@ -1346,7 +1359,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
 
         header("Affichage");
-        int mode = view.getResizeMode();
+        int mode = resizeMode();
         TextView fitRow = row("Ajusté (image entière)", mode == AspectRatioFrameLayout.RESIZE_MODE_FIT, () -> setAspect(AspectRatioFrameLayout.RESIZE_MODE_FIT));
         if (first == null) first = fitRow;
         row("Remplir l'écran (recadré)", mode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM, () -> setAspect(AspectRatioFrameLayout.RESIZE_MODE_ZOOM));
@@ -1505,8 +1518,25 @@ public class PlayerActivity extends AppCompatActivity {
         if (current != null) current.requestFocus();
     }
 
+    /** VlcPlayerActivity : même interface, moteur VLC. */
+    protected boolean vlcEngine() {
+        return false;
+    }
+
+    private int resizeMode() {
+        return view != null ? view.getResizeMode() : vlcResize;
+    }
+
+    private void resize(int mode) {
+        if (view != null) view.setResizeMode(mode);
+        else {
+            vlcResize = mode;
+            if (vlc != null) vlc.setResizeMode(mode);
+        }
+    }
+
     private void setAspect(int mode) {
-        view.setResizeMode(mode);
+        resize(mode);
         zoomed = mode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM;
         buildPanel();
         buildPills();
@@ -1777,7 +1807,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void zoom(boolean on) {
         zoomed = on;
-        view.setResizeMode(on ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM : AspectRatioFrameLayout.RESIZE_MODE_FIT);
+        resize(on ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM : AspectRatioFrameLayout.RESIZE_MODE_FIT);
         say(on ? "Plein écran rempli" : "Image entière");
         buildPills();
     }
@@ -1844,7 +1874,7 @@ public class PlayerActivity extends AppCompatActivity {
         liveOrigin = player.getCurrentPosition();
         liveWasPlaying = player.getPlayWhenReady();
         player.setPlayWhenReady(false);
-        player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC);
+        if (player instanceof ExoPlayer) ((ExoPlayer) player).setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC);
     }
 
     private void scrubLiveTo(long pos) {
@@ -1871,7 +1901,7 @@ public class PlayerActivity extends AppCompatActivity {
         liveTarget = -1;
         handler.removeCallbacks(liveFree);
         if (player == null) return;
-        player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT);
+        if (player instanceof ExoPlayer) ((ExoPlayer) player).setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT);
         player.seekTo(commit ? pos : liveOrigin);
         player.setPlayWhenReady(liveWasPlaying);
     }
@@ -1984,7 +2014,6 @@ public class PlayerActivity extends AppCompatActivity {
         }
         frameUri = u;
         frameAgent = getIntent().getStringExtra("userAgent");
-        noFallback = getIntent().getBooleanExtra("fallback", false);
         frameAt = scrubPos;
         frameToken++;
         frameBusy = true;
@@ -2033,7 +2062,7 @@ public class PlayerActivity extends AppCompatActivity {
                     if (frameFails >= 2) {
                         framesOff = true;
                         if (previewImg != null) previewImg.setVisibility(View.GONE);
-                        Toast.makeText(this, "Aperçus d'images indisponibles avec ce serveur (" + t.getClass().getSimpleName() + ")", Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, "Aperçus d'images indisponibles pour cette vidéo (" + t.getClass().getSimpleName() + ")", Toast.LENGTH_LONG).show();
                         if (tvScrub || mode == 4) scrubLiveTo(scrubPos);
                         if (mode == 4 && previewBox != null) previewBox.setVisibility(View.GONE);
                     }
@@ -2188,20 +2217,16 @@ public class PlayerActivity extends AppCompatActivity {
         showControls(true);
     }
 
-    @Override
-    protected void onStart() {
-        super.onStart();
+    private ExoPlayer createExo(String agent, int buffer) {
         // Délais plus larges que les 8 s par défaut : les serveurs IPTV répondent parfois lentement, surtout au changement de chaîne.
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(15000).setReadTimeoutMs(15000);
-        String agent = getIntent().getStringExtra("userAgent");
         if (agent != null) http.setUserAgent(agent);
-        int buffer = Math.max(10, getIntent().getIntExtra("buffer", 30)) * 1000;
         // Décodeur FFmpeg en secours pour les sons que l'appareil ne sait pas lire (AC3, E-AC3, DTS…).
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 .setEnableDecoderFallback(true);
-        player = new ExoPlayer.Builder(this, renderers)
+        return new ExoPlayer.Builder(this, renderers)
                 .setAudioAttributes(AudioAttributes.DEFAULT, true)
                 .setHandleAudioBecomingNoisy(true)
                 // En direct : tampon plus grand (jusqu'à ~3 min, plafonné à 48 Mo) pour que la pause garde ce qui passe, et 60 s déjà vues gardées pour reculer sans recharger.
@@ -2217,6 +2242,31 @@ public class PlayerActivity extends AppCompatActivity {
                 .setSeekBackIncrementMs(10000)
                 .setSeekForwardIncrementMs(10000)
                 .build();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        String agent = getIntent().getStringExtra("userAgent");
+        int buffer = Math.max(10, getIntent().getIntExtra("buffer", 30));
+        // Lancé en secours de l'autre moteur : une erreur s'affiche au lieu de repartir dans l'autre sens.
+        noFallback = getIntent().getBooleanExtra("fallback", false);
+        everReady = false;
+        if (vlcEngine()) {
+            try {
+                vlc = new VlcPlayer(this, vlcVideo, VlcPlayer.options(live, buffer, getIntent().getStringExtra("subSize"),
+                        getIntent().getStringExtra("subColor"), getIntent().getStringExtra("subBg")), agent, live,
+                        !getIntent().getBooleanExtra("autoNext", true));
+            } catch (Throwable e) {
+                if (!noFallback) failed = true;
+                else Toast.makeText(this, "Le moteur VLC ne démarre pas sur cet appareil", Toast.LENGTH_LONG).show();
+                finish();
+                return;
+            }
+            player = vlc;
+        } else {
+            player = createExo(agent, buffer * 1000);
+        }
         int maxQuality = getIntent().getIntExtra("maxQuality", 0);
         if (maxQuality > 0) {
             player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
@@ -2224,7 +2274,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
         String aspect = getIntent().getStringExtra("aspect");
         zoomed = "cover".equals(aspect);
-        view.setResizeMode(zoomed ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        resize(zoomed ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 : "fill".equals(aspect) ? AspectRatioFrameLayout.RESIZE_MODE_FILL : AspectRatioFrameLayout.RESIZE_MODE_FIT);
         String[] urls = getIntent().getStringArrayExtra("urls");
         String[] titles = getIntent().getStringArrayExtra("titles");
@@ -2252,7 +2302,7 @@ public class PlayerActivity extends AppCompatActivity {
         autoNextOn = getIntent().getBooleanExtra("autoNext", true);
         introLen = getIntent().getIntExtra("skipIl", 0);
         creditsLead = getIntent().getIntExtra("skipCr", 0);
-        player.setPauseAtEndOfMediaItems(!autoNextOn);
+        if (player instanceof ExoPlayer) ((ExoPlayer) player).setPauseAtEndOfMediaItems(!autoNextOn);
         player.addListener(new Player.Listener() {
             @Override
             public void onPlayerError(PlaybackException error) {
@@ -2281,7 +2331,7 @@ public class PlayerActivity extends AppCompatActivity {
                     return;
                 }
                 if (!noFallback) { failed = true; finish(); return; }
-                String message = "Flux indisponible (" + error.getErrorCodeName() + ")";
+                String message = vlc != null ? "Flux indisponible" : "Flux indisponible (" + error.getErrorCodeName() + ")";
                 Throwable cause = error.getCause();
                 if (cause instanceof HttpDataSource.InvalidResponseCodeException) {
                     message = "Le serveur refuse la lecture (HTTP " + ((HttpDataSource.InvalidResponseCodeException) cause).responseCode + ")";
@@ -2304,7 +2354,10 @@ public class PlayerActivity extends AppCompatActivity {
             @Override
             public void onPlaybackStateChanged(int state) {
                 refresh();
-                if (state == Player.STATE_READY) liveRetries = 0;
+                if (state == Player.STATE_READY) {
+                    liveRetries = 0;
+                    everReady = true;
+                }
                 if (state == Player.STATE_ENDED && !live && !player.hasNextMediaItem() && !isFinishing()) { ended = true; finish(); }
                 if (liveScrub && state == Player.STATE_READY) {
                     liveBusy = false;
@@ -2354,13 +2407,14 @@ public class PlayerActivity extends AppCompatActivity {
                 if (live) showControls(true);
             }
         });
-        view.setPlayer(player);
+        if (view != null) view.setPlayer(player);
         player.setMediaItems(items, Math.max(0, Math.min(index, items.size() - 1)), live ? C.TIME_UNSET : position);
         player.prepare();
         player.play();
         watchStart();
+        // Film ou série (nouveau ou repris) : rien n'a démarré après 25 s → l'autre moteur prend le relais.
         if (!live && !noFallback) handler.postDelayed(() -> {
-            if (player != null && !isFinishing() && player.getPlaybackState() != Player.STATE_READY && !player.isPlaying() && player.getCurrentPosition() == 0) { failed = true; finish(); }
+            if (player != null && !isFinishing() && !everReady) { failed = true; finish(); }
         }, 25000);
         handler.post(tick);
     }
@@ -2618,9 +2672,10 @@ public class PlayerActivity extends AppCompatActivity {
         remember();
         handler.removeCallbacksAndMessages(null);
         if (player != null) {
-            view.setPlayer(null);
+            if (view != null) view.setPlayer(null);
             player.release();
             player = null;
+            vlc = null;
         }
         super.onStop();
     }
