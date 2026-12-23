@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -18,7 +19,6 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
-import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
@@ -47,6 +47,8 @@ public class VlcPlayerActivity extends AppCompatActivity {
     private String agent;
     private boolean live;
     private boolean ended = false;
+    private boolean failed = false;
+    private boolean noFallback;
     private boolean autoNext;
     private int buffer;
     private int index;
@@ -62,8 +64,10 @@ public class VlcPlayerActivity extends AppCompatActivity {
     private View bottom;
     private TextView titleView;
     private TextView timeView;
-    private TextView playBtn;
-    private SeekBar seek;
+    private Icon playBtn;
+    private Bar seek;
+    private View centerRow;
+    private boolean tv;
     private ProgressBar spinner;
     private boolean controls = true;
     private boolean dragging;
@@ -71,6 +75,17 @@ public class VlcPlayerActivity extends AppCompatActivity {
     private final Runnable autoHide = () -> {
         if (mp != null && mp.isPlaying()) showControls(false);
     };
+
+    private static GradientDrawable fade(boolean fromTop) {
+        return new GradientDrawable(fromTop ? GradientDrawable.Orientation.TOP_BOTTOM : GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[] {0xB3000000, 0x00000000});
+    }
+
+    private boolean detectTv() {
+        android.app.UiModeManager ui = (android.app.UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
+        if (ui != null && ui.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION) return true;
+        return getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK);
+    }
 
     private int dp(float v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
@@ -103,11 +118,13 @@ public class VlcPlayerActivity extends AppCompatActivity {
         String am = in.getStringExtra("audioMode");
         audioMode = am == null ? "auto" : am;
         agent = in.getStringExtra("userAgent");
+        noFallback = in.getBooleanExtra("fallback", false);
         live = in.getBooleanExtra("live", false);
         autoNext = in.getBooleanExtra("autoNext", true);
         buffer = Math.max(10, in.getIntExtra("buffer", 30));
         index = saved != null ? saved.getInt("index") : in.getIntExtra("index", 0);
         startPos = saved != null ? saved.getLong("position") : (long) (in.getDoubleExtra("position", 0) * 1000);
+        tv = detectTv();
         build();
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), root);
@@ -126,66 +143,105 @@ public class VlcPlayerActivity extends AppCompatActivity {
         spinner.getIndeterminateDrawable().setColorFilter(RED, android.graphics.PorterDuff.Mode.SRC_IN);
         root.addView(spinner, new FrameLayout.LayoutParams(dp(54), dp(54), Gravity.CENTER));
 
+        // Même présentation que le lecteur ExoPlayer : dégradés, icônes dessinées, barre rouge fine.
         FrameLayout t = new FrameLayout(this);
-        t.setPadding(dp(16), dp(12), dp(16), dp(24));
-        t.setBackgroundColor(0x88000000);
-        TextView back = text(30, Color.WHITE);
-        back.setText("‹");
-        back.setGravity(Gravity.CENTER);
+        t.setBackground(fade(true));
+        t.setPadding(dp(16), dp(12), dp(16), dp(36));
+        Icon back = new Icon(this, Icon.BACK);
         back.setOnClickListener(v -> finish());
         t.addView(back, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.START | Gravity.CENTER_VERTICAL));
         titleView = text(18, Color.WHITE);
+        titleView.setTypeface(titleView.getTypeface(), android.graphics.Typeface.BOLD);
         titleView.setSingleLine(true);
         titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (!tv) titleView.setGravity(Gravity.CENTER_HORIZONTAL);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL);
         tp.leftMargin = dp(60);
-        tp.rightMargin = dp(110);
+        tp.rightMargin = dp(60);
         t.addView(titleView, tp);
-        TextView opts = text(14, Color.WHITE);
-        opts.setText("Réglages");
-        opts.setPadding(dp(14), dp(8), dp(14), dp(8));
-        opts.setOnClickListener(v -> menu());
-        t.addView(opts, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL));
+        Icon gear = new Icon(this, Icon.GEAR);
+        gear.setOnClickListener(v -> menu());
+        t.addView(gear, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END | Gravity.CENTER_VERTICAL));
         top = t;
         root.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
-        playBtn = text(36, Color.WHITE);
-        playBtn.setGravity(Gravity.CENTER);
+        LinearLayout center = new LinearLayout(this);
+        center.setOrientation(LinearLayout.HORIZONTAL);
+        center.setGravity(Gravity.CENTER);
+        if (!live) {
+            Icon rew = new Icon(this, tv ? Icon.SEEK_BACK : Icon.REPLAY);
+            rew.setOnClickListener(v -> {
+                skip(-10000);
+                showControls(true);
+            });
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(dp(tv ? 56 : 68), dp(tv ? 56 : 68));
+            rl.leftMargin = dp(10);
+            center.addView(rew, rl);
+        }
+        playBtn = new Icon(this, Icon.PAUSE);
+        if (tv) {
+            GradientDrawable disc = new GradientDrawable();
+            disc.setShape(GradientDrawable.OVAL);
+            disc.setColor(0x66000000);
+            playBtn.setBackground(disc);
+        }
         playBtn.setOnClickListener(v -> {
             toggle();
             showControls(true);
         });
-        root.addView(playBtn, new FrameLayout.LayoutParams(dp(84), dp(84), Gravity.CENTER));
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(tv ? 80 : 92), dp(tv ? 80 : 92));
+        pl.leftMargin = dp(tv ? 18 : 40);
+        pl.rightMargin = dp(tv ? 18 : 40);
+        center.addView(playBtn, pl);
+        if (!live) {
+            Icon fwd = new Icon(this, tv ? Icon.SEEK_FWD : Icon.FORWARD);
+            fwd.setOnClickListener(v -> {
+                skip(10000);
+                showControls(true);
+            });
+            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(dp(tv ? 56 : 68), dp(tv ? 56 : 68));
+            fl.rightMargin = dp(10);
+            center.addView(fwd, fl);
+        }
+        centerRow = center;
+        root.addView(center, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.VERTICAL);
-        b.setPadding(dp(24), dp(24), dp(24), dp(12));
-        b.setBackgroundColor(0x88000000);
+        b.setBackground(fade(false));
+        b.setPadding(dp(28), dp(48), dp(28), dp(10));
         timeView = text(14, Color.WHITE);
-        b.addView(timeView, new LinearLayout.LayoutParams(-2, -2));
-        seek = new SeekBar(this);
-        seek.setMax(1000);
-        seek.getProgressDrawable().setColorFilter(RED, android.graphics.PorterDuff.Mode.SRC_IN);
-        seek.getThumb().setColorFilter(Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN);
-        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                if (fromUser && length > 0) timeView.setText(clock(length * p / 1000) + " / " + clock(length));
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar s) {
+        seek = new Bar(this);
+        seek.red = true;
+        seek.setOnTouchListener((v, e) -> {
+            if (live || length <= 0) return true;
+            float f = Math.max(0f, Math.min(1f, e.getX() / Math.max(1, v.getWidth())));
+            int act = e.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN || act == MotionEvent.ACTION_MOVE) {
                 dragging = true;
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar s) {
+                seek.frac = f;
+                seek.invalidate();
+                timeView.setText(clock((long) (length * f)) + " / " + clock(length));
+            } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
                 dragging = false;
-                if (mp != null && length > 0) mp.setTime(length * s.getProgress() / 1000);
+                if (act == MotionEvent.ACTION_UP && mp != null) mp.setTime((long) (length * f));
                 showControls(true);
             }
+            return true;
         });
-        b.addView(seek, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout line = new LinearLayout(this);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        if (live) {
+            seek.setVisibility(View.GONE);
+            line.addView(timeView, new LinearLayout.LayoutParams(-2, -2));
+        } else {
+            line.addView(seek, new LinearLayout.LayoutParams(0, dp(32), 1f));
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+            tl.leftMargin = dp(14);
+            line.addView(timeView, tl);
+        }
+        b.addView(line, new LinearLayout.LayoutParams(-1, dp(36)));
         bottom = b;
         root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         if (live) {
@@ -232,7 +288,7 @@ public class VlcPlayerActivity extends AppCompatActivity {
             mp.attachViews(video, null, false, false);
             mp.setEventListener(this::onEvent);
         } catch (Throwable e) {
-            Toast.makeText(this, "Le moteur VLC ne démarre pas sur cet appareil", Toast.LENGTH_LONG).show();
+            if (!noFallback) failed = true; else Toast.makeText(this, "Le moteur VLC ne démarre pas sur cet appareil", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
@@ -265,6 +321,10 @@ public class VlcPlayerActivity extends AppCompatActivity {
         handler.postDelayed(() -> {
             if (mp != null && live && index == at && !mp.isPlaying() && !prefsApplied) swapToAlt();
         }, 12000);
+        // Film ou série : rien ne démarre après 25 s → l'autre moteur prend le relais.
+        if (!live && !noFallback) handler.postDelayed(() -> {
+            if (mp != null && !prefsApplied && !isFinishing()) { failed = true; finish(); }
+        }, 25000);
     }
 
     private boolean swapToAlt() {
@@ -301,6 +361,7 @@ public class VlcPlayerActivity extends AppCompatActivity {
                     load(index);
                     break;
                 }
+                if (!noFallback) { failed = true; finish(); break; }
                 Toast.makeText(this, "Flux indisponible", Toast.LENGTH_LONG).show();
                 showControls(true);
                 break;
@@ -423,11 +484,13 @@ public class VlcPlayerActivity extends AppCompatActivity {
     }
 
     private void showControls(boolean show) {
+        boolean controls0 = controls;
         controls = show;
         int v = show ? View.VISIBLE : View.GONE;
         top.setVisibility(v);
         bottom.setVisibility(v);
-        playBtn.setVisibility(v);
+        centerRow.setVisibility(v);
+        if (show && tv && !controls0) playBtn.requestFocus();
         handler.removeCallbacks(autoHide);
         if (show) {
             refresh();
@@ -437,11 +500,12 @@ public class VlcPlayerActivity extends AppCompatActivity {
 
     private void refresh() {
         if (mp == null) return;
-        playBtn.setText(mp.isPlaying() ? "❚❚" : "▶");
+        playBtn.set(mp.isPlaying() ? Icon.PAUSE : Icon.PLAY);
         if (!live && !dragging) {
             long pos = mp.getTime();
             timeView.setText(length > 0 ? clock(pos) + " / " + clock(length) : clock(pos));
-            seek.setProgress(length > 0 ? (int) (pos * 1000 / length) : 0);
+            seek.frac = length > 0 ? Math.min(1f, (float) pos / length) : 0f;
+            seek.invalidate();
         }
     }
 
@@ -514,6 +578,7 @@ public class VlcPlayerActivity extends AppCompatActivity {
         setResult(RESULT_OK, new Intent()
                 .putExtra("index", index)
                 .putExtra("ended", ended)
+                .putExtra("failed", failed)
                 .putExtra("position", pos / 1000.0)
                 .putExtra("duration", len <= 0 ? 0 : len / 1000.0));
         super.finish();

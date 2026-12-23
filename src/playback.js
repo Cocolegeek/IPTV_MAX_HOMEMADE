@@ -119,7 +119,7 @@ async function playOnDevice(q, i, resume) {
   }
   let seen = q[i], ended = false;
   try {
-    const r = await playNative({
+    const opts = {
       urls: list.map((x) => api.streamUrl(S.acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...S.st, liveFormat: 'm3u8' } : S.st)),
       alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(S.acct, src(x), { ...S.st, liveFormat: 'ts' }) : '')),
       // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
@@ -132,7 +132,10 @@ async function playOnDevice(q, i, resume) {
       arch: list.map((x) => (x.type === 'live' ? (src(x).arch || 0) : 0)), tz: list.some((x) => x.type === 'live' && src(x).arch > 0) ? await api.serverTz(S.acct) : '',
       index: i - from, position: resume || 0, live: q[i].type === 'live', thumbs: !!S.st.thumbs, autoNext: !!S.st.autoNext, skipCr: skGet(q[i]).cr || 0,
       engine: S.st.engine || 'exo', origLang, audioMode: S.st.audioMode || 'auto', buffer: S.st.buffer || (isLive ? 15 : 45), maxQuality: S.st.maxQuality || LIVE_CAP, aspect: S.st.aspect, subSize: S.st.subSize, subColor: S.st.subColor, subBg: S.st.subBg,
-    });
+    };
+    let r = await playNative(opts);
+    // Le moteur n'a pas su lire : l'autre (VLC ↔ ExoPlayer) reprend seul, à la même place.
+    if (r && r.failed) r = await playNative({ ...opts, engine: opts.engine === 'vlc' ? 'exo' : 'vlc', fallback: true, index: r.index, position: r.position || opts.position });
     // Un choix fait dans le lecteur (audio ou sous-titres) devient le réglage par défaut.
     if (r.mode && r.mode !== S.st.audioMode) { S.st.audioMode = r.mode; settings.set(S.st); }
     // Qualités choisies dans le lecteur (index de la chaîne dans la liste → index de la qualité) : retenues pour la prochaine fois.

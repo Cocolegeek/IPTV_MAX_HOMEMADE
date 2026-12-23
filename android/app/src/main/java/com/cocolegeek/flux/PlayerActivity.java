@@ -199,6 +199,8 @@ public class PlayerActivity extends AppCompatActivity {
     private String origLang = "";
     private String audioMode = "auto";
     private String modeChosen = "";
+    private boolean failed = false;
+    private boolean noFallback;
     private final java.util.Set<Integer> retried = new java.util.HashSet<>();
     // Téléphone / tablette : commandes façon Netflix mobile (la télévision garde la mise en page à la télécommande).
     private boolean phone;
@@ -1982,6 +1984,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
         frameUri = u;
         frameAgent = getIntent().getStringExtra("userAgent");
+        noFallback = getIntent().getBooleanExtra("fallback", false);
         frameAt = scrubPos;
         frameToken++;
         frameBusy = true;
@@ -2277,6 +2280,7 @@ public class PlayerActivity extends AppCompatActivity {
                     reconnectVod();
                     return;
                 }
+                if (!noFallback) { failed = true; finish(); return; }
                 String message = "Flux indisponible (" + error.getErrorCodeName() + ")";
                 Throwable cause = error.getCause();
                 if (cause instanceof HttpDataSource.InvalidResponseCodeException) {
@@ -2355,6 +2359,9 @@ public class PlayerActivity extends AppCompatActivity {
         player.prepare();
         player.play();
         watchStart();
+        if (!live && !noFallback) handler.postDelayed(() -> {
+            if (player != null && !isFinishing() && player.getPlaybackState() != Player.STATE_READY && !player.isPlaying() && player.getCurrentPosition() == 0) { failed = true; finish(); }
+        }, 25000);
         handler.post(tick);
     }
 
@@ -2580,6 +2587,7 @@ public class PlayerActivity extends AppCompatActivity {
                 .putExtra("skipCr", learnedCr)
                 .putExtra("index", index)
                 .putExtra("ended", ended)
+                .putExtra("failed", failed)
                 .putExtra("position", position / 1000.0)
                 .putExtra("duration", duration == C.TIME_UNSET ? 0 : duration / 1000.0));
         super.finish();
