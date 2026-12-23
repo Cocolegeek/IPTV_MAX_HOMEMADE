@@ -1,0 +1,63 @@
+name: Essai d'un film (émulateur, compte réel)
+# Lancement à la main ou à chaque modification de ce fichier ou du script : lit un film du compte de l'utilisateur dans ExoPlayer puis VLC
+# sur un émulateur Android. Secrets : IPTV_URL, IPTV_USER, IPTV_PASS. Aucune capture ni journal non filtré n'est conservé. Ne publie rien.
+on:
+  workflow_dispatch:
+    inputs:
+      film:
+        description: Début ou morceau du titre du film
+        default: rebelle
+  push:
+    branches: [main]
+    paths: ['.github/workflows/film-test.yml', '.github/scripts/film_test.sh']
+permissions:
+  contents: read
+concurrency: film-test
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Préparer l'APK de test
+        run: |
+          sed -i 's/abiFilters "arm64-v8a", "armeabi-v7a"/abiFilters "x86_64", "x86"/' android/app/build.gradle
+          sed -i '/\.PlayerActivity/,/exported/ s/android:exported="false"/android:exported="true"/; /\.VlcPlayerActivity/,/exported/ s/android:exported="false"/android:exported="true"/' android/app/src/main/AndroidManifest.xml
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - name: Autoriser KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: sudo apt-get install -y ffmpeg
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          IPTV_URL: ${{ secrets.IPTV_URL }}
+          IPTV_USER: ${{ secrets.IPTV_USER }}
+          IPTV_PASS: ${{ secrets.IPTV_PASS }}
+          FILM: ${{ github.event.inputs.film || 'rebelle' }}
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          force-avd-creation: false
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash .github/scripts/film_test.sh
