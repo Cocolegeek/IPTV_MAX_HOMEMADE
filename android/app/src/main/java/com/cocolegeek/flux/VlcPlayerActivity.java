@@ -17,7 +17,9 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.graphics.drawable.StateListDrawable;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -68,6 +70,16 @@ public class VlcPlayerActivity extends AppCompatActivity {
     private Bar seek;
     private View centerRow;
     private boolean tv;
+    private FrameLayout langDlg;
+    private LinearLayout langAudio, langSubs;
+    private ScrollView panel;
+    private LinearLayout panelList;
+    private int pendA, pendS;
+    private int aspectMode = 0;
+    private float rateNow = 1f;
+    private Slider lum;
+    private float dragY, dragStartLum;
+    private boolean lumDrag;
     private ProgressBar spinner;
     private boolean controls = true;
     private boolean dragging;
@@ -242,12 +254,74 @@ public class VlcPlayerActivity extends AppCompatActivity {
             line.addView(timeView, tl);
         }
         b.addView(line, new LinearLayout.LayoutParams(-1, dp(36)));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
+        if (live) {
+            TextView badge = text(13, RED);
+            badge.setTypeface(badge.getTypeface(), android.graphics.Typeface.BOLD);
+            badge.setText("● EN DIRECT");
+            badge.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(badge, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        }
+        row.addView(tool(Icon.CC, "Audio et sous-titres", this::openLangs), new LinearLayout.LayoutParams(0, dp(44), 1f));
+        if (!live && urls.length > 1) {
+            row.addView(tool(Icon.LIST, "Épisodes", () -> openPanel(true)), new LinearLayout.LayoutParams(0, dp(44), 1f));
+            row.addView(tool(Icon.NEXT, "Épisode suivant", () -> {
+                if (index < urls.length - 1) { startPos = 0; load(index + 1); }
+                showControls(true);
+            }), new LinearLayout.LayoutParams(0, dp(44), 1f));
+        }
+        b.addView(row, new LinearLayout.LayoutParams(-1, dp(48)));
         bottom = b;
         root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         if (live) {
             timeView.setText("● EN DIRECT");
             timeView.setTextColor(RED);
             seek.setVisibility(View.GONE);
+        }
+
+        // Panneau de réglages (à droite) et boîte « Audio | Sous-titres » : mêmes que dans le lecteur ExoPlayer.
+        panel = new ScrollView(this);
+        panel.setBackgroundColor(0xF0101018);
+        panel.setVisibility(View.GONE);
+        panel.setClickable(true);
+        panelList = new LinearLayout(this);
+        panelList.setOrientation(LinearLayout.VERTICAL);
+        panelList.setPadding(dp(8), dp(20), dp(8), dp(20));
+        panel.addView(panelList, new FrameLayout.LayoutParams(-1, -2));
+        root.addView(panel, new FrameLayout.LayoutParams(dp(340), -1, Gravity.END));
+        langDlg = new FrameLayout(this);
+        langDlg.setBackgroundColor(0xEE0B0B10);
+        langDlg.setClickable(true);
+        langDlg.setVisibility(View.GONE);
+        LinearLayout cols = new LinearLayout(this);
+        cols.setOrientation(LinearLayout.HORIZONTAL);
+        cols.setPadding(dp(40), dp(20), dp(40), dp(80));
+        langAudio = langColumn(cols, "Audio");
+        langSubs = langColumn(cols, "Sous-titres");
+        langDlg.addView(cols, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout btns = new LinearLayout(this);
+        btns.setOrientation(LinearLayout.HORIZONTAL);
+        TextView cancel = langButton("Annuler", false);
+        cancel.setOnClickListener(v -> closeLangs());
+        TextView apply = langButton("Appliquer", true);
+        apply.setOnClickListener(v -> applyLangs());
+        LinearLayout.LayoutParams cbp = new LinearLayout.LayoutParams(-2, -2);
+        cbp.rightMargin = dp(12);
+        btns.addView(cancel, cbp);
+        btns.addView(apply, new LinearLayout.LayoutParams(-2, -2));
+        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        bp.rightMargin = dp(40);
+        bp.bottomMargin = dp(20);
+        langDlg.addView(btns, bp);
+        root.addView(langDlg, new FrameLayout.LayoutParams(-1, -1));
+        if (!tv) {
+            lum = new Slider(this);
+            lum.frac = currentBrightness();
+            FrameLayout.LayoutParams lmp = new FrameLayout.LayoutParams(dp(40), dp(180), Gravity.START | Gravity.CENTER_VERTICAL);
+            lmp.leftMargin = dp(18);
+            root.addView(lum, lmp);
         }
 
         final GestureDetector taps = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
@@ -269,7 +343,25 @@ public class VlcPlayerActivity extends AppCompatActivity {
                 return true;
             }
         });
-        root.setOnTouchListener((v, e) -> taps.onTouchEvent(e));
+        root.setOnTouchListener((v, e) -> {
+            if (lum != null) {
+                int act = e.getActionMasked();
+                float w = Math.max(1, root.getWidth());
+                if (act == MotionEvent.ACTION_DOWN) {
+                    dragY = e.getY();
+                    dragStartLum = currentBrightness();
+                    lumDrag = false;
+                } else if (act == MotionEvent.ACTION_MOVE && e.getX() / w < 0.33f && Math.abs(e.getY() - dragY) > dp(14)) {
+                    lumDrag = true;
+                    setBrightness(dragStartLum + (dragY - e.getY()) / Math.max(1, root.getHeight() * 0.6f));
+                    return true;
+                } else if (act == MotionEvent.ACTION_UP && lumDrag) {
+                    lumDrag = false;
+                    return true;
+                }
+            }
+            return taps.onTouchEvent(e);
+        });
         setContentView(root);
         showControls(true);
     }
@@ -423,50 +515,270 @@ public class VlcPlayerActivity extends AppCompatActivity {
         if ("vostfr".equals(mode) && subId != Integer.MIN_VALUE) mp.setSpuTrack(subId); else if (!"vostfr".equals(mode)) mp.setSpuTrack(-1);
     }
 
-    private void menu() {
+    private float currentBrightness() {
+        float cur = getWindow().getAttributes().screenBrightness;
+        if (cur >= 0) return cur;
+        try {
+            return android.provider.Settings.System.getInt(getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f;
+        } catch (Exception ex) {
+            return 0.5f;
+        }
+    }
+
+    private void setBrightness(float value) {
+        float v = Math.max(0.02f, Math.min(1f, value));
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.screenBrightness = v;
+        getWindow().setAttributes(lp);
+        if (lum != null) {
+            lum.frac = v;
+            lum.invalidate();
+        }
+    }
+
+    private LinearLayout tool(int kind, String label, Runnable action) {
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.HORIZONTAL);
+        t.setGravity(Gravity.CENTER);
+        t.setClickable(true);
+        t.setFocusable(true);
+        t.setOnClickListener(v -> action.run());
+        Icon ic = new Icon(this, kind);
+        ic.setClickable(false);
+        ic.setFocusable(false);
+        t.addView(ic, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        TextView l = text(13, Color.WHITE);
+        l.setTypeface(l.getTypeface(), android.graphics.Typeface.BOLD);
+        l.setText(label);
+        l.setSingleLine(true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.leftMargin = dp(8);
+        t.addView(l, lp);
+        return t;
+    }
+
+    private StateListDrawable focusable(int normal, int focused, int radius) {
+        GradientDrawable n = new GradientDrawable();
+        n.setColor(normal);
+        n.setCornerRadius(radius);
+        GradientDrawable f = new GradientDrawable();
+        f.setColor(focused);
+        f.setCornerRadius(radius);
+        f.setStroke(dp(2), Color.WHITE);
+        StateListDrawable d = new StateListDrawable();
+        d.addState(new int[] {android.R.attr.state_focused}, f);
+        d.addState(new int[] {}, n);
+        return d;
+    }
+
+    private TextView row(LinearLayout into, String label, boolean selected, Runnable action) {
+        TextView r = text(16, selected ? RED : Color.WHITE);
+        r.setShadowLayer(0, 0, 0, 0);
+        r.setText((selected ? "✓  " : "     ") + label);
+        r.setPadding(dp(14), dp(12), dp(14), dp(12));
+        r.setBackground(focusable(0x00000000, 0x33FFFFFF, dp(10)));
+        r.setFocusable(true);
+        r.setClickable(true);
+        r.setOnClickListener(v -> action.run());
+        into.addView(r);
+        return r;
+    }
+
+    private void header(String label) {
+        TextView h = text(12, 0xAAFFFFFF);
+        h.setTypeface(h.getTypeface(), android.graphics.Typeface.BOLD);
+        h.setShadowLayer(0, 0, 0, 0);
+        h.setText(label.toUpperCase(Locale.FRENCH));
+        h.setPadding(dp(14), dp(16), dp(14), dp(6));
+        panelList.addView(h);
+    }
+
+    /** Réglages (roue crantée) ou liste des épisodes : panneau à droite, comme dans ExoPlayer. */
+    private void openPanel(boolean episodes) {
         if (mp == null) return;
-        final String[] items = live ? new String[] {"Audio", "Sous-titres", "Format de l'image"} : new String[] {"Audio", "Sous-titres", "Format de l'image", "Vitesse"};
-        new AlertDialog.Builder(this).setTitle("Réglages").setItems(items, (d, which) -> {
-            if (which == 0) pickTrack(mp.getAudioTracks(), mp.getAudioTrack(), true);
-            else if (which == 1) pickTrack(mp.getSpuTracks(), mp.getSpuTrack(), false);
-            else if (which == 2) pickAspect();
-            else pickSpeed();
-        }).show();
-    }
-
-    private void pickTrack(MediaPlayer.TrackDescription[] tracks, int current, boolean audio) {
-        if (tracks == null || tracks.length == 0) {
-            Toast.makeText(this, audio ? "Une seule piste audio" : "Aucun sous-titre dans ce flux", Toast.LENGTH_SHORT).show();
-            return;
+        showControls(false);
+        panelList.removeAllViews();
+        TextView focus = null;
+        if (episodes) {
+            header("Épisodes");
+            for (int i = 0; i < urls.length; i++) {
+                final int at = i;
+                String t = titles != null && i < titles.length && titles[i] != null ? titles[i] : "Épisode " + (i + 1);
+                TextView r = row(panelList, t, i == index, () -> {
+                    closePanel();
+                    startPos = 0;
+                    load(at);
+                    showControls(true);
+                });
+                if (i == index) focus = r;
+            }
+        } else {
+            header("Audio et sous-titres");
+            focus = row(panelList, "Choisir l'audio et les sous-titres", false, () -> {
+                closePanel();
+                openLangs();
+            });
+            if (!live && urls.length > 1) row(panelList, "Épisodes", false, () -> openPanel(true));
+            header("Format de l'image");
+            final String[] names = {"Ajusté", "Remplir l'écran", "16:9", "4:3"};
+            final MediaPlayer.ScaleType[] types = {MediaPlayer.ScaleType.SURFACE_BEST_FIT, MediaPlayer.ScaleType.SURFACE_FILL, MediaPlayer.ScaleType.SURFACE_16_9, MediaPlayer.ScaleType.SURFACE_4_3};
+            for (int i = 0; i < names.length; i++) {
+                final int k = i;
+                row(panelList, names[i], aspectMode == i, () -> {
+                    aspectMode = k;
+                    mp.setVideoScale(types[k]);
+                    openPanel(false);
+                });
+            }
+            if (!live) {
+                header("Vitesse");
+                final String[] sp = {"0,75×", "Normale", "1,25×", "1,5×", "2×"};
+                final float[] rates = {0.75f, 1f, 1.25f, 1.5f, 2f};
+                for (int i = 0; i < sp.length; i++) {
+                    final int k = i;
+                    row(panelList, sp[i], Math.abs(rateNow - rates[i]) < 0.01f, () -> {
+                        rateNow = rates[k];
+                        mp.setRate(rates[k]);
+                        openPanel(false);
+                    });
+                }
+            }
         }
-        final String[] names = new String[tracks.length];
-        int checked = 0;
-        for (int i = 0; i < tracks.length; i++) {
-            String n = tracks[i].name == null ? "Piste " + (i + 1) : tracks[i].name;
-            names[i] = tracks[i].id == -1 ? "Désactivés" : n;
-            if (tracks[i].id == current) checked = i;
+        panel.setVisibility(View.VISIBLE);
+        panel.scrollTo(0, 0);
+        if (focus != null) focus.requestFocus();
+    }
+
+    private void closePanel() {
+        panel.setVisibility(View.GONE);
+        root.requestFocus();
+    }
+
+    private void menu() {
+        openPanel(false);
+    }
+
+    private LinearLayout langColumn(LinearLayout cols, String title) {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        TextView h = text(22, Color.WHITE);
+        h.setTypeface(h.getTypeface(), android.graphics.Typeface.BOLD);
+        h.setShadowLayer(0, 0, 0, 0);
+        h.setText(title);
+        h.setPadding(dp(14), 0, dp(14), dp(8));
+        col.addView(h);
+        ScrollView sv = new ScrollView(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(list, new FrameLayout.LayoutParams(-1, -2));
+        col.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+        lp.leftMargin = dp(8);
+        lp.rightMargin = dp(8);
+        cols.addView(col, lp);
+        return list;
+    }
+
+    private TextView langButton(String label, boolean primary) {
+        TextView t = text(16, primary ? Color.BLACK : Color.WHITE);
+        t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
+        t.setShadowLayer(0, 0, 0, 0);
+        t.setText(label);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(30), dp(12), dp(30), dp(12));
+        t.setBackground(focusable(primary ? Color.WHITE : 0xFF3A3A40, primary ? Color.WHITE : 0xFF55555C, dp(8)));
+        t.setFocusable(true);
+        t.setClickable(true);
+        return t;
+    }
+
+    private void langRow(LinearLayout col, String label, boolean selected, Runnable action) {
+        TextView r = text(16, Color.WHITE);
+        r.setShadowLayer(0, 0, 0, 0);
+        if (selected) r.setTypeface(r.getTypeface(), android.graphics.Typeface.BOLD);
+        r.setText((selected ? "✓   " : "      ") + label);
+        r.setPadding(dp(14), dp(12), dp(14), dp(12));
+        if (selected) {
+            GradientDrawable outline = new GradientDrawable();
+            outline.setColor(0x14FFFFFF);
+            outline.setCornerRadius(dp(10));
+            outline.setStroke(dp(2), Color.WHITE);
+            r.setBackground(outline);
+        } else {
+            r.setBackground(focusable(0x00000000, 0x33FFFFFF, dp(10)));
         }
-        final MediaPlayer.TrackDescription[] list = tracks;
-        new AlertDialog.Builder(this).setTitle(audio ? "Audio" : "Sous-titres").setSingleChoiceItems(names, checked, (d, which) -> {
-            if (audio) mp.setAudioTrack(list[which].id); else mp.setSpuTrack(list[which].id);
-            d.dismiss();
-        }).show();
+        r.setFocusable(true);
+        r.setClickable(true);
+        r.setOnClickListener(v -> action.run());
+        col.addView(r);
     }
 
-    private void pickAspect() {
-        final String[] names = {"Ajusté", "Remplir l'écran", "16:9", "4:3"};
-        new AlertDialog.Builder(this).setTitle("Format de l'image").setItems(names, (d, which) -> {
-            if (which == 0) mp.setVideoScale(MediaPlayer.ScaleType.SURFACE_BEST_FIT);
-            else if (which == 1) mp.setVideoScale(MediaPlayer.ScaleType.SURFACE_FILL);
-            else if (which == 2) mp.setVideoScale(MediaPlayer.ScaleType.SURFACE_16_9);
-            else mp.setVideoScale(MediaPlayer.ScaleType.SURFACE_4_3);
-        }).show();
+    private void langNote(LinearLayout col, String message) {
+        TextView n = text(14, 0xAAFFFFFF);
+        n.setShadowLayer(0, 0, 0, 0);
+        n.setText(message);
+        n.setPadding(dp(14), dp(12), dp(14), dp(12));
+        col.addView(n);
     }
 
-    private void pickSpeed() {
-        final String[] names = {"0,75×", "Normale", "1,25×", "1,5×", "2×"};
-        final float[] rates = {0.75f, 1f, 1.25f, 1.5f, 2f};
-        new AlertDialog.Builder(this).setTitle("Vitesse").setItems(names, (d, which) -> mp.setRate(rates[which])).show();
+    private void openLangs() {
+        if (mp == null) return;
+        pendA = mp.getAudioTrack();
+        pendS = mp.getSpuTrack();
+        showControls(false);
+        buildLangs();
+        langDlg.setVisibility(View.VISIBLE);
+    }
+
+    private void buildLangs() {
+        langAudio.removeAllViews();
+        langSubs.removeAllViews();
+        MediaPlayer.TrackDescription[] a = mp.getAudioTracks();
+        int n = 0;
+        if (a != null) {
+            for (MediaPlayer.TrackDescription t : a) {
+                if (t.id == -1) continue;
+                n++;
+                final int id = t.id;
+                langRow(langAudio, t.name == null ? "Piste " + n : t.name, pendA == id, () -> {
+                    pendA = id;
+                    buildLangs();
+                });
+            }
+        }
+        if (n <= 1 && n == 0) langNote(langAudio, "Une seule piste audio sur ce flux.");
+        langRow(langSubs, "Désactivés", pendS == -1, () -> {
+            pendS = -1;
+            buildLangs();
+        });
+        MediaPlayer.TrackDescription[] sp = mp.getSpuTracks();
+        int s = 0;
+        if (sp != null) {
+            for (MediaPlayer.TrackDescription t : sp) {
+                if (t.id == -1) continue;
+                s++;
+                final int id = t.id;
+                langRow(langSubs, t.name == null ? "Sous-titres " + s : t.name, pendS == id, () -> {
+                    pendS = id;
+                    buildLangs();
+                });
+            }
+        }
+        if (s == 0) langNote(langSubs, "Aucun sous-titre sur ce flux.");
+    }
+
+    private void applyLangs() {
+        if (mp != null) {
+            mp.setAudioTrack(pendA);
+            mp.setSpuTrack(pendS);
+        }
+        closeLangs();
+    }
+
+    private void closeLangs() {
+        langDlg.setVisibility(View.GONE);
+        root.requestFocus();
+        showControls(true);
     }
 
     private void toggle() {
@@ -514,6 +826,26 @@ public class VlcPlayerActivity extends AppCompatActivity {
         int code = event.getKeyCode();
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         if (mp == null) return super.dispatchKeyEvent(event);
+        if (langDlg.getVisibility() == View.VISIBLE) {
+            if (code == KeyEvent.KEYCODE_BACK) {
+                if (!down) closeLangs();
+                return true;
+            }
+            return super.dispatchKeyEvent(event);
+        }
+        if (panel.getVisibility() == View.VISIBLE) {
+            if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (down && event.getRepeatCount() == 0 || code == KeyEvent.KEYCODE_BACK && !down) closePanel();
+                return true;
+            }
+            return super.dispatchKeyEvent(event);
+        }
+        // Une icône ou un bouton sélectionné à la télécommande : OK l'active (retour, réglages, -10 s…).
+        View fv = getCurrentFocus();
+        if (tv && fv != null && fv != playBtn && fv != root && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
+            if (down) showControls(true);
+            return super.dispatchKeyEvent(event);
+        }
         if (code == KeyEvent.KEYCODE_BACK) {
             if (controls) {
                 if (!down) showControls(false);
