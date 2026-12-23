@@ -8,7 +8,7 @@ red() { sed -e "s#${IPTV_USER}#***#g" -e "s#${IPTV_PASS}#***#g" -e "s#${IPTV_URL
 BASE="${IPTV_URL%/}"
 echo "::add-mask::$IPTV_USER"; echo "::add-mask::$IPTV_PASS"; echo "::add-mask::$BASE"
 API="$BASE/player_api.php?username=$IPTV_USER&password=$IPTV_PASS"
-code=$(curl -s -m 60 -o vod.json -w '%{http_code}' "$API&action=get_vod_streams")
+code=$(curl -s -m 60 -A "VLC/3.0.20 LibVLC/3.0.20" -o vod.json -w '%{http_code}' "$API&action=get_vod_streams")
 echo "Liste des films : HTTP $code, $(wc -c < vod.json) octets (depuis GitHub)"
 python3 - "$TITLE" <<'P' > pick.txt
 import json,sys,re
@@ -25,7 +25,7 @@ cat pick.txt | grep -q '^[0-9]' || { echo "Film introuvable ou liste illisible :
 read ID EXT < pick.txt
 URL="$BASE/movie/$IPTV_USER/$IPTV_PASS/$ID.$EXT"
 echo "::add-mask::$URL"
-hc=$(curl -s -m 30 -o /dev/null -r 0-1000 -w '%{http_code} %{content_type} %{size_download}' "$URL")
+hc=$(curl -s -m 30 -A "VLC/3.0.20 LibVLC/3.0.20" -o /dev/null -r 0-1000 -w '%{http_code} %{content_type} %{size_download}' "$URL")
 echo "Flux du film depuis GitHub : $hc"
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk >/dev/null || exit 1
 adb shell pm grant com.cocolegeek.flux android.permission.POST_NOTIFICATIONS 2>/dev/null
