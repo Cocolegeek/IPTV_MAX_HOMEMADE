@@ -1,0 +1,64 @@
+name: Banc d'essai des lecteurs
+# L'APK lit de vraies vidéos de test (faux serveur Xtream, tools/testbed) sur émulateurs téléphone et TV : quel moteur s'ouvre, la bascule
+# automatique VLC / ExoPlayer, l'image qui bouge. Aucun compte réel, rien n'est publié.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/testbed/**', 'android/**', 'src/playback.js', '.github/workflows/banc-essai.yml']
+permissions:
+  contents: read
+concurrency:
+  group: banc-essai-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  lecture:
+    name: Lecture (${{ matrix.support }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { support: phone, target: default, arch: x86_64, profile: pixel_5 }
+          - { support: tv, target: android-tv, arch: x86, profile: tv_1080p }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      # APK de test : bibliothèques de l'émulateur (modifié sur la copie de la construction, jamais dans le dépôt).
+      - run: sed -i 's/abiFilters "arm64-v8a", "armeabi-v7a"/abiFilters "x86_64", "x86"/' android/app/build.gradle
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: Fabriquer les vidéos de test
+        run: node tools/testbed/server.mjs --build
+      - name: Autoriser KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: ${{ matrix.profile }}
+          force-avd-creation: false
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: node tools/testbed/android.mjs ${{ matrix.support }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: 'banc-${{ matrix.support }}', path: shots }

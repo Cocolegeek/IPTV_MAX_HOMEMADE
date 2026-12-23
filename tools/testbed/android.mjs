@@ -1,0 +1,136 @@
+// Essai des lecteurs Android sur émulateur : l'APK lit les vidéos du faux serveur (server.mjs). Pour chaque titre on note quel moteur
+// s'ouvre (ExoPlayer, VLC, et dans quel ordre : la bascule automatique), et si l'image bouge. `node tools/testbed/android.mjs [tv|phone]`
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { appendFileSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+
+const support = process.argv[2] === 'tv' ? 'tv' : 'phone';
+const PKG = 'com.cocolegeek.flux';
+const SERVER = 'http://10.0.2.2:8765'; // la machine hôte, vue de l'émulateur
+const adb = (...args) => execFileSync('adb', args, { maxBuffer: 64 * 1024 * 1024 });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+mkdirSync('shots', { recursive: true });
+const log = openSync('shots/serveur.log', 'w');
+const server = spawn(process.execPath, ['tools/testbed/server.mjs'], { stdio: ['ignore', log, log] });
+for (let i = 0; i < 120; i++) { try { if ((await fetch('http://localhost:8765/player_api.php')).ok) break; } catch { /* pas encore prêt */ } await sleep(1000); }
+
+adb('install', '-r', 'android/app/build/outputs/apk/debug/app-debug.apk');
+adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity');
+
+async function connect() {
+  for (let i = 0; i < 60; i++) {
+    try {
+      const pid = adb('shell', 'pidof', PKG).toString().trim();
+      adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid);
+      const pages = await (await fetch('http://localhost:9222/json')).json();
+      const target = pages.find((p) => p.type === 'page' && p.webSocketDebuggerUrl);
+      if (target) {
+        const ws = new WebSocket(target.webSocketDebuggerUrl);
+        await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('WebView')); });
+        return ws;
+      }
+    } catch { /* pas encore prête */ }
+    await sleep(1000);
+  }
+  throw new Error('WebView introuvable');
+}
+const ws = await connect();
+let id = 0;
+const waiting = new Map();
+ws.onmessage = (m) => { const msg = JSON.parse(m.data); const w = waiting.get(msg.id); if (w) { waiting.delete(msg.id); w(msg); } };
+const ev = (expression) => new Promise((ok, no) => {
+  const n = ++id;
+  const timer = setTimeout(() => no(new Error('pas de réponse de la WebView')), 15000);
+  waiting.set(n, (msg) => {
+    clearTimeout(timer);
+    if (msg.error || (msg.result && msg.result.exceptionDetails)) return no(new Error(JSON.stringify(msg.error || msg.result.exceptionDetails.text)));
+    ok(msg.result.result.value);
+  });
+  ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
+});
+const waitFor = async (expression, ms = 30000) => {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { try { if (await ev(expression)) return true; } catch { /* page en cours de rechargement */ } await sleep(500); }
+  throw new Error('attente dépassée : ' + expression.slice(0, 120));
+};
+
+// Compte du faux serveur et moteur choisi, puis redémarrage de la page.
+async function setup(engine) {
+  const acct = JSON.stringify({ server: SERVER, user: 'demo', pass: 'demo' });
+  const st = JSON.stringify({ intro: false, introSound: false, sync: false, autoNext: false, engine });
+  await ev(`localStorage.setItem('acct', ${JSON.stringify(acct)}); localStorage.setItem('settings', ${JSON.stringify(st)}); localStorage.removeItem('prog'); location.href = location.origin + '/?nointro'`);
+  await sleep(3000);
+  await waitFor("!!document.querySelector('.tab')", 90000);
+  await ev('window.alert = (m) => console.log("alerte", m)');
+}
+// Moteurs ouverts depuis la dernière remise à zéro du journal, dans l'ordre.
+const started = () => [...adb('logcat', '-d', '-s', 'ActivityTaskManager:I').toString().matchAll(/START u\d+ \{[^}]*cmp=com\.cocolegeek\.flux\/\.(\w*PlayerActivity)/g)].map((m) => (m[1] === 'PlayerActivity' ? 'exo' : 'vlc'));
+const front = () => { const m = /ResumedActivity[^\n]*?\/\.?([\w.]+)/.exec(adb('shell', 'dumpsys', 'activity', 'activities').toString()); return m ? m[1].split('.').pop() : '?'; };
+const shot = (file) => writeFileSync(file, adb('exec-out', 'screencap', '-p'));
+const CROP = 'crop=iw*0.5:ih*0.4';
+function alive(a, b) { // image éclairée et qui change : la vidéo joue (les barres et messages sont hors du centre ou immobiles)
+  const s = spawnSync('ffmpeg', ['-i', a, '-i', b, '-lavfi', `[0:v]${CROP}[x];[1:v]${CROP}[y];[x][y]ssim`, '-f', 'null', '-']).stderr.toString();
+  const y = spawnSync('ffmpeg', ['-i', b, '-vf', `${CROP},signalstats,metadata=print:key=lavfi.signalstats.YAVG`, '-f', 'null', '-']).stderr.toString();
+  const ssim = +((/All:([\d.]+)/.exec(s) || [])[1] || 1), luma = +((/YAVG=([\d.]+)/.exec(y) || [])[1] || 0);
+  return { ok: ssim < 0.995 && luma > 40, ssim, luma };
+}
+
+const results = [];
+let nb = 0;
+// Ouvre la carte `name` de l'onglet `tab`, lance la lecture, observe, puis revient à l'accueil.
+async function play(engine, tab, name, want, moving) {
+  const card = `[...document.querySelectorAll('.card')].find((c) => c._item && c._item.name === ${JSON.stringify(name)})`;
+  const tag = `${String(++nb).padStart(2, '0')}-${engine}`;
+  const r = { engine, name, want: want.join(' puis '), got: '', image: '', ok: false };
+  results.push(r);
+  try {
+    await ev(`document.querySelectorAll('.modal').forEach((m) => m._close && m._close()); document.querySelector('.tab[data-tab="${tab}"]').click()`);
+    await waitFor(`!!(${card})`);
+    adb('logcat', '-c');
+    await ev(`(${card}).click()`);
+    if (tab !== 'live') {
+      await waitFor("!!document.querySelector('.modal.detail .btn.primary')");
+      await sleep(800);
+      await ev("document.querySelector('.modal.detail .btn.primary').click()");
+    }
+    // Attendre que la suite des moteurs ne bouge plus (la surveillance de 25 s peut relancer l'autre).
+    let seq = [], changed = Date.now();
+    const t0 = Date.now();
+    while (Date.now() - t0 < 70000) {
+      await sleep(1000);
+      const s = started();
+      if (s.length !== seq.length) { seq = s; changed = Date.now(); }
+      if (seq.length && Date.now() - changed > (seq.length >= want.length ? 10000 : 33000)) break;
+    }
+    shot(`shots/a.png`); await sleep(3000); shot(`shots/${tag}.png`);
+    const a = alive('shots/a.png', `shots/${tag}.png`);
+    r.got = seq.join(' puis ') || 'aucun lecteur';
+    r.image = a.ok ? 'bouge' : a.luma > 40 ? 'figée' : 'noire';
+    r.ok = r.got === r.want && a.ok === moving;
+  } catch (e) { r.got = r.got || 'erreur : ' + e.message.slice(0, 100); shot(`shots/${tag}.png`); }
+  for (let i = 0; i < 4 && front() !== 'MainActivity'; i++) { adb('shell', 'input', 'keyevent', '4'); await sleep(2000); }
+  await sleep(1500);
+  console.log(`${r.ok ? 'OK   ' : 'ÉCART'} ${engine.padEnd(4)} ${name} : ${r.got}, image ${r.image || '?'} (attendu ${r.want})`);
+}
+
+const FILMS = ['Banc MP4 standard', 'Banc MKV deux langues', 'Banc MKV dernière génération', 'Banc AVI ancien', 'Banc WMV ancien'];
+for (const engine of ['exo', 'vlc']) {
+  await setup(engine);
+  const other = engine === 'exo' ? 'vlc' : 'exo';
+  for (const name of FILMS) await play(engine, 'movies', name, engine === 'exo' && name === 'Banc WMV ancien' ? ['exo', 'vlc'] : [engine], true);
+  await play(engine, 'movies', 'Banc fichier absent', [engine, other], false); // les deux essaient, puis le message d'erreur
+  await play(engine, 'live', 'Chaîne d’essai', [engine], true);
+  if (engine === 'exo') await play(engine, 'series', 'Banc série', [engine], true);
+}
+ws.close();
+server.kill();
+
+const title = `Lecteurs Android (${support === 'tv' ? 'TV' : 'téléphone'}) : ${results.filter((r) => r.ok).length}/${results.length} comme attendu`;
+const table = ['| Réglage | Titre | Moteurs ouverts | Image | Attendu |', '|---|---|---|---|---|',
+  ...results.map((r) => `| ${r.engine} | ${r.name} | ${r.got} | ${r.image} | ${r.ok ? '✓' : r.want} |`)].join('\n');
+console.log('\n' + title);
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ${title}\n\n${table}\n`);
+// Planche des captures dans le journal (les artefacts ne sont pas toujours téléchargeables) : mires de test uniquement, rien de privé.
+spawnSync('ffmpeg', ['-y', '-pattern_type', 'glob', '-i', 'shots/[0-9]*.png', '-vf', 'scale=384:216:force_original_aspect_ratio=decrease,pad=384:216:-1:-1,tile=4x4', '-frames:v', '1', '-q:v', '7', 'shots/planche.jpg']);
+try { readFileSync('shots/planche.jpg').toString('base64').match(/.{1,8000}/g).forEach((l) => console.log('PLANCHE:' + l)); } catch { /* pas de planche */ }
+process.exit(results.every((r) => r.ok) ? 0 : 1);
