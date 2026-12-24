@@ -47,6 +47,25 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: captures-windows, path: shots }
+  mac:
+    name: Logiciel Mac
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: cp -r dist desktop/app
+      - run: npm ci
+        working-directory: desktop
+      - run: npm i --no-save playwright@1.56.1
+      - run: node tests/e2e/windows.mjs
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: captures-mac, path: shots }
   android:
     name: Android (${{ matrix.support }})
     runs-on: ubuntu-latest
