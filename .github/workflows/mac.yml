@@ -58,25 +58,19 @@ jobs:
           VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
           VITE_PROXY_URL: ${{ vars.PROXY_URL }}
           VITE_SYNC_URL: ${{ vars.SYNC_URL }}
-      # mpv (GPL) de Homebrew, avec ses bibliothèques copiées à côté pour que l'application tienne seule.
+      # mpv officiel (GPL) construit pour macOS 14 : celui de Homebrew ne visait que la version de macOS de la machine (26).
+      # Les étiquettes d'avant ce changement n'ont pas `mpvBin` : inutile de construire, leur application ne trouverait pas ce lecteur.
       - name: Préparer mpv
         run: |
-          brew install mpv dylibbundler
-          mkdir -p desktop/vendor/mpv/libs
-          cp "$(brew --prefix mpv)/bin/mpv" desktop/vendor/mpv/mpv
-          dylibbundler -od -b -x desktop/vendor/mpv/mpv -d desktop/vendor/mpv/libs -p @executable_path/libs/
-          # dylibbundler laisse deux fois le même chemin de bibliothèques dans mpv : macOS refuse alors de le lancer
-          # (« duplicate LC_RPATH »), et le lecteur ne s'ouvrait jamais. On les retire tous, on en remet un seul, puis on re-signe.
-          for f in desktop/vendor/mpv/mpv desktop/vendor/mpv/libs/*.dylib; do
-            for r in $(otool -l "$f" | awk '/cmd LC_RPATH/{g=1} g&&/ path /{print $2; g=0}' | sort -u); do
-              while otool -l "$f" | grep -q " path $r "; do install_name_tool -delete_rpath "$r" "$f" 2>/dev/null || break; done
-            done
-          done
-          install_name_tool -add_rpath @executable_path/libs/ desktop/vendor/mpv/mpv
-          for f in desktop/vendor/mpv/libs/*.dylib desktop/vendor/mpv/mpv; do codesign --force --sign - "$f"; done
-          # Le lecteur doit démarrer vraiment (sans quoi la publication du Mac échoue au lieu de livrer un lecteur muet).
-          desktop/vendor/mpv/mpv --version | head -n 1
+          grep -q mpvBin desktop/mpv.js
+          curl -fsSL --retry 3 -o mpv.zip https://github.com/mpv-player/mpv/releases/download/v0.41.0/mpv-v0.41.0-macos-14-arm.zip
+          echo "5c96f9b21355fc0a11d2e2161ad65f33031070e9fb3f6bd9865fb459b94587e6  mpv.zip" | shasum -a 256 -c -
+          unzip -q mpv.zip && mkdir -p desktop/vendor/mpv && tar xf mpv.tar.gz -C desktop/vendor/mpv
+          M=desktop/vendor/mpv/mpv.app/Contents/MacOS/mpv
+          # Le lecteur doit démarrer vraiment et savoir lire en https (sinon la publication du Mac échoue au lieu de livrer un lecteur muet).
+          $M --version | head -n 1
           test "${PIPESTATUS[0]}" = 0
+          $M --no-config --list-protocols > protocoles.txt; grep -q 'https://' protocoles.txt
           cp -r dist desktop/app
       - run: npm ci
         working-directory: desktop
@@ -88,6 +82,7 @@ jobs:
         timeout-minutes: 3
         run: |
           git fetch -q --depth 1 origin "$GITHUB_SHA" && git checkout -q "$GITHUB_SHA" -- tests/e2e/mac-lecture.cjs
+          which ffmpeg || brew install ffmpeg > /dev/null 2>&1
           node tests/e2e/mac-lecture.cjs "$(ls -d desktop/dist/mac*/*.app | head -n 1)"
       - uses: actions/upload-artifact@v4
         with:

@@ -321,4 +321,7 @@ function playOnce(bin, o, launch) {
 
 const stop = () => { if (child) child.kill(); };
 
-module.exports = { play, stop, args, replayUrl, serverStamp };
+// Programme mpv dans le dossier livré : mpv.exe sous Windows, l'application mpv.app (avec ses bibliothèques) sur Mac.
+const mpvBin = (dir, platform = process.platform) => path.join(dir, ...(platform === 'win32' ? ['mpv.exe'] : platform === 'darwin' ? ['mpv.app', 'Contents', 'MacOS', 'mpv'] : ['mpv']));
+
+module.exports = { mpvBin, play, stop, args, replayUrl, serverStamp };

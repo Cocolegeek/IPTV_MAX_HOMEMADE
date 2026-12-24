@@ -35,6 +35,6 @@ const fin = async (code, msg) => { console.log(msg); if (code) { await new Promi
 setTimeout(() => fin(1, 'lecture non terminée après 60 s'), 60000);
 server.listen(0, '127.0.0.1', () => {
   const t = Date.now();
-  mpv.play(path.join(res, 'mpv', 'mpv'), { urls: [`http://127.0.0.1:${server.address().port}/essai.mp4`], titles: ['Essai'], userAgent: 'Essai', ui: path.join(res, 'mpv-ui', 'potimarron.lua') }, lancer)
+  mpv.play(mpv.mpvBin(path.join(res, 'mpv')), { urls: [`http://127.0.0.1:${server.address().port}/essai.mp4`], titles: ['Essai'], userAgent: 'Essai', ui: path.join(res, 'mpv-ui', 'potimarron.lua') }, lancer)
     .then((s) => fin(s.ended && s.position > 4 ? 0 : 1, `position ${s.position} s, terminée : ${!!s.ended}, ${Date.now() - t} ms du lancement au retour`), (e) => fin(1, 'échec : ' + e.message));
 });
