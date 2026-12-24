@@ -13,7 +13,7 @@ Lecteur IPTV (Xtream) personnel, nommé Potimarron TV (anciens noms : Flux, Koko
 - `android/` : Capacitor 7, lecteur natif ExoPlayer + décodeur FFmpeg (GPL-3.0), mise à jour par `UpdatePlugin`.
 - `desktop/` : Electron, lecture par mpv (IPC), `electron-updater`.
 - `worker/` : proxy Cloudflare (version web seulement).
-- `.github/workflows/` : `release.yml` (APK + Windows ; publie seulement sur `main`), `pages.yml`, `worker.yml`.
+- `.github/workflows/` : `release.yml` (APK + Windows ; publie seulement sur `main`), `mac.yml` (ajoute ensuite le `.dmg` à la dernière version, avec relances), `pages.yml`, `worker.yml`.
 
 ## Vérifier
 `npm ci && npm run build`. Java/Gradle et electron-builder ne sont vérifiés que par GitHub Actions.

@@ -164,60 +164,8 @@ jobs:
             desktop/dist/FluxSetup.exe.blockmap
             desktop/dist/latest.yml
           if-no-files-found: error
-  # Mac : application non signée (pas de compte Apple Developer) ; échec sans conséquence sur la publication des autres applications.
-  macos:
-    needs: version
-    runs-on: macos-14
-    continue-on-error: true
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            desktop/package-lock.json
-      - run: npm ci
-      - run: npm run build
-        env:
-          VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
-          VITE_PROXY_URL: ${{ vars.PROXY_URL }}
-          VITE_SYNC_URL: ${{ vars.SYNC_URL }}
-          VITE_BUILD: ${{ needs.version.outputs.build }}
-          VITE_VERSION: ${{ needs.version.outputs.label }}
-      # mpv (GPL) de Homebrew, avec ses bibliothèques copiées à côté pour que l'application tienne seule.
-      - name: Préparer mpv
-        run: |
-          brew install mpv dylibbundler
-          mkdir -p desktop/vendor/mpv/libs
-          cp "$(brew --prefix mpv)/bin/mpv" desktop/vendor/mpv/mpv
-          dylibbundler -od -b -x desktop/vendor/mpv/mpv -d desktop/vendor/mpv/libs -p @executable_path/libs/
-          # dylibbundler laisse deux fois le même chemin de bibliothèques dans mpv : macOS refuse alors de le lancer
-          # (« duplicate LC_RPATH »), et le lecteur ne s'ouvrait jamais. On les retire tous, on en remet un seul, puis on re-signe.
-          for f in desktop/vendor/mpv/mpv desktop/vendor/mpv/libs/*.dylib; do
-            for r in $(otool -l "$f" | awk '/cmd LC_RPATH/{g=1} g&&/ path /{print $2; g=0}' | sort -u); do
-              while otool -l "$f" | grep -q " path $r "; do install_name_tool -delete_rpath "$r" "$f" 2>/dev/null || break; done
-            done
-          done
-          install_name_tool -add_rpath @executable_path/libs/ desktop/vendor/mpv/mpv
-          for f in desktop/vendor/mpv/libs/*.dylib desktop/vendor/mpv/mpv; do codesign --force --sign - "$f"; done
-          # Le lecteur doit démarrer vraiment (sans quoi la publication du Mac échoue au lieu de livrer un lecteur muet).
-          desktop/vendor/mpv/mpv --version | head -n 1
-          test "${PIPESTATUS[0]}" = 0
-          cp -r dist desktop/app
-      - run: npm ci
-        working-directory: desktop
-      - run: npx electron-builder --mac --publish never -c.extraMetadata.version=${{ needs.version.outputs.label }}.${{ needs.version.outputs.build }}
-        working-directory: desktop
-      - uses: actions/upload-artifact@v4
-        with:
-          name: flux-macos
-          path: desktop/dist/PotimarronTV-mac.dmg
-          if-no-files-found: error
   publish:
-    # Le Mac ne bloque pas cette publication : son .dmg est ajouté à la version par le job « macos-ajout » dès qu'il est prêt (les machines Mac de GitHub sont souvent indisponibles).
+    # Le .dmg du Mac est construit et ajouté ensuite par mac.yml.
     if: ${{ always() && github.ref == 'refs/heads/main' && needs.android.result == 'success' && needs.windows.result == 'success' }}
     needs: [version, android, windows]
     runs-on: ubuntu-latest
@@ -249,19 +197,3 @@ jobs:
           VERSION: v${{ needs.version.outputs.label }}.${{ needs.version.outputs.build }}
           LABEL: ${{ needs.version.outputs.label }}
         run: gh release create "$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Potimarron TV $LABEL" --notes-file notes.md --latest
-  macos-ajout:
-    # Ajoute PotimarronTV-mac.dmg à la version déjà publiée (la mise à jour du Mac la cherche dans la dernière version).
-    if: ${{ always() && github.ref == 'refs/heads/main' && needs.publish.result == 'success' && needs.macos.result == 'success' }}
-    needs: [version, publish, macos]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: flux-macos
-          path: out
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: v${{ needs.version.outputs.label }}.${{ needs.version.outputs.build }}
-        run: gh release upload "$VERSION" out/PotimarronTV-mac.dmg --clobber --repo "$GITHUB_REPOSITORY"

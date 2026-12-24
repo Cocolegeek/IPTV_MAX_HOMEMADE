@@ -1,0 +1,122 @@
+name: Mac (ajout du .dmg à la dernière version)
+# Les machines Mac de GitHub manquent souvent : au bout de 15 minutes d'attente, GitHub annule le job. Le Mac est donc construit à part, après la
+# publication Android et Windows, et relancé tout seul tant que la dernière version n'a pas son .dmg (la mise à jour du Mac le cherche là).
+on:
+  workflow_run:
+    workflows: ['Applications (Android et Windows)']
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mac.yml', 'tests/e2e/mac-lecture.cjs']
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      essai: { description: "Numéro d'essai", default: '1' }
+permissions:
+  contents: read
+concurrency:
+  group: mac
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      manque: ${{ steps.v.outputs.manque }}
+    steps:
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > r.json
+          echo "tag=$(jq -r .tag_name r.json)" >> "$GITHUB_OUTPUT"
+          echo "manque=$(jq '[.assets[] | select(.name == "PotimarronTV-mac.dmg")] | length == 0' r.json)" >> "$GITHUB_OUTPUT"
+  mac:
+    needs: version
+    if: needs.version.outputs.manque == 'true'
+    # Application non signée (pas de compte Apple Developer).
+    runs-on: macos-latest
+    timeout-minutes: 25
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      # Étiquette « v2.k.N » : version affichée 2.k, numéro interne N.
+      - run: V="${TAG#v}"; VITE_BUILD="${V##*.}" VITE_VERSION="${V%.*}" npm run build
+        env:
+          VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
+          VITE_PROXY_URL: ${{ vars.PROXY_URL }}
+          VITE_SYNC_URL: ${{ vars.SYNC_URL }}
+      # mpv (GPL) de Homebrew, avec ses bibliothèques copiées à côté pour que l'application tienne seule.
+      - name: Préparer mpv
+        run: |
+          brew install mpv dylibbundler
+          mkdir -p desktop/vendor/mpv/libs
+          cp "$(brew --prefix mpv)/bin/mpv" desktop/vendor/mpv/mpv
+          dylibbundler -od -b -x desktop/vendor/mpv/mpv -d desktop/vendor/mpv/libs -p @executable_path/libs/
+          # dylibbundler laisse deux fois le même chemin de bibliothèques dans mpv : macOS refuse alors de le lancer
+          # (« duplicate LC_RPATH »), et le lecteur ne s'ouvrait jamais. On les retire tous, on en remet un seul, puis on re-signe.
+          for f in desktop/vendor/mpv/mpv desktop/vendor/mpv/libs/*.dylib; do
+            for r in $(otool -l "$f" | awk '/cmd LC_RPATH/{g=1} g&&/ path /{print $2; g=0}' | sort -u); do
+              while otool -l "$f" | grep -q " path $r "; do install_name_tool -delete_rpath "$r" "$f" 2>/dev/null || break; done
+            done
+          done
+          install_name_tool -add_rpath @executable_path/libs/ desktop/vendor/mpv/mpv
+          for f in desktop/vendor/mpv/libs/*.dylib desktop/vendor/mpv/mpv; do codesign --force --sign - "$f"; done
+          # Le lecteur doit démarrer vraiment (sans quoi la publication du Mac échoue au lieu de livrer un lecteur muet).
+          desktop/vendor/mpv/mpv --version | head -n 1
+          test "${PIPESTATUS[0]}" = 0
+          cp -r dist desktop/app
+      - run: npm ci
+        working-directory: desktop
+      - run: npx electron-builder --mac --publish never -c.extraMetadata.version="${TAG#v}"
+        working-directory: desktop
+      # Vraie lecture avec le mpv de l'application construite. Pour information : la machine de GitHub n'a pas de vraie carte graphique.
+      - name: Essai de lecture
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          git fetch -q --depth 1 origin "$GITHUB_SHA" && git checkout -q "$GITHUB_SHA" -- tests/e2e/mac-lecture.cjs
+          node tests/e2e/mac-lecture.cjs "$(ls -d desktop/dist/mac*/*.app | head -n 1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flux-macos
+          path: desktop/dist/PotimarronTV-mac.dmg
+          if-no-files-found: error
+  ajout:
+    needs: [version, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: flux-macos
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: gh release upload "$TAG" out/PotimarronTV-mac.dmg --clobber --repo "$GITHUB_REPOSITORY"
+  relance:
+    # Aucune machine obtenue (job annulé par GitHub) : nouvel essai, 6 au plus ; ensuite le passage programmé prend le relais.
+    needs: [version, mac]
+    if: ${{ always() && needs.mac.result == 'cancelled' && fromJSON(inputs.essai || '1') < 6 }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ESSAI: ${{ inputs.essai || '1' }}
+        run: gh workflow run mac.yml --repo "$GITHUB_REPOSITORY" --ref main -f essai=$((ESSAI + 1))

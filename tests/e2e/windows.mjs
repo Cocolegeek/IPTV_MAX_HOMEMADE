@@ -13,7 +13,7 @@ mkdirSync('shots', { recursive: true });
 const app = await _electron.launch({ executablePath: exe, args: [path.resolve('desktop')] });
 const page = await app.firstWindow();
 await page.waitForLoadState('domcontentloaded');
-await page.evaluate(() => { location.href = 'flux://app/index.html?demo=1'; });
+await page.evaluate(() => { location.href = 'flux://app/index.html?demo=1'; }).catch(() => {}); // la navigation peut couper la réponse
 await sleep(1500);
 const steps = await scenario({ ev: (js) => page.evaluate(js), key: (k) => page.keyboard.press(KEYS[k]), shot: (n) => page.screenshot({ path: `shots/${OS}-${n}.png` }) }, { keys: true });
 const bad = report(LABEL, steps);
