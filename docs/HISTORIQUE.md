@@ -362,5 +362,5 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 
 ## 24 déc. 2026 : pages Télécharger et installation Mac refaites
 
-- `public/telecharger.html` et `public/telecharger/mac/index.html`, style commun `public/telecharger/page.css`. L'appareil du visiteur est détecté et proposé en premier ; la marche à suivre apparaît après l'appui ; version lue sur l'API GitHub (la page reste complète sans réponse).
-- Mac : trois étapes, commande `xattr` + `open` dans un bloc avec bouton Copier. L'ancien conseil « clic droit, Ouvrir » est retiré : il ne marche plus depuis macOS 15. Le lien prend la version la plus récente qui contient un .dmg, car la construction Mac manque parfois.
+- `public/telecharger.html` et `public/telecharger/mac/index.html`, style commun `public/telecharger/page.css`. L'appareil du visiteur est détecté et proposé en premier. Texte réduit au strict nécessaire (demande de l'utilisateur) : aucune description, l'avertissement de Windows n'apparaît qu'après l'appui. Potimarron : `public/telecharger/potimarron.webp` (tiré de `desktop/icon.png`).
+- Mac : deux étapes (le geste vers Applications est animé), commande `xattr` + `open` dans un bloc avec bouton Copier. L'ancien conseil « clic droit, Ouvrir » est retiré : il ne marche plus depuis macOS 15. Le lien prend la version la plus récente qui contient un .dmg, car la construction Mac manque parfois.
