@@ -188,7 +188,7 @@ function closeDetail(m, last) {
 }
 export async function actorView(a) {
   if (!a || !a.id || $('.modal.actor[data-pid="' + a.id + '"]')) return;
-  const m = h(`<div class="modal detail actor" data-pid="${esc(a.id)}"><div class="d-card scroll-y"><div class="d-body"><div class="a-head"><div class="a-ph"></div><div class="a-main"><h1>${esc(a.name)}</h1><div class="meta"></div><p class="a-bio"></p></div></div><div class="a-list"><p class="meta">Chargement de la filmographie…</p></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div></div>`);
+  const m = h(`<div class="modal detail actor" data-pid="${esc(a.id)}"><div class="d-card scroll-y"><div class="d-body"><div class="a-head"><div class="a-ph"></div><div class="a-main"><h1>${esc(a.name)}</h1><div class="meta"></div><p class="a-bio"></p></div></div><div class="a-list"><div class="sk-list"><i class="sk sk-line"></i><i class="sk sk-line" style="width:70%"></i></div></div></div><button data-f class="btn d-close" aria-label="Fermer">✕</button></div></div>`);
   const last = takeOver(m);
   m._close = () => closeDetail(m, last);
   app.appendChild(m);

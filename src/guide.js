@@ -21,7 +21,7 @@ export async function guideList(it) {
 
 export function guideMenu(c) {
   const it = c._item;
-  const m = h(`<div class="modal pickopt pop guide"><div class="cp-in"><div class="cp-head"><h2>${esc(it.name || 'Chaîne')}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"><div class="cap">Chargement du programme…</div></div></div></div>`);
+  const m = h(`<div class="modal pickopt pop guide"><div class="cp-in"><div class="cp-head"><h2>${esc(it.name || 'Chaîne')}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"><div class="sk-list" aria-label="Chargement du programme"><div class="sk-row"><i class="sk"></i><i class="sk"></i></div><div class="sk-row"><i class="sk"></i><i class="sk"></i></div><div class="sk-row"><i class="sk"></i><i class="sk"></i></div></div></div></div></div>`);
   const list = $('.cp-list', m), last = c;
   m._close = () => { m.remove(); if (last.isConnected) focus(last); };
   document.querySelector('#app').appendChild(m);

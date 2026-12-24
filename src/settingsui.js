@@ -129,7 +129,7 @@ async function whatsNewView() {
   outsideClose(m);
   focus($('.d-close', m));
   const box = $('.upd-notes', m), more = readMore(m);
-  box.classList.remove('hidden'); box.textContent = 'Chargement…';
+  box.classList.remove('hidden'); box.innerHTML = '<div class="sk-list"><i class="sk sk-line"></i><i class="sk sk-line" style="width:80%"></i><i class="sk sk-line" style="width:65%"></i></div>';
   const l = await releaseNotes(0, 10);
   if (!m.parentNode) return;
   if (l.length) fillNotes(box, l); else box.textContent = 'Aucune note de version pour l’instant.';

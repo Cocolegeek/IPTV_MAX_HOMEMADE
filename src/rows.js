@@ -235,6 +235,7 @@ function pumpImages() {
 export function setPic(art, src) {
   let p = art.querySelector('.pic');
   if (!p) { p = document.createElement('div'); p.className = 'pic'; art.insertBefore(p, art.firstChild); }
+  art.classList.remove('ld');
   p.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
   if (!p.classList.contains('on')) requestAnimationFrame(() => p.classList.add('on'));
 }
