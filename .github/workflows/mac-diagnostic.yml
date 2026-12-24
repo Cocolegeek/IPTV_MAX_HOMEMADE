@@ -1,0 +1,52 @@
+name: Diagnostic du lecteur Mac
+# Reprend le .dmg publié et lance son lecteur de plusieurs façons, pour savoir pourquoi il se ferme. Ne publie rien.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mac-diagnostic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lecteur:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sw_vers
+          gh release download v2.16.334 -p PotimarronTV-mac.dmg --repo "$GITHUB_REPOSITORY"
+          hdiutil attach PotimarronTV-mac.dmg -nobrowse -mountpoint /tmp/dmg > /dev/null
+          ditto "$(ls -d /tmp/dmg/*.app | head -n 1)" /tmp/P.app
+          R=/tmp/P.app/Contents/Resources; M="$R/mpv/mpv"; ls "$R" "$R/mpv" | head -20
+          otool -l "$M" | grep -A4 LC_BUILD_VERSION
+          mkdir -p shots
+          SRC='av://lavfi:testsrc2=size=640x360:rate=25:duration=5'
+          essai() { n="$1"; shift; echo "=== $n"; "$M" --no-config --log-file="shots/$n.log" --msg-level=all=v "$@" > /dev/null 2>&1 & p=$!; (sleep 25; kill -9 $p 2>/dev/null) & sleep 3; screencapture -x "shots/$n.png" || true; wait $p; echo "code $?"; grep -iE "fatal|error|\[vo/|\[lua|exiting|end of file" "shots/$n.log" | tail -12; }
+          set +e
+          essai sans-image --vo=null --ao=null "$SRC"
+          essai fenetre "$SRC"
+          essai plein-ecran --fs --force-window=immediate "$SRC"
+          essai interface --fs --force-window=immediate --osc=no --script="$R/mpv-ui/potimarron.lua" "$SRC"
+          essai vide-puis-fs --fs --force-window=immediate --idle=once "$SRC"
+          sleep 5
+          for f in ~/Library/Logs/DiagnosticReports/mpv*.ips; do echo "##### $f"; python3 - "$f" <<'P'
+          import json,sys
+          t=open(sys.argv[1]).read().split('\n',1)[1]; d=json.loads(t)
+          print(d.get('exception'),d.get('termination'),d.get('asi'))
+          im=d.get('usedImages',[])
+          for th in d.get('threads',[]):
+              if th.get('triggered'):
+                  for fr in th['frames'][:25]: print(' ',im[fr['imageIndex']].get('name'),fr.get('symbol'),fr.get('imageOffset'))
+          P
+          done
+          true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: "lecteur-${{ matrix.os }}", path: shots }
