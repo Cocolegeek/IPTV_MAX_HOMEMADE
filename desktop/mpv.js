@@ -56,6 +56,7 @@ function args(o, pipe) {
   list.push(...languages(o));
   // Direct différé : le cache garde jusqu'à ~5 min de direct (pause, retour en arrière) ; 300 Mo de mémoire au plus.
   if (o.live) list.push('--cache-secs=300', '--demuxer-readahead-secs=300', '--demuxer-max-bytes=300MiB', '--demuxer-max-back-bytes=300MiB');
+  if (o.safeVideo) list.push('--vo=libmpv');
   if (o.aspect === 'cover') list.push('--panscan=1.0');
   if (o.aspect === 'fill') list.push('--keepaspect=no');
   return list;
@@ -111,7 +112,18 @@ async function fetchEpg(liveUrl, userAgent) {
   return { start: +e.start_timestamp, end: +e.stop_timestamp, title };
 }
 
-function play(bin, o, launch = spawn) {
+// Mac : si le lecteur plante avant la première image (affichage Metal), il est relancé avec l'affichage OpenGL de mpv, gardé jusqu'à la fermeture du logiciel.
+let safeVideo = false;
+function play(bin, o, launch = spawn, platform = process.platform) {
+  if (platform !== 'darwin') return playOnce(bin, o, launch);
+  return playOnce(bin, { ...o, safeVideo }, launch).catch((e) => {
+    if (!e.crashed || safeVideo) throw e;
+    safeVideo = true;
+    return playOnce(bin, { ...o, safeVideo }, launch);
+  });
+}
+
+function playOnce(bin, o, launch) {
   const urls = Array.isArray(o.urls) ? o.urls : [];
   // Uniquement des flux réseau : jamais de fichiers locaux ni de protocoles spéciaux de mpv.
   if (!urls.length || !urls.every((u) => typeof u === 'string' && /^https?:\/\//i.test(u))) return Promise.reject(new Error('Rien à lire'));
@@ -146,7 +158,11 @@ function play(bin, o, launch = spawn) {
     };
     proc.once('error', () => finish(new Error('Lecteur vidéo introuvable')));
     // Un court délai laisse arriver les dernières positions avant de répondre.
-    proc.once('exit', (code) => setTimeout(() => finish(code && !state.position ? new Error('Le lecteur vidéo a échoué') : null), 50));
+    // Un plantage donne un signal et pas de code ; SIGTERM vient de nous (fermeture), pas d’un plantage.
+    proc.once('exit', (code, signal) => setTimeout(() => {
+      const crashed = !!signal && !/^SIG(TERM|INT|HUP)$/.test(signal);
+      finish((code || crashed) && !state.position ? Object.assign(new Error('Le lecteur vidéo a échoué'), { crashed }) : null);
+    }, 50));
 
     connect(pipe, proc).then((s) => {
       if (done) return s.destroy();

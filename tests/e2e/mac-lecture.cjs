@@ -20,7 +20,7 @@ const server = http.createServer((q, r) => {
 // En cas d'échec : code ou signal de sortie, fin du journal de mpv, rapport de plantage de macOS.
 const journal = path.join(os.tmpdir(), 'mpv-essai.log');
 const { spawn } = require('child_process');
-const lancer = (bin, args, o) => { const p = spawn(bin, [...args, '--log-file=' + journal, '--msg-level=all=v'], o); p.once('exit', (c, sig) => console.log('mpv : code', c, 'signal', sig)); return p; };
+const lancer = (bin, args, o) => { const p = spawn(bin, [...args, '--ao=null', '--log-file=' + journal, '--msg-level=all=v'], o); p.once('exit', (c, sig) => console.log('mpv : code', c, 'signal', sig, args.filter((a) => /^--vo=/.test(a)).join(''))); return p; };
 function details() {
   try { console.log(fs.readFileSync(journal, 'utf8').split('\n').filter((l) => !/not being called/.test(l)).slice(-90).join('\n')); } catch { console.log('aucun journal mpv'); }
   const dir = path.join(os.homedir(), 'Library/Logs/DiagnosticReports');

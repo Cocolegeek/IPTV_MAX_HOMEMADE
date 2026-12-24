@@ -1,9 +1,9 @@
 name: Diagnostic du lecteur Mac
-# Reprend le .dmg publié et lance son lecteur de plusieurs façons, pour savoir pourquoi il se ferme. Ne publie rien.
+# Lecture réelle avec le mpv du .dmg publié et le desktop/mpv.js du commit. Ne publie rien.
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/mac-diagnostic.yml', 'tests/e2e/mac-lecture.cjs']
+    paths: ['.github/workflows/mac-diagnostic.yml', 'tests/e2e/mac-lecture.cjs', 'desktop/mpv.js']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sw_vers
-          gh release download v2.16.334 -p PotimarronTV-mac.dmg --repo "$GITHUB_REPOSITORY"
+          gh release download v2.18.336 -p PotimarronTV-mac.dmg --repo "$GITHUB_REPOSITORY"
           hdiutil attach PotimarronTV-mac.dmg -nobrowse -mountpoint /tmp/dmg > /dev/null
           ditto "$(ls -d /tmp/dmg/*.app | head -n 1)" /tmp/P.app
           which ffmpeg || brew install ffmpeg > /dev/null 2>&1
