@@ -21,8 +21,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sw_vers
-          gh release download v2.18.336 -p PotimarronTV-mac.dmg --repo "$GITHUB_REPOSITORY"
+          gh release download v2.19.337 -p PotimarronTV-mac.dmg --repo "$GITHUB_REPOSITORY"
           hdiutil attach PotimarronTV-mac.dmg -nobrowse -mountpoint /tmp/dmg > /dev/null
           ditto "$(ls -d /tmp/dmg/*.app | head -n 1)" /tmp/P.app
           which ffmpeg || brew install ffmpeg > /dev/null 2>&1
-          node tests/e2e/mac-lecture.cjs /tmp/P.app
+          # Comparaison avec le mpv officiel construit pour macOS 14 (cible plus basse que celui de Homebrew).
+          mkdir -p /tmp/off && cd /tmp/off
+          curl -fsSL -o m.zip https://github.com/mpv-player/mpv/releases/download/v0.41.0/mpv-v0.41.0-macos-14-arm.zip
+          shasum -a 256 m.zip; unzip -q m.zip; for t in *.tar.gz *.tar; do [ -f "$t" ] && tar xf "$t"; done; ls -la
+          B=$(ls -d /tmp/off/*.app | head -n 1); find "$B" -maxdepth 4 | head -70; du -sh "$B"
+          cd "$GITHUB_WORKSPACE"
+          minos() { find "$1" -type f \( -perm -100 -o -name '*.dylib' \) | while read -r f; do otool -l "$f" 2>/dev/null | awk '/LC_BUILD_VERSION/{g=1} g&&/minos/{print $2; exit}'; done | sort | uniq -c; }
+          echo "minos officiel :"; minos "$B"; echo "minos livré :"; minos /tmp/P.app/Contents/Resources/mpv
+          /usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' /tmp/P.app/Contents/Info.plist
+          codesign -dv "$B" 2>&1 | head -5; find "$B" -type f -perm -100 -o -name '*.dylib' | while read -r f; do otool -L "$f" | grep -E '/opt/homebrew|/usr/local' && echo "  ^ $f"; done
+          "$B/Contents/MacOS/mpv" --version; "$B/Contents/MacOS/mpv" --no-config --vo=help; "$B/Contents/MacOS/mpv" --no-config --list-protocols | tr '\n' ' '
+          "$B/Contents/MacOS/mpv" --no-config --script=/dev/null --vo=null --ao=null -v av://lavfi:testsrc=duration=1 2>&1 | grep -iE 'lua|configuration' | head -3
+          "$B/Contents/MacOS/mpv" --no-config --vo=null --ao=null --length=1 https://raw.githubusercontent.com/mpv-player/mpv/master/etc/mpv.png 2>&1 | tail -3
+          # Même arborescence que l'application, avec le lecteur officiel.
+          mkdir -p /tmp/Q.app/Contents/Resources && cp -R desktop/mpv-ui /tmp/Q.app/Contents/Resources/ && ln -s "$B/Contents/MacOS" /tmp/Q.app/Contents/Resources/mpv
+          set +e
+          for i in 1 2 3 4 5; do for a in P Q; do echo "##### $a essai $i"; node tests/e2e/mac-lecture.cjs /tmp/$a.app > r.txt 2>&1; grep -E '^mpv : code|^position|^échec|^lecture' r.txt; grep -m1 -oE 'vo/(gpu-next|gpu|libmpv)[^]]*' /tmp/mpv-essai.log "$TMPDIR/mpv-essai.log" 2>/dev/null | tail -1; done; done
+          true
