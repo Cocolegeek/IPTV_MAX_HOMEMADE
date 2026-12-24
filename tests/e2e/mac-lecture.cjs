@@ -12,10 +12,24 @@ const file = path.join(os.tmpdir(), 'essai.mp4');
 execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25:duration=6', '-f', 'lavfi', '-i', 'sine=duration=6', '-pix_fmt', 'yuv420p', '-shortest', file]);
 const data = fs.readFileSync(file);
 const server = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'video/mp4', 'content-length': data.length }); r.end(data); });
-const fin = (code, msg) => { console.log(msg); if (code) console.log('::warning title=Lecture Mac::' + msg); mpv.stop(); process.exit(code); };
+// En cas d'échec : code ou signal de sortie, fin du journal de mpv, rapport de plantage de macOS.
+const journal = path.join(os.tmpdir(), 'mpv-essai.log');
+const { spawn } = require('child_process');
+const lancer = (bin, args, o) => { const p = spawn(bin, [...args, '--log-file=' + journal, '--msg-level=all=v'], o); p.once('exit', (c, sig) => console.log('mpv : code', c, 'signal', sig)); return p; };
+function details() {
+  try { console.log(fs.readFileSync(journal, 'utf8').split('\n').filter((l) => !/not being called/.test(l)).slice(-90).join('\n')); } catch { console.log('aucun journal mpv'); }
+  const dir = path.join(os.homedir(), 'Library/Logs/DiagnosticReports');
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir).filter((x) => /^mpv/.test(x)) : []) {
+    const d = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8').split('\n').slice(1).join('\n'));
+    console.log(f, JSON.stringify(d.exception), JSON.stringify(d.termination), JSON.stringify(d.asi));
+    const t = (d.threads || []).find((x) => x.triggered);
+    (t ? t.frames : []).slice(0, 25).forEach((x) => console.log('  ', (d.usedImages[x.imageIndex] || {}).name, x.symbol || '', x.imageOffset));
+  }
+}
+const fin = async (code, msg) => { console.log(msg); if (code) { await new Promise((ok) => setTimeout(ok, 6000)); details(); } if (code) console.log('::warning title=Lecture Mac::' + msg); mpv.stop(); process.exit(code); };
 setTimeout(() => fin(1, 'lecture non terminée après 60 s'), 60000);
 server.listen(0, '127.0.0.1', () => {
   const t = Date.now();
-  mpv.play(path.join(res, 'mpv', 'mpv'), { urls: [`http://127.0.0.1:${server.address().port}/essai.mp4`], titles: ['Essai'], userAgent: 'Essai', ui: path.join(res, 'mpv-ui', 'potimarron.lua') })
+  mpv.play(path.join(res, 'mpv', 'mpv'), { urls: [`http://127.0.0.1:${server.address().port}/essai.mp4`], titles: ['Essai'], userAgent: 'Essai', ui: path.join(res, 'mpv-ui', 'potimarron.lua') }, lancer)
     .then((s) => fin(s.ended && s.position > 4 ? 0 : 1, `position ${s.position} s, terminée : ${!!s.ended}, ${Date.now() - t} ms du lancement au retour`), (e) => fin(1, 'échec : ' + e.message));
 });

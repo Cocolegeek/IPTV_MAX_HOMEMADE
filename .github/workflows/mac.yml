@@ -8,7 +8,7 @@ on:
     branches: [main]
   push:
     branches: [main]
-    paths: ['.github/workflows/mac.yml', 'tests/e2e/mac-lecture.cjs']
+    paths: ['.github/workflows/mac.yml']
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
@@ -109,9 +109,9 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
         run: gh release upload "$TAG" out/PotimarronTV-mac.dmg --clobber --repo "$GITHUB_REPOSITORY"
   relance:
-    # Aucune machine obtenue (job annulé par GitHub) : nouvel essai, 6 au plus ; ensuite le passage programmé prend le relais.
+    # Aucune machine obtenue (GitHub affiche « annulé » mais le résultat vu ici peut être un échec) : nouvel essai, 6 au plus ; ensuite le passage programmé prend le relais.
     needs: [version, mac]
-    if: ${{ always() && needs.mac.result == 'cancelled' && fromJSON(inputs.essai || '1') < 6 }}
+    if: ${{ always() && needs.mac.result != 'success' && needs.mac.result != 'skipped' && fromJSON(inputs.essai || '1') < 6 }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
