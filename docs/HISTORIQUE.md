@@ -359,3 +359,8 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - Retirés : `groupKey`, `movieKey`, `updateBanner` / `hideUpdateBanner`, 12 images de `src/img/cn` (hors `mark.webp` et `spin.webm`), `build_sprites.py`, `gencss.py`, `sprites.json`, tests d'exemple Capacitor et leurs dépendances Gradle, un `.pyc` commité. `runall.sh` ne rend plus que les vues de face utiles aux logos.
 - Vérifié : CSS construit avant / après comparé règle par règle (seules des règles sans élément possible manquent, ordre identique), captures identiques sur TV, PC et téléphone en démo.
 - Gardés exprès : polices et fonds de `public/` (page `telecharger.html`), workflows manuels, versions des dépendances.
+
+## 24 déc. 2026 : pages Télécharger et installation Mac refaites
+
+- `public/telecharger.html` et `public/telecharger/mac/index.html`, style commun `public/telecharger/page.css`. L'appareil du visiteur est détecté et proposé en premier ; la marche à suivre apparaît après l'appui ; version lue sur l'API GitHub (la page reste complète sans réponse).
+- Mac : trois étapes, commande `xattr` + `open` dans un bloc avec bouton Copier. L'ancien conseil « clic droit, Ouvrir » est retiré : il ne marche plus depuis macOS 15. Le lien prend la version la plus récente qui contient un .dmg, car la construction Mac manque parfois.

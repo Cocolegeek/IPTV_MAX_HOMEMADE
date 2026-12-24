@@ -1,0 +1,116 @@
+/* Pages de téléchargement (telecharger.html et telecharger/mac/). Le texte est toujours posé sur le fond uni, jamais sur les affiches. */
+@font-face{font-family:Audiowide;font-weight:400;font-display:swap;src:url(../fonts/audiowide-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:500;font-display:swap;src:url(../fonts/plus-jakarta-sans-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:700;font-display:swap;src:url(../fonts/plus-jakarta-sans-latin-700-normal.woff2) format("woff2")}
+:root{--bg:#0b0c11;--fg:#f4f5f8;--mut:#a2a6b6;--line:rgba(255,255,255,.12);--red:#e01b24;--red2:#f0323b}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{position:relative;min-height:100vh;min-height:100dvh;overflow-x:hidden;color:var(--fg);font:500 1.0625rem/1.55 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+b{font-weight:700}
+svg{display:block;fill:currentColor;flex:none}
+:focus{outline:0}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.wm{display:inline-flex;align-items:center;font:400 1rem/1 Audiowide,"Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.06em;white-space:nowrap}
+.wm b{position:relative;top:.055em;font-weight:inherit}
+.wm i{margin-left:.55em;padding:.41em .55em .13em;border-radius:.42em;background:linear-gradient(135deg,#ff4b3a,#c10f1a);font-size:.58em;font-style:normal;letter-spacing:.1em}
+
+/* Mur d'affiches de telecharger.html : en haut sur téléphone, à droite sur grand écran ; il se fond dans le noir avant d'atteindre le texte. */
+.wall{position:absolute;z-index:-1;top:0;left:0;right:0;height:56vh;background:url(../bg-s.webp) 50% 0/cover no-repeat;opacity:.8;-webkit-mask-image:linear-gradient(#000 20%,transparent);mask-image:linear-gradient(#000 20%,transparent)}
+
+/* ---------- Télécharger ---------- */
+.dl{display:flex;flex-direction:column;justify-content:flex-end;padding:2rem 1.5rem;padding-bottom:calc(2rem + env(safe-area-inset-bottom,0px))}
+.dl main{width:100%;max-width:27rem;margin:0 auto}
+.icon{display:block;width:5rem;height:5rem;border-radius:1.2rem;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
+.dl h1{margin-top:1.4rem;font-size:1.75rem}
+.ver{min-height:1.55em;margin:.7rem 0 1.5rem;color:var(--mut);font-size:.9375rem}
+.list{list-style:none}
+.list li+li{border-top:1px solid var(--line)}
+.os{display:flex;align-items:center;min-height:4.5rem;padding:.75rem 1rem;border-radius:.75rem;text-decoration:none;transition:background .15s}
+.os>span{flex:1;min-width:0;margin:0 1rem}
+.os b{display:block;font-size:1.0625rem;line-height:1.35}
+.os small{display:block;color:var(--mut);font-size:.875rem;line-height:1.4}
+.os .go{color:var(--mut)}
+.os:hover{background:rgba(255,255,255,.07)}
+.os:active{background:rgba(255,255,255,.11)}
+.list li.mine{border:0;margin-bottom:.75rem}
+.list li.mine+li{border-top:0}
+.mine .os{background:var(--red)}
+.mine .os:hover{background:var(--red2)}
+.mine .os small,.mine .os .go{color:#fff}
+.then{padding:.1rem 1rem .9rem 3.5rem;color:var(--mut);font-size:.9375rem}
+.mine .then{padding-top:.75rem}
+[hidden]{display:none!important}
+@media (min-width:900px){
+  .wall{left:38%;height:100%;min-height:100vh;background-image:url(../bg.webp);background-position:50% 50%;-webkit-mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.05) 14%,rgba(0,0,0,.3) 32%,#000 68%);mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.05) 14%,rgba(0,0,0,.3) 32%,#000 68%)}
+  .dl{justify-content:center;padding:3rem 8vw}
+  .dl main{margin:0}
+  .dl h1{font-size:2.25rem}
+}
+@media (max-width:340px){.dl h1{font-size:1.45rem}.guide .btn{padding:.6rem .5rem;font-size:1rem;white-space:nowrap}.guide .btn svg{margin-right:.45rem}}
+@media (max-height:480px) and (max-width:899px){.wall{height:100%;opacity:.35}}
+
+/* ---------- Installer sur Mac ---------- */
+.guide{padding:0 1.5rem 5rem}
+.guide main,.top{max-width:42rem;margin:0 auto}
+.top{padding:1.25rem 0}
+.back{display:inline-flex;align-items:center;min-height:2.75rem;margin-left:-.5rem;padding:0 .6rem 0 .3rem;border-radius:.6rem;text-decoration:none}
+.back svg{margin-right:.35rem}
+.back:hover{background:rgba(255,255,255,.1)}
+.guide h1{margin-top:2rem;font-size:2.25rem;font-weight:700;line-height:1.15;letter-spacing:-.02em}
+.lead{margin-top:.75rem;color:var(--mut)}
+.steps{margin-top:2.25rem;list-style:none;counter-reset:s}
+.steps>li{position:relative;padding:2rem 0 2rem 3.5rem;border-top:1px solid var(--line);counter-increment:s}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:1.85rem;font:400 1.75rem/1.2 Audiowide,sans-serif;color:var(--red2)}
+.guide h2{font-size:1.3125rem;font-weight:700;line-height:1.3;letter-spacing:-.01em}
+.steps p{margin-top:.5rem;color:#cfd2dc}
+.steps p b{color:#fff}
+.get{display:flex;align-items:center;margin-top:1.25rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:3.25rem;padding:.6rem 1.5rem;border-radius:.75rem;background:var(--red);font-weight:700;text-decoration:none;transition:background .15s}
+.btn svg{margin-right:.7rem}
+.btn:hover{background:var(--red2)}
+.size{margin-left:1.1rem;color:var(--mut);font-size:.9375rem}
+kbd{display:inline-block;margin:0 .1em;min-width:1.65em;padding:.05em .45em;border-radius:.35em;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:.9em;text-align:center;white-space:nowrap}
+/* Le geste à faire dans la fenêtre du fichier .dmg */
+.drag{display:flex;align-items:flex-start;justify-content:center;margin-top:1.25rem;padding:1.75rem 1rem 1.4rem;border-radius:.75rem;background:#15171f}
+.drag figure{width:7.5rem;text-align:center;font-size:.875rem;line-height:1.3}
+.drag img,.drag .dir{display:block;width:4.5rem;height:4.5rem;margin:0 auto .65rem}
+.drag img{border-radius:1.05rem}
+.drag .arrow{width:4.5rem;height:4.5rem;color:var(--mut)}
+/* Commande à copier */
+.cmd{display:flex;align-items:stretch;margin-top:1.25rem;border-radius:.75rem;background:#15171f;overflow:hidden}
+.cmd code{display:block;flex:1;min-width:0;padding:1.05rem 1.15rem;color:#fff;font:500 .875rem/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:break-word;-webkit-user-select:all;user-select:all}
+.cmd code span{display:block}
+.cmd+p{margin-top:1.25rem}
+.cmd button{display:flex;align-items:center;justify-content:center;flex:none;width:7.5rem;border:0;background:#262935;color:#fff;font:700 .9375rem/1 "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer;transition:background .15s}
+.cmd button svg{margin-right:.5rem}
+.cmd button:hover{background:#343846}
+.cmd button:focus-visible{outline-offset:-3px;border-radius:.75rem}
+.cmd .ok,.cmd .done .cp{display:none}
+.cmd .done .ok{display:block}
+details{border-top:1px solid var(--line)}
+summary{display:flex;align-items:center;justify-content:space-between;min-height:3.5rem;padding:.9rem 0;font-weight:700;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary svg{margin-left:1rem;color:var(--mut);transition:transform .2s}
+summary:hover svg{color:#fff}
+details[open] summary svg{transform:rotate(180deg)}
+details p{padding-bottom:1.35rem;color:#cfd2dc}
+.help{border-top:1px solid var(--line);padding-top:2.5rem}
+.help h2{margin-bottom:1rem}
+.help details:last-child{border-bottom:1px solid var(--line)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (min-width:900px){
+  .guide h1{margin-top:3.5rem;font-size:3rem}
+}
+@media (max-width:560px){
+  .steps>li{padding-left:2.6rem}
+  .steps>li::before{font-size:1.5rem;top:1.95rem}
+  .cmd{display:block}
+  .cmd code{font-size:.8125rem}
+  .cmd button{width:100%;min-height:3.25rem}
+  .get{display:block}
+  .btn{display:flex;padding:.6rem 1rem}
+  .size{display:block;min-height:1.55em;margin:.7rem 0 0;text-align:center}
+  .drag .arrow{width:2.75rem}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}

@@ -4,74 +4,81 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0c11">
-<title>Potimarron TV pour Mac</title>
+<title>Installer Potimarron TV sur Mac</title>
+<meta name="description" content="Trois étapes, pour les Mac à puce Apple.">
+<meta property="og:title" content="Installer Potimarron TV sur Mac">
+<meta property="og:description" content="Trois étapes, pour les Mac à puce Apple.">
+<meta property="og:image" content="https://cocolegeek.github.io/IPTV_MAX_HOMEMADE/icon-512.png">
+<meta property="og:url" content="https://cocolegeek.github.io/IPTV_MAX_HOMEMADE/telecharger/mac/">
 <link rel="icon" href="../../favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="192x192" href="../../icon-192.png">
+<link rel="apple-touch-icon" href="../../icon-180.png">
 <link rel="preload" href="../../fonts/audiowide-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<style>
-@font-face{font-family:Audiowide;font-weight:400;font-display:swap;src:url(../../fonts/audiowide-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:"Plus Jakarta Sans";font-weight:500;font-display:swap;src:url(../../fonts/plus-jakarta-sans-latin-500-normal.woff2) format("woff2")}
-@font-face{font-family:"Plus Jakarta Sans";font-weight:700;font-display:swap;src:url(../../fonts/plus-jakarta-sans-latin-700-normal.woff2) format("woff2")}
-*{box-sizing:border-box;margin:0}
-html{background:#0b0c11}
-body{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:1.5rem;color:#f4f5f8;font:500 1rem/1.4 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;-webkit-font-smoothing:antialiased;
-  background:linear-gradient(180deg,rgba(11,12,17,.55),rgba(11,12,17,.82)),radial-gradient(60% 55% at 50% 45%,rgba(11,12,17,.7),rgba(11,12,17,0) 100%),radial-gradient(70% 50% at 50% 100%,rgba(238,28,37,.22),rgba(238,28,37,0) 70%),url(../../bg-s.webp) center/cover no-repeat #0b0c11}
-@media (min-width:1000px){body{background-image:linear-gradient(180deg,rgba(11,12,17,.55),rgba(11,12,17,.82)),radial-gradient(60% 55% at 50% 45%,rgba(11,12,17,.7),rgba(11,12,17,0) 100%),radial-gradient(70% 50% at 50% 100%,rgba(238,28,37,.22),rgba(238,28,37,0) 70%),url(../../bg.webp)}}
-main{width:100%;max-width:23rem;display:flex;flex-direction:column;align-items:center}
-img{width:88px;height:88px;border-radius:22px;box-shadow:0 12px 40px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08)}
-h1{margin:1.2rem 0 2.2rem;display:flex;align-items:center;justify-content:center;font:400 2rem/1 Audiowide,"Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.06em;white-space:nowrap;text-shadow:0 2px 24px rgba(0,0,0,.6)}
-h1 b{font-weight:inherit;position:relative;top:.055em}
-h1 i{font-style:normal;margin-left:.55em;padding:.41em .55em .13em;border-radius:.42em;background:linear-gradient(135deg,#ff4b3a,#c10f1a);font-size:.58em;letter-spacing:.1em;box-shadow:0 .1em .7em rgba(238,28,37,.38);text-shadow:none}
-a{display:flex;align-items:center;justify-content:center;width:100%;margin-top:.8rem;padding:1rem 1.4rem;border-radius:.9rem;font-weight:700;font-size:1.1rem;text-decoration:none;color:#fff;transition:transform .15s,background .15s,border-color .15s}
-a svg{width:1.4rem;height:1.4rem;margin-right:.7rem;fill:currentColor;flex-shrink:0}
-a.p{background:#ee1c25;box-shadow:0 8px 28px rgba(238,28,37,.35)}
-a.s{background:rgba(18,19,27,.55);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-a:hover,a:focus-visible{transform:translateY(-2px);outline:0}
-a.p:hover,a.p:focus-visible{background:#ff2f39}
-a.s:hover,a.s:focus-visible{background:rgba(255,255,255,.14);border-color:#fff}
-@media (max-width:420px){h1{font-size:1.5rem;margin-bottom:1.8rem}img{width:76px;height:76px;border-radius:19px}}
-@media (max-height:460px){body{padding:1rem}img{width:56px;height:56px;border-radius:14px}h1{margin:.6rem 0 1rem;font-size:1.4rem}a{margin-top:.5rem;padding:.7rem 1rem}}
-p,li{font-size:.95rem;line-height:1.5;color:rgba(244,245,248,.88)}
-p{margin-top:.9rem}
-main{text-align:left}
-h1,a{text-align:center}
-h1{align-self:center}
-img{align-self:center}
-ol{margin:.7rem 0 0;padding-left:1.3rem}
-li{margin-top:.5rem}
-b{color:#fff}
-h2{margin-top:1.8rem;font-size:1.15rem}
-code{display:block;margin-top:.6rem;padding:.7rem .8rem;border-radius:.6rem;background:rgba(18,19,27,.7);border:1px solid rgba(255,255,255,.18);font:500 .8rem/1.4 ui-monospace,Menlo,monospace;word-break:break-all;user-select:all;-webkit-user-select:all}
-a.b{background:transparent;border:0;box-shadow:none;margin-top:1.2rem;font-size:.95rem;color:rgba(244,245,248,.7)}
-</style>
+<link rel="stylesheet" href="../../telecharger/page.css">
 </head>
-<body>
+<body class="guide">
+<div class="top"><a class="back" href="../../telecharger.html" aria-label="Retour aux téléchargements"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="wm"><b>POTIMARRON</b><i>TV</i></span></a></div>
 <main>
-<img src="../../icon-192.png" alt="">
-<h1 class="wm"><b>POTIMARRON</b><i>TV</i></h1>
-<a class="p" href="https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/PotimarronTV-mac.dmg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Télécharger pour Mac</a>
-<p class="n">Pour les Mac avec une puce Apple (M1, M2, M3, M4). Pour vérifier : clique sur la pomme en haut à gauche de l’écran, puis « À propos de ce Mac ». Ligne « Puce » : si tu lis « Apple M… », c’est bon. Si tu lis « Intel », cette version ne marche pas.</p>
-<h2>Installer</h2>
-<ol>
-<li>Appuie sur le bouton rouge. Un fichier <b>PotimarronTV-mac.dmg</b> arrive dans Téléchargements.</li>
-<li>Ouvre le Finder (l’icône du visage bleu et blanc dans le Dock), puis Téléchargements dans la colonne de gauche, et double-clique sur ce fichier.</li>
-<li>Dans la fenêtre qui s’ouvre, glisse Potimarron TV sur le dossier Applications.</li>
+<h1>Installer sur Mac</h1>
+<p class="lead">Pour les Mac à puce Apple, M1 ou plus récente.</p>
+<ol class="steps">
+<li>
+<h2>Télécharge l’app</h2>
+<div class="get"><a class="btn" id="get" href="https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/PotimarronTV-mac.dmg"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Télécharger pour Mac</a><span class="size" id="size"></span></div>
+</li>
+<li>
+<h2>Glisse-la dans Applications</h2>
+<p>Ouvre <b>PotimarronTV-mac.dmg</b> depuis tes téléchargements. Dans la fenêtre qui s’affiche, fais glisser Potimarron TV sur le dossier Applications.</p>
+<div class="drag"><figure><img src="../../icon-192.png" alt="" width="72" height="72">Potimarron TV</figure><svg class="arrow" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="fill:none" aria-hidden="true"><path d="M6 24h34M30 14l10 10-10 10"/></svg><figure><svg class="dir" viewBox="0 0 72 72" aria-hidden="true"><path fill="#3f97d6" d="M6 19a6 6 0 016-6h14.5a6 6 0 014.2 1.8l3.6 3.6a6 6 0 004.2 1.6H60a6 6 0 016 6v8H6z"/><path fill="#6cbcf2" d="M6 28h60v26a6 6 0 01-6 6H12a6 6 0 01-6-6z"/><path fill="none" stroke="#2f7fba" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M29 52l8.5-16M43 52l-8.5-16M27 46.5h18"/></svg>Applications</figure></div>
+</li>
+<li>
+<h2>Autorise le premier lancement</h2>
+<p>macOS bloque les apps qu’Apple n’a pas vérifiées. Cette commande débloque Potimarron TV puis l’ouvre. Elle ne sert qu’une fois.</p>
+<div class="cmd"><code id="cmd"><span>xattr -cr "/Applications/Potimarron TV.app"; </span><span>open "/Applications/Potimarron TV.app"</span></code><button type="button" id="copy"><svg class="cp" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none" aria-hidden="true"><path d="M9 9h10v11H9zM15 9V4H5v11h4"/></svg><svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Copier</span></button></div>
+<p>Copie-la, puis ouvre le Terminal : appuie sur <kbd>⌘</kbd><kbd>Espace</kbd>, tape <b>Terminal</b>, valide avec <kbd>Entrée</kbd>. Colle la commande avec <kbd>⌘</kbd><kbd>V</kbd> et valide à nouveau.</p>
+<span class="sr" role="status" id="said"></span>
+</li>
 </ol>
-<h2>Premier lancement</h2>
-<p class="n">macOS bloque les apps qui ne viennent pas de l’App Store. C’est normal, ça n’arrive qu’une fois.</p>
-<ol>
-<li>Ouvre le Finder, puis Applications dans la colonne de gauche. Fais un clic droit sur Potimarron TV (ou Ctrl + clic, ou clic à deux doigts sur le pavé), choisis Ouvrir, puis Ouvrir encore dans la fenêtre.</li>
-<li>Si macOS refuse sans proposer Ouvrir : clique sur la pomme en haut à gauche, puis Réglages Système. Dans la colonne de gauche, choisis Confidentialité et sécurité, descends vers le bas de la page et appuie sur « Ouvrir quand même ». Relance ensuite l’app.</li>
-</ol>
-<h2>Si macOS dit « app endommagée »</h2>
-<p class="n">L’app n’est pas abîmée : c’est le même blocage. </p>
-<ol>
-<li>Ouvre le Terminal : appuie sur les touches Cmd (⌘) et Espace en même temps, tape « Terminal », puis appuie sur Entrée. Autre chemin : Finder, Applications, dossier Utilitaires, Terminal.</li>
-<li>Copie la ligne grise ci-dessous (appuie longtemps dessus, ou sélectionne-la), colle-la dans la fenêtre du Terminal avec Cmd + V, puis appuie sur Entrée. Il n’affiche rien si ça a marché.</li>
-<li>Relance Potimarron TV depuis Applications.</li>
-</ol>
-<code>xattr -cr "/Applications/Potimarron TV.app"</code>
-<a class="b" href="../../telecharger.html">Retour</a>
+<section class="help">
+<h2>Un souci ?</h2>
+<details><summary>Je ne sais pas si mon Mac a une puce Apple<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p>Ouvre le menu Pomme, en haut à gauche de l’écran, puis « À propos de ce Mac ». Si la ligne « Puce » indique Apple M1, M2 ou plus, c’est bon. Si tu lis Intel, l’app ne fonctionnera pas sur ce Mac.</p></details>
+<details><summary>Je préfère ne pas utiliser le Terminal<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p>Ouvre Potimarron TV une première fois et ferme le message de macOS. Va ensuite dans Réglages Système, « Confidentialité et sécurité », descends tout en bas et clique sur « Ouvrir quand même ». Si macOS dit que l’app est endommagée, ce bouton n’apparaît pas : seule la commande fonctionne.</p></details>
+<details><summary>macOS dit que l’app est endommagée<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p>Le fichier n’est pas abîmé, c’est le même blocage formulé autrement. La commande de l’étape 3 le lève.</p></details>
+<details><summary>Le Terminal répond « No such file »<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p>L’app n’est pas dans le dossier Applications. Refais l’étape 2, puis relance la commande.</p></details>
+</section>
 </main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, btn = $('copy'), code = $('cmd'), back;
+  function said(ok) {
+    btn.className = ok ? 'done' : '';
+    btn.lastChild.textContent = ok ? 'Copié' : 'Copier';
+    $('said').textContent = ok ? 'Commande copiée' : 'Copie impossible, la commande est sélectionnée';
+    clearTimeout(back);
+    if (ok) back = setTimeout(function () { btn.className = ''; btn.lastChild.textContent = 'Copier'; $('said').textContent = ''; }, 2500);
+  }
+  // Navigateur sans presse-papiers : on sélectionne la commande et on tente l'ancienne méthode.
+  function old() {
+    var r = document.createRange(), s = getSelection(), ok = false;
+    r.selectNodeContents(code); s.removeAllRanges(); s.addRange(r);
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    if (ok) s.removeAllRanges();
+    said(ok);
+  }
+  btn.onclick = function () {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code.textContent).then(function () { said(true); }, old);
+    else old();
+  };
+  // La version Mac manque parfois à la dernière publication : on prend la plus récente qui la contient.
+  if (window.fetch) fetch('https://api.github.com/repos/Cocolegeek/IPTV_MAX_HOMEMADE/releases?per_page=30').then(function (r) { return r.json(); }).then(function (all) {
+    for (var i = 0; i < all.length; i++) for (var j = 0, a = all[i].assets; j < a.length; j++) if (a[j].name === 'PotimarronTV-mac.dmg') {
+      var v = /^v(\d+\.\d+)/.exec(all[i].tag_name);
+      $('get').href = a[j].browser_download_url;
+      $('size').textContent = (v ? 'Version ' + v[1] + ', ' : '') + Math.round(a[j].size / 1e6) + ' Mo';
+      return;
+    }
+  }).catch(function () {});
+})();
+</script>
 </body>
 </html>
