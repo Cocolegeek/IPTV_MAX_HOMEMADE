@@ -55,7 +55,6 @@ const norm = (s) => {
   if (ODD.test(t)) t = t.normalize('NFKD').replace(/[\u0300-\u036f\u064b-\u065f\u0640\u200b-\u200f]/g, '').replace(/œ/g, 'oe');
   return t.replace(/&/g, ' et ').replace(/[^a-z0-9+\u0370-\u1fff\u3040-\u9fff\uac00-\ud7af\ufb50-\ufdff\ufe70-\ufefc]+/g, ' ').trim();
 };
-export const groupKey = (name) => norm(baseName(name)).replace(/ /g, ''); // sans espaces : « MY Sports 1 » = « Mysports 1 »
 
 // Chaînes du direct : clé de regroupement la plus large possible. Les écritures du serveur varient (« FR| beIN SPORTS 1 », « |FR| beIN Sports 1 ᴴᴰ »,
 // « beIN SPORTS 1 ++ », « ᴿᴬᵂ »…) mais c'est la même chaîne : on ignore l'étiquette de bouquet, les exposants, « ++ » et la casse.
@@ -249,7 +248,6 @@ export function parseName(name, series) {
   const k = norm(title);
   return { title, alt, year, key: k && (k.length >= 2 || year) ? k + '|' + year : '', part: partOf(k), ...info };
 }
-export const movieKey = (name) => parseName(name);
 
 const RES_LABEL = { 4: '4K', 3: 'Full HD', 2: 'HD', 1: 'SD', 0.5: 'Basse' };
 const RES_H = { 4: 2160, 3: 1080, 2: 720, 1: 480, 0.5: 360, 1.5: 576 };

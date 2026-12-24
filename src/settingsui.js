@@ -4,7 +4,7 @@ import { account, settings, kv } from './store.js';
 import { isNative, isPhone } from './native.js';
 import { findUpdate, installUpdate, installDesktop, downloadDesktop, checkDesktop, releaseNotes, installedBuild } from './update.js';
 import { versionLabel, showVersion } from './version.js';
-import { logoMark, wordmark, hideUpdateBanner, fillNotes } from './screens.js';
+import { logoMark, wordmark, fillNotes } from './screens.js';
 import { focus, current } from './nav.js';
 import { idbSet } from './cache.js';
 import { $, h, esc } from './dom.js';
@@ -347,7 +347,6 @@ function updateCard() {
   return el;
 }
 export function renderUpdate() {
-  hideUpdateBanner();
   const ph = updPhase();
   document.documentElement.classList.toggle('has-update', ph !== 'idle' && ph !== 'checking');
   if (ph === 'available' || ph === 'ready') loadNotes();

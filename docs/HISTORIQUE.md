@@ -353,3 +353,9 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - Corrigé au passage : `fallback` n'était lu qu'au premier aperçu d'image (un ExoPlayer lancé en secours se refermait sans message), et la bascule après 25 s ignorait les reprises.
 - Banc d'essai : `tools/testbed` (faux serveur Xtream, vidéos ffmpeg) + `banc-essai.yml` (émulateurs téléphone et TV) ; captures en base64 dans le journal (`PLANCHE:` lecture, `VISUEL:` commandes des deux moteurs).
 
+## 24 déc. 2026 : ménage du dépôt (rien de visible)
+
+- `src/style.css` : 184 règles retouchées ou retirées et 40 animations sans usage (ancienne ouverture `.cn-*`, `.cine`, `.inst`, bandeau `.ubar`, `.catq`, `.osd-hint`, `.field-hint`, `.up-row`, `.opt.info`). CSS construit : 115 → 87 Ko. Classes fabriquées à la volée conservées : `p-<onglet>`, `ph-<étape>`.
+- Retirés : `groupKey`, `movieKey`, `updateBanner` / `hideUpdateBanner`, 12 images de `src/img/cn` (hors `mark.webp` et `spin.webm`), `build_sprites.py`, `gencss.py`, `sprites.json`, tests d'exemple Capacitor et leurs dépendances Gradle, un `.pyc` commité. `runall.sh` ne rend plus que les vues de face utiles aux logos.
+- Vérifié : CSS construit avant / après comparé règle par règle (seules des règles sans élément possible manquent, ordre identique), captures identiques sur TV, PC et téléphone en démo.
+- Gardés exprès : polices et fonds de `public/` (page `telecharger.html`), workflows manuels, versions des dépendances.

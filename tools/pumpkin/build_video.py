@@ -2,13 +2,13 @@
 """Rendus three.js (prod/v-*.png, voir runvideo.sh) -> vidéo WebM transparente du potimarron qui tourne en continu.
 
 Usage : python3 build_video.py [dossier de sortie, par défaut ../../src/img/cn]
-Sortie : spin.webm (VP8 + canal alpha) et spin.json (a cote du script : boite en % de la scene, pour le CSS).
+Sortie : spin.webm (VP8 + canal alpha) et spin.json (a cote du script : dimensions et boite en % de la scene, pour information).
 
-Pourquoi une vidéo : le potimarron « tourne » de -12 a +12 degres. Avec neuf images qui se fondent l'une dans l'autre, les bords des feuilles et
+Pourquoi une vidéo : le potimarron « tourne » de -12 a +12 degres. Avec quelques images qui se fondent l'une dans l'autre, les bords des feuilles et
 les nervures se dedoublent a mi-fondu et le mouvement parait fait « image par image ». Ici chaque image de la vidéo est un vrai rendu 3D a l'angle
 exact (interpolé entre deux rendus voisins, 0,25 degre d'ecart : invisible), 30 images par seconde, sans aucun fondu. Le décodage est fait par
 le lecteur multimédia de l'appareil, hors du fil principal de la page : la rotation reste fluide même quand l'application travaille derrière.
-Le bouton lecture est dans la vidéo (il glisse avec la surface du corps) ; la tige reste une image fixe posée par-dessus.
+Le bouton lecture est dans la vidéo (il glisse avec la surface du corps).
 Variables : W (largeur de la vidéo, 736), FPS (30), PERIOD (12 s), CRF (qualité VP8).
 """
 import json, math, os, subprocess, sys, tempfile
@@ -42,7 +42,7 @@ def compose(yaw):
     body = Image.open(os.path.join(SRC, f'v-body-{fmt(yaw)}.png')).convert('RGBA')
     body = droplets.paint(body, yaw, droplets.PITCH)  # gouttelettes : même projection que la caméra
     play = Image.open(os.path.join(SRC, f'v-play-{fmt(yaw)}.png')).convert('RGBA')
-    s = body.width / 1000.0  # les réglages de build_sprites sont donnés pour un rendu réduit à 1000 px
+    s = body.width / 1000.0  # les réglages sont donnés pour un rendu réduit à 1000 px
     al = play.split()[3]
     sh = al.filter(ImageFilter.GaussianBlur(7 * s)).point(lambda v: int(v * 0.62))
     shadow = Image.new('RGBA', play.size, (26, 0, 3, 0))
@@ -71,7 +71,7 @@ for im in full:
     frames.append(a)
 del full
 
-# Géométrie en % de la scène (même règle que build_sprites.py : corps de face = 86 % de la largeur, bas du corps à 91,5 %).
+# Géométrie en % de la scène (corps de face = 86 % de la largeur, bas du corps à 91,5 %).
 face = bbox(Image.open(os.path.join(SRC, 'v-body-0.png')).convert('RGBA'))
 k = 0.86 / (face[2] - face[0])
 cxb, yb, BOT = (face[0] + face[2]) / 2, face[3], 0.915

@@ -1,4 +1,4 @@
-// Rend le nom « POTIMARRON TV » (mêmes styles que `.cn-title` de l'app : lettres chromées Audiowide, pastille TV rouge, lueur rouge)
+// Rend le nom « POTIMARRON TV » (lettres chromées Audiowide, pastille TV rouge, lueur rouge)
 // en PNG transparent, pour la bannière Android TV. Usage : node wordmark.js sortie.png [taille de police en px, 200 par défaut]
 // Affiche en JSON la taille de l'image et la position du texte dans l'image (la lueur déborde de la boîte du texte).
 const { chromium } = require('playwright');
