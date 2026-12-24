@@ -39,8 +39,11 @@ export async function featureHero(t, pane) {
 export function loadArt(art, it) {
   if (it.type === 'live' && art.parentNode) { const c = art.parentNode; if (!c._now) { c._now = true; liveNow(c, it); } }
   const src = it.tmdbPoster || it.poster || it.icon;
-  if (!(it.type === 'live' && !it.icon)) art.classList.add('ld'); // squelette (reflet) tant que l'image n'est pas là
-  const done = () => art.classList.remove('ld');
+  // Squelette (reflet) seulement si l'image tarde (> 0,3 s) : une image rapide ne crée aucune animation.
+  let over = false;
+  const done = () => { over = true; art.classList.remove('ld'); };
+  art._ldDone = done;
+  if (!(it.type === 'live' && !it.icon)) setTimeout(() => { if (!over && art.isConnected) art.classList.add('ld'); }, 300);
   const fallback = async () => { try { const e = await enrich(it); if (e && e.poster) { it.tmdbPoster = e.poster; getImage(e.poster, (src) => setPic(art, src), done); } else done(); } catch { done(); } };
   if (src) getImage(src, (u) => { if (!art._prog) setPic(art, u); }, fallback); else fallback();
 }
