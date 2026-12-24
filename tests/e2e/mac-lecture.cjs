@@ -11,7 +11,12 @@ const res = path.join(path.resolve(process.argv[2]), 'Contents', 'Resources');
 const file = path.join(os.tmpdir(), 'essai.mp4');
 execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25:duration=6', '-f', 'lavfi', '-i', 'sine=duration=6', '-pix_fmt', 'yuv420p', '-shortest', file]);
 const data = fs.readFileSync(file);
-const server = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'video/mp4', 'content-length': data.length }); r.end(data); });
+// Lecture par morceaux (Range) comme un vrai serveur : sans elle, mpv ne peut pas lire l'index placé en fin de fichier.
+const server = http.createServer((q, r) => {
+  const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''), a = m ? +m[1] : 0, b = m && m[2] ? +m[2] : data.length - 1;
+  r.writeHead(m ? 206 : 200, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-length': b - a + 1, ...(m ? { 'content-range': `bytes ${a}-${b}/${data.length}` } : {}) });
+  r.end(data.subarray(a, b + 1));
+});
 // En cas d'échec : code ou signal de sortie, fin du journal de mpv, rapport de plantage de macOS.
 const journal = path.join(os.tmpdir(), 'mpv-essai.log');
 const { spawn } = require('child_process');
