@@ -1379,6 +1379,18 @@ html:not(.side) .modal.detail .d-back{left:1rem}
 .nx-bar{width:30vmin;height:2px;margin-top:5vmin;overflow:hidden;border-radius:2px;background:rgba(255,255,255,.14);opacity:0}
 .intro.nx.waiting .nx-bar{opacity:1}
 .nx-bar i{display:block;height:100%;background:#ee1c25;-webkit-transform-origin:0 50%;transform-origin:0 50%;-webkit-transform:scaleX(0);transform:scaleX(0)}
+.nx-mark{position:relative}
+.nx-ring{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:50%;border:2px solid rgba(255,138,64,.85);box-shadow:0 0 3vmin rgba(238,28,37,.5);opacity:0;pointer-events:none;-webkit-animation:nxRing .9s .6s cubic-bezier(.2,.7,.2,1) forwards;animation:nxRing .9s .6s cubic-bezier(.2,.7,.2,1) forwards}
+.nx-word{overflow:hidden;padding:0 1vmin}
+.nx-sweep{position:absolute;display:block;top:0;bottom:0;left:0;width:22%;opacity:0;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,236,224,.55),rgba(255,255,255,0));-webkit-animation:nxSweep .7s .85s cubic-bezier(.4,0,.2,1) forwards;animation:nxSweep .7s .85s cubic-bezier(.4,0,.2,1) forwards}
+@-webkit-keyframes nxRing{0%{opacity:.9;-webkit-transform:scale(.7)}100%{opacity:0;-webkit-transform:scale(2.1)}}
+@keyframes nxRing{0%{opacity:.9;transform:scale(.7)}100%{opacity:0;transform:scale(2.1)}}
+@-webkit-keyframes nxSweep{0%{opacity:1;-webkit-transform:translateX(-120%)}100%{opacity:1;-webkit-transform:translateX(560%)}}
+@keyframes nxSweep{0%{opacity:1;transform:translateX(-120%)}100%{opacity:1;transform:translateX(560%)}}
+#app.land{-webkit-animation:homeLand .6s cubic-bezier(.16,1,.3,1) both;animation:homeLand .6s cubic-bezier(.16,1,.3,1) both}
+@-webkit-keyframes homeLand{from{opacity:0;-webkit-transform:scale(1.035)}to{opacity:1;-webkit-transform:none}}
+@keyframes homeLand{from{opacity:0;transform:scale(1.035)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.nx-ring,.nx-sweep{display:none}.nx-mark,.nx-word,.nx-glow{-webkit-animation:none;animation:none;opacity:1}.nx-glow{opacity:1}}
 .intro.nx.inst>div{opacity:1;-webkit-animation:none;animation:none}
 .intro.nx.inst .nx-glow{opacity:1}
 @-webkit-keyframes nxIn{to{opacity:1}}

@@ -76,7 +76,8 @@ export function tudum(K = 0.62) { // K : échelle de temps (0,62 = ouverture acc
 const mount = (el) => {
   document.body.appendChild(el);
   // Vidéo du potimarron : muette (attribut ignoré quand elle est écrite dans le HTML par endroits) et lancée sans attendre ; refusée = reste sur sa première image.
-  el.querySelectorAll('video').forEach((v) => { v.muted = true; v.defaultMuted = true; const r = v.play && v.play(); if (r && r.catch) r.catch(() => {}); });
+  const still = calm();
+  el.querySelectorAll('video').forEach((v) => { v.muted = true; v.defaultMuted = true; if (still) { v.removeAttribute('autoplay'); v.loop = false; return; } const r = v.play && v.play(); if (r && r.catch) r.catch(() => {}); });
   return el;
 };
 // Tant qu'une scène plein écran joue, l'accueil construit derrière n'est pas dessiné (`.cn-hold`) : le compositeur n'a que la scène à recomposer à chaque image.
@@ -87,10 +88,12 @@ const node = (cls, html) => { const e = document.createElement('div'); e.classNa
 // Façon Netflix, calée sur le son « tudum » (deux temps à 0,3 et 0,65 s) : écran noir, le potimarron arrive au premier temps, le nom au second avec une
 // lueur, puis la caméra « entre » dans la marque à la sortie. Rien d'autre à l'écran ; quand le chargement dure, une fine barre sans texte.
 // Seuls transform et opacity bougent : le compositeur joue la scène sans le fil principal, qui construit l'accueil derrière.
-const INTRO_MS = 1500;
+// Mouvement réduit (réglage du système) : marque et nom apparaissent sans mouvement, la vidéo reste sur sa première image, la scène dure moins longtemps.
+const calm = () => { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } };
+const INTRO_MS = calm() ? 700 : 1500;
 const scene = (cls) => mount(node('intro nx' + cls, `<div class="nx-glow"></div>
-  <div class="nx-mark">${cnSprites.video ? `<video src="${cnSprites.spin}" muted loop autoplay playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>` : logoMark()}</div>
-  <div class="nx-word wm">${wordmark()}</div>
+  <div class="nx-mark"><i class="nx-ring"></i>${cnSprites.video ? `<video src="${cnSprites.spin}" muted loop autoplay playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>` : logoMark()}</div>
+  <div class="nx-word wm">${wordmark()}<u class="nx-sweep"></u></div>
   <div class="nx-bar" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>`));
 // La barre rejoint la valeur annoncée puis avance très lentement tant que le serveur travaille (jamais au-delà de 97 %) ; elle ne recule jamais.
 function progressUI(el) {
@@ -105,7 +108,13 @@ function progressUI(el) {
   }, 120);
   return { progress(frac) { target = Math.max(target, Math.min(1, frac || 0)); }, stop() { clearInterval(tick); } };
 }
-const leaver = (el) => () => { holdHome(false); el.classList.add('out'); setTimeout(() => el.remove(), 450); };
+// Relais vers l'accueil : la caméra « entre » dans la marque (scène agrandie qui s'efface) pendant que l'accueil, révélé, se pose depuis un léger zoom.
+const leaver = (el) => () => {
+  holdHome(false); el.classList.add('out');
+  const app = document.getElementById('app');
+  if (app && !calm()) { app.classList.add('land'); setTimeout(() => app.classList.remove('land'), 700); }
+  setTimeout(() => el.remove(), 450);
+};
 export function startIntro({ sound, progress, free }) {
   // `progress` : l'ouverture sert aussi d'écran de chargement. `free` : le catalogue est déjà là, un toucher ou OK passe la scène à tout moment.
   const el = scene('');
