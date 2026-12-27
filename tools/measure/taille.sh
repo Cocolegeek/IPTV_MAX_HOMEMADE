@@ -5,3 +5,4 @@ echo "== $1"
 adb shell "du -sk /data/app/*/$P-* 2>/dev/null || du -sk /data/app/$P-* 2>/dev/null"
 adb shell "du -ak /data/app/*/$P-* 2>/dev/null | sort -n -r | head -6"
 adb shell "du -sk /data/data/$P 2>/dev/null"
+# relance
