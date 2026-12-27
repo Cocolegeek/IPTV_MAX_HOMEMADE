@@ -146,14 +146,14 @@ export function qualityPanel() {
 function updateNextUp(v, it) {
   const c = $('.nextup', S.pv);
   const left = v.duration - v.currentTime;
-  const lead = skGet(it).cr || Math.max(25, Math.min(75, Math.round(v.duration * 0.03)));
+  const lead = skGet(it).cr || Math.max(20, Math.min(50, Math.round(v.duration * 0.02)));
   const due = it.type !== 'live' && S.qi < S.queue.length - 1 && v.duration > 120 && left <= lead;
   if (!due) { S.npAt = -1; if (!c.classList.contains('hidden')) c.classList.add('hidden'); return; }
-  if (S.npAt < 0) S.npAt = v.currentTime;
-    $('b', c).textContent = titleOf(S.queue[S.qi + 1]);
+  // Deux pastilles discrètes (comme Netflix) : « Épisode suivant » se remplit jusqu'à la vraie fin de l'épisode ; « Voir le générique » refuse l'enchaînement.
   const manual = S.npManual === S.qi;
-  $('span', c).textContent = S.st.autoNext && !manual ? 'Lecture à la fin de l’épisode' : '';
+  c.style.setProperty('--f', manual || !S.st.autoNext ? '100%' : Math.round(Math.max(0, Math.min(1, 1 - left / lead)) * 100) + '%');
   $('.np-skip', c).style.display = manual ? 'none' : '';
+  c.classList.toggle('lift', $('.osd', S.pv).classList.contains('on'));
   if (c.classList.contains('hidden')) { c.classList.remove('hidden'); }
 }
 // « Passer l'intro » : saute la durée connue de la série (85 s au départ). Les déplacements faits à la main juste après corrigent la durée apprise.
@@ -186,9 +186,10 @@ export function updateIntro() {
 export function showOsd() {
   const o = $('.osd', S.pv), x = $('.p-close', S.pv), t = $('.tch', S.pv);
   o.classList.add('on'); x.classList.add('on'); t.classList.add('on');
+  { const n = $('.nextup', S.pv); if (n) n.classList.add('lift'); }
   tchSync();
   clearTimeout(S.osdT);
-  S.osdT = setTimeout(() => { const v = $('video', S.pv); if (touchUi() && v && v.paused && !t.classList.contains('locked')) return; o.classList.remove('on'); x.classList.remove('on'); t.classList.remove('on'); }, 4000);
+  S.osdT = setTimeout(() => { const v = $('video', S.pv); if (touchUi() && v && v.paused && !t.classList.contains('locked')) return; o.classList.remove('on'); x.classList.remove('on'); t.classList.remove('on'); const n = $('.nextup', S.pv); if (n) n.classList.remove('lift'); }, 4000);
 }
 export function onTime() {
   const v = $('video', S.pv), it = S.queue[S.qi];

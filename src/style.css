@@ -553,16 +553,15 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .p-eps{position:absolute;top:1rem;right:5.2rem;z-index:6;opacity:0;pointer-events:none;transition:opacity .25s}
 .osd.on ~ .p-eps,.p-eps.focus{opacity:1;pointer-events:auto}
 .p-eps.hidden{display:none}
-.nextup{position:absolute;right:2rem;bottom:6.5rem;z-index:7;width:19.5rem;padding:1.1rem 1.3rem 1.2rem;border-radius:1.3rem;background:rgba(8,10,15,.7);border:1px solid rgba(255,255,255,.22);animation:modalIn .3s cubic-bezier(.2,.8,.2,1) both}
+.nextup{position:absolute;right:2rem;bottom:1.6rem;z-index:7;white-space:nowrap;text-align:right;-webkit-transition:bottom .25s;transition:bottom .25s;animation:modalIn .3s cubic-bezier(.2,.8,.2,1) both}
+.nextup.lift{bottom:6.4rem}
 .nextup.hidden{display:none}
-.nextup b{display:block;margin:0 4.5rem .25rem 0;font-size:1.1rem;max-height:2.8rem;line-height:1.4rem;overflow:hidden}
-.nextup span{display:block;margin-bottom:.8rem;font-size:.9rem;font-weight:700;color:var(--acc)}
-.nextup span:empty{display:none}
-.nextup .np-skip{position:absolute;top:.95rem;right:1.2rem;padding:0;border:0;background:none;color:#fff;font-size:.85rem;opacity:.7}
-.nextup .np-skip.focus,.nextup .np-skip:hover{opacity:1}
-.nextup .btn{display:block;width:100%;margin:0;border-radius:2rem;background:transparent;border:1.5px solid rgba(255,255,255,.85);color:#fff;text-align:center}
-.nextup .btn.focus,.nextup .btn:hover{background:#fff;color:#000}
-@media (max-width:640px){.nextup{right:.8rem;left:.8rem;width:auto;bottom:5.5rem}}
+.nextup button{display:inline-block;margin:0 0 0 .8rem;padding:0 1.4rem;height:2.9rem;line-height:2.9rem;border:0;border-radius:2rem;font-size:1rem;font-weight:700;vertical-align:middle;cursor:pointer}
+.nextup .np-skip{background:rgba(43,43,43,.88);color:#fff}
+.nextup .np-skip.focus,.nextup .np-skip:hover{background:rgba(74,74,74,.95)}
+.nextup .np-go{background:-webkit-linear-gradient(left,#fff var(--f,0%),#b8b8b8 var(--f,0%));background:linear-gradient(90deg,#fff var(--f,0%),#b8b8b8 var(--f,0%));color:#000}
+.nextup .np-go.focus,.nextup .np-go:hover{-webkit-box-shadow:0 0 0 .18rem #000,0 0 0 .3rem #fff;box-shadow:0 0 0 .18rem #000,0 0 0 .3rem #fff}
+@media (max-width:640px){.nextup{right:.8rem;bottom:1rem}.nextup.lift{bottom:5.6rem}.nextup button{height:2.5rem;line-height:2.5rem;padding:0 1rem;font-size:.9rem}}
 
 /* Barre de catégories : taille du bouton « Toutes les catégories » */
 @media (min-width:641px){.catbar .cat-pick{flex:0 0 16rem;width:16rem;max-width:16rem;box-sizing:border-box}}

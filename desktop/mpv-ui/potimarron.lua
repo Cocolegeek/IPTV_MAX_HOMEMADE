@@ -1060,11 +1060,14 @@ mp.register_event('playback-restart', function()
 end)
 
 -- Carte « Épisode suivant » dès le générique de fin (appris par série ; sinon 2 % de la durée, entre 20 et 50 s avant la fin) ; l'enchaînement automatique n'a lieu qu'à la fin réelle de l'épisode (la carte permet de passer le générique).
+local function next_lead()
+  local dur = S.dur or 0
+  return o.skipcr > 0 and o.skipcr or clamp(math.floor(dur * 0.02 + 0.5), 20, 50)
+end
 local function next_due()
   if o.live or S.count <= 1 or S.idx >= S.count - 1 or not S.loaded or S.menu then return false end
   local dur = S.dur or 0
-  local lead = o.skipcr > 0 and o.skipcr or clamp(math.floor(dur * 0.02 + 0.5), 20, 50)
-  return dur > 120 and (dur - (S.pos or 0)) <= lead
+  return dur > 120 and (dur - (S.pos or 0)) <= next_lead()
 end
 local function next_wait() return math.max(0, math.ceil(8 - ((S.pos or 0) - (S.np_at >= 0 and S.np_at or (S.pos or 0))))) end
 local function next_dismiss()
@@ -1093,28 +1096,33 @@ local function draw_intro()
 end
 local function draw_next()
   if not next_due() then return end
+  -- Deux pastilles discrètes en bas à droite (comme Netflix) : « Voir le générique » (refuse l'enchaînement) et « Épisode suivant », qui se remplit jusqu'à la vraie fin de l'épisode.
   local s, W, H = S.s, S.W, S.H
-  local w, h = 330 * s, 140 * s
-  local x2 = W - 36 * s
-  local x1 = x2 - w
-  local y2 = (S.visible and (H - 124 * s) or (H - 48 * s))
+  local manual = S.next_manual == S.idx
+  local h = 46 * s
+  local y2 = (S.visible and (H - 132 * s) or (H - 44 * s))
   local y1 = y2 - h
-  fill(rrect(x1, y1, x2, y2, 20 * s), '080A0F', 0.78)
-  stroke(rrect(x1, y1, x2, y2, 20 * s), WHITE, 0.22, 1.2 * s)
-  region(x1, y1, x2, y2, function() end, 'nextcard')
-  text(ep_title(S.idx + 1), x1 + 22 * s, y1 + 30 * s, 18 * s, WHITE, 1, 4, true, { x1, y1, x2 - 90 * s, y2 })
-  local left = next_wait()
-  if o.autonext and S.next_manual ~= S.idx then text('Lecture à la fin de l’épisode', x1 + 22 * s, y1 + 56 * s, 14 * s, RED, 1, 4, true) end
-  local bx1, by1, bx2, by2 = x1 + 18 * s, y1 + 76 * s, x2 - 18 * s, y2 - 18 * s
-  local hv = over(bx1, by1, bx2, by2)
-  if hv then fill(rrect(bx1, by1, bx2, by2, (by2 - by1) / 2), WHITE, 0.95) end
-  stroke(rrect(bx1, by1, bx2, by2, (by2 - by1) / 2), WHITE, 0.85, 1.6 * s)
-  ICON.play(bx1 + 34 * s, (by1 + by2) / 2, 20 * s, hv and '000000' or WHITE, 1)
-  text('Lire maintenant', (bx1 + bx2) / 2 + 8 * s, (by1 + by2) / 2, 16 * s, hv and '000000' or WHITE, 1, 5, true)
-  region(bx1, by1, bx2, by2, next_play, 'nextgo')
-  if S.next_manual ~= S.idx then
-    text('Rester', x2 - 22 * s, y1 + 30 * s, 13 * s, WHITE, over(x2 - 90 * s, y1 + 8 * s, x2 - 10 * s, y1 + 48 * s) and 1 or 0.7, 6, false)
-    region(x2 - 90 * s, y1 + 8 * s, x2 - 10 * s, y1 + 48 * s, next_dismiss, 'nextskip')
+  local x2 = W - 36 * s
+  local x1 = x2 - 214 * s
+  local r = h / 2
+  local hv = over(x1, y1, x2, y2)
+  fill(rrect(x1, y1, x2, y2, r), manual and WHITE or 'B8B8B8', 0.96)
+  if not manual then
+    local lead = next_lead()
+    local f = lead > 0 and clamp(1 - ((S.dur or 0) - (S.pos or 0)) / lead, 0, 1) or 0
+    if f > 0.02 then fill(rrect(x1, y1, x1 + math.max(h, f * (x2 - x1)), y2, r), WHITE, 1) end
+  end
+  if hv then stroke(rrect(x1, y1, x2, y2, r), '000000', 0.35, 2 * s) end
+  ICON.play(x1 + 32 * s, (y1 + y2) / 2, 17 * s, '000000', 1)
+  text('Épisode suivant', x1 + 126 * s, (y1 + y2) / 2, 16 * s, '000000', 1, 5, true)
+  region(x1, y1, x2, y2, next_play, 'nextgo')
+  if not manual then
+    local bx2 = x1 - 14 * s
+    local bx1 = bx2 - 210 * s
+    local h2 = over(bx1, y1, bx2, y2)
+    fill(rrect(bx1, y1, bx2, y2, r), h2 and '4A4A4A' or '2B2B2B', 0.88)
+    text('Voir le générique', (bx1 + bx2) / 2, (y1 + y2) / 2, 16 * s, WHITE, 1, 5, true)
+    region(bx1, y1, bx2, y2, next_dismiss, 'nextskip')
   end
 end
 

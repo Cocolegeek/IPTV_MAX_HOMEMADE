@@ -137,6 +137,7 @@ public class PlayerActivity extends AppCompatActivity {
     private TextView nextCount;
     private int nextDismissed = -1;
     private TextView nextIgnore;
+    private android.graphics.drawable.ClipDrawable nextFill;
     // Générique : durée de l'intro et début du générique de fin appris par série (valeurs reçues de l'application, renvoyées à la fermeture).
     /** Télévision : bouton où atterrit « bas » (Audio et sous-titres) quand on passe des touches de lecture aux boutons. */
     private View tvTool;
@@ -666,55 +667,53 @@ public class PlayerActivity extends AppCompatActivity {
         hp.topMargin = dp(56);
         root.addView(hud, hp);
 
-        // Carte « Épisode suivant » : apparaît à la fin d'un épisode (série) avec compte à rebours si l'enchaînement est automatique.
+        // « Épisode suivant » : deux pastilles discrètes en bas à droite (comme Netflix). « Voir le générique » refuse l'enchaînement automatique ;
+        // « Épisode suivant » se remplit jusqu'à la vraie fin de l'épisode (le début exact du générique n'est pas connu).
         nextCard = new LinearLayout(this);
-        nextCard.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable ncb = new GradientDrawable();
-        ncb.setColor(0xB3080A0F);
-        ncb.setCornerRadius(dp(20));
-        ncb.setStroke(dp(1), 0x38FFFFFF);
-        nextCard.setBackground(ncb);
-        nextCard.setPadding(dp(18), dp(14), dp(18), dp(16));
-        FrameLayout nextHead = new FrameLayout(this);
-        nextTitle = text(16, Color.WHITE, true);
-        nextTitle.setSingleLine(true);
-        nextTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        FrameLayout.LayoutParams ntp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL);
-        ntp.rightMargin = dp(70);
-        nextHead.addView(nextTitle, ntp);
-        TextView ignore = nextIgnore = text(13, 0xB3FFFFFF, false);
-        ignore.setText("Rester");
-        ignore.setClickable(true);
-        ignore.setOnClickListener(v -> dismissNext());
-        nextHead.addView(ignore, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL));
-        nextCard.addView(nextHead);
+        nextCard.setOrientation(LinearLayout.HORIZONTAL);
+        nextCard.setGravity(Gravity.CENTER_VERTICAL);
+        nextTitle = text(16, Color.WHITE, true); // non affichés : le titre et le compte à rebours ne sont plus montrés
         nextCount = text(13, RED, true);
-        LinearLayout.LayoutParams ncc = new LinearLayout.LayoutParams(-2, -2);
-        ncc.topMargin = dp(2);
-        nextCard.addView(nextCount, ncc);
-        TextView go = text(15, Color.WHITE, true);
-        go.setText("▶  Lire maintenant");
+        TextView ignore = nextIgnore = text(15, Color.WHITE, true);
+        ignore.setText("Voir le générique");
+        ignore.setGravity(Gravity.CENTER);
+        ignore.setPadding(dp(18), dp(11), dp(18), dp(11));
+        GradientDrawable igb = new GradientDrawable();
+        igb.setColor(0xE02B2B2B);
+        igb.setCornerRadius(dp(40));
+        ignore.setBackground(igb);
+        ignore.setFocusable(true);
+        ignore.setClickable(true);
+        ignore.setOnFocusChangeListener((v, f) -> igb.setColor(f ? 0xF04A4A4A : 0xE02B2B2B));
+        ignore.setOnClickListener(v -> dismissNext());
+        LinearLayout.LayoutParams igp = new LinearLayout.LayoutParams(-2, -2);
+        igp.rightMargin = dp(12);
+        nextCard.addView(ignore, igp);
+        TextView go = text(15, Color.BLACK, true);
+        go.setText("▶  Épisode suivant");
         go.setGravity(Gravity.CENTER);
-        go.setPadding(dp(18), dp(10), dp(18), dp(10));
+        go.setPadding(dp(20), dp(11), dp(20), dp(11));
         GradientDrawable gob = new GradientDrawable();
-        gob.setColor(Color.TRANSPARENT);
+        gob.setColor(0xFFB8B8B8);
         gob.setCornerRadius(dp(40));
-        gob.setStroke(dp(2), 0xDDFFFFFF);
-        go.setBackground(gob);
+        GradientDrawable gof = new GradientDrawable();
+        gof.setColor(Color.WHITE);
+        gof.setCornerRadius(dp(40));
+        nextFill = new android.graphics.drawable.ClipDrawable(gof, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL);
+        GradientDrawable ring = new GradientDrawable();
+        ring.setColor(Color.TRANSPARENT);
+        ring.setCornerRadius(dp(40));
+        ring.setStroke(dp(3), tvVod ? 0xFF000000 : Color.TRANSPARENT); // télécommande : OK valide, l'anneau le montre
+        go.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] { gob, nextFill, ring }));
         go.setFocusable(true);
         go.setClickable(true);
-        go.setOnFocusChangeListener((v, f) -> {
-            gob.setColor(f ? Color.WHITE : Color.TRANSPARENT);
-            go.setTextColor(f ? Color.BLACK : Color.WHITE);
-        });
+        go.setOnFocusChangeListener((v, f) -> ring.setStroke(dp(3), f || tvVod ? 0xFF000000 : Color.TRANSPARENT));
         go.setOnClickListener(v -> playNextNow());
-        LinearLayout.LayoutParams gop = new LinearLayout.LayoutParams(-1, -2);
-        gop.topMargin = dp(10);
-        nextCard.addView(go, gop);
+        nextCard.addView(go, new LinearLayout.LayoutParams(-2, -2));
         nextCard.setVisibility(View.GONE);
-        FrameLayout.LayoutParams ncp = new FrameLayout.LayoutParams(dp(300), -2, Gravity.END | Gravity.BOTTOM);
+        FrameLayout.LayoutParams ncp = new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.BOTTOM);
         ncp.rightMargin = dp(28);
-        ncp.bottomMargin = dp(tvVod ? 190 : 112);
+        ncp.bottomMargin = dp(28);
         root.addView(nextCard, ncp);
 
         introBtn = text(15, Color.WHITE, true);
@@ -1644,7 +1643,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (live || player == null || nextCard == null) return;
         long dur = player.getDuration();
         long pos = player.getCurrentPosition();
-        long lead = creditsLead > 0 ? creditsLead * 1000L : Math.max(25000L, Math.min(75000L, dur == C.TIME_UNSET ? 0 : dur * 3 / 100));
+        long lead = creditsLead > 0 ? creditsLead * 1000L : Math.max(20000L, Math.min(50000L, dur == C.TIME_UNSET ? 0 : dur * 2 / 100));
         boolean show = player.hasNextMediaItem() && dur != C.TIME_UNSET && dur > 120000 && dur - pos <= lead
                 && panel.getVisibility() != View.VISIBLE;
         if (!show) {
@@ -1653,9 +1652,13 @@ public class PlayerActivity extends AppCompatActivity {
             return;
         }
         if (nextShownAt < 0) nextShownAt = pos;
-        nextTitle.setText(titleAt(player.getNextMediaItemIndex()));
         boolean manual = nextDismissed == player.getCurrentMediaItemIndex();
-        nextCount.setText(autoNextOn && !manual ? "Lecture à la fin de l’épisode" : "");
+        // Le remplissage monte jusqu'à la fin réelle de l'épisode ; sans enchaînement automatique ou après « Voir le générique », la pastille est pleine.
+        float f = manual || !autoNextOn || lead <= 0 ? 1f : Math.max(0f, Math.min(1f, 1f - (dur - pos) / (float) lead));
+        nextFill.setLevel(Math.round(f * 10000));
+        FrameLayout.LayoutParams ncl = (FrameLayout.LayoutParams) nextCard.getLayoutParams();
+        int want = dp(controls ? (tvVod ? 190 : 112) : 28); // au-dessus de la barre de commandes quand elle est affichée
+        if (ncl.bottomMargin != want) { ncl.bottomMargin = want; nextCard.setLayoutParams(ncl); }
         if (nextIgnore != null) nextIgnore.setVisibility(manual ? View.GONE : View.VISIBLE);
         if (nextCard.getVisibility() != View.VISIBLE) nextCard.setVisibility(View.VISIBLE);
     }
@@ -2417,7 +2420,15 @@ public class PlayerActivity extends AppCompatActivity {
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), root);
         bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         bars.hide(WindowInsetsCompat.Type.systemBars());
+        // Les barres système réapparues (geste, retour d'une fenêtre) sont masquées de nouveau.
+        getWindow().getDecorView().setOnSystemUiVisibilityChangeListener(vis -> handler.postDelayed(() -> bars.hide(WindowInsetsCompat.Type.systemBars()), 1800));
         showControls(true);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus && root != null) WindowCompat.getInsetsController(getWindow(), root).hide(WindowInsetsCompat.Type.systemBars());
     }
 
     private ExoPlayer createExo(String agent, int buffer) {

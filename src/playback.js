@@ -34,7 +34,7 @@ export function play(it, q, i, resume) {
   if (!S.pv) {
     S.pv = h(`<div class="player"><video playsinline></video><div class="osd"><div class="osd-title"></div><div class="osd-sub"></div>
       <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div></div><div class="p-err hidden" role="alert"></div><div class="p-spin"><i></i></div>
-      <div class="nextup hidden"><button data-f class="np-skip">Rester</button><b></b><span></span><button data-f class="btn np-go">▶ Lire maintenant</button></div>
+      <div class="nextup hidden"><button data-f class="np-skip">Voir le générique</button><button data-f class="np-go">▶ Épisode suivant</button></div>
       <button data-f class="btn sk-intro hidden">Passer l’intro</button><div class="p-num hidden" role="status"></div>
       <button data-f class="btn p-eps">☰ Épisodes</button>
       <button data-f class="btn p-qual hidden" aria-label="Qualité de la chaîne">Qualité</button>
