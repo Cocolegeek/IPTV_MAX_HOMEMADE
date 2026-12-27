@@ -176,7 +176,7 @@ function profileDlg(from) {
   outsideClose(m);
   focus($('input', m), false);
 }
-// Aperçu des sous-titres : image de film fixe + même réglages que le lecteur (tailles en fraction de la hauteur, comme ExoPlayer).
+// Aperçu des sous-titres : image de film fixe + mêmes réglages que le lecteur (tailles en fraction de la hauteur, comme ExoPlayer).
 // Approximation fidèle de la taille, de la couleur, du fond et de la famille de police ; le rendu exact dépend du moteur de l'appareil.
 const SUB_PX = { s: 0.045, m: 0.0533, l: 0.068, xl: 0.085 };
 const SUB_RGB = { white: '#fff', yellow: '#ffd60a', cyan: '#4fd8ff', green: '#5ee07a' };
@@ -185,14 +185,15 @@ function subPreview() {
   const el = h('<div class="subpv" aria-hidden="true"><img alt="" src="' + subDemo + '"><p><span>Je te l’avais dit :<br>on n’y arrivera jamais à temps.</span></p></div>');
   const sp = $('span', el);
   const draw = () => {
-    const st = S.st, hgt = el.clientHeight || el.offsetWidth * 0.5625;
+    const st = S.st, hgt = el.offsetWidth * 0.5625; // hauteur de l'image 16:9 entière, dont la bande ne montre qu'une partie
     const px = Math.max(10, Math.round(hgt * (SUB_PX[st.subSize] || SUB_PX.m)));
     const col = SUB_RGB[st.subColor] || SUB_RGB.white;
     sp.style.cssText = 'font-size:' + px + 'px;font-family:' + (SUB_FAM[st.subFont] || SUB_FAM.sans) + ';color:' + col + ';' + (st.subBg === 'box' ? 'background:rgba(0,0,0,.8);padding:.05em .4em;text-shadow:none' : st.subBg === 'shadow' ? 'text-shadow:0 .06em .08em rgba(0,0,0,.95)' : 'text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 .08em #000');
   };
   draw();
   setTimeout(draw, 0);
-  window.addEventListener('resize', () => { if (el.isConnected) draw(); });
+  const onResize = () => { if (el.isConnected) draw(); else window.removeEventListener('resize', onResize); };
+  window.addEventListener('resize', onResize);
   return { el, draw };
 }
 export function settingsView(main) {

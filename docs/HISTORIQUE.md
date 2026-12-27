@@ -391,3 +391,10 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - 2.39 et 2.40 : `platform` non défini dans `playOnce`, plus aucune lecture sur ordinateur. Corrigé en 2.41. `tests/e2e/ordinateur.mjs lecture` lance le logiciel construit et lit `essai.mp4` ; bloquant dans `release.yml` et `linux.yml`, `mac-lecture.cjs` bloquant dans `mac.yml`.
 - Mise à jour intégrée essayée pour de vrai : Linux 1.0.0 vers 2.43 (à chaque `linux.yml`), Windows 2.39 vers 2.44 (`maj-windows.yml`).
 - Mac : la version visée était choisie avant l'attente d'une machine (10 à 15 min) ; elle est maintenant relue quand la machine démarre.
+
+## 27 déc. 2026 : Réglages épurés et aperçu des sous-titres
+- `subPreview()` (`src/settingsui.js`) : bande 2,4:1 d'une image de film (`src/img/subs-demo.webp`, fournie par l'utilisateur), `position:sticky`. Le texte est à l'échelle d'une image 16:9 de la même largeur, avec les tailles d'ExoPlayer. C'est une approximation : chaque moteur a ses propres polices.
+- `subFont` (sans, serif, mono) et `subColor` (white, yellow, cyan, green) : `PlayerActivity.java`, `VlcPlayer.java`, `desktop/mpv.js`.
+- `src/nav.js` : la ligne sélectionnée à la télécommande n'est jamais cachée derrière l'aperçu fixe.
+- Piège : `padding-bottom` en % suit la largeur du parent, pas `max-width` ; limiter la largeur de l'aperçu déforme l'image et couvrait les libellés (36d6706, corrigé au commit suivant).
+- Banc d'essai : planche `POLICE:` dans le journal (trois polices, deux moteurs).

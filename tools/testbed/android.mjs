@@ -63,9 +63,9 @@ const waitFor = async (expression, ms = 30000) => {
 };
 
 // Compte du faux serveur et moteur choisi, puis redémarrage de la page.
-async function setup(engine) {
+async function setup(engine, extra = {}) {
   const acct = JSON.stringify({ server: SERVER, user: 'demo', pass: 'demo' });
-  const st = JSON.stringify({ intro: false, introSound: false, sync: false, autoNext: false, engine });
+  const st = JSON.stringify({ intro: false, introSound: false, sync: false, autoNext: false, engine, ...extra });
   await ev(`localStorage.setItem('acct', ${JSON.stringify(acct)}); localStorage.setItem('settings', ${JSON.stringify(st)}); localStorage.removeItem('prog'); location.href = location.origin + '/?nointro'`);
   await sleep(3000);
   await waitFor("!!document.querySelector('.tab')", 90000);
@@ -186,6 +186,15 @@ for (const engine of ['exo', 'vlc']) {
   await screens(engine, 'movies', 'Banc MKV deux langues', 'a-film', true);
   await screens(engine, 'series', 'Banc série', 'b-serie', false);
 }
+// Police des sous-titres : même film, mêmes réglages voyants, une capture par police et par moteur (à comparer à l'œil, sans verdict).
+for (const engine of ['exo', 'vlc']) {
+  for (const subFont of ['sans', 'serif', 'mono']) {
+    try {
+      await setup(engine, { audioMode: 'vostfr', subSize: 'xl', subColor: 'yellow', subBg: 'box', subFont });
+      await screens(engine, 'movies', 'Banc MKV deux langues', 'police-' + subFont, false);
+    } catch (e) { console.log(`police ${engine} ${subFont} : ${e.message.slice(0, 80)}`); }
+  }
+}
 ws.close();
 server.kill();
 
@@ -205,5 +214,7 @@ function sheet(tag, match, width, height, tile, quality) {
 }
 sheet('PLANCHE', /^\d.*\.png$/, 384, 216, '4x4', 7);
 // Seconde planche : une ligne par moteur (ExoPlayer en haut, VLC en bas), mêmes écrans dans le même ordre.
-sheet('VISUEL', /^ui-.*\.png$/, 640, 360, '4x2', 5);
+sheet('VISUEL', /^ui-.*-[ab]-.*\.png$/, 640, 360, '4x2', 5);
+// Troisième planche : polices des sous-titres (ExoPlayer en haut, VLC en bas ; classique « serif », machine « mono », moderne « sans »).
+sheet('POLICE', /^ui-.*-police-.*\.png$/, 640, 360, '3x2', 5);
 process.exitCode = results.every((r) => r.ok) ? 0 : 1; // sans process.exit : la fin du journal (planche) serait coupée

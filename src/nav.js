@@ -54,6 +54,9 @@ export function focus(el, smooth = true, still = false) {
     if (r.top < br.top + 24 || r.bottom > br.bottom - 24) scrollAxis(box, 'y', Math.max(0, box.scrollTop + r.top - br.top - box.clientHeight * 0.35), smooth);
   } else if (box) {
     const r = el.getBoundingClientRect(), H = innerHeight;
+    // Réglages des sous-titres : l'aperçu fixé en haut ne doit jamais cacher la ligne sélectionnée.
+    const pv = el.closest('.subs') && box.querySelector('.subpv');
+    const minTop = pv ? Math.max(130, pv.getBoundingClientRect().height + 110) : 130;
     const firstRow = box.querySelector('.rows .row');
     const inFirst = !!firstRow && firstRow.contains(el) && !(firstRow.classList.contains('grid'));
     if (inFirst && keyNav && box.scrollTop > 0 && !(prev && prev.isConnected && firstRow.contains(prev))) {
@@ -64,7 +67,7 @@ export function focus(el, smooth = true, still = false) {
       scrollAxis(box, 'y', box.scrollTop + r.bottom - (H - 24), smooth);
     } else if (inFirst && r.bottom > 130 && r.top < H - 20) {
       // Première rangée visible (même en partie) : la page reste en haut, ni flèches ni clic ne la font descendre.
-    } else if (r.top < 130 || r.bottom > H - 50) scrollAxis(box, 'y', box.scrollTop + r.top - H * 0.5, smooth);
+    } else if (r.top < minTop || r.bottom > H - 50) scrollAxis(box, 'y', box.scrollTop + r.top - Math.max(minTop, H * 0.5), smooth);
   }
   el.dispatchEvent(new CustomEvent('focusitem', { bubbles: true }));
 }
