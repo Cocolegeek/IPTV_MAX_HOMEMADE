@@ -139,6 +139,7 @@ public class PlayerActivity extends AppCompatActivity {
     // Générique : durée de l'intro et début du générique de fin appris par série (valeurs reçues de l'application, renvoyées à la fermeture).
     /** Télévision : bouton où atterrit « bas » (Audio et sous-titres) quand on passe des touches de lecture aux boutons. */
     private View tvTool;
+    private View otherPill; // pastille « Autres… » (télévision) : le focus y revient à la fermeture de la barre
     // Télévision, film ou série : commandes façon Netflix (icônes en haut à gauche, titre en haut à droite, lecture + barre en bas, choix de langue en boutons).
     private boolean tvVod;
     /** Télévision, direct : écran épuré (titre, « EN DIRECT » et trois icônes) ; haut / bas changent de chaîne, OK affiche les icônes. */
@@ -1100,6 +1101,7 @@ public class PlayerActivity extends AppCompatActivity {
         View fv = pills.findFocus();
         int keep = fv == null ? -1 : pills.indexOfChild(fv);
         pills.removeAllViews();
+        otherPill = null;
         View firstPill = null;
         if (intro) firstPill = pill("Passer l’intro", false, this::skipIntro);
         if (showAv) {
@@ -1111,6 +1113,7 @@ public class PlayerActivity extends AppCompatActivity {
                 }
             }
             TextView other = pill("Autres…", false, () -> openPanel(true));
+            otherPill = other;
             if (firstPill == null) firstPill = other;
         }
         View gap = new View(this);
@@ -1738,8 +1741,14 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void closePanel() {
         episodesView = false;
+        boolean wasAv = panelAv;
         panel.setVisibility(View.GONE);
         root.requestFocus();
+        // Télévision : on revient sur « Autres… » (d'où l'on vient), pas sur le bouton Retour.
+        if (tvVod && wasAv && otherPill != null && otherPill.isFocusable()) {
+            showControls(true);
+            otherPill.requestFocus();
+        }
     }
 
     /** Télévision (ou boîtier Android TV) : on garde les commandes pensées pour la télécommande. */

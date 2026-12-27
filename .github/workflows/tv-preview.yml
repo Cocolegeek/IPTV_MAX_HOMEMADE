@@ -34,6 +34,7 @@ jobs:
         run: |
           sed -i 's/abiFilters "arm64-v8a", "armeabi-v7a"/abiFilters "x86_64", "x86"/' android/app/build.gradle
           sed -i '/\.PlayerActivity/,/exported/ s/android:exported="false"/android:exported="true"/' android/app/src/main/AndroidManifest.xml
+          sed -i '/\.VlcPlayerActivity/,/exported/ s/android:exported="false"/android:exported="true"/' android/app/src/main/AndroidManifest.xml
           grep -n 'abiFilters' android/app/build.gradle
           grep -n -A6 '\.PlayerActivity' android/app/src/main/AndroidManifest.xml
       - run: ./gradlew assembleDebug --no-daemon
