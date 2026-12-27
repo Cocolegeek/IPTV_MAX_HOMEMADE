@@ -1344,7 +1344,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
         View fv = panel.findFocus();
         int keep = fv == null ? -1 : panelRows.indexOf(fv);
-        layoutPanel(tvVod);
+        layoutPanel(false); // barre latérale à droite, comme sur téléphone
         Tracks tracks = player.getCurrentTracks();
         TrackSelectionParameters params = player.getTrackSelectionParameters();
         TextView first = null;
@@ -1726,9 +1726,14 @@ public class PlayerActivity extends AppCompatActivity {
         panelAv = av;
         episodesView = false;
         showControls(false);
+        panel.setVisibility(View.VISIBLE); // visible avant la construction : une vue masquée ne prend pas le focus
         buildPanel();
-        panel.setVisibility(View.VISIBLE);
         panel.scrollTo(0, 0);
+        panel.post(() -> {
+            if (panel.getVisibility() == View.VISIBLE && panel.findFocus() == null && !panelRows.isEmpty()) {
+                for (View r : panelRows) if (r.isFocusable()) { r.requestFocus(); break; }
+            }
+        });
     }
 
     private void closePanel() {
