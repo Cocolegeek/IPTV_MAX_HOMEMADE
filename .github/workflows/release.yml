@@ -187,6 +187,20 @@ jobs:
         run: |
           # Les applications déjà installées lisent ce texte pour afficher les nouveautés : on n'y met plus aucune ligne « - … », seulement l'annonce d'une version plus récente.
           echo "Une nouvelle version est disponible." > notes.md
+          # Détail réel de la version, gardé dans le dépôt (docs/NOTES_VERSIONS.md), jamais montré dans l'application : un commit par ligne, avec les phrases « Notes: » éventuelles.
+          PREV=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="HEAD~15..HEAD"; fi
+          {
+            echo "## ${VERSION_LABEL} ($(date -u +%Y-%m-%d))"
+            echo "Pour l'utilisateur :"
+            python3 .github/scripts/release_notes.py "$RANGE"
+            echo
+            echo "Dans le code :"
+            git log "$RANGE" --no-merges --pretty='- %h %s'
+            echo
+          } > detail.md
+        env:
+          VERSION_LABEL: v${{ needs.version.outputs.label }}.${{ needs.version.outputs.build }}
       - name: Publier la version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -194,3 +208,13 @@ jobs:
           VERSION: v${{ needs.version.outputs.label }}.${{ needs.version.outputs.build }}
           LABEL: ${{ needs.version.outputs.label }}
         run: gh release create "$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Potimarron TV $LABEL" --notes-file notes.md --latest
+      - name: Noter le détail dans le dépôt
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch -q origin main && git checkout -q -B notes origin/main
+            { printf '# Notes de version détaillées (non visibles dans l'"'"'application)\n\n'; cat detail.md; tail -n +3 docs/NOTES_VERSIONS.md 2>/dev/null; } > n.md && mv n.md docs/NOTES_VERSIONS.md
+            git add docs/NOTES_VERSIONS.md && git commit -qm "Docs : notes détaillées de la version" -m "Notes: -" && git push origin notes:main && exit 0
+            sleep 5
+          done
+          echo "Notes détaillées non enregistrées (le dépôt a changé trop vite)."
