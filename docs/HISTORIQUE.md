@@ -398,3 +398,4 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - `src/nav.js` : la ligne sélectionnée à la télécommande n'est jamais cachée derrière l'aperçu fixe.
 - Piège : `padding-bottom` en % suit la largeur du parent, pas `max-width` ; limiter la largeur de l'aperçu déforme l'image et couvrait les libellés (36d6706, corrigé au commit suivant).
 - Banc d'essai : planche `POLICE:` dans le journal (trois polices, deux moteurs).
+- Ensuite, à la demande de l'utilisateur : l'écran ne garde que l'aperçu, la taille et « Plus de détails » (`subDlg`, aperçu fixe au-dessus de la liste ; plus de `sticky` ni de cas particulier de `minTop` dans `nav.js`). Ajout de `subBold` et `subPos` (low, mid, high) dans les trois moteurs ; VLC n'a pas de position « basse » distincte.

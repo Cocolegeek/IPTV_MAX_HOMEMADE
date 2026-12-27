@@ -188,9 +188,9 @@ for (const engine of ['exo', 'vlc']) {
 }
 // Police des sous-titres : même film, mêmes réglages voyants, une capture par police et par moteur (à comparer à l'œil, sans verdict).
 for (const engine of ['exo', 'vlc']) {
-  for (const subFont of ['sans', 'serif', 'mono']) {
+  for (const subFont of ['sans', 'serif', 'mono', 'gras-haut']) { // « gras-haut » : police moderne, en gras, position haute
     try {
-      await setup(engine, { audioMode: 'vostfr', subSize: 'xl', subColor: 'yellow', subBg: 'box', subFont });
+      await setup(engine, { audioMode: 'vostfr', subSize: 'xl', subColor: 'yellow', subBg: 'box', subFont: subFont === 'gras-haut' ? 'sans' : subFont, subBold: subFont === 'gras-haut', subPos: subFont === 'gras-haut' ? 'high' : 'mid' });
       await screens(engine, 'movies', 'Banc MKV deux langues', 'police-' + subFont, false);
     } catch (e) { console.log(`police ${engine} ${subFont} : ${e.message.slice(0, 80)}`); }
   }
@@ -215,6 +215,6 @@ function sheet(tag, match, width, height, tile, quality) {
 sheet('PLANCHE', /^\d.*\.png$/, 384, 216, '4x4', 7);
 // Seconde planche : une ligne par moteur (ExoPlayer en haut, VLC en bas), mêmes écrans dans le même ordre.
 sheet('VISUEL', /^ui-.*-[ab]-.*\.png$/, 640, 360, '4x2', 5);
-// Troisième planche : polices des sous-titres (ExoPlayer en haut, VLC en bas ; classique « serif », machine « mono », moderne « sans »).
-sheet('POLICE', /^ui-.*-police-.*\.png$/, 640, 360, '3x2', 5);
+// Troisième planche : polices des sous-titres (ExoPlayer en haut, VLC en bas ; ordre : gras-haut, mono, sans, serif).
+sheet('POLICE', /^ui-.*-police-.*\.png$/, 640, 360, '4x2', 5);
 process.exitCode = results.every((r) => r.ok) ? 0 : 1; // sans process.exit : la fin du journal (planche) serait coupée

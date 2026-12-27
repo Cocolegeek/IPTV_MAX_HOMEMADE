@@ -72,6 +72,8 @@ public class NativePlayerPlugin extends Plugin {
             intent.putExtra("aspect", call.getString("aspect", "contain"));
             intent.putExtra("subSize", call.getString("subSize", "m"));
             intent.putExtra("subColor", call.getString("subColor", "white"));
+            intent.putExtra("subBold", Boolean.TRUE.equals(call.getBoolean("subBold", false)));
+            intent.putExtra("subPos", call.getString("subPos", "mid"));
             intent.putExtra("subFont", call.getString("subFont", "sans"));
             intent.putExtra("subBg", call.getString("subBg", "outline"));
             intent.putExtra("userAgent", call.getString("userAgent"));

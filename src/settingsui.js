@@ -1,6 +1,6 @@
 // Réglages, À propos, Nouveautés et carte de mise à jour.
 import { logText } from './log.js';
-import { account, settings, kv } from './store.js';
+import { account, settings, kv, defaults } from './store.js';
 import { isNative, isPhone } from './native.js';
 import { findUpdate, installUpdate, installDesktop, downloadDesktop, checkDesktop, releaseNotes, installedBuild } from './update.js';
 import { versionLabel, showVersion } from './version.js';
@@ -29,6 +29,8 @@ const OPT = {
   subColor: { kind: 'seg', label: 'Couleur', vals: ['white', 'yellow', 'cyan', 'green'], fmt: (v) => ({ white: 'Blanc', yellow: 'Jaune', cyan: 'Cyan', green: 'Vert' }[v]) },
   subFont: { kind: 'seg', label: 'Police', vals: ['sans', 'serif', 'mono'], fmt: (v) => ({ sans: 'Moderne', serif: 'Classique', mono: 'Machine' }[v]) },
   subBg: { kind: 'seg', label: 'Fond', vals: ['outline', 'shadow', 'box'], fmt: (v) => ({ outline: 'Contour', shadow: 'Ombre', box: 'Bandeau' }[v]) },
+  subBold: { kind: 'seg', label: 'Épaisseur', vals: [false, true], fmt: (v) => (v ? 'Grasse' : 'Normale') },
+  subPos: { kind: 'seg', label: 'Position', vals: ['low', 'mid', 'high'], fmt: (v) => ({ low: 'Basse', mid: 'Normale', high: 'Haute' }[v]) },
   autoNext: { kind: 'switch', label: 'Épisode suivant automatique', hint: 'Enchaîne sans rien toucher à la fin d’un épisode' },
   maxQuality: { kind: 'seg', label: 'Qualité maximale', hint: 'Auto : Full HD au maximum', vals: [0, 480, 720, 1080, 2160], fmt: (v) => (v ? v + 'p' : 'Auto'), seg: (v) => (v === 2160 ? '4K' : v ? v + 'p' : 'Auto') },
   // Une seule option pour l'animation de démarrage et son son.
@@ -81,6 +83,7 @@ function optButton(key, onChange) {
       btns.push(x); seg.appendChild(x);
     });
     draw();
+    row._draw = draw;
     return row;
   }
   const b = h(`<button data-f class="opt pick">${label}<b></b><em class="chev">›</em></button>`);
@@ -179,22 +182,43 @@ function profileDlg(from) {
 // Aperçu des sous-titres : image de film fixe + mêmes réglages que le lecteur (tailles en fraction de la hauteur, comme ExoPlayer).
 // Approximation fidèle de la taille, de la couleur, du fond et de la famille de police ; le rendu exact dépend du moteur de l'appareil.
 const SUB_PX = { s: 0.045, m: 0.0533, l: 0.068, xl: 0.085 };
+const SUB_POS = { low: 0.025, mid: 0.07, high: 0.16 };
 const SUB_RGB = { white: '#fff', yellow: '#ffd60a', cyan: '#4fd8ff', green: '#5ee07a' };
 const SUB_FAM = { sans: 'Roboto,"Helvetica Neue",Arial,sans-serif', serif: 'Georgia,"Times New Roman",serif', mono: 'Consolas,Menlo,"Courier New",monospace' };
 function subPreview() {
-  const el = h('<div class="subpv" aria-hidden="true"><img alt="" src="' + subDemo + '"><p><span>Je te l’avais dit :<br>on n’y arrivera jamais à temps.</span></p></div>');
-  const sp = $('span', el);
+  const el = h('<div class="subpv" aria-hidden="true"><img alt="" src="' + subDemo + '"><p><span>I’m the king of the world!</span></p></div>');
+  const sp = $('span', el), line = $('p', el);
   const draw = () => {
     const st = S.st, hgt = el.offsetWidth * 0.5625; // hauteur de l'image 16:9 entière, dont la bande ne montre qu'une partie
     const px = Math.max(10, Math.round(hgt * (SUB_PX[st.subSize] || SUB_PX.m)));
+    line.style.bottom = Math.round(hgt * (SUB_POS[st.subPos] || SUB_POS.mid)) + 'px';
     const col = SUB_RGB[st.subColor] || SUB_RGB.white;
-    sp.style.cssText = 'font-size:' + px + 'px;font-family:' + (SUB_FAM[st.subFont] || SUB_FAM.sans) + ';color:' + col + ';' + (st.subBg === 'box' ? 'background:rgba(0,0,0,.8);padding:.05em .4em;text-shadow:none' : st.subBg === 'shadow' ? 'text-shadow:0 .06em .08em rgba(0,0,0,.95)' : 'text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 .08em #000');
+    sp.style.cssText = 'font-size:' + px + 'px;font-family:' + (SUB_FAM[st.subFont] || SUB_FAM.sans) + ';font-weight:' + (st.subBold ? 700 : 400) + ';color:' + col + ';' + (st.subBg === 'box' ? 'background:rgba(0,0,0,.8);padding:.05em .4em;text-shadow:none' : st.subBg === 'shadow' ? 'text-shadow:0 .06em .08em rgba(0,0,0,.95)' : 'text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 .08em #000');
   };
   draw();
   setTimeout(draw, 0);
   const onResize = () => { if (el.isConnected) draw(); else window.removeEventListener('resize', onResize); };
   window.addEventListener('resize', onResize);
   return { el, draw };
+}
+// Fenêtre « Plus de détails » : tous les réglages des sous-titres, sous le même aperçu, qui ne défile pas.
+const SUB_KEYS = ['subSize', 'subFont', 'subColor', 'subBg', 'subBold', 'subPos'];
+function subDlg(from, done) {
+  const m = h('<div class="modal pickopt subdlg pop"><div class="cp-in"><div class="cp-head"><h2>Sous-titres</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="sd-b"><div class="sd-pv"></div><div class="cp-list scroll-y sec-box"></div></div></div></div>');
+  const list = $('.cp-list', m), pv = subPreview();
+  $('.sd-pv', m).appendChild(pv.el);
+  const rows = SUB_KEYS.map((k) => list.appendChild(optButton(k, pv.draw)));
+  list.appendChild(actionRow('Rétablir l’apparence d’origine', '', () => {
+    SUB_KEYS.forEach((k) => applyOpt(k, defaults[k]));
+    rows.forEach((r) => r._draw());
+    pv.draw();
+  }, 'sd-reset'));
+  m._close = () => { m.remove(); done(); if (from.isConnected) focus(from); };
+  $('.d-close', m).onclick = m._close;
+  app.appendChild(m);
+  pv.draw();
+  outsideClose(m);
+  focus($('.segb.on', list));
 }
 export function settingsView(main) {
   // Écran épuré : seulement ce qui relève d'un choix personnel. Le reste a une bonne valeur par défaut (épisode suivant
@@ -207,10 +231,10 @@ export function settingsView(main) {
   // Sous-titres : seulement là où l'application les affiche elle-même (Android et Windows).
   if (isNative || window.fluxDesktop) {
     const sb = section('Sous-titres');
-    sb.classList.add('subs');
     const pv = subPreview();
     sb.appendChild(pv.el);
-    ['subSize', 'subFont', 'subColor', 'subBg'].forEach((k) => sb.appendChild(optButton(k, pv.draw)));
+    const size = sb.appendChild(optButton('subSize', pv.draw));
+    sb.appendChild(actionRow('Plus de détails', '›', (b) => subDlg(b, () => { size._draw(); pv.draw(); })));
   }
   const app_ = section('Application et compte');
   app_.appendChild(optButton('intro'));

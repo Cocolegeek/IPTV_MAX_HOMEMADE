@@ -95,7 +95,7 @@ final class VlcPlayer extends SimpleBasePlayer {
     }
 
     /** Options de VLC : réseau, et sous-titres selon les réglages de l'application (taille, couleur, fond). */
-    static ArrayList<String> options(boolean live, int bufferSec, String subSize, String subColor, String subBg, String subFont) {
+    static ArrayList<String> options(boolean live, int bufferSec, String subSize, String subColor, String subBg, String subFont, boolean subBold, String subPos) {
         ArrayList<String> o = new ArrayList<>();
         o.add("--network-caching=" + (live ? 5000 : Math.min(bufferSec, 45) * 1000 / 3));
         o.add("--http-reconnect");
@@ -104,6 +104,8 @@ final class VlcPlayer extends SimpleBasePlayer {
         o.add("--freetype-rel-fontsize=" + ("s".equals(subSize) ? 22 : "l".equals(subSize) ? 15 : "xl".equals(subSize) ? 12 : 19));
         o.add("--freetype-color=" + ("yellow".equals(subColor) ? 0xFFD60A : "cyan".equals(subColor) ? 0x4FD8FF : "green".equals(subColor) ? 0x5EE07A : 0xFFFFFF));
         o.add("--freetype-font=" + ("serif".equals(subFont) ? "serif" : "mono".equals(subFont) ? "monospace" : "sans-serif"));
+        if (subBold) o.add("--freetype-bold");
+        if ("high".equals(subPos)) o.add("--sub-margin=90");
         if ("box".equals(subBg)) {
             o.add("--freetype-background-opacity=204");
             o.add("--freetype-background-color=0");

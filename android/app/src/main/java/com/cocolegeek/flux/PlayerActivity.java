@@ -268,7 +268,10 @@ public class PlayerActivity extends AppCompatActivity {
         else if ("xl".equals(size)) f = 0.085f;
         int fg = "yellow".equals(color) ? 0xFFFFD60A : "cyan".equals(color) ? 0xFF4FD8FF : "green".equals(color) ? 0xFF5EE07A : Color.WHITE;
         String font = getIntent().getStringExtra("subFont");
-        android.graphics.Typeface face = android.graphics.Typeface.create("serif".equals(font) ? "serif" : "mono".equals(font) ? "monospace" : "sans-serif", android.graphics.Typeface.NORMAL);
+        android.graphics.Typeface face = android.graphics.Typeface.create("serif".equals(font) ? "serif" : "mono".equals(font) ? "monospace" : "sans-serif",
+                getIntent().getBooleanExtra("subBold", false) ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        String pos = getIntent().getStringExtra("subPos");
+        subs.setBottomPaddingFraction("low".equals(pos) ? 0.025f : "high".equals(pos) ? 0.16f : 0.07f);
         int back = Color.TRANSPARENT;
         int edge = CaptionStyleCompat.EDGE_TYPE_OUTLINE;
         if ("shadow".equals(bg)) edge = CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW;
@@ -299,7 +302,6 @@ public class PlayerActivity extends AppCompatActivity {
         subs = new SubtitleView(this);
         subs.setApplyEmbeddedStyles(false);
         subs.setApplyEmbeddedFontSizes(false);
-        subs.setBottomPaddingFraction(0.07f);
         applySubtitleStyle();
         root.addView(subs, new FrameLayout.LayoutParams(-1, -1));
 
@@ -2329,7 +2331,8 @@ public class PlayerActivity extends AppCompatActivity {
         if (vlcEngine()) {
             try {
                 vlc = new VlcPlayer(this, vlcVideo, VlcPlayer.options(live, buffer, getIntent().getStringExtra("subSize"),
-                        getIntent().getStringExtra("subColor"), getIntent().getStringExtra("subBg"), getIntent().getStringExtra("subFont")), agent, live,
+                        getIntent().getStringExtra("subColor"), getIntent().getStringExtra("subBg"), getIntent().getStringExtra("subFont"),
+                        getIntent().getBooleanExtra("subBold", false), getIntent().getStringExtra("subPos")), agent, live,
                         !getIntent().getBooleanExtra("autoNext", true));
             } catch (Throwable e) {
                 if (!noFallback) failed = true;

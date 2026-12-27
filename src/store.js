@@ -20,6 +20,8 @@ export const defaults = {
   audioMode: 'auto',   // auto | vf | vo | vostfr (langue de l'audio et des sous-titres)
   subSize: 'm',        // s | m | l | xl (taille des sous-titres)
   subColor: 'white',   // white | yellow | cyan | green
+  subBold: false,      // sous-titres en gras
+  subPos: 'mid',       // low | mid | high (hauteur des sous-titres)
   subFont: 'sans',     // sans | serif | mono (police des sous-titres)
   subBg: 'outline',    // outline | shadow | box (contour, ombre ou bandeau)
   menu: 'auto',        // auto | top | side (auto : barre latérale sur télévision)
