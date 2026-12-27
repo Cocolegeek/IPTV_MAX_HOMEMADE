@@ -1,0 +1,19 @@
+name: Notes de version neutres
+# Remplace le texte de toutes les versions déjà publiées par une simple annonce : les anciennes applications n'affichent plus la liste des changements.
+# Se lance quand ce fichier change (idempotent).
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/notes-neutres.yml']
+permissions:
+  contents: write
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].id' | while read id; do
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -f body="Une nouvelle version est disponible." --silent && echo "ok $id"
+          done

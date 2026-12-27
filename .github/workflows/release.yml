@@ -185,11 +185,8 @@ jobs:
         run: cp out/potimarrontv.apk out/flux.apk
       - name: Notes de version
         run: |
-          # Nouveautés affichées dans l'application : seulement ce qui change l'usage ; le reste tient en une ligne neutre (règles dans le script).
-          PREV=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
-          if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="HEAD~15..HEAD"; fi
-          python3 .github/scripts/release_notes.py "$RANGE" > notes.md
-          cat notes.md
+          # Les applications déjà installées lisent ce texte pour afficher les nouveautés : on n'y met plus aucune ligne « - … », seulement l'annonce d'une version plus récente.
+          echo "Une nouvelle version est disponible." > notes.md
       - name: Publier la version
         env:
           GH_TOKEN: ${{ github.token }}
