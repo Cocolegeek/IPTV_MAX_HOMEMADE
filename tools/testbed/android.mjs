@@ -200,6 +200,7 @@ for (const engine of ['exo', 'vlc']) {
 // Mesure : positions validées par le lecteur (journal FluxSeek). Film de 150 s : début (flèche gauche), 2 s de maintien, puis maintien jusqu'à la fin.
 const holds = [];
 async function holdTests() {
+  try { console.log('adb root :', adb('root').toString().trim()); await sleep(4000); adb('wait-for-device'); await sleep(2000); } catch (e) { console.log('adb root impossible :', e.message.slice(0, 80)); }
   const dev = (adb('shell', 'getevent', '-p').toString().split(/\n(?=add device)/).find((b) => /KEY \([^)]*\)[\s\S]*\b0069\b|\b0069\b/.test(b) && /\b006a\b/.test(b)) || '').match(/(\/dev\/input\/event\d+)/);
   const rec = (name, ok, got) => { holds.push({ name, ok, got }); console.log(`${ok ? 'OK   ' : 'ÉCART'} appui long : ${name} : ${got}`); };
   if (!dev) return rec('périphérique de touches', false, 'introuvable');
