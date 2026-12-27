@@ -12,6 +12,7 @@ import { fmt } from './format.js';
 import { S } from './state.js';
 import { app, applyMenu, loginView, ckey, refreshCatalog } from './app.js';
 import { seen } from './rows.js';
+import subDemo from './img/subs-demo.webp';
 import { go } from './playback.js';
 import { top, open } from './detailui.js';
 import { confirmPop, outsideClose, toast } from './ui.js';
@@ -25,7 +26,8 @@ const OPT = {
   // kind : 'switch' = oui/non (interrupteur) ; 'seg' = quelques valeurs courtes côte à côte ; 'pick' = liste de choix longs.
   audioMode: { kind: 'pick', label: 'Langue et sous-titres', hint: 'Choisie automatiquement pour chaque film', vals: ['auto', 'vf', 'vo', 'vostfr'], fmt: (v) => ({ auto: 'Auto (VO sous-titrée si étrangère)', vf: 'Toujours en français', vo: 'Version originale', vostfr: 'VO + sous-titres français' }[v]), sub: (v) => ({ auto: 'La VO est sous-titrée en français si la langue d’origine n’est pas le français', vf: 'Audio français quand il existe', vo: 'Audio d’origine, sans sous-titres', vostfr: 'Audio d’origine avec sous-titres français' }[v]) },
   subSize: { kind: 'seg', label: 'Taille', vals: ['s', 'm', 'l', 'xl'], fmt: (v) => ({ s: 'Petite', m: 'Normale', l: 'Grande', xl: 'Très grande' }[v]), seg: (v) => ({ s: 'Petite', m: 'Normale', l: 'Grande', xl: 'Géante' }[v]) },
-  subColor: { kind: 'seg', label: 'Couleur', vals: ['white', 'yellow'], fmt: (v) => ({ white: 'Blanc', yellow: 'Jaune' }[v]) },
+  subColor: { kind: 'seg', label: 'Couleur', vals: ['white', 'yellow', 'cyan', 'green'], fmt: (v) => ({ white: 'Blanc', yellow: 'Jaune', cyan: 'Cyan', green: 'Vert' }[v]) },
+  subFont: { kind: 'seg', label: 'Police', vals: ['sans', 'serif', 'mono'], fmt: (v) => ({ sans: 'Moderne', serif: 'Classique', mono: 'Machine' }[v]) },
   subBg: { kind: 'seg', label: 'Fond', vals: ['outline', 'shadow', 'box'], fmt: (v) => ({ outline: 'Contour', shadow: 'Ombre', box: 'Bandeau' }[v]) },
   autoNext: { kind: 'switch', label: 'Épisode suivant automatique', hint: 'Enchaîne sans rien toucher à la fin d’un épisode' },
   maxQuality: { kind: 'seg', label: 'Qualité maximale', hint: 'Auto : Full HD au maximum', vals: [0, 480, 720, 1080, 2160], fmt: (v) => (v ? v + 'p' : 'Auto'), seg: (v) => (v === 2160 ? '4K' : v ? v + 'p' : 'Auto') },
@@ -173,6 +175,25 @@ function profileDlg(from) {
   outsideClose(m);
   focus($('input', m), false);
 }
+// Aperçu des sous-titres : image de film fixe + même réglages que le lecteur (tailles en fraction de la hauteur, comme ExoPlayer).
+// Approximation fidèle de la taille, de la couleur, du fond et de la famille de police ; le rendu exact dépend du moteur de l'appareil.
+const SUB_PX = { s: 0.045, m: 0.0533, l: 0.068, xl: 0.085 };
+const SUB_RGB = { white: '#fff', yellow: '#ffd60a', cyan: '#4fd8ff', green: '#5ee07a' };
+const SUB_FAM = { sans: 'Roboto,"Helvetica Neue",Arial,sans-serif', serif: 'Georgia,"Times New Roman",serif', mono: 'Consolas,Menlo,"Courier New",monospace' };
+function subPreview() {
+  const el = h('<div class="subpv" aria-hidden="true"><img alt="" src="' + subDemo + '"><p><span>Je te l’avais dit :<br>on n’y arrivera jamais à temps.</span></p></div>');
+  const sp = $('span', el);
+  const draw = () => {
+    const st = S.st, hgt = el.clientHeight || el.offsetWidth * 0.5625;
+    const px = Math.max(10, Math.round(hgt * (SUB_PX[st.subSize] || SUB_PX.m)));
+    const col = SUB_RGB[st.subColor] || SUB_RGB.white;
+    sp.style.cssText = 'font-size:' + px + 'px;font-family:' + (SUB_FAM[st.subFont] || SUB_FAM.sans) + ';color:' + col + ';' + (st.subBg === 'box' ? 'background:rgba(0,0,0,.8);padding:.05em .4em;text-shadow:none' : st.subBg === 'shadow' ? 'text-shadow:0 .06em .08em rgba(0,0,0,.95)' : 'text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 .08em #000');
+  };
+  draw();
+  setTimeout(draw, 0);
+  window.addEventListener('resize', () => { if (el.isConnected) draw(); });
+  return { el, draw };
+}
 export function settingsView(main) {
   // Écran épuré : seulement ce qui relève d'un choix personnel. Le reste a une bonne valeur par défaut (épisode suivant
   // automatique, menu selon l'appareil, tampon, format du direct…) et se règle, si besoin, dans « Avancé ».
@@ -184,7 +205,9 @@ export function settingsView(main) {
   // Sous-titres : seulement là où l'application les affiche elle-même (Android et Windows).
   if (isNative || window.fluxDesktop) {
     const sb = section('Sous-titres');
-    ['subSize', 'subColor', 'subBg'].forEach((k) => sb.appendChild(optButton(k)));
+    const pv = subPreview();
+    sb.appendChild(pv.el);
+    ['subSize', 'subFont', 'subColor', 'subBg'].forEach((k) => sb.appendChild(optButton(k, pv.draw)));
   }
   const app_ = section('Application');
   app_.appendChild(optButton('intro'));

@@ -139,7 +139,7 @@ async function playOnDevice(q, i, resume) {
       // Replay (catch-up) : jours d'archive de chaque chaîne et fuseau du serveur, pour reculer au-delà de la mémoire du lecteur.
       arch: list.map((x) => (x.type === 'live' ? (src(x).arch || 0) : 0)), tz: list.some((x) => x.type === 'live' && src(x).arch > 0) ? await api.serverTz(S.acct) : '',
       index: i - from, position: resume || 0, live: q[i].type === 'live', thumbs: !!S.st.thumbs, autoNext: !!S.st.autoNext, skipCr: skGet(q[i]).cr || 0,
-      engine: S.st.engine || 'exo', origLang, audioMode: S.st.audioMode || 'auto', buffer: S.st.buffer || (isLive ? 15 : 45), maxQuality: S.st.maxQuality || LIVE_CAP, aspect: S.st.aspect, subSize: S.st.subSize, subColor: S.st.subColor, subBg: S.st.subBg,
+      engine: S.st.engine || 'exo', origLang, audioMode: S.st.audioMode || 'auto', buffer: S.st.buffer || (isLive ? 15 : 45), maxQuality: S.st.maxQuality || LIVE_CAP, aspect: S.st.aspect, subSize: S.st.subSize, subColor: S.st.subColor, subFont: S.st.subFont, subBg: S.st.subBg,
     };
     progList = list;
     closeAudio(); // aucun son de l'interface pendant un film

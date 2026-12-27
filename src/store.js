@@ -19,7 +19,8 @@ export const defaults = {
   autoNext: true,
   audioMode: 'auto',   // auto | vf | vo | vostfr (langue de l'audio et des sous-titres)
   subSize: 'm',        // s | m | l | xl (taille des sous-titres)
-  subColor: 'white',   // white | yellow
+  subColor: 'white',   // white | yellow | cyan | green
+  subFont: 'sans',     // sans | serif | mono (police des sous-titres)
   subBg: 'outline',    // outline | shadow | box (contour, ombre ou bandeau)
   menu: 'auto',        // auto | top | side (auto : barre latérale sur télévision)
   livePreview: true,   // aperçu en miniature de la chaîne sélectionnée dans le direct (ouvre une 2e connexion brève au serveur)

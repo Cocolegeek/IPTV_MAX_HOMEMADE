@@ -30,7 +30,10 @@ function languages(o) {
 // Style des sous-titres choisi dans les Réglages : taille, couleur, et fond (contour, ombre ou bandeau).
 function subtitleStyle(o) {
   const size = { s: 36, m: 44, l: 56, xl: 70 }[o.subSize] || 44;
-  const list = ['--sub-font-size=' + size, '--sub-color=' + (o.subColor === 'yellow' ? '#FFD60A' : '#FFFFFF'), '--sub-border-color=#000000'];
+  const fonts = { win32: ['Segoe UI', 'Georgia', 'Consolas'], darwin: ['Helvetica Neue', 'Georgia', 'Menlo'] }[process.platform] || ['Sans', 'Serif', 'Monospace'];
+  const font = fonts[{ serif: 1, mono: 2 }[o.subFont] || 0];
+  const color = { yellow: '#FFD60A', cyan: '#4FD8FF', green: '#5EE07A' }[o.subColor] || '#FFFFFF';
+  const list = ['--sub-font-size=' + size, '--sub-font=' + font, '--sub-color=' + color, '--sub-border-color=#000000'];
   if (o.subBg === 'box') list.push('--sub-border-style=opaque-box', '--sub-back-color=#CC000000', '--sub-border-size=4', '--sub-shadow-offset=0');
   else if (o.subBg === 'shadow') list.push('--sub-border-size=0', '--sub-shadow-offset=3', '--sub-back-color=#B0000000');
   else list.push('--sub-border-size=2.4', '--sub-shadow-offset=0');

@@ -266,7 +266,9 @@ public class PlayerActivity extends AppCompatActivity {
         if ("s".equals(size)) f = 0.045f;
         else if ("l".equals(size)) f = 0.068f;
         else if ("xl".equals(size)) f = 0.085f;
-        int fg = "yellow".equals(color) ? 0xFFFFD60A : Color.WHITE;
+        int fg = "yellow".equals(color) ? 0xFFFFD60A : "cyan".equals(color) ? 0xFF4FD8FF : "green".equals(color) ? 0xFF5EE07A : Color.WHITE;
+        String font = getIntent().getStringExtra("subFont");
+        android.graphics.Typeface face = android.graphics.Typeface.create("serif".equals(font) ? "serif" : "mono".equals(font) ? "monospace" : "sans-serif", android.graphics.Typeface.NORMAL);
         int back = Color.TRANSPARENT;
         int edge = CaptionStyleCompat.EDGE_TYPE_OUTLINE;
         if ("shadow".equals(bg)) edge = CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW;
@@ -275,7 +277,7 @@ public class PlayerActivity extends AppCompatActivity {
             edge = CaptionStyleCompat.EDGE_TYPE_NONE;
         }
         subs.setFractionalTextSize(f);
-        subs.setStyle(new CaptionStyleCompat(fg, back, Color.TRANSPARENT, edge, Color.BLACK, null));
+        subs.setStyle(new CaptionStyleCompat(fg, back, Color.TRANSPARENT, edge, Color.BLACK, face));
     }
 
     private void buildUi() {
@@ -2327,7 +2329,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (vlcEngine()) {
             try {
                 vlc = new VlcPlayer(this, vlcVideo, VlcPlayer.options(live, buffer, getIntent().getStringExtra("subSize"),
-                        getIntent().getStringExtra("subColor"), getIntent().getStringExtra("subBg")), agent, live,
+                        getIntent().getStringExtra("subColor"), getIntent().getStringExtra("subBg"), getIntent().getStringExtra("subFont")), agent, live,
                         !getIntent().getBooleanExtra("autoNext", true));
             } catch (Throwable e) {
                 if (!noFallback) failed = true;
