@@ -121,10 +121,9 @@ async function appuiLong() {
   await tenir('Escape', 100);
   const fs1 = (await cmd('get_property', 'fullscreen')).data;
   noter('Échap sort du plein écran sans fermer la lecture', fs0 === true && fs1 === false && fini === null, `plein écran ${fs0} puis ${fs1}, lecture ${fini === null ? 'ouverte' : 'fermée'}`);
-  await cmd('seek', String(DUREE - 40), 'absolute'); await sleep(800);
-  await tenir('Right', 6000);
-  await sleep(2000);
-  noter('fin de vidéo : flèche droite maintenue', !!fini && !fini.erreur, fini ? JSON.stringify(fini).slice(0, 120) : 'lecteur encore ouvert');
+  await tenir('Escape', 100);
+  await attendre('lecture fermée par le second Échap', 15, async () => fini);
+  noter('second Échap : la lecture se ferme', !!fini && !fini.ended, JSON.stringify(fini).slice(0, 100));
   capture('appui-long');
   server.close();
   if (res.includes(false)) throw new Error('mesures hors attente (voir ci-dessus)');
