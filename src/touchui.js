@@ -89,7 +89,7 @@ function tchSeek(sec) {
   v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + sec));
   showOsd();
 }
-// Flèche maintenue : un appui = 10 s ; au-delà d'une demi-seconde la vitesse monte avec la durée (30, 60, 120 puis 240 s de film par seconde).
+// Flèche maintenue : un appui = 10 s ; au-delà d'une demi-seconde la vitesse monte avec la durée (de 30 s par seconde jusqu'à 30 min par seconde, en continu).
 const hk = { seen: 0, t0: 0, last: 0 };
 export function holdSeek(v, dir) {
   const t = performance.now();
@@ -98,7 +98,7 @@ export function holdSeek(v, dir) {
   const held = t - hk.t0, dt = t - hk.last;
   if (held < 450 || dt < 100) return;
   hk.last = t;
-  const rate = held < 1500 ? 30 : held < 3000 ? 60 : held < 5000 ? 120 : 240;
+  const rate = Math.min(1800, 30 * Math.pow(2, (held - 450) / 833));
   v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + dir * Math.round(rate * Math.min(dt, 150) / 1000)));
 }
 // Souris : on clique ou on fait glisser sur la barre de progression ; la lecture se place au relâchement (aperçu pendant le glissement).

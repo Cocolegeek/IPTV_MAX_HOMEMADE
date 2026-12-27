@@ -1389,7 +1389,7 @@ local function on_wheel(d)
   add_volume(d > 0 and -5 or 5)
 end
 
--- Touche maintenue : un appui = 10 s ; au-delà d'une demi-seconde la vitesse monte avec la durée (30, 60, 120 puis 240 s de film par seconde).
+-- Touche maintenue : un appui = 10 s ; au-delà d'une demi-seconde la vitesse monte avec la durée (de 30 s par seconde jusqu'à 30 min par seconde, en continu).
 local hold = { seen = -9, t0 = 0, last = 0 }
 local function hold_seek(dir)
   local t = now()
@@ -1402,7 +1402,7 @@ local function hold_seek(dir)
   local held, dt = t - hold.t0, t - hold.last
   if held < 0.45 or dt < 0.1 then return end
   hold.last = t
-  local rate = held < 1.5 and 30 or held < 3 and 60 or held < 5 and 120 or 240
+  local rate = math.min(1800, 30 * 2 ^ ((held - 0.45) / 0.833))
   seek_rel(dir * math.floor(rate * math.min(dt, 0.15)))
 end
 local function k_left()

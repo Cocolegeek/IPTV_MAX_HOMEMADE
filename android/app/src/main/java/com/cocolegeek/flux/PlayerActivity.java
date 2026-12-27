@@ -2313,6 +2313,8 @@ public class PlayerActivity extends AppCompatActivity {
         refresh();
     }
 
+    private long holdStart, holdLast;
+
     private void skip(long ms) {
         if (live) { liveSkip(ms); return; }
         if (player == null) return;
@@ -2855,7 +2857,19 @@ public class PlayerActivity extends AppCompatActivity {
                     || super.dispatchKeyEvent(event);
         }
         int repeat = event.getRepeatCount();
-        long step = 10000L * (1 + Math.min(repeat / 4, 5));
+        long nowMs = android.os.SystemClock.uptimeMillis();
+        if (repeat == 0) { holdStart = nowMs; holdLast = nowMs; }
+        long step = 10000L;
+        if (repeat > 0) {
+            // Touche maintenue : la vitesse monte en continu (30 s par seconde, puis jusqu'à 30 min par seconde).
+            long held = nowMs - holdStart, dt = nowMs - holdLast;
+            if (held < 450 || dt < 100) step = 0;
+            else {
+                holdLast = nowMs;
+                double rate = Math.min(1800.0, 30.0 * Math.pow(2.0, (held - 450) / 833.0));
+                step = Math.round(rate * Math.min(dt, 150L));
+            }
+        }
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
@@ -2876,12 +2890,12 @@ public class PlayerActivity extends AppCompatActivity {
                 return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
             case KeyEvent.KEYCODE_MEDIA_REWIND:
-                skip(-step);
+                if (step > 0) skip(-step);
                 showControls(true);
                 return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT:
             case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
-                skip(step);
+                if (step > 0) skip(step);
                 showControls(true);
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:
