@@ -5,10 +5,11 @@ name: Applications (Android et Windows)
 # (Relance : version Mac manquante sur la 2.10, aucune machine Mac libre chez GitHub.)
 # Sur main : construit l'APK et le logiciel Windows puis publie une version, que les applications installées récupèrent.
 # Sur app-android : construit seulement (vérification), sans rien publier.
+# La page Télécharger (site seulement) ne déclenche pas de nouvelle version.
 on:
   push:
     branches: [main, app-android]
-    paths: ['src/**', 'android/**', 'desktop/**', 'public/**', 'index.html', 'package*.json', 'capacitor.config.json', 'vite.config.js', '.github/workflows/release.yml']
+    paths: ['src/**', 'android/**', 'desktop/**', 'public/**', '!public/telecharger.html', '!public/telecharger/**', 'index.html', 'package*.json', 'capacitor.config.json', 'vite.config.js', '.github/workflows/release.yml']
   workflow_dispatch:
 permissions:
   contents: read

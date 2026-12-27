@@ -64,9 +64,9 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code.textContent).then(function () { said(true); }, old);
     else old();
   };
-  // La version Mac manque parfois à la dernière publication : on prend la plus récente qui la contient.
+  // La version Mac manque parfois à la dernière publication : on prend la plus récente qui la contient. Les 2.39 et 2.40 sont écartées : la lecture n'y marche pas.
   if (window.fetch) fetch('https://api.github.com/repos/Cocolegeek/IPTV_MAX_HOMEMADE/releases?per_page=30').then(function (r) { return r.json(); }).then(function (all) {
-    for (var i = 0; i < all.length; i++) for (var j = 0, a = all[i].assets; j < a.length; j++) if (a[j].name === 'PotimarronTV-mac.dmg') {
+    for (var i = 0; i < all.length; i++) for (var j = 0, a = all[i].assets; j < a.length; j++) if (!/^v2\.(39|40)\./.test(all[i].tag_name) && a[j].name === 'PotimarronTV-mac.dmg') {
       $('get').href = a[j].browser_download_url;
       return;
     }
