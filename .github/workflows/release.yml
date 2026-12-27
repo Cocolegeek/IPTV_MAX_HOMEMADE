@@ -156,6 +156,13 @@ jobs:
       - run: npx electron-builder --win --publish never -c.extraMetadata.version=${{ needs.version.outputs.label }}.${{ needs.version.outputs.build }}
         shell: bash
         working-directory: desktop
+      # Barrière : le logiciel construit s'ouvre et lit une vraie vidéo jusqu'au bout, sinon rien n'est publié (un second essai, au cas où la machine serait lente).
+      - name: Essai de lecture
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          E="desktop/dist/win-unpacked/Potimarron TV.exe"
+          node tests/e2e/ordinateur.mjs lecture "$E" || { taskkill //F //IM mpv.exe //T || true; sleep 5; node tests/e2e/ordinateur.mjs lecture "$E"; }
       - uses: actions/upload-artifact@v4
         with:
           name: flux-windows

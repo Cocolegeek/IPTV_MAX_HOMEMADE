@@ -1,6 +1,6 @@
-// L'AppImage construite, lancée telle quelle (sous xvfb), pilotée par le port de débogage de Chromium.
-//   node tests/e2e/linux.mjs lecture <AppImage>                      ouverture, puis lecture d'une courte vidéo jusqu'au bout (ffmpeg requis)
-//   node tests/e2e/linux.mjs maj <AppImage ancienne> <latest-linux.yml>   mise à jour intégrée vers la dernière version publiée
+// Le vrai logiciel de bureau construit (Windows, Linux, Mac), lancé tel quel et piloté par le port de débogage de Chromium. Sous Linux : avec xvfb-run.
+//   node tests/e2e/ordinateur.mjs lecture <exécutable ou AppImage>                 ouverture, puis lecture d'une courte vidéo jusqu'au bout
+//   node tests/e2e/ordinateur.mjs maj <AppImage ancienne> <latest-linux.yml>      mise à jour intégrée vers la dernière version publiée (Linux)
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, chmodSync } from 'node:fs';
@@ -10,15 +10,15 @@ import path from 'node:path';
 const [mode, fichier, yml] = process.argv.slice(2);
 const image = path.resolve(fichier), PORT = 9333;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const capture = (n) => { try { execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'x11grab', '-i', process.env.DISPLAY, '-frames:v', '1', `shots/linux-${n}.png`]); } catch { console.log('capture impossible :', n); } };
+const capture = (n) => { if (process.platform !== 'linux') return; try { execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'x11grab', '-i', process.env.DISPLAY, '-frames:v', '1', `shots/linux-${n}.png`]); } catch { console.log('capture impossible :', n); } };
 const attendre = async (quoi, s, f) => {
   for (const fin = Date.now() + s * 1000; Date.now() < fin; await sleep(500)) { const r = await f(); if (r) return r; }
   throw new Error(quoi + ' : rien après ' + s + ' s');
 };
 mkdirSync('shots', { recursive: true });
-chmodSync(image, 0o755);
+if (process.platform === 'linux') chmodSync(image, 0o755);
 const appli = spawn(image, ['--remote-debugging-port=' + PORT], { stdio: 'inherit', detached: true });
-const fermer = () => { try { process.kill(-appli.pid); } catch { /* déjà fermée */ } };
+const fermer = () => { try { if (process.platform === 'win32') execFileSync('taskkill', ['/PID', String(appli.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-appli.pid); } catch { /* déjà fermée */ } };
 const fin = (code, msg) => { console.log(msg); fermer(); process.exit(code); };
 
 async function page() {
@@ -41,8 +41,7 @@ async function lecture() {
   const texte = await attendre('écran de connexion', 20, () => ev("(document.querySelector('.ver') || {}).textContent"));
   console.log('ouverte :', texte);
   capture('ouverture');
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25:duration=8', '-f', 'lavfi', '-i', 'sine=duration=8', '-pix_fmt', 'yuv420p', '-shortest', 'essai.mp4']);
-  const data = readFileSync('essai.mp4');
+  const data = readFileSync(new URL('./essai.mp4', import.meta.url));
   // Lecture par morceaux (Range) comme un vrai serveur.
   const server = http.createServer((q, r) => {
     const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''), a = m ? +m[1] : 0, b = m && m[2] ? +m[2] : data.length - 1;
@@ -51,7 +50,12 @@ async function lecture() {
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   setTimeout(() => capture('lecture'), 5000);
-  const s = await ev(`window.fluxDesktop.play({ urls: ['http://127.0.0.1:${server.address().port}/essai.mp4'], titles: ['Essai'] })`);
+  const t = Date.now();
+  const s = await Promise.race([
+    ev(`window.fluxDesktop.play({ urls: ['http://127.0.0.1:${server.address().port}/essai.mp4'], titles: ['Essai'] })`),
+    sleep(90000).then(() => { capture('bloquee'); throw new Error('lecture non terminée après 90 s'); }),
+  ]);
+  console.log('lecteur rendu après', Date.now() - t, 'ms');
   if (!s.ended || s.position < 6) throw new Error('lecture incomplète : ' + JSON.stringify(s));
   await sleep(1500);
   console.log('page toujours là après la lecture :', await ev('location.href'));

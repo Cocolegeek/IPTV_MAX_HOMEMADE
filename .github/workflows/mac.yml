@@ -76,10 +76,9 @@ jobs:
         working-directory: desktop
       - run: npx electron-builder --mac --publish never -c.extraMetadata.version="${TAG#v}"
         working-directory: desktop
-      # Vraie lecture avec le mpv de l'application construite. Pour information : la machine de GitHub n'a pas de vraie carte graphique.
+      # Barrière : vraie lecture avec le mpv de l'application construite, sinon le .dmg n'est pas publié (nouvel essai par « relance »).
       - name: Essai de lecture
-        continue-on-error: true
-        timeout-minutes: 3
+        timeout-minutes: 6
         run: |
           git fetch -q --depth 1 origin "$GITHUB_SHA" && git checkout -q "$GITHUB_SHA" -- tests/e2e/mac-lecture.cjs
           which ffmpeg || brew install ffmpeg > /dev/null 2>&1

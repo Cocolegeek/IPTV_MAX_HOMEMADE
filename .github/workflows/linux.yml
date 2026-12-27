@@ -10,7 +10,7 @@ on:
     branches: [main]
   push:
     branches: [main]
-    paths: ['.github/workflows/linux.yml', 'tests/e2e/linux.mjs', 'desktop/**']
+    paths: ['.github/workflows/linux.yml', 'tests/e2e/ordinateur.mjs', 'desktop/**']
   schedule:
     - cron: '47 */6 * * *'
   workflow_dispatch:
@@ -91,7 +91,7 @@ jobs:
         timeout-minutes: 8
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb ffmpeg > /dev/null
-          xvfb-run -a -s "-screen 0 1280x720x24" node tests/e2e/linux.mjs lecture desktop/dist/PotimarronTV-linux.AppImage
+          xvfb-run -a -s "-screen 0 1280x720x24" node tests/e2e/ordinateur.mjs lecture desktop/dist/PotimarronTV-linux.AppImage
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: captures-linux, path: shots, retention-days: 7 }
@@ -139,7 +139,7 @@ jobs:
         with: { name: ancien-linux, path: ancien }
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb ffmpeg > /dev/null
-          xvfb-run -a -s "-screen 0 1280x720x24" node tests/e2e/linux.mjs maj ancien/PotimarronTV-linux.AppImage publie/latest-linux.yml
+          xvfb-run -a -s "-screen 0 1280x720x24" node tests/e2e/ordinateur.mjs maj ancien/PotimarronTV-linux.AppImage publie/latest-linux.yml
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: captures-maj, path: shots, retention-days: 7 }

@@ -49,6 +49,7 @@ function args(o, pipe) {
     '--osd-color=#FFFFFF', '--osd-border-size=2', '--cursor-autohide=3000', '--volume-max=130', '--volume=100',
     '--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5', '--network-timeout=20', '--save-position-on-quit=no', '--audio-display=no',
     '--title=${force-media-title} - Potimarron TV',
+    '--audio-fallback-to-null=yes', // ordinateur sans sortie audio : la vidéo se lit quand même et se termine normalement
   ];
   if (ui) list.push('--script=' + o.ui, '--script-opts=potimarron-live=' + (o.live ? 'yes' : 'no') + ',potimarron-autonext=' + (o.autoNext ? 'yes' : 'no') + ',potimarron-skipil=' + (Number(o.skipIl) > 0 ? Math.round(Number(o.skipIl)) : 0) + ',potimarron-skipcr=' + (Number(o.skipCr) > 0 ? Math.round(Number(o.skipCr)) : 0));
   else list.push('--osd-playing-msg=${force-media-title}');
