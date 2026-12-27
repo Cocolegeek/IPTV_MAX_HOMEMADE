@@ -507,3 +507,7 @@ td{font-size:.8125rem;line-height:1.3}
   .tbl th:first-child{font-size:.6875rem;word-break:normal;hyphens:auto;-webkit-hyphens:auto}
   .tbl td.me,.tbl th.me{padding-left:0;padding-right:0}
 }
+.dsg td:not(.me){font-style:normal;font-family:inherit;font-weight:400;font-size:inherit;color:inherit}
+.dsg .me{text-transform:none;letter-spacing:0;font-size:inherit;font-weight:700}
+.dsg td,.dsg .me,.dsg td:not(.me){font-size:.875rem}
+@media (max-width:699px){.dsg td,.dsg .me,.dsg td:not(.me){font-size:.6875rem}}
