@@ -227,7 +227,6 @@ public class PlayerActivity extends AppCompatActivity {
         @Override
         public void run() {
             refresh();
-            watchSubtitles();
             handler.postDelayed(this, 500);
         }
     };
@@ -992,7 +991,6 @@ public class PlayerActivity extends AppCompatActivity {
 
     /** Choix rapide façon Netflix : une langue d'audio, avec ou sans sous-titres français. */
     private void applyQuick(Tracks.Group ag, int ai, Tracks.Group sg, int si) {
-        subWatch = false;
         String lang = ag.getTrackFormat(ai).language;
         boolean fr = lang != null && lang.startsWith("fr");
         TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon()
@@ -1212,9 +1210,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     // ---- Sous-titres choisis automatiquement : meilleure piste, puis essai de la suivante si la piste reste muette ----
-    private boolean subRanked, subWatch, subSeen;
-    private long subPlayedMs;
-    private final java.util.HashSet<String> subTried = new java.util.HashSet<>();
+    private boolean subRanked;
 
     /** Note d'une piste : texte (lisible partout) avant image, ni forcés ni pour malentendants, pas de commentaire. */
     private static int subScore(Format f) {
@@ -1228,6 +1224,18 @@ public class PlayerActivity extends AppCompatActivity {
         return sc;
     }
 
+    /** Précision sur une piste de sous-titres, pour le sélecteur : forcés, malentendants, commentaire, image. */
+    private static String subExtra(Format f) {
+        String mime = f.sampleMimeType == null ? "" : f.sampleMimeType;
+        String label = f.label == null ? "" : f.label.toLowerCase(Locale.ROOT);
+        StringBuilder x = new StringBuilder();
+        if ((f.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 || label.contains("forc")) x.append("  ·  forcés (dialogues étrangers seulement)");
+        else if ((f.roleFlags & (C.ROLE_FLAG_CAPTION | C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND)) != 0 || label.contains("sdh") || label.contains("malentend")) x.append("  ·  pour sourds et malentendants");
+        else if ((f.roleFlags & C.ROLE_FLAG_COMMENTARY) != 0 || label.contains("comment")) x.append("  ·  commentaire");
+        if (mime.contains("pgs") || mime.contains("vobsub") || mime.contains("dvb") || mime.contains("dvd")) x.append("  ·  image");
+        return x.toString();
+    }
+
     private static boolean langIs(Format f, String two) { return f.language != null && f.language.toLowerCase(Locale.ROOT).startsWith(two); }
 
     /** Meilleure piste de texte non essayée de la langue ; si minScore >= 0, pas plus mauvaise que ce score. */
@@ -1237,7 +1245,7 @@ public class PlayerActivity extends AppCompatActivity {
             if (g.getType() != C.TRACK_TYPE_TEXT) continue;
             for (int i = 0; i < g.length; i++) {
                 Format f = g.getTrackFormat(i);
-                if (!g.isTrackSupported(i) || !langIs(f, two) || subTried.contains(g.getMediaTrackGroup().id + "#" + i)) continue;
+                if (!g.isTrackSupported(i) || !langIs(f, two)) continue;
                 int sc = subScore(f);
                 if (sc >= minScore && sc > bs) { bs = sc; best = new Object[] {g, i}; }
             }
@@ -1260,7 +1268,6 @@ public class PlayerActivity extends AppCompatActivity {
         for (Tracks.Group g : player.getCurrentTracks().getGroups()) if (g.getType() == C.TRACK_TYPE_TEXT) any = true;
         if (!any) return;
         subRanked = true;
-        subTried.clear(); subSeen = false; subPlayedMs = 0;
         if (!subtitlesOn()) return;
         Object[] t = bestSub("fr", -1);
         if (t == null) t = bestSub("en", -1);
@@ -1268,29 +1275,6 @@ public class PlayerActivity extends AppCompatActivity {
             Tracks.Group g = (Tracks.Group) t[0];
             if (!g.isTrackSelected((Integer) t[1])) selectSub(t);
         }
-        subWatch = true;
-    }
-
-    /** Piste choisie seule mais muette : après 45 s de lecture sans aucune ligne affichée, essai d'une autre piste de la même langue. */
-    private void watchSubtitles() {
-        if (!subWatch || subSeen || player == null || !player.isPlaying()) return;
-        if (!subtitlesOn()) { subWatch = false; return; }
-        subPlayedMs += 500;
-        if (subPlayedMs < 45000) return;
-        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
-            if (g.getType() != C.TRACK_TYPE_TEXT) continue;
-            for (int i = 0; i < g.length; i++) {
-                if (!g.isTrackSelected(i)) continue;
-                Format cur = g.getTrackFormat(i);
-                subTried.add(g.getMediaTrackGroup().id + "#" + i);
-                Object[] n = bestSub(cur.language == null ? "" : cur.language.toLowerCase(Locale.ROOT).substring(0, Math.min(2, cur.language.length())), subScore(cur));
-                if (n == null) { subWatch = false; return; }
-                subPlayedMs = 0;
-                selectSub(n);
-                return;
-            }
-        }
-        subWatch = false;
     }
 
     private boolean subtitlesOn() {
@@ -1300,7 +1284,6 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void choose(int type, Tracks.Group g, int track) {
-        subWatch = false;
         // Le choix devient la préférence : langue française → VF ; autre langue → VO (avec ou sans sous-titres).
         String lang = g.getTrackFormat(track).language;
         boolean fr = lang != null && lang.startsWith("fr");
@@ -1390,7 +1373,7 @@ public class PlayerActivity extends AppCompatActivity {
                     final Tracks.Group gg = g;
                     final int ti = i;
                     Format tf = g.getTrackFormat(i);
-                    String extra = (tf.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 ? "  ·  forcés" : (tf.roleFlags & C.ROLE_FLAG_CAPTION) != 0 ? "  ·  sourds et malentendants" : "";
+                    String extra = subExtra(tf);
                     row(language(tf, s) + extra, subsOn && g.isTrackSelected(i), () -> choose(C.TRACK_TYPE_TEXT, gg, ti));
                 }
             }
@@ -1406,8 +1389,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (anySubs) {
             header("Sous-titres");
             TextView on = row("Activés", subsOn, () -> {
-                subWatch = false;
-                TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
+                        TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
                 boolean picked = false;
                 for (Tracks.Group g : player.getCurrentTracks().getGroups()) if (g.getType() == C.TRACK_TYPE_TEXT && g.isSelected()) picked = true;
                 if (!picked) {
@@ -1421,8 +1403,7 @@ public class PlayerActivity extends AppCompatActivity {
                 player.setTrackSelectionParameters(b.build());
             });
             TextView offSubs = row("Désactivés", !subsOn, () -> {
-                subWatch = false;
-                modeChosen = audioIsFrench() ? "vf" : "vo";
+                        modeChosen = audioIsFrench() ? "vf" : "vo";
                 player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
             });
@@ -1853,7 +1834,7 @@ public class PlayerActivity extends AppCompatActivity {
                 final Tracks.Group gg = g;
                 final int ti = i;
                 Format tf = g.getTrackFormat(i);
-                String extra = (tf.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 ? "  ·  forcés" : (tf.roleFlags & C.ROLE_FLAG_CAPTION) != 0 ? "  ·  sourds et malentendants" : "";
+                String extra = subExtra(tf);
                 langRow(langSubs, language(tf, s) + extra, sameTrack(pickS, g, i), () -> {
                     pickS = new Pick(gg, ti);
                     buildLangs();
@@ -1864,7 +1845,6 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void applyLangs() {
-        subWatch = false;
         if (player != null) {
             TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon();
             boolean fr = audioIsFrench();
@@ -2436,7 +2416,6 @@ public class PlayerActivity extends AppCompatActivity {
                     if (c.bitmap != null || c.text == null) fixed.add(c);
                     else fixed.add(new Cue.Builder().setText(c.text).setTextAlignment(android.text.Layout.Alignment.ALIGN_CENTER).build());
                 }
-                if (!fixed.isEmpty()) subSeen = true;
                 subs.setCues(fixed);
             }
 
@@ -2491,7 +2470,7 @@ public class PlayerActivity extends AppCompatActivity {
             public void onMediaItemTransition(MediaItem item, int reason) {
                 nextShownAt = -1;
                 skipFromPos = -1;
-                subRanked = false; subWatch = false;
+                subRanked = false;
                 nextCard.setVisibility(View.GONE);
                 refresh();
                 watchStart();
