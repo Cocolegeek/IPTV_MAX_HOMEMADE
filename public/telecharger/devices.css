@@ -339,7 +339,7 @@ thead .me{color:#fff}
 .ph .ht i{font-size:12px}.ph .ht u{font-size:5.5px}.ph .ht span{height:14px;line-height:14px;font-size:7px}.ph .rtitle{font-size:7px}
 .pill em{font-size:4px;letter-spacing:-.15px}
 .scr{will-change:transform;backface-visibility:hidden}
-@keyframes sway{0%,100%{transform:scale(var(--k)) rotateX(-6deg) rotateY(-24deg)}50%{transform:scale(var(--k)) rotateX(-6deg) rotateY(14deg)}}
+@keyframes sway{0%,100%{transform:scale(var(--k)) rotateX(-6deg) rotateY(-7deg)}50%{transform:scale(var(--k)) rotateX(-6deg) rotateY(6deg)}}
 /* Téléphone : écran dessiné en triple taille puis réduit, pour un texte net quand le modèle penche */
 .phone .scr{--s:3;left:3%;top:1.8%;width:282%;height:289.2%;border-radius:calc(13px*var(--s));transform:scale(.33333);transform-origin:0 0}
 .ph .mh{border-radius:calc(8px*var(--s))}
@@ -512,3 +512,8 @@ td{font-size:.8125rem;line-height:1.3}
 .dsg .me{text-transform:none;letter-spacing:0;font-size:inherit;font-weight:700}
 .dsg td,.dsg .me,.dsg td:not(.me){font-size:.875rem}
 @media (max-width:699px){.dsg td,.dsg .me,.dsg td:not(.me){font-size:.6875rem}}
+
+/* Mockups : rien à sélectionner, glisser ni toucher */
+.stage,.stage *{-webkit-user-select:none;-moz-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent;pointer-events:none}
+.stage{-webkit-tap-highlight-color:transparent}
+.dev{will-change:transform;-webkit-backface-visibility:hidden}.stage .scr{will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
