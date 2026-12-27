@@ -91,6 +91,9 @@ public class PlayerActivity extends AppCompatActivity {
     private boolean live;
     private int index;
     private long position;
+    private long lastDuration; // dernière durée connue du titre `lastDurationIndex` (le lecteur l'oublie tant qu'il recharge)
+    private int lastDurationIndex = -1;
+    private long sentAt;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private FrameLayout root;
@@ -227,6 +230,7 @@ public class PlayerActivity extends AppCompatActivity {
         @Override
         public void run() {
             refresh();
+            if (!liveScrub && !tvScrub && System.currentTimeMillis() - sentAt > 10000) sendProgress();
             handler.postDelayed(this, 500);
         }
     };
@@ -2698,12 +2702,25 @@ public class PlayerActivity extends AppCompatActivity {
         if (player == null) return;
         index = player.getCurrentMediaItemIndex();
         position = player.getCurrentPosition();
+        long d = player.getDuration();
+        if (d != C.TIME_UNSET && d > 0) {
+            lastDuration = d;
+            lastDurationIndex = index;
+        }
+    }
+
+    /** Position transmise à l'application pendant la lecture (toutes les 10 s et à la mise en arrière-plan). */
+    private void sendProgress() {
+        if (live || player == null || player.getDuration() == C.TIME_UNSET) return;
+        remember();
+        sentAt = System.currentTimeMillis();
+        NativePlayerPlugin.progress(index, position, lastDuration);
     }
 
     @Override
     public void finish() {
         remember();
-        long duration = player == null ? C.TIME_UNSET : player.getDuration();
+        long duration = lastDurationIndex == index ? lastDuration : 0;
         setResult(RESULT_OK, new Intent()
                 .putExtra("mode", modeChosen)
                 .putExtra("picks", picks.toString())
@@ -2713,7 +2730,7 @@ public class PlayerActivity extends AppCompatActivity {
                 .putExtra("ended", ended)
                 .putExtra("failed", failed)
                 .putExtra("position", position / 1000.0)
-                .putExtra("duration", duration == C.TIME_UNSET ? 0 : duration / 1000.0));
+                .putExtra("duration", duration / 1000.0));
         super.finish();
     }
 
@@ -2740,6 +2757,7 @@ public class PlayerActivity extends AppCompatActivity {
         tvScrub = false;
         // Libère la connexion au serveur (abonnements limités à un flux).
         remember();
+        if (!isFinishing()) sendProgress();
         handler.removeCallbacksAndMessages(null);
         if (player != null) {
             if (view != null) view.setPlayer(null);

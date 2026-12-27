@@ -4,7 +4,7 @@ import { settings, kv } from './store.js';
 import { enrich, cleanTitle, nice } from './tmdb.js';
 import { capLive } from './channels.js';
 import { pickVariant } from './quality.js';
-import { isNative, isTv, isPhone, playNative } from './native.js';
+import { isNative, isTv, isPhone, playNative, onNativeProgress } from './native.js';
 import { createPlayer } from './player.js';
 import { focus, toMenu, current } from './nav.js';
 import { $, h } from './dom.js';
@@ -98,6 +98,13 @@ function showLoading(title) {
   void S.ldg.offsetWidth; S.ldg.classList.add('on');
 }
 function hideLoading() { if (S.ldg) { S.ldg.style.transition = ''; S.ldg.classList.remove('on'); const e = S.ldg; setTimeout(() => { if (!e.classList.contains('on') && e.parentNode) e.remove(); }, 220); } }
+let progList = null;
+// Application installée : la position arrive aussi pendant la lecture. Sans cela, un film était perdu si l'application s'arrêtait avant le retour du lecteur.
+// Les 90 dernières secondes sont ignorées ici : seule la vraie sortie du lecteur décide qu'un film est terminé.
+onNativeProgress((p) => {
+  const it = progList && progList[p.index];
+  if (S.playing && it && it.type !== 'live' && p.position > 5 && p.duration - p.position >= 90) saveProgress(it, p.position, p.duration, null, true);
+});
 async function playOnDevice(q, i, resume) {
   stopPreview();
   if (S.playing) return;
@@ -133,6 +140,7 @@ async function playOnDevice(q, i, resume) {
       index: i - from, position: resume || 0, live: q[i].type === 'live', thumbs: !!S.st.thumbs, autoNext: !!S.st.autoNext, skipCr: skGet(q[i]).cr || 0,
       engine: S.st.engine || 'exo', origLang, audioMode: S.st.audioMode || 'auto', buffer: S.st.buffer || (isLive ? 15 : 45), maxQuality: S.st.maxQuality || LIVE_CAP, aspect: S.st.aspect, subSize: S.st.subSize, subColor: S.st.subColor, subBg: S.st.subBg,
     };
+    progList = list;
     let r = await playNative(opts);
     // Le moteur n'a pas su lire : l'autre (VLC ↔ ExoPlayer) reprend seul, à la même place.
     if (r && r.failed) r = await playNative({ ...opts, engine: opts.engine === 'vlc' ? 'exo' : 'vlc', fallback: true, index: r.index, position: r.position || opts.position });
@@ -157,7 +165,8 @@ async function playOnDevice(q, i, resume) {
   if (S.tab === 'home' && $('#main') && !$('.modal')) showTab('home');
   afterPlayback(seen, ended);
 }
-export function saveProgress(it, t, duration, next) {
+// `during` : sauvegarde en cours de lecture (la synchronisation entre appareils est alors espacée).
+export function saveProgress(it, t, duration, next, during) {
   const p = prog(); const base = it.type === 'ep' ? it.parent : it;
   const [k, ...others] = keysOf(base);
   others.forEach((x) => delete p[x]); // une seule entrée par titre, même réuni à partir de plusieurs versions
@@ -166,7 +175,7 @@ export function saveProgress(it, t, duration, next) {
     // Épisode terminé : la série reprend à l'épisode suivant s'il y en a un ; un film terminé sort de la liste.
     if (it.type === 'ep' && next && next.type === 'ep') p[k] = { t: 0, d: 0, at: Date.now(), item: strip(base), ep: ref(next) }; else delete p[k];
   } else p[k] = { t, d: duration, at: Date.now(), item: strip(base), ...(it.type === 'ep' ? { ep: ref(it) } : {}) };
-  kv.set('prog', p);
+  kv.set('prog', p, during);
 }
 export async function startItem(resume) {
   S.npAt = -1; S.npHidden = -1;
