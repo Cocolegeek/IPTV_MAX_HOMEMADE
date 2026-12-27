@@ -1307,3 +1307,43 @@ html.touch .sk-intro{right:1rem;bottom:9rem}
 .who-p.focus .who-f{box-shadow:0 0 0 4px #fff}
 .opt .who-n.who-n{display:flex;flex-direction:row;align-items:center}
 .who-n .who-f{flex:0 0 auto;width:2rem;height:2rem;margin:0 .8rem 0 0;font-size:.95rem}
+
+/* ===== Recherche : champ, puces, récentes, état vide (téléphone) et finitions du clavier TV ===== */
+.sf-ico{flex:0 0 auto;width:1.3rem;height:1.3rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sfield{position:relative;max-width:40rem;display:block;margin:0 0 .9rem;color:#9a9ca6}
+.sfield .sf-ico{position:absolute;left:1.05rem;top:50%;margin-top:-.65rem;pointer-events:none;-webkit-transition:color .2s;transition:color .2s}
+.sfield:focus-within .sf-ico{color:#fff}
+html:not(.side) .sfield input.sf-in{display:block;height:3.2rem;padding:0 3rem 0 3.1rem;border-radius:1.6rem;background:rgba(255,255,255,.08) none;border:1px solid rgba(255,255,255,.1);font-size:1.05rem;color:#fff;-webkit-transition:background .2s,border-color .2s;transition:background .2s,border-color .2s}
+html:not(.side) .sfield input.sf-in:focus{background:rgba(255,255,255,.12) none;border-color:rgba(255,255,255,.28);outline:0}
+.sfield input.sf-in::-webkit-search-cancel-button{display:none;-webkit-appearance:none}
+.sfield input.sf-in::placeholder{color:#8b8d99;opacity:1}
+.sf-clear{display:none;position:absolute;right:.55rem;top:50%;width:2.1rem;height:2.1rem;margin-top:-1.05rem;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;align-items:center;justify-content:center}
+.sf-clear svg{width:1.05rem;height:1.05rem;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.sfield.has .sf-clear{display:-webkit-box;display:flex}
+.sf-clear.focus,.sf-clear:active{background:#fff;color:#0b0c11}
+.s-chips{margin:0 0 .3rem}.s-chips .chip{display:inline-block;margin:0 .5rem .4rem 0;padding:.5rem 1.05rem;border-radius:2rem;font-size:.92rem}
+.s-chips .chip.sel{background:#fff;color:#0b0c11}
+.s-rh{display:flex;align-items:center;justify-content:space-between;margin-top:.6rem}
+.s-rh .s-sub{margin:.6rem 0 .3rem!important;font-size:1.1rem!important}
+.s-erase{padding:.4rem .2rem;font-size:.9rem;color:var(--mut)}
+.rq{display:flex;align-items:center;width:100%;padding:.8rem .2rem;text-align:left;font-size:1.02rem;color:#d6d9e2;border-bottom:1px solid rgba(255,255,255,.06)}
+.rq .sf-ico{width:1.1rem;height:1.1rem;margin-right:.9rem;color:#8b8d99}
+.rq span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rq.focus{color:#fff;background:rgba(255,255,255,.08)}
+.s-empty{display:flex;flex-direction:column;align-items:center;padding:3rem 1rem;text-align:center;color:var(--mut)}
+.s-empty .sf-ico{width:2.6rem;height:2.6rem;margin-bottom:1rem;opacity:.55}
+.s-empty b{font-size:1.15rem;color:#fff;margin-bottom:.35rem}
+.s-empty span{font-size:.95rem}
+.s-wait{display:block;padding:1rem .2rem;color:var(--mut)}
+.search .cap b{font-weight:800;color:#fff}
+/* Clavier TV : champ avec loupe, touches plus douces, icônes dans les suggestions */
+.tvs-field{color:#9a9ca6}.tvs-field .sf-ico{margin-right:.8rem}
+.tvs-field{border-radius:1.7rem}
+.tvs-q{color:#fff}.tvs-q.ph{color:var(--mut)}
+.tvs .key{border-radius:.6rem;background:rgba(255,255,255,.08);font-size:1.12rem}
+.tvs .key.sp,.tvs .key.bs,.tvs .key.cl{background:rgba(255,255,255,.14);font-size:.98rem}
+.tvs .key.focus,.tvs .key:hover{box-shadow:0 .3rem 1rem rgba(0,0,0,.45)}
+.tvs .sg{display:flex;align-items:center;border-radius:.7rem}
+.tvs .sg .sf-ico{width:1.05rem;height:1.05rem;margin-right:.8rem;opacity:.6}
+.tvs .sg span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tvs-right .s-empty{padding-top:4rem}

@@ -51,14 +51,49 @@ function textCol(c) {
   const cap = c.querySelector('.cap'); if (cap) t.appendChild(cap);
   c.appendChild(t); c._txt = t;
 }
+// Met le terme cherché en évidence dans un titre (sans accent ni casse), texte échappé.
+function mark(el, q) {
+  if (!el || !q) return;
+  const t = el.textContent, words = norm(q).split(' ').filter((w) => w.length > 1);
+  if (!words.length) return;
+  const flat = norm(t);
+  if (flat.length !== t.length) return; // la normalisation change la longueur : on ne risque pas de décaler
+  const on = new Array(t.length);
+  words.forEach((w) => { let i = flat.indexOf(w); while (i >= 0) { for (let k = i; k < i + w.length; k++) on[k] = 1; i = flat.indexOf(w, i + w.length); } });
+  let out = '', open = false;
+  for (let i = 0; i < t.length; i++) {
+    if (!!on[i] !== open) { out += open ? '</b>' : '<b>'; open = !open; }
+    out += esc(t[i]);
+  }
+  el.innerHTML = out + (open ? '</b>' : '');
+}
+const ICO_SEARCH = '<svg class="sf-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
+const ICO_CLEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+const recentQ = () => kv.get('recentQ', []);
+const keepQ = (q) => { const t = q.trim(); if (t.length < 2) return; kv.set('recentQ', [t].concat(recentQ().filter((x) => x !== t)).slice(0, 8)); };
 export function searchView(main) {
   prepareIndex();
   if (document.documentElement.classList.contains('side')) return searchViewTv(main);
-  const v = h(`<section class="search"><h2 class="s-title">Rechercher</h2><input data-f type="search" placeholder="Film ou série…" value="${esc(S.lastQuery)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
-    <h3 class="s-sub"></h3><p class="meta"></p><div class="grid"></div></section>`);
+  const v = h(`<section class="search"><h2 class="s-title">Rechercher</h2><div class="sfield">${ICO_SEARCH}<input class="sf-in" data-f type="search" placeholder="Films, séries, acteurs" value="${esc(S.lastQuery)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="search"><button data-f class="sf-clear" aria-label="Effacer" type="button">${ICO_CLEAR}</button></div>
+    <div class="s-chips"></div><div class="s-recent"></div><h3 class="s-sub"></h3><div class="s-none"></div><div class="grid"></div></section>`);
   main.appendChild(v);
-  const input = $('input', v), info = $('.meta', v), grid = $('.grid', v);
+  const input = $('input', v), info = $('.s-none', v), grid = $('.grid', v), clr = $('.sf-clear', v), chipBox = $('.s-chips', v), recent = $('.s-recent', v), field = $('.sfield', v);
+  let kind = 'all';
+  const chips = {};
+  [['all', 'Tout'], ['movie', 'Films'], ['series', 'Séries']].forEach(([k, l]) => {
+    const b = h(`<button data-f class="btn chip g hidden" type="button">${l}</button>`); b._l = l;
+    b.onclick = () => { kind = k; draw(base, true); };
+    chips[k] = b; chipBox.appendChild(b);
+  });
+  clr.onclick = () => { input.value = ''; run(); input.focus(); };
+  const drawRecent = () => {
+    const names = S.lastQuery.length < 2 ? recentQ() : [];
+    recent.innerHTML = names.length ? '<div class="s-rh"><h3 class="s-sub">Recherches récentes</h3><button data-f class="s-erase" type="button">Effacer</button></div>' : '';
+    names.forEach((n) => { const b = h(`<button data-f class="rq" type="button">${ICO_SEARCH}<span>${esc(n)}</span></button>`); b.onclick = () => { input.value = n; run(); }; recent.appendChild(b); });
+    const er = $('.s-erase', recent); if (er) er.onclick = () => { kv.set('recentQ', []); drawRecent(); };
+  };
   wireCards(grid);
+  grid.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.card')) keepQ(S.lastQuery); });
   let wait = 0, remote = 0, ctrl = null, shown = [], base = [];
   // Sans recherche : « Séries et films suggérés » (derniers ajouts du catalogue), pour que la page ne soit jamais vide.
   const suggested = () => { const l = [].concat(S.cat.movies, S.cat.series), n = l.filter((x) => x.added); return n.length >= 12 ? top(n, 24, byAdded) : l.slice(0, 24); };
@@ -67,15 +102,25 @@ export function searchView(main) {
     base = items0;
     const idle = S.lastQuery.length < 2;
     sub.textContent = idle && S.cat.movies.length + S.cat.series.length ? 'Séries et films suggérés' : '';
-    const items = idle ? suggested() : items0;
+    const every = idle ? suggested() : items0;
+    const cnt = { movie: 0, series: 0 };
+    every.forEach((x) => { if (cnt[x.type] != null) cnt[x.type]++; });
+    if (kind !== 'all' && !cnt[kind]) kind = 'all';
+    Object.keys(chips).forEach((k) => {
+      chips[k].classList.toggle('hidden', idle || (k !== 'all' && !cnt[k]) || (k === 'all' && !(cnt.movie && cnt.series)));
+      chips[k].classList.toggle('sel', k === kind);
+    });
+    const items = kind === 'all' ? every : every.filter((x) => x.type === kind);
+    field.classList.toggle('has', !!S.lastQuery);
+    drawRecent();
     // Rien à redessiner si la liste n'a pas changé (évite de perdre la sélection).
     if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
       shown = items; grid.innerHTML = '';
       const f = document.createDocumentFragment();
-      items.forEach((it) => { const c = cardEl(it); textCol(c); f.appendChild(c); });
+      items.forEach((it) => { const c = cardEl(it); if (!idle) mark(c.querySelector('.cap'), S.lastQuery); textCol(c); f.appendChild(c); });
       grid.appendChild(f);
     }
-    info.textContent = S.lastQuery.length < 2 ? '' : items.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';
+    info.innerHTML = S.lastQuery.length < 2 || items.length ? '' : done ? `<div class="s-empty">${ICO_SEARCH}<b>Aucun résultat</b><span>Essaie un autre titre ou vérifie l'orthographe.</span></div>` : '<span class="s-wait">Recherche…</span>';
   };
   const run = () => {
     clearTimeout(remote); if (ctrl) ctrl.abort();
@@ -103,7 +148,7 @@ export function searchView(main) {
   // PC : Entrée ouvre le premier résultat.
   input.addEventListener('keydown', (e) => {
     const first = e.key === 'Enter' && !document.documentElement.classList.contains('touch') && input.value.trim() && grid.querySelector('.card');
-    if (first) first.click();
+    if (first) { keepQ(input.value); first.click(); }
   });
   run();
   // Au doigt, le clavier ne s'ouvre pas tout seul : les suggestions restent visibles.
@@ -112,7 +157,7 @@ export function searchView(main) {
 // ---------- recherche sur télévision : clavier AZERTY à gauche (télécommande), suggestions dessous, résultats à droite ----------
 const TV_KEYS = ['AZERTYUIOP', 'QSDFGHJKLM', "WXCVBN'-.:", '1234567890'];
 function searchViewTv(main) {
-  const v = h(`<section class="search tvs"><aside class="tvs-left scroll-y"><div class="tvs-field"><span class="tvs-q"></span><i class="tvs-caret"></i></div>
+  const v = h(`<section class="search tvs"><aside class="tvs-left scroll-y"><div class="tvs-field">${ICO_SEARCH}<span class="tvs-q"></span><i class="tvs-caret"></i></div>
     <div class="tvs-keys"></div><div class="tvs-sugg"></div></aside>
     <div class="tvs-right"><div class="tvs-head"><h2 class="tvs-title"></h2><div class="tvs-filters"></div></div><div class="tvs-res scroll-y"><p class="meta"></p><div class="grid"></div></div></div></section>`);
   main.appendChild(v);
@@ -127,9 +172,7 @@ function searchViewTv(main) {
     chips[k] = b; fl.appendChild(b);
   });
   const paint = () => { field.textContent = q || 'Film ou série'; field.classList.toggle('ph', !q); };
-  const recentQ = () => kv.get('recentQ', []);
-  const keepQ = () => { const t = q.trim(); if (t.length < 2) return; kv.set('recentQ', [t].concat(recentQ().filter((x) => x !== t)).slice(0, 8)); };
-  grid.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.card')) keepQ(); });
+  grid.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.card')) keepQ(q); });
   // Sans recherche : les derniers ajouts du catalogue, pour que la page ne soit jamais vide.
   const fresh = () => top([].concat(S.cat.movies, S.cat.series).filter((x) => x.added), 24, byAdded);
   const draw = (items0, done) => {
@@ -154,14 +197,14 @@ function searchViewTv(main) {
       items.forEach((it) => { const c = cardEl(it); f.appendChild(c); });
       grid.appendChild(f);
     }
-    info.textContent = idle ? '' : items.length ? '' : done ? 'Aucun résultat.' : 'Recherche…';
+    info.innerHTML = idle || items.length ? '' : done ? `<div class="s-empty">${ICO_SEARCH}<b>Aucun résultat</b><span>Essaie un autre titre ou vérifie l'orthographe.</span></div>` : '<span class="s-wait">Recherche…</span>';
   };
   const suggest = (items) => {
     const idle = q.trim().length < 2;
     const names = idle ? recentQ() : [];
     if (!idle) items.forEach((it) => { const n = titleOf2(it); if (n && names.indexOf(n) < 0 && names.length < 6) names.push(n); });
     sugg.innerHTML = names.length ? `<h3>${idle ? 'Recherches récentes' : 'Suggestions'}</h3>` : '';
-    names.forEach((n) => { const b = h(`<button data-f class="sg">${esc(n)}</button>`); b.onclick = () => { q = n; paint(); run(); }; sugg.appendChild(b); });
+    names.forEach((n) => { const b = h(`<button data-f class="sg">${ICO_SEARCH}<span>${esc(n)}</span></button>`); b.onclick = () => { q = n; paint(); run(); }; sugg.appendChild(b); });
   };
   const run = () => {
     clearTimeout(remote); if (ctrl) ctrl.abort();
