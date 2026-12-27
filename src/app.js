@@ -742,8 +742,6 @@ if (installedBuild && !kv.get('seenBuild', 0)) kv.set('seenBuild', installedBuil
 
 
 
-// Ce qui change dans la version proposée : les notes de toutes les versions publiées depuis celle qui est installée, sans doublon, la ligne neutre en dernier.
-S.notesFor = ''; S.upNotes = [];
 
 
 
@@ -764,7 +762,6 @@ watchDesktopUpdate((d) => { const was = S.desk && S.desk.state; S.desk = d; rend
 
 
 if (demoUp) setTimeout(() => {
-  S.notesFor = '1.0.200'; S.upNotes = ['La recherche retrouve aussi les chaînes par nom d’émission.', 'Sur PC, la barre des tâches montre l’icône du potimarron pendant la lecture.', 'Le volume ne s’ouvre plus que sur le bouton volume.', 'Optimisations et améliorations diverses.'];
   if (demoUp === 'new') { kv.set('seenBuild', 0); return renderUpdate(); }
   if (demoUp === 'avail') return watchDemo({ state: 'available', version: '1.0.200', percent: 0 });
   if (demoUp === 'error') return watchDemo({ state: 'available', version: '1.0.200', percent: 0, error: 'net::ERR_CONNECTION_RESET' });

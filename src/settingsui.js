@@ -260,21 +260,6 @@ function updPhase() {
   return S.updChecking ? 'checking' : 'idle';
 }
 const updTarget = () => (S.desk && S.desk.version) || (S.updInfo && S.updInfo.version) || '';
-function loadNotes() {
-  const v = updTarget();
-  if (!v || S.notesFor === v || !installedBuild) return;
-  S.notesFor = v;
-  releaseNotes(installedBuild, 12).then((l) => {
-    if (S.notesFor !== v) return;
-    const seen = {}, items = [];
-    l.forEach((r) => r.items.forEach((t) => { if (!seen[t]) { seen[t] = 1; items.push(t); } }));
-    const neutral = items.filter((t) => /^Optimisations et améliorations/.test(t)), real = items.filter((t) => neutral.indexOf(t) < 0);
-    const list = real.slice(0, 5);
-    if (real.length > 5) list.push('Et ' + (real.length - 5) + ' autre' + (real.length - 5 > 1 ? 's' : '') + ' nouveauté' + (real.length - 5 > 1 ? 's' : '') + '…');
-    else if (neutral.length) list.push(neutral[0]);
-    S.upNotes = list; renderUpdate();
-  });
-}
 async function startUpdate() {
   const ph = updPhase();
   if (ph === 'ready') return installDesktop();
@@ -302,11 +287,10 @@ async function checkNow() {
 // La carte : structure créée une fois, seuls textes, barre et boutons changent (le focus n'est jamais perdu).
 function updateCard() {
   const el = h(`<aside class="upc"><div class="upc-top"><span class="upc-ico">${logoMark()}</span><div class="upc-id"><b class="upc-t"></b><span class="upc-s"></span></div></div>
-    <div class="upd-notes hidden"></div><i class="upc-bar hidden"><u></u></i><p class="upc-i meta"></p>
+    <i class="upc-bar hidden"><u></u></i><p class="upc-i meta"></p>
     <div class="upc-act"><button data-f class="btn primary upc-go"></button><button data-f class="btn upc-chk"></button><button data-f class="btn upc-more">Voir les nouveautés ›</button></div></aside>`);
-  const q = (c) => $('.' + c, el), t = q('upc-t'), sub = q('upc-s'), notes = q('upd-notes'), bar = q('upc-bar'), info = q('upc-i'), go = q('upc-go'), chk = q('upc-chk'), more = q('upc-more');
+  const q = (c) => $('.' + c, el), t = q('upc-t'), sub = q('upc-s'), bar = q('upc-bar'), info = q('upc-i'), go = q('upc-go'), chk = q('upc-chk'), more = q('upc-more');
   const put = (n, v) => { if (n.textContent !== v) n.textContent = v; };
-  let shownNotes = null;
   go.onclick = () => { if (!go.classList.contains('dis')) startUpdate(); };
   chk.onclick = checkNow;
   more.onclick = whatsNewView;
@@ -323,10 +307,9 @@ function updateCard() {
     else if (ph === 'perm') { title = 'Autorisation nécessaire'; s = 'Version ' + tgt; goL = 'Réessayer'; i = 'Android vient d’ouvrir ses réglages : autorise Potimarron TV à installer des applications (« Autoriser depuis cette source »), puis reviens ici avec Retour et choisis « Réessayer ».'; }
     else if (ph === 'error') { title = 'Mise à jour impossible'; s = 'Version ' + tgt; goL = 'Réessayer'; i = S.updErr || (S.desk && S.desk.error ? updError(S.desk.error) : ''); }
     else {
-      const jr = justUpdated();
-      title = jr ? 'Mise à jour installée' : web ? 'Version web' : 'Tu as la dernière version';
+      title = web ? 'Version web' : 'Tu as la dernière version';
       s = web ? (/^\d/.test(cur) ? 'Version ' + cur + ' · ' : '') + 'mise à jour à chaque ouverture' : (/^\d/.test(cur) ? 'Version ' + cur : 'Version locale') + (isNative ? ' · ' + (S.updCheckFail ? 'vérification impossible' : ph === 'checking' ? 'recherche en cours…' : 'vérifié ' + ago(S.updAt)) : '');
-      i = jr ? 'Découvre ce qui a changé.' : S.updCheckFail ? 'Impossible de joindre le serveur de mises à jour : vérifie la connexion internet de l’appareil.' : '';
+      i = S.updCheckFail ? 'Impossible de joindre le serveur de mises à jour : vérifie la connexion internet de l’appareil.' : '';
       // Pendant la recherche la carte garde exactement le même contenu (titre, ligne d'infos, boutons) : seule la ligne d'état et le bouton changent, la case ne bouge pas.
       chkL = isNative ? (ph === 'checking' ? 'Recherche…' : S.updCheckFail ? 'Réessayer' : 'Rechercher une mise à jour') : '';
     }
@@ -334,11 +317,8 @@ function updateCard() {
     go.classList.toggle('hidden', !goL); put(go, goL); go.classList.toggle('dis', ph === 'downloading');
     chk.classList.toggle('hidden', !chkL); put(chk, chkL); chk.classList.toggle('dis', ph === 'checking');
     const quiet = ph === 'idle' || ph === 'checking';
-    more.classList.toggle('hidden', !(quiet && justUpdated()) && !(S.upNotes.length && (ph === 'available' || ph === 'ready')));
-    put(more, quiet ? 'Voir les nouveautés ›' : 'Toutes les nouveautés ›');
+    more.classList.add('hidden');
     bar.classList.toggle('hidden', pct < 0); if (pct >= 0) $('u', bar).style.width = pct + '%';
-    const wantNotes = ph === 'available' || ph === 'ready' || ph === 'downloading' ? S.upNotes : [];
-    if (shownNotes !== wantNotes) { shownNotes = wantNotes; fillNotes(notes, wantNotes.length ? [{ items: wantNotes }] : []); }
     // Un bouton qui disparaît ne doit pas emporter le focus.
     const cur2 = current(); if (cur2 && cur2.classList.contains('hidden') && el.contains(cur2)) focus(go.classList.contains('hidden') ? chk.classList.contains('hidden') ? more : chk : go, false);
   };
@@ -349,7 +329,6 @@ function updateCard() {
 export function renderUpdate() {
   const ph = updPhase();
   document.documentElement.classList.toggle('has-update', ph !== 'idle' && ph !== 'checking');
-  if (ph === 'available' || ph === 'ready') loadNotes();
   if (S.upCard) { if (S.upCard.el.isConnected) S.upCard.paint(); else S.upCard = null; }
 }
 export const checkUpdate = (manual) => findUpdate().then((u) => { S.updInfo = u; S.updAt = Date.now(); S.updCheckFail = false; renderUpdate(); }, () => { if (manual) S.updCheckFail = true; renderUpdate(); });
