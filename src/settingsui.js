@@ -24,7 +24,7 @@ import { syncStart, syncAvailable, profileName } from './sync.js';
 const yesNo = (v) => (v ? 'Oui' : 'Non');
 const OPT = {
   // kind : 'switch' = oui/non (interrupteur) ; 'seg' = quelques valeurs courtes côte à côte ; 'pick' = liste de choix longs.
-  audioMode: { kind: 'pick', label: 'Langue et sous-titres', hint: 'Choisie automatiquement pour chaque film', vals: ['auto', 'vf', 'vo', 'vostfr'], fmt: (v) => ({ auto: 'Auto (VO sous-titrée si étrangère)', vf: 'Toujours en français', vo: 'Version originale', vostfr: 'VO + sous-titres français' }[v]), sub: (v) => ({ auto: 'La VO est sous-titrée en français si la langue d’origine n’est pas le français', vf: 'Audio français quand il existe', vo: 'Audio d’origine, sans sous-titres', vostfr: 'Audio d’origine avec sous-titres français' }[v]) },
+  audioMode: { kind: 'pick', label: 'Langue et sous-titres', hint: 'Choisie automatiquement pour chaque film', vals: ['auto', 'vf', 'vo', 'vostfr'], fmt: (v) => ({ auto: 'Auto', vf: 'Toujours en français', vo: 'Version originale', vostfr: 'VO + sous-titres français' }[v]), sub: (v) => ({ auto: 'La VO est sous-titrée en français si la langue d’origine n’est pas le français', vf: 'Audio français quand il existe', vo: 'Audio d’origine, sans sous-titres', vostfr: 'Audio d’origine avec sous-titres français' }[v]) },
   subSize: { kind: 'seg', label: 'Taille', vals: ['s', 'm', 'l', 'xl'], fmt: (v) => ({ s: 'Petite', m: 'Normale', l: 'Grande', xl: 'Très grande' }[v]), seg: (v) => ({ s: 'Petite', m: 'Normale', l: 'Grande', xl: 'Géante' }[v]) },
   subColor: { kind: 'seg', label: 'Couleur', vals: ['white', 'yellow', 'cyan', 'green'], fmt: (v) => ({ white: 'Blanc', yellow: 'Jaune', cyan: 'Cyan', green: 'Vert' }[v]) },
   subFont: { kind: 'seg', label: 'Police', vals: ['sans', 'serif', 'mono'], fmt: (v) => ({ sans: 'Moderne', serif: 'Classique', mono: 'Machine' }[v]) },
@@ -76,6 +76,7 @@ function optButton(key, onChange) {
     o.vals.forEach((v) => {
       const x = h('<button data-f class="segb" role="radio"></button>');
       x.textContent = (o.seg || o.fmt)(v); x._v = v;
+      if (key === 'subColor') { const d = h('<i class="cdot"></i>'); d.style.background = SUB_RGB[v]; x.insertBefore(d, x.firstChild); }
       x.onclick = () => { applyOpt(key, v, onChange); draw(); };
       btns.push(x); seg.appendChild(x);
     });
@@ -205,11 +206,12 @@ export function settingsView(main) {
   // Sous-titres : seulement là où l'application les affiche elle-même (Android et Windows).
   if (isNative || window.fluxDesktop) {
     const sb = section('Sous-titres');
+    sb.classList.add('subs');
     const pv = subPreview();
     sb.appendChild(pv.el);
     ['subSize', 'subFont', 'subColor', 'subBg'].forEach((k) => sb.appendChild(optButton(k, pv.draw)));
   }
-  const app_ = section('Application');
+  const app_ = section('Application et compte');
   app_.appendChild(optButton('intro'));
   app_.appendChild(actionRow('Nouveautés', justUpdated() ? '<i class="new-dot">Nouveau</i>' : '›', whatsNewView));
   app_.appendChild(actionRow('À propos et licences', '›', aboutView));
@@ -218,9 +220,8 @@ export function settingsView(main) {
     sy.appendChild(optButton('sync'));
     sy.appendChild(actionRow('Nom de profil', esc(profileName()) || 'Aucun', profileDlg));
   }
-  const cpt = section('Compte');
   const host = S.acct && S.acct.server ? String(S.acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
-  cpt.appendChild(actionRow('Se déconnecter', esc(S.acct && S.acct.demo ? 'Mode démonstration' : host), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { idbSet(ckey(), null); account.clear(); S.acct = null; loginView(); }), 'danger'));
+  app_.appendChild(actionRow('Se déconnecter', esc(S.acct && S.acct.demo ? 'Mode démonstration' : host), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { idbSet(ckey(), null); account.clear(); S.acct = null; loginView(); }), 'danger'));
   // Réglages techniques : repliés par défaut pour garder l'écran net.
   const adv = section('');
   const advBody = h('<div class="adv hidden"></div>');
