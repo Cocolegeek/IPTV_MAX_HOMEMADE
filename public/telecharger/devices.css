@@ -107,3 +107,12 @@
 @media (prefers-reduced-motion:reduce){.dev{animation:none}.intro>*,.card{animation:none}}
 .foot{margin-top:1.5rem;text-align:center;color:#7d8191;font-size:.875rem;animation:rise .7s .7s cubic-bezier(.2,.8,.2,1) both}
 .tv{top:46%}
+/* Potimarron en volume */
+.pot3d{width:6rem;height:6rem;margin:0 auto 1rem;perspective:600px}
+.pot3d-in{position:relative;width:100%;height:100%;transform-style:preserve-3d;transform:rotateX(var(--px,0deg)) rotateY(var(--py,0deg));animation:spin 7s ease-in-out infinite}
+.pot3d-in.live{animation:none;transition:transform .15s linear}
+.pot3d-in img{position:absolute;left:0;top:0;width:100%;height:100%}
+.pot3d>.pot{animation:none;margin:0}
+@keyframes spin{0%,100%{transform:rotateX(-6deg) rotateY(-28deg)}50%{transform:rotateX(-6deg) rotateY(28deg)}}
+@media (min-width:700px){.pot3d{width:7.5rem;height:7.5rem}}
+@media (prefers-reduced-motion:reduce){.pot3d-in{animation:none}}

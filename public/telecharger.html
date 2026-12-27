@@ -21,7 +21,7 @@
 <div class="wall"></div>
 <main>
 <header class="intro">
-<img class="pot" src="./telecharger/potimarron.webp" alt="" width="512" height="512">
+<div class="pot3d" id="pot3d"><img class="pot" src="./telecharger/potimarron.webp" alt="" width="512" height="512"></div>
 <h1 class="wm" aria-label="Potimarron TV"><b>POTIMARRON</b><i>TV</i></h1>
 <p class="tag">Le player IPTV préféré de ton player IPTV préféré.</p>
 <p class="sub">Gratuit, open source, fait avec amour et des légumes de saison.</p>
@@ -46,6 +46,23 @@
     c.addEventListener('pointermove', move);
     c.addEventListener('pointerleave', leave);
     c.addEventListener('pointercancel', leave);
+  });
+  // Le potimarron a un vrai volume : des tranches empilées, qui suivent le curseur ou le doigt.
+  var p3 = document.getElementById('pot3d'), base = p3.firstChild, N = 15, i;
+  var inner = document.createElement('div'); inner.className = 'pot3d-in';
+  for (i = 0; i < N; i++) {
+    var z = (i / (N - 1) - .5) * 2, im = base.cloneNode(), s = Math.sqrt(1 - z * z * .55);
+    im.removeAttribute('class'); im.setAttribute('aria-hidden', 'true');
+    im.style.transform = 'translateZ(' + (z * 26).toFixed(1) + 'px) scale(' + s.toFixed(3) + ')';
+    im.style.filter = 'brightness(' + (.8 + .2 * (1 - Math.abs(z))).toFixed(2) + ')';
+    inner.appendChild(im);
+  }
+  p3.replaceChild(inner, base);
+  window.addEventListener('pointermove', function (e) {
+    var r = p3.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / window.innerWidth, y = (e.clientY - r.top - r.height / 2) / window.innerHeight;
+    inner.className = 'pot3d-in live';
+    inner.style.setProperty('--py', (Math.max(-1, Math.min(1, x * 2)) * 40).toFixed(1) + 'deg');
+    inner.style.setProperty('--px', (Math.max(-1, Math.min(1, y * 2)) * -25).toFixed(1) + 'deg');
   });
   // L'avertissement de Windows n'est expliqué qu'une fois le téléchargement lancé.
   var win = list.querySelector('[data-os="windows"]');
