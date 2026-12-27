@@ -380,3 +380,12 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - `android/app/build.gradle` : `packagingOptions { jniLibs { useLegacyPackaging true } }`. `libvlc.so` pèse environ 43 Mo (arm64) et 40 Mo (32 bits) ; compressée, moins de la moitié. Aucune architecture ni aucun format retiré.
 - Mesuré sur émulateur (API 30, x86_64 + x86) : APK 120,8 → 63,8 Mo ; espace occupé une fois installé 118,0 → 114,6 milliers de Ko, car Android n'extrait que l'architecture de l'appareil. Installation par-dessus l'ancien APK et démarrage OK ; banc d'essai téléphone 16/16 (ExoPlayer et VLC). Pas essayé sur appareil réel.
 - Pistes non faites : R8 (à essayer sur appareil : Capacitor et VLC utilisent la réflexion), images de démarrage en WebP, un APK par architecture (le choix du fichier dans `src/update.js` serait à revoir).
+
+## 27 déc. 2026 : version Linux, lecture réelle avant publication
+
+- `linux.yml` : AppImage x64 construite après « Applications », ajoutée à la dernière version avec `latest-linux.yml` (electron-updater). `toolsets.appimage` 1.0.3 : l'ancien format demandait libfuse2, absent des Linux récents. Le lanceur d'electron-builder ajoute seul `--no-sandbox` quand le système refuse le bac à sable.
+- mpv : AppImage de pkgforge-dev (version et empreinte figées), livrée dépliée dans `resources/mpv` (`AppRun`), lancée sans les variables d'environnement de notre AppImage. À défaut, mpv du système.
+- `--audio-fallback-to-null=yes` : sans sortie audio, mpv finissait la vidéo en erreur (« Flux indisponible »).
+- 2.39 et 2.40 : `platform` non défini dans `playOnce`, plus aucune lecture sur ordinateur. Corrigé en 2.41. `tests/e2e/ordinateur.mjs lecture` lance le logiciel construit et lit `essai.mp4` ; bloquant dans `release.yml` et `linux.yml`, `mac-lecture.cjs` bloquant dans `mac.yml`.
+- Mise à jour intégrée essayée pour de vrai : Linux 1.0.0 vers 2.43 (à chaque `linux.yml`), Windows 2.39 vers 2.44 (`maj-windows.yml`).
+- Mac : la version visée était choisie avant l'attente d'une machine (10 à 15 min) ; elle est maintenant relue quand la machine démarre.
