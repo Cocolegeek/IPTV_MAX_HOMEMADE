@@ -14,24 +14,6 @@ import org.json.JSONException;
 /** Ouvre le lecteur vidéo natif et renvoie la position à sa fermeture. */
 @CapacitorPlugin(name = "NativePlayer")
 public class NativePlayerPlugin extends Plugin {
-    private static java.lang.ref.WeakReference<NativePlayerPlugin> current = new java.lang.ref.WeakReference<>(null);
-
-    @Override
-    public void load() {
-        current = new java.lang.ref.WeakReference<>(this);
-    }
-
-    /** Position envoyée à la page pendant la lecture : le film reste dans « Poursuivre la lecture » même si l'application est arrêtée avant la sortie du lecteur. */
-    static void progress(int index, long positionMs, long durationMs) {
-        NativePlayerPlugin p = current.get();
-        if (p == null) return;
-        JSObject out = new JSObject();
-        out.put("index", index);
-        out.put("position", positionMs / 1000.0);
-        out.put("duration", durationMs / 1000.0);
-        p.notifyListeners("progress", out);
-    }
-
     /** Retour depuis l'accueil : l'application passe en arrière-plan sans être détruite (reprise instantanée, comme les autres applications). */
     @PluginMethod
     public void minimize(PluginCall call) {

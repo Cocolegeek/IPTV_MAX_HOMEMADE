@@ -155,6 +155,6 @@ export function onTime() {
   const now = Date.now();
   if (now - S.saveT > 10000) {
     S.saveT = now;
-    saveProgress(it, v.currentTime, v.duration, S.queue[S.qi + 1], true);
+    saveProgress(it, v.currentTime, v.duration, S.queue[S.qi + 1]);
   }
 }

@@ -146,7 +146,6 @@ function playOnce(bin, o, launch) {
     const state = { index: start, position: 0, duration: 0, picks: {}, skipIl: -1, skipCr: -1 };
     let socket = null;
     let done = false;
-    let lastProg = 0;
     let retry = null;
     const finish = (error) => {
       if (done) return;
@@ -228,11 +227,7 @@ function playOnce(bin, o, launch) {
       };
       const handle = (msg) => {
         if (msg.event === 'property-change') {
-          if (msg.name === 'time-pos' && msg.data > 0) {
-            state.position = msg.data;
-            // Position transmise toutes les 10 s : ce qui est déjà vu reste enregistré même si l'application s'arrête d'un coup (plantage, PC éteint).
-            if (o.onProgress && !o.live && state.position > 5 && state.duration > 0 && Date.now() - lastProg > 10000) { lastProg = Date.now(); try { o.onProgress({ index: state.index, position: state.position, duration: state.duration }); } catch { /* ignoré */ } }
-          }
+          if (msg.name === 'time-pos' && msg.data > 0) state.position = msg.data;
           else if (msg.name === 'duration' && msg.data > 0) state.duration = msg.data;
         } else if (msg.event === 'client-message') {
           const name = msg.args && msg.args[0];

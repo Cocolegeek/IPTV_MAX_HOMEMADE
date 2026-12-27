@@ -58,16 +58,14 @@ async function digest(acct) {
 }
 
 // Retraits locaux : une entrée qui disparaît d'une liste devient un « retrait » daté, pour que la fusion ne la ramène pas.
-watchSet((k, before, after, during) => {
+watchSet((k, before, after) => {
   if (applying || KINDS.indexOf(k) < 0 || !id) return;
   const dead = kv.get('syncDead', {});
   const d = dead[k] || (dead[k] = {});
   Object.keys(before || {}).forEach((key) => { if (!(after && after[key])) d[key] = Date.now(); });
   Object.keys(after || {}).forEach((key) => { if (d[key] && (after[key].at || 0) > d[key]) delete d[key]; });
   kv.set('syncDead', dead);
-  // Pendant une lecture (position toutes les 10 s) : un envoi toutes les 5 min au plus, l'offre gratuite du Worker limite les écritures.
-  if (!during) schedule(4000);
-  else if (!timer) schedule(300000);
+  schedule(4000);
 });
 
 function schedule(ms) {
@@ -78,7 +76,6 @@ function schedule(ms) {
 }
 
 async function run() {
-  timer = 0;
   if (busy || !id || !base()) return;
   busy = true;
   try {
@@ -109,7 +106,7 @@ async function run() {
 
 // À appeler au démarrage et à chaque changement de compte.
 export async function syncStart(acct) {
-  clearTimeout(timer); timer = 0;
+  clearTimeout(timer);
   try { id = await digest(acct); } catch (e) { id = ''; log('synchronisation', e); }
   if (!id || !base()) return;
   schedule(3000);

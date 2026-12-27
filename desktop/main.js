@@ -15,7 +15,6 @@ const root = path.join(__dirname, 'app');
 const home = 'flux://app/index.html';
 let win = null;
 let playing = false;
-let closing = false; // fermeture demandée pendant une lecture
 let update = { state: 'idle' };
 
 // Le son de l'animation de démarrage doit jouer sans clic préalable.
@@ -77,15 +76,7 @@ function createWindow() {
     if (input.type === 'keyDown' && input.alt && input.key === 'ArrowLeft') { goBack(); e.preventDefault(); }
     if (input.type === 'keyDown' && input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
   });
-  // Fermée pendant un film : le lecteur s'arrête d'abord et rend sa position ; la page l'enregistre, puis la fenêtre se ferme pour de bon.
-  win.on('close', (e) => {
-    trace('fenêtre close (playing=' + playing + ')');
-    if (!playing || closing) return;
-    e.preventDefault();
-    closing = true;
-    mpv.stop();
-    setTimeout(() => { if (win && !win.isDestroyed()) win.destroy(); }, 3000); // jamais bloquée, même si le lecteur ne répond plus
-  });
+  win.on('close', () => trace('fenêtre close (playing=' + playing + ')'));
   win.on('closed', () => { trace('fenêtre closed'); win = null; });
   win.webContents.on('render-process-gone', (e, d) => trace('rendu perdu : ' + d.reason));
   win.loadURL(home);
@@ -185,13 +176,12 @@ ipcMain.handle('flux:play', async (event, options) => {
   const hideT = setTimeout(() => { if (playing && win && !win.isDestroyed()) win.setSkipTaskbar(true); }, 900);
   try {
     const bin = mpv.mpvBin(path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, 'vendor'), 'mpv'));
-    return await mpv.play(bin, { ...options, userAgent, onProgress: (p) => { if (win && !win.isDestroyed()) win.webContents.send('flux:progress', p); }, ui: app.isPackaged ? path.join(process.resourcesPath, 'mpv-ui', 'potimarron.lua') : path.join(__dirname, 'mpv-ui', 'potimarron.lua') });
+    return await mpv.play(bin, { ...options, userAgent, ui: app.isPackaged ? path.join(process.resourcesPath, 'mpv-ui', 'potimarron.lua') : path.join(__dirname, 'mpv-ui', 'potimarron.lua') });
   } finally {
     playing = false;
     clearTimeout(hideT);
     trace('lecture fin');
-    if (closing) setTimeout(() => { if (win && !win.isDestroyed()) win.close(); }, 500); // le temps que la page enregistre la position
-    else reveal();
+    reveal();
   }
 });
 

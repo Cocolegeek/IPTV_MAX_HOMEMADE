@@ -15,8 +15,6 @@ const player = desktop || registerPlugin('NativePlayer');
 // Identifiant demandé par le fournisseur (voir aussi capacitor.config.json et worker/wrangler.toml).
 const userAgent = 'VLC/3.0.20 LibVLC/3.0.20';
 export const playNative = (options) => player.play({ ...options, userAgent });
-// Position envoyée pendant la lecture par le lecteur natif : { index, position, duration }.
-export const onNativeProgress = (cb) => { if (desktop) { if (desktop.onProgress) desktop.onProgress(cb); } else if (Capacitor.isNativePlatform()) player.addListener('progress', cb); };
 
 // Quitter = passer l'app en arrière-plan (moveTaskToBack) : elle reste en mémoire et reprend là où elle était, sans redémarrer.
 const leave = () => player.minimize().catch(() => App.exitApp());

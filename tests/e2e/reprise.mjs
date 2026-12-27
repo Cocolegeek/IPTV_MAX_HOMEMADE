@@ -42,11 +42,14 @@ async function until(what, fn, ms = 45000) {
     await sleep(300);
   }
 }
+let running = null;
 async function open() {
   const app = await _electron.launch({ executablePath: exe, args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), '--user-data-dir=' + data, path.resolve('desktop')] });
+  running = app.process();
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
-  if (await page.evaluate((a) => { if (localStorage.getItem('acct')) return false; localStorage.setItem('acct', JSON.stringify(a)); localStorage.setItem('settings', JSON.stringify({ intro: false, sync: false })); return true; }, acct)) await page.reload();
+  const first = await until('page', () => page.evaluate((a) => { if (localStorage.getItem('acct')) return 'connu'; localStorage.setItem('acct', JSON.stringify(a)); localStorage.setItem('settings', JSON.stringify({ intro: false, sync: false })); return 'nouveau'; }, acct));
+  if (first === 'nouveau') await page.reload();
   await until('accueil', () => page.evaluate(() => document.querySelectorAll('.tab').length > 0 && document.querySelectorAll('#main .card').length > 0));
   return { app, page };
 }
@@ -79,7 +82,7 @@ for (const [name, stop] of cases) {
     const ok = t > 8 && row.includes(name);
     if (!ok) bad++;
     console.log(`${ok ? 'ok   ' : 'ÉCHEC'} ${name} : position ${Math.round(t)} s, rangée [${row.join(', ')}]`);
-  } catch (e) { bad++; console.log(`ÉCHEC ${name} : ${e.message}`); }
+  } catch (e) { bad++; console.log(`ÉCHEC ${name} : ${e.message}`); if (running) running.kill('SIGKILL'); killMpv(); await sleep(2000); }
 }
 server.close();
 process.exit(bad ? 1 : 0);
