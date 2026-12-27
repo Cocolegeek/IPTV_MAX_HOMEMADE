@@ -44,6 +44,15 @@ jobs:
         working-directory: desktop
       - run: npm i --no-save playwright@1.56.1
       - run: node tests/e2e/windows.mjs
+      # Film interrompu (fenêtre fermée, arrêt brutal) : il doit rester dans « Poursuivre la lecture ». Même mpv que release.yml.
+      - name: Reprise après une fermeture pendant un film
+        shell: bash
+        run: |
+          URL=$(sed -n 's/^ *MPV_URL: //p' .github/workflows/release.yml | head -1); SHA=$(sed -n 's/^ *MPV_SHA256: //p' .github/workflows/release.yml | head -1)
+          curl -fsSL --retry 3 -o mpv.7z "$URL" && echo "$SHA *mpv.7z" | sha256sum -c -
+          7z x mpv.7z -ompv-full > /dev/null && mkdir -p desktop/vendor/mpv && cp mpv-full/mpv.exe desktop/vendor/mpv/
+          find mpv-full -maxdepth 1 -name '*.dll' -exec cp {} desktop/vendor/mpv/ \;
+          node tests/e2e/reprise.mjs
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: captures-windows, path: shots }

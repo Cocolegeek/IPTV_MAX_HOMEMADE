@@ -367,3 +367,11 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 
 - `public/telecharger.html` et `public/telecharger/mac/index.html`, style commun `public/telecharger/page.css`. L'appareil du visiteur est détecté et proposé en premier. Texte réduit au strict nécessaire (demande de l'utilisateur) : aucune description, l'avertissement de Windows n'apparaît qu'après l'appui. Potimarron : `public/telecharger/potimarron.webp` (tiré de `desktop/icon.png`).
 - Mac : deux étapes (le geste vers Applications est animé), commande `xattr` + `open` dans un bloc avec bouton Copier. L'ancien conseil « clic droit, Ouvrir » est retiré : il ne marche plus depuis macOS 15. Le lien prend la version la plus récente qui contient un .dmg, car la construction Mac manque parfois.
+
+## 27 déc. 2026 : film absent de « Poursuivre la lecture » (signalé par Aurèle, Windows)
+
+- Cause reproduite : `playNative` ne rend la position qu'à la sortie de mpv / `PlayerActivity`. Fenêtre de l'appli fermée ou processus tué pendant le film : rien d'enregistré (un film jamais quitté normalement n'apparaît pas du tout). Rien ne prouve que ce soit exactement ce qui est arrivé à Aurèle, mais le symptôme est identique.
+- Correction : `onNativeProgress` (`src/native.js`) reçoit `{ index, position, duration }` toutes les 10 s (`flux:progress` depuis `desktop/mpv.js` ; événement `progress` de `NativePlayerPlugin`, aussi envoyé dans `onStop`). Les 90 dernières secondes sont ignorées pendant la lecture. `win.on('close')` arrête mpv, attend l'enregistrement puis ferme ; `flushStorageData()` écrit aussitôt sur le disque (sinon plusieurs secondes de retard).
+- Android : `finish()` rendait une durée nulle si le lecteur rechargeait (retour après Accueil, puis Retour tout de suite), et la position était alors ignorée ; la dernière durée connue est gardée.
+- Synchronisation : les sauvegardes en cours de lecture (`during`) ne déclenchent qu'un envoi toutes les 5 min (limite d'écritures KV gratuite).
+- Essai : `tests/e2e/reprise.mjs`, joué sur Windows par `tests-supports.yml`.

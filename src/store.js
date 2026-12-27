@@ -3,11 +3,11 @@ const get = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON
 // Écouteur de changement pour la progression et les favoris (synchronisation entre appareils, voir sync.js).
 let onSet = null;
 export const watchSet = (f) => { onSet = f; };
-const set = (k, v) => {
+const set = (k, v, during) => {
   const watched = onSet && (k === 'prog' || k === 'likes');
   const before = watched ? get(k, {}) : null;
   try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
-  if (watched) { try { onSet(k, before, v); } catch {} }
+  if (watched) { try { onSet(k, before, v, during); } catch {} }
 };
 
 export const defaults = {
