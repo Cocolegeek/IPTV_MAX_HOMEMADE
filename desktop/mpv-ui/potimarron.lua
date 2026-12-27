@@ -1059,12 +1059,12 @@ mp.register_event('playback-restart', function()
   S.pos = pos
 end)
 
--- Carte « Épisode suivant » dès le générique de fin (appris par série ; sinon 3 % de la durée, entre 25 et 75 s avant la fin) ; avec l'enchaînement automatique, lecture 8 s plus tard.
+-- Carte « Épisode suivant » dès le générique de fin (appris par série ; sinon 2 % de la durée, entre 20 et 50 s avant la fin) ; avec l'enchaînement automatique, lecture 8 s plus tard.
 local function next_due()
   if o.live or S.count <= 1 or S.idx >= S.count - 1 or not S.loaded or S.menu then return false end
   if S.next_hidden == S.idx then return false end
   local dur = S.dur or 0
-  local lead = o.skipcr > 0 and o.skipcr or clamp(math.floor(dur * 0.03 + 0.5), 25, 75)
+  local lead = o.skipcr > 0 and o.skipcr or clamp(math.floor(dur * 0.02 + 0.5), 20, 50)
   return dur > 120 and (dur - (S.pos or 0)) <= lead
 end
 local function next_wait() return math.max(0, math.ceil(8 - ((S.pos or 0) - (S.np_at >= 0 and S.np_at or (S.pos or 0))))) end
@@ -1454,6 +1454,7 @@ local function k_back()
   if S.typed ~= '' then S.typed = ''; redraw()
   elseif S.menu then menu_back()
   elseif next_due() then next_dismiss()
+  elseif S.fs then mp.set_property_bool('fullscreen', false) -- Échap sort du plein écran (barre des tâches visible) ; il faut Échap encore pour quitter
   else mp.commandv('quit') end
 end
 
