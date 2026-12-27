@@ -383,3 +383,15 @@ thead th{padding-top:1.1rem;padding-bottom:1.1rem}
 .wd .top .logo{width:4.6%;padding-bottom:4.6%;top:22%}
 .ph .pill em{font-size:calc(3.5px*var(--s))}
 .pill em:nth-child(4){left:58.5%}.pill em:nth-child(5){left:78.5%;width:20.5%}
+
+/* Portable Windows : châssis graphite, sans encoche */
+.wlap .sl,.wlap .lidb .bk{background:linear-gradient(135deg,#4a4e5c,#23252d)}
+.wlap .lidb .sl{background:linear-gradient(135deg,#565a68,#272a33)}
+.wlap .lidb .fr{box-shadow:inset 0 0 0 4px #07080c}
+.wlap .kb .fr{background:linear-gradient(180deg,#3a3d49,#2a2c35)}
+.wlap .kb .bk,.wlap .kb .lf,.wlap .kb .rt,.wlap .kb .tp,.wlap .kb .bt{background:linear-gradient(90deg,#4a4e5c,#2a2c35)}
+.wlap .kb .fr::before{background:repeating-linear-gradient(90deg,transparent 0 calc(7.14% - 2px),#4d515f calc(7.14% - 2px) 7.14%),repeating-linear-gradient(0deg,transparent 0 calc(16.6% - 2px),#4d515f calc(16.6% - 2px) 16.6%),#14161c}
+.wlap .pad{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.wlap .lid{position:absolute;left:0;top:0;width:0;height:0;transform:translate3d(0,22px,-66px) rotateX(12deg);transform-origin:50% 100%}
+.windows.wlap{top:56%}
+@media (max-width:699px){.windows.wlap{--k:.82}}
