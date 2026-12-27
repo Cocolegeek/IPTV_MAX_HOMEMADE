@@ -1,6 +1,9 @@
 name: Essai de mise à jour Windows
-# À la demande : installe une version déjà publiée, puis vérifie qu'elle trouve, télécharge et installe la dernière. Ne publie rien.
+# À la demande, ou quand cet essai change : installe une version déjà publiée, puis vérifie qu'elle trouve, télécharge et installe la dernière. Ne publie rien.
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/maj-windows.yml']
   workflow_dispatch:
     inputs:
       depuis: { description: 'Version de départ', default: 'v2.39.368' }
@@ -18,7 +21,7 @@ jobs:
         with: { node-version: 22 }
       - env:
           GH_TOKEN: ${{ github.token }}
-          DEPUIS: ${{ inputs.depuis }}
+          DEPUIS: ${{ inputs.depuis || 'v2.39.368' }}
         run: |
           gh release download "$DEPUIS" -p FluxSetup.exe -D ancien --repo "$GITHUB_REPOSITORY"
           gh release download -p latest.yml -D publie --repo "$GITHUB_REPOSITORY"
