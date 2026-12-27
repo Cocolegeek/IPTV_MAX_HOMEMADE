@@ -374,3 +374,12 @@ thead .me{color:#fff}
 @media (min-width:700px){.feats li,.feats li:nth-child(n){width:calc(16.666% - .7rem);height:8.5rem}}
 .tl{width:2.25rem;height:2.25rem;margin:0 auto;border-radius:.6rem;object-fit:contain}
 thead th{padding-top:1.1rem;padding-bottom:1.1rem}
+/* Proportions fidèles : logo discret, pastille alignée sur le texte */
+.wd .top .logo{left:4%;top:24%;width:3.6%;padding-bottom:3.6%}
+.wd .top em:nth-of-type(1){left:26.5%;width:10%}
+.intro .pot,.intro .pot{width:4.5rem;height:4.5rem}
+@media (min-width:700px){.intro .pot{width:5.5rem;height:5.5rem}}
+.phone .pill em:nth-child(1){top:6%;height:88%}
+.wd .top .logo{width:4.6%;padding-bottom:4.6%;top:22%}
+.ph .pill em{font-size:calc(3.5px*var(--s))}
+.pill em:nth-child(4){left:58.5%}.pill em:nth-child(5){left:78.5%;width:20.5%}
