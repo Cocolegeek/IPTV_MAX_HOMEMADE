@@ -245,3 +245,21 @@
 .wd .top em:nth-child(1){left:3.5%;width:12%;border-radius:99px}
 .wd .top em:nth-child(2){left:17%}.wd .top em:nth-child(3){left:23%}.wd .top em:nth-child(4){left:31%}
 .wd .top em{height:48%;line-height:13px}
+
+/* Rendu : tranches arrondies pour l'épaisseur, verre, touches, barre du bas fidèle */
+.sl{left:0;top:0;width:100%;height:100%;transform:translateZ(var(--z));background:linear-gradient(135deg,#e4e6ee,#8e92a2 55%,#bfc2ce)}
+.phone .sl{border-radius:16px}
+.lidb .sl{border-radius:8px 8px 2px 2px;background:linear-gradient(135deg,#d8dae2,#9498a7)}
+.phone .lf,.phone .rt,.phone .tp,.phone .bt,.lidb .lf,.lidb .rt,.lidb .tp,.lidb .bt{display:none}
+.phone .fr,.lidb .fr{z-index:1}
+.scr::before{display:block;content:"";position:absolute;left:0;top:0;width:100%;height:100%;z-index:6;background:linear-gradient(115deg,rgba(255,255,255,.13),rgba(255,255,255,0) 36%);pointer-events:none}
+.pill em{top:7%;height:86%;line-height:21px;overflow:visible}
+.pill em::before{content:"";position:absolute;left:50%;top:15%;width:5px;height:5px;margin-left:-2.5px;border-radius:1.5px;background:currentColor;opacity:.8}
+.pill em:nth-child(1){left:1.5%;width:21%;border-radius:99px;background:rgba(255,255,255,.14)}
+.pill em:nth-child(2){left:24%}.pill em:nth-child(3){left:43%}.pill em:nth-child(4){left:61.5%}.pill em:nth-child(5){left:79%;width:20%}
+.kb .fr::before{content:"";position:absolute;left:6%;top:8%;width:88%;height:50%;border-radius:2px;background:repeating-linear-gradient(90deg,transparent 0 calc(7.14% - 2px),#c3c6d2 calc(7.14% - 2px) 7.14%),repeating-linear-gradient(0deg,transparent 0 calc(16.6% - 2px),#c3c6d2 calc(16.6% - 2px) 16.6%),#1c1f27}
+.pad::before{display:none}
+.stage{contain:layout}
+.intro .pot{animation:none}
+.neck{height:78px}
+.mbase{top:106px}
