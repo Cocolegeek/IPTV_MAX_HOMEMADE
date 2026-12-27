@@ -405,6 +405,7 @@ local function open_langs(col, parent, mode)
   activity(); redraw()
 end
 local function langs_pick(m, c, i)
+  S.subwatch = nil
   local list = c == 1 and m.a or c == 2 and m.s or c == 4 and m.t or m.q
   local it = list[i]
   if not it then return end
@@ -794,6 +795,7 @@ local function av_options()
   return opts, (n > 1 or ntext > 0)
 end
 local function av_apply(op)
+  S.subwatch = nil
   mp.set_property('aid', tostring(op.aid))
   if op.sid then mp.set_property('sid', tostring(op.sid)); mp.set_property('sub-visibility', 'yes')
   else mp.set_property('sid', 'no') end
@@ -1239,6 +1241,26 @@ end
 
 -- ---------- boucle : temps, masquage automatique, animations ----------
 local anim
+-- Piste de sous-titres choisie automatiquement mais muette : après `potimarron-subwait` secondes de lecture (180 par défaut) sans
+-- aucune ligne affichée, on passe une fois à la meilleure autre piste de la même langue. Un choix à la main arrête la surveillance.
+local function sub_watch_tick()
+  local w = S.subwatch
+  if not w or w.seen or S.pause or S.menu then return end
+  if mp.get_property_bool('sub-visibility') == false then S.subwatch = nil; return end
+  if (mp.get_property('sub-text') or '') ~= '' then w.seen = true; return end
+  if mp.get_property_bool('core-idle') or mp.get_property_bool('seeking') then return end
+  w.t = w.t + 0.25
+  if w.t < (tonumber(mp.get_opt('potimarron-subwait')) or 180) then return end
+  local cur
+  for _, t in ipairs(tracks('sub')) do if t.selected then cur = t end end
+  if not cur then S.subwatch = nil; return end
+  w.tried[cur.id] = true
+  local lang = (cur.lang or ''):lower():sub(1, 2)
+  local nxt = best_sub(function(t) return not w.tried[t.id] and sub_score(t) >= sub_score(cur) and (t.lang or ''):lower():sub(1, 2) == lang end)
+  if not nxt then S.subwatch = nil; return end
+  w.t = 0
+  mp.set_property('sid', tostring(nxt.id))
+end
 local function tick()
   S.pos = mp.get_property_number('time-pos') or S.pos
   S.dur = mp.get_property_number('duration')
@@ -1253,6 +1275,7 @@ local function tick()
     S.lag = r and S.pos and math.max(0, r['end'] - S.pos) or nil
     if S.lag then S.lag_base = math.min(S.lag_base or S.lag, S.lag) end
   end
+  sub_watch_tick()
   if S.pause then S.visible = true end
   if S.visible and not S.menu and not S.drag and not S.vdrag and not S.pause and now() - S.last > 3 then S.visible = false end
   redraw()
@@ -1449,7 +1472,9 @@ mp.register_event('file-loaded', function()
   if not o.live and (mp.get_property('sid') or 'no') ~= 'no' then
     local t = best_sub(function(t) return is_fr(t.lang) end) or best_sub(function(t) return (t.lang or ''):lower():sub(1, 2) == 'en' end)
     if t and not t.selected then mp.set_property('sid', tostring(t.id)) end
-  end
+    -- Surveillance : si la piste choisie seule n'affiche rien pendant un bon moment, on essaie la suivante (voir tick)
+    S.subwatch = { t = 0, tried = {}, seen = false }
+  else S.subwatch = nil end
   redraw()
 end)
 mp.register_event('end-file', function() S.loading = false; S.loaded = false; redraw() end)
