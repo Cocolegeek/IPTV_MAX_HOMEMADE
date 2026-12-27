@@ -29,7 +29,9 @@ function source(seconds, audios) {
 function build() {
   mkdirSync(DIR, { recursive: true });
   const srt = join(DIR, 's.srt');
-  writeFileSync(srt, `1\n00:00:00,000 --> 00:02:30,000\nSous-titre de test\n`);
+  // Une réplique toutes les 2 s, comme un vrai film : VLC n'affiche pas une réplique commencée avant que sa piste soit choisie.
+  const at = (s) => `00:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')},000`;
+  writeFileSync(srt, Array.from({ length: 75 }, (_, i) => `${i + 1}\n${at(i * 2)} --> ${at(i * 2 + 2)}\nSous-titre de test\n`).join('\n'));
   for (const m of MOVIES) {
     const out = join(DIR, `${m.id}.${m.ext}`);
     if (m.missing || existsSync(out)) continue;

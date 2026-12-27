@@ -103,7 +103,9 @@ final class VlcPlayer extends SimpleBasePlayer {
         o.add("--no-skip-frames");
         o.add("--freetype-rel-fontsize=" + ("s".equals(subSize) ? 22 : "l".equals(subSize) ? 15 : "xl".equals(subSize) ? 12 : 19));
         o.add("--freetype-color=" + ("yellow".equals(subColor) ? 0xFFD60A : "cyan".equals(subColor) ? 0x4FD8FF : "green".equals(subColor) ? 0x5EE07A : 0xFFFFFF));
-        o.add("--freetype-font=" + ("serif".equals(subFont) ? "serif" : "mono".equals(subFont) ? "monospace" : "sans-serif"));
+        // Police moderne : celle de VLC par défaut, sans option.
+        if ("serif".equals(subFont)) o.add("--freetype-font=serif");
+        else if ("mono".equals(subFont)) o.add("--freetype-font=monospace");
         if (subBold) o.add("--freetype-bold");
         if ("high".equals(subPos)) o.add("--sub-margin=90");
         if ("box".equals(subBg)) {
