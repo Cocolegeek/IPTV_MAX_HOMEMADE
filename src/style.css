@@ -1145,8 +1145,9 @@ html.side .row.grid .card.wide{width:calc(25% - .76rem)}
 html.touch .rh-arrow{display:none!important}
 html.touch .card .rm::after{content:'';position:absolute;top:-.5rem;right:-.5rem;bottom:-.5rem;left:-.5rem}
 .player.loading .tch-pp{visibility:hidden}
-html.touch .nextup{bottom:9rem}
-html.touch .nextup .np-skip{top:.25rem;right:.5rem;padding:.7rem}
+html.touch .nextup{bottom:1.2rem}
+html.touch .nextup.lift{bottom:7.6rem}
+html.touch .nextup button{height:2.4rem;line-height:2.4rem;font-size:.9rem}
 @media (max-width:640px){
   .row.recent .card.wide{width:43vw}
   .phbar.solid .ph-set{opacity:0;pointer-events:none}
@@ -1156,7 +1157,7 @@ html.touch .nextup .np-skip{top:.25rem;right:.5rem;padding:.7rem}
   html .hero{min-height:0}
   html:not(.side) .modal.detail{padding:4.6rem 2vw .4rem}
   html:not(.side) .modal.detail .d-body{padding-top:1.5rem}
-  html.touch .nextup{right:.8rem;left:auto;width:15rem}
+  html.touch .nextup{right:.8rem}
 }
 
 /* Fin de lecture : la suite proposée sur l'image du titre, rien d'autre. */

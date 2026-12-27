@@ -25,6 +25,11 @@ jobs:
       - run: npm i --no-save playwright@1.56.1
       - run: node tests/e2e/web.mjs
         env: { CHANNEL: chrome }
+      # Fin d'épisode dans le vrai lecteur : six tailles d'écran, texte normal et agrandi ; échoue si les pastilles touchent la barre ou les commandes.
+      - run: sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: node tests/e2e/fin-episode.mjs
+        timeout-minutes: 12
+        env: { CHANNEL: chrome }
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: captures-web, path: shots }
