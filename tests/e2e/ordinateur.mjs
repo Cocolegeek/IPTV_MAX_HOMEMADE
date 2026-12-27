@@ -173,7 +173,9 @@ async function finEpisode() {
   server.close();
   try {
     const f = readdirSync('shots').filter((f) => /^linux-fin-.*\.png$/.test(f)).sort();
-    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...f.flatMap((x) => ['-i', 'shots/' + x]), '-filter_complex', f.map((_, i) => `[${i}:v]scale=560:-1[v${i}]`).join(';') + ';' + f.map((_, i) => `[v${i}]`).join('') + `xstack=inputs=${f.length}:layout=${f.map((_, i) => `${(i % 3) * 560}_${Math.floor(i / 3) * 330}`).join('|')}`, '-frames:v', '1', '-q:v', '6', 'shots/finpc.jpg']);
+    console.log('captures fin d’épisode :', f.join(' '));
+    f.forEach((x, i) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', 'shots/' + x, '-vf', 'scale=640:360', `shots/t${String(i).padStart(2, '0')}.png`]));
+    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', '1', '-i', 'shots/t%02d.png', '-vf', 'tile=3x3:padding=4', '-frames:v', '1', '-q:v', '5', 'shots/finpc.jpg']);
     readFileSync('shots/finpc.jpg').toString('base64').match(/.{1,8000}/g).forEach((l) => console.log('FINPC:' + l));
   } catch (e) { console.log('planche impossible : ' + e.message.slice(0, 100)); }
   return 'captures de fin d’épisode prises (' + tailles.map((t) => t[0]).join(', ') + ')';
