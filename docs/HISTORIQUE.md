@@ -1,6 +1,13 @@
 <!-- Journal détaillé de toutes les sessions (≈150 Ko). Ne pas le lire en entier : chercher avec `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`. Le résumé à jour est MEMORY.md. -->
 # État du projet (au 5 décembre 2026)
 
+- **Fiches refaites (27 déc., demande utilisateur : « beaucoup plus clean, hyper propre moderne plus pro »)** :
+  - *Version* : l'ancien bouton passait à la ligne selon son libellé. `verField()` : champ de largeur fixe sous Lecture, feuille `chooseSheet` (définition en gras, langue à côté, versions de même définition regroupées). `switchVer` garde les boutons en place (`.actions.wait`) et le focus sur le champ. Saisons : même champ dans l'en-tête « Épisodes » (téléphone, PC) ; pastilles gardées sur TV.
+  - *Actions* : `.d-sec` (favori, bande-annonce) est dans `.actions` sur grand écran, sous le résumé sur téléphone. Lecture reste blanc au toucher ; rouge = sélection à la télécommande.
+  - *Personnes* : `details().makers` (id et nom) rend la réalisation cliquable ; métier en français (`JOBS`), âge (`age`), biographie sur 3 lignes, 10 titres hors catalogue puis « Tout afficher ». `person()` : un titre joué et réalisé garde les deux mentions.
+  - *Télécommande* (`nav.js`) : haut / bas suivent les lignes de la fiche dans l'ordre, et la liste des titres absents ligne à ligne.
+  - *Retirés* : accroche, avis (et leur requête TMDB), lieu et date de naissance.
+
 - **« Clac » pendant un film sous Windows (27 déc., retour d'Aurèle, vidéo à l'appui)** : la vidéo contient trois notes (1319, 1976, 2637 Hz, décalées de 70 ms, même décroissance) : la fin du son d'ouverture (`tudum`, `src/screens.js`). Le contexte audio n'était jamais fermé ; hypothèse non reproduite : la sortie audio de ce PC se bloque puis repart et joue la fin du son. `closeAudio()` ferme le contexte après le son et avant chaque lecture native ; pas de son si la première image arrive plus de 1,5 s après le lancement.
 - **Android, « Serveur injoignable » (27 déc.)** : `netCause()` (`src/api.js`) affiche la cause d'après la classe de l'exception Java (nom introuvable, certificat, délai, refus), jamais son message.
 - **Mac : publication et lecture (24 déc.)** :

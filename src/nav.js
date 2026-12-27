@@ -229,14 +229,25 @@ function move(dir) {
     const best = first && closestX(first.querySelectorAll(sel), centerX(cur));
     if (best) return focus(best);
   }
-  // Fiche d'une série (télévision) : entre les boutons, la rangée de saisons et les épisodes, haut / bas mènent à la saison affichée ou au premier épisode.
-  if (cur && (dir === 'down' || dir === 'up') && scope.querySelector) {
-    const bar = scope.querySelector('.sn-bar'), firstEp = scope.querySelector('#eps .ep'), shown = bar && bar.querySelector('.sel');
-    if (bar && shown) {
-      if (bar.contains(cur) && dir === 'down' && firstEp) return focus(firstEp);
-      if (dir === 'down' && cur.closest && cur.closest('.actions')) return focus(shown);
-      if (dir === 'up' && cur === firstEp) return focus(shown);
+  // Fiche d'un film ou d'une série : haut / bas passent d'une ligne à la suivante, dans l'ordre de lecture (boutons, version, « Voir plus »,
+  // réalisation, saisons, premier épisode), sans jamais en sauter une.
+  if (cur && (dir === 'down' || dir === 'up') && scope !== document && scope.classList.contains('detail')) {
+    const firstEp = scope.querySelector('#eps .ep');
+    if (cur === firstEp || (cur.closest && cur.closest('.d-main, .sn-bar, .ep-head'))) {
+      const lineOf = (e) => e.closest('.actions') || e.closest('.credit, .d-sec, .sn-bar, .ep-head') || e;
+      const items = [...scope.querySelectorAll('.d-main [data-f], .sn-bar [data-f], .ep-head [data-f]')].concat(firstEp || []).filter((e) => e.offsetParent !== null);
+      const lines = [...new Set(items.map(lineOf))];
+      const line = lines[lines.indexOf(lineOf(cur)) + (dir === 'down' ? 1 : -1)];
+      if (line) { const inLine = items.filter((e) => lineOf(e) === line); return focus(inLine.find((e) => e.classList.contains('sel')) || inLine[0]); }
     }
+  }
+  // Fiche d'une personne : ligne à ligne dans la liste des titres absents du catalogue, entre la dernière rangée d'affiches et « Tout afficher ».
+  const rest = cur && (dir === 'down' || dir === 'up') && scope !== document && scope.querySelector('.a-rest');
+  if (rest) {
+    const all = scope.querySelector('.a-all');
+    if (rest.contains(cur)) { const n = sibling(cur, dir) || (dir === 'down' ? all : null); if (n || dir === 'down') return n && focus(n); }
+    else if (cur === all && dir === 'up') return focus(rest.lastElementChild);
+    else if (dir === 'down' && cur.classList.contains('card') && ![...cur.parentElement.children].some((c) => c.offsetTop > cur.offsetTop + 4)) return focus(rest.firstElementChild);
   }
   // Croix de fermeture d'une fiche : « bas » mène au premier bouton (Lecture…), et on n'y arrive que depuis le haut de la fiche.
   if (cur && (cur.classList.contains('d-close') || cur.classList.contains('d-back')) && dir === 'down') {
@@ -251,7 +262,7 @@ function move(dir) {
   const list = [...scope.querySelectorAll(sel), ...extra].filter((e) => {
     // Menu latéral : on y entre seulement par « gauche » (jamais par « haut » ou « bas » depuis la page).
     if (side && scope === document && e.closest('.topbar')) return false;
-    if ((e.classList.contains('d-close') || e.classList.contains('d-back')) && cur !== e && !(cur && cur.classList && (cur.classList.contains('d-close') || cur.classList.contains('d-back'))) && scope.classList && scope.classList.contains('detail') && !(cur && cur.closest && (cur.closest('.d-head, .sn-bar') || (cur.classList.contains('ep') && cur === scope.querySelector('#eps .ep'))))) return false;
+    if ((e.classList.contains('d-close') || e.classList.contains('d-back')) && cur !== e && !(cur && cur.classList && (cur.classList.contains('d-close') || cur.classList.contains('d-back'))) && scope.classList && scope.classList.contains('detail') && !(cur && cur.closest && (cur.closest('.d-head, .a-head, .sn-bar') || (cur.classList.contains('ep') && cur === scope.querySelector('#eps .ep'))))) return false;
     const p = e.parentElement;
     if (p && p.classList.contains('row-scroll') && p.closest('.row') !== firstRow) return false;
     return e.offsetParent !== null;

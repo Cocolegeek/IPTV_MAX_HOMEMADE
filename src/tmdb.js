@@ -284,7 +284,7 @@ export async function searchPeople(query, signal) {
   } catch { return []; }
 }
 
-// Fiche détaillée : distribution (avec photos), réalisation, avis, titres proches. Gardée en mémoire pour la session.
+// Fiche détaillée : distribution (avec photos), réalisation, titres proches. Gardée en mémoire pour la session.
 const detailMem = new Map();
 const tmdbGet = async (path, key, lang) => {
   const r = await fetch(`https://api.themoviedb.org/3/${path}${path.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(key)}${lang ? '&language=' + lang : ''}`);
@@ -303,7 +303,10 @@ export function person(id) {
       if (!j || !j.id) return null;
       const seen = new Set();
       const crew = ((j.combined_credits && j.combined_credits.crew) || []).filter((c) => c.job === 'Director').map((c) => ({ ...c, character: 'Réalisation' }));
-      const credits = ((j.combined_credits && j.combined_credits.cast) || []).concat(crew)
+      const cast = (j.combined_credits && j.combined_credits.cast) || [], made = new Set(crew.map((c) => c.media_type + c.id));
+      // Un titre joué et réalisé par la même personne garde les deux mentions ; le métier principal passe en premier.
+      cast.forEach((c) => { if (made.has(c.media_type + c.id)) c.character = [c.character, 'Réalisation'].filter(Boolean).join(' · '); });
+      const credits = (j.known_for_department === 'Directing' ? crew.concat(cast) : cast.concat(crew))
         .filter((c) => (c.media_type === 'movie' || c.media_type === 'tv') && !(c.genre_ids || []).some((g) => g === 10767 || g === 10763))
         .filter((c) => { const k = c.media_type + c.id; if (seen.has(k)) return false; seen.add(k); return true; })
         .map((c) => ({
@@ -312,7 +315,7 @@ export function person(id) {
         }))
         .filter((c) => c.title)
         .sort((a, b) => b.pop - a.pop);
-      return { id: j.id, name: j.name, photo: img(j.profile_path, 'w342'), bio: String(j.biography || '').trim(), born: j.birthday || '', place: j.place_of_birth || '', job: j.known_for_department || '', credits };
+      return { id: j.id, name: j.name, photo: img(j.profile_path, 'w342'), bio: String(j.biography || '').trim(), born: j.birthday || '', died: j.deathday || '', gender: j.gender || 0, job: j.known_for_department || '', credits };
     } catch { return null; } finally { free(); }
   })();
   personMem.set(id, p);
@@ -359,20 +362,17 @@ export async function details(item) {
   const p = (async () => {
     await slot();
     try {
-      const j = await tmdbGet(`${kind}/${id}?append_to_response=credits,reviews,recommendations,similar,videos&include_video_language=fr,en`, key, 'fr-FR');
-      let reviews = (j.reviews && j.reviews.results) || [];
-      if (!reviews.length) { try { reviews = (await tmdbGet(`${kind}/${id}/reviews`, key)).results || []; } catch { /* sans avis */ } }
+      const j = await tmdbGet(`${kind}/${id}?append_to_response=credits,recommendations,similar,videos&include_video_language=fr,en`, key, 'fr-FR');
       const crew = (j.credits && j.credits.crew) || [];
-      const director = kind === 'movie' ? crew.filter((c) => c.job === 'Director').map((c) => c.name) : (j.created_by || []).map((c) => c.name);
+      const makers = kind === 'movie' ? crew.filter((c) => c.job === 'Director') : j.created_by || [];
       const near = [...((j.recommendations && j.recommendations.results) || []), ...((j.similar && j.similar.results) || [])];
       return {
-        id, kind, lang: j.original_language, tagline: j.tagline || '', genres: (j.genres || []).map((g) => g.name),
-        runtime: j.runtime || (j.episode_run_time && j.episode_run_time[0]) || 0, rating: j.vote_average, votes: j.vote_count,
+        id, kind, lang: j.original_language, genres: (j.genres || []).map((g) => g.name),
+        runtime: j.runtime || (j.episode_run_time && j.episode_run_time[0]) || 0, rating: j.vote_average,
         year: String(j.release_date || j.first_air_date || '').slice(0, 4), plot: j.overview || '',
         poster: img(j.poster_path, 'w500'), backdrop: img(j.backdrop_path, 'w1280'),
-        director: director.slice(0, 3),
+        makers: makers.slice(0, 2).map((c) => ({ id: c.id, name: c.name, photo: img(c.profile_path, 'w185') })),
         cast: ((j.credits && j.credits.cast) || []).slice(0, 12).map((c) => ({ id: c.id, name: c.name, role: c.character, photo: img(c.profile_path, 'w185') })),
-        reviews: reviews.slice(0, 3).map((r) => ({ author: r.author, rating: r.author_details && r.author_details.rating, text: String(r.content || '').replace(/\s+/g, ' ').slice(0, 420) })),
         trailer: bestTrailer((j.videos && j.videos.results) || []),
         near: near.map((m) => ({ title: m.title || m.name, original: m.original_title || m.original_name, year: String(m.release_date || m.first_air_date || '').slice(0, 4) })),
       };

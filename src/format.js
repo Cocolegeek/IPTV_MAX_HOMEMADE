@@ -15,6 +15,17 @@ export function epName(title, series, num) {
   return t || 'Épisode ' + num;
 }
 export const hours = (min) => (min ? (min >= 60 ? Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') : min + ' min') : '');
-// Écran d'un(e) acteur(trice) : photo, biographie, ses films et séries présents dans ton catalogue (cliquables), puis le reste de sa filmographie.
-export const born = (b) => { const m = String(b || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? 'Né(e) le ' + m[3] + '/' + m[2] + '/' + m[1] : ''; };
+// Durée donnée par le serveur (« 00:52:00 », « 52:00 ») écrite comme les autres (« 52 min ») ; tout autre texte est laissé tel quel.
+export const clock = (d) => {
+  const m = String(d || '').trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
+  if (!m) return String(d || '');
+  return hours((+m[1] || 0) * 60 + +m[2] + (+m[3] >= 30 ? 1 : 0));
+};
+// Âge d'une personne, ou ses années de naissance et de mort.
+export const age = (b, d) => {
+  const m = String(b || '').match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return '';
+  if (d) return m[1] + ' – ' + String(d).slice(0, 4);
+  const t = new Date(), n = t.getFullYear() - +m[1] - (t.getMonth() + 1 < +m[2] || (t.getMonth() + 1 === +m[2] && t.getDate() < +m[3]) ? 1 : 0);
+  return n > 0 && n < 120 ? n + ' ans' : '';
+};
 export const fmt = (s) => { s = Math.max(0, s | 0); const m = (s / 60) | 0; return `${(m / 60) | 0 ? ((m / 60) | 0) + ':' : ''}${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
