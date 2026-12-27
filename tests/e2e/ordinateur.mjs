@@ -84,8 +84,14 @@ async function appuiLong() {
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   let fini = null;
   ev(`window.fluxDesktop.play({ urls: ['http://127.0.0.1:${server.address().port}/long.mp4'], titles: ['Long'] })`).then((s) => { fini = s; }, () => { fini = { erreur: true }; });
-  const sock = await attendre('socket de mpv', 40, async () => readdirSync(os.tmpdir()).filter((f) => f.endsWith('.sock')).map((f) => path.join(os.tmpdir(), f)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0]);
-  const c = net.connect(sock); let tampon = '', n = 0; const att = new Map();
+  // Des sockets de lectures précédentes peuvent traîner : on essaie les plus récentes jusqu'à une qui répond.
+  const essai = (f) => new Promise((ok) => { const k = net.connect(f); k.once('connect', () => ok(k)); k.once('error', () => ok(null)); });
+  const c = await attendre('socket de mpv', 40, async () => {
+    for (const f of readdirSync(os.tmpdir()).filter((f) => /^flux-.*\.sock$/.test(f)).map((f) => path.join(os.tmpdir(), f)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)) { const k = await essai(f); if (k) return k; }
+    return null;
+  });
+  c.on('error', () => {});
+  let tampon = '', n = 0; const att = new Map();
   c.on('data', (d) => { tampon += d; let i; while ((i = tampon.indexOf('\n')) >= 0) { const l = tampon.slice(0, i); tampon = tampon.slice(i + 1); try { const m = JSON.parse(l); if (att.has(m.request_id)) { att.get(m.request_id)(m); att.delete(m.request_id); } } catch { /* évènement */ } } });
   const cmd = (...command) => new Promise((ok) => { const id = ++n; att.set(id, ok); c.write(JSON.stringify({ command, request_id: id }) + '\n'); });
   const pos = async () => (await cmd('get_property', 'time-pos')).data;
