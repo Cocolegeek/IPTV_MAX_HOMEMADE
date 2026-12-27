@@ -184,6 +184,7 @@ public class PlayerActivity extends AppCompatActivity {
             handler.postDelayed(scrubCommit, 150);
             return;
         }
+        android.util.Log.i("FluxSeek", "valide " + scrubPos + " / " + (player != null ? player.getDuration() : -1));
         endScrub(true);
     }
     private final Runnable scrubCommit = this::commitScrub;

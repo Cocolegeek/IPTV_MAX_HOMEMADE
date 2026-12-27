@@ -195,6 +195,45 @@ for (const engine of ['exo', 'vlc']) {
     } catch (e) { console.log(`police ${engine} ${subFont} : ${e.message.slice(0, 80)}`); }
   }
 }
+
+// Appui long sur la télécommande (TV) : la touche est vraiment maintenue (évènements d'entrée du noyau ; Android fabrique lui-même les répétitions).
+// Mesure : positions validées par le lecteur (journal FluxSeek). Film de 150 s : début (flèche gauche), 2 s de maintien, puis maintien jusqu'à la fin.
+const holds = [];
+async function holdTests() {
+  const dev = (adb('shell', 'getevent', '-p').toString().split(/\n(?=add device)/).find((b) => /KEY \([^)]*\)[\s\S]*\b0069\b|\b0069\b/.test(b) && /\b006a\b/.test(b)) || '').match(/(\/dev\/input\/event\d+)/);
+  const rec = (name, ok, got) => { holds.push({ name, ok, got }); console.log(`${ok ? 'OK   ' : 'ÉCART'} appui long : ${name} : ${got}`); };
+  if (!dev) return rec('périphérique de touches', false, 'introuvable');
+  const send = (code, v) => { adb('shell', 'sendevent', dev[1], '1', String(code), String(v)); adb('shell', 'sendevent', dev[1], '0', '0', '0'); };
+  const hold = async (code, ms) => { send(code, 1); await sleep(ms); send(code, 0); await sleep(2500); };
+  const seeks = () => [...adb('logcat', '-d', '-s', 'FluxSeek:I').toString().matchAll(/valide (-?\d+) \/ (-?\d+)/g)].map((m) => [+m[1] / 1000, +m[2] / 1000]);
+  const RIGHT = 106, LEFT = 105;
+  try {
+    await setup('exo');
+    await ev("document.querySelector('.tab[data-tab=\"movies\"]').click()");
+    const card = "[...document.querySelectorAll('.card')].find((c) => c._item && c._item.name === 'Banc MP4 standard')";
+    await waitFor(`!!(${card})`);
+    await ev(`(${card}).click()`);
+    await waitFor("!!document.querySelector('.modal.detail .btn.primary')");
+    await sleep(800);
+    await ev("document.querySelector('.modal.detail .btn.primary').click()");
+    await sleep(12000);
+    adb('logcat', '-c');
+    await hold(LEFT, 3000); // au début : reste à 0, sans erreur
+    let l = seeks().pop();
+    rec('début, flèche gauche maintenue 3 s', !!l && l[0] === 0 && inPlayer(), l ? `position ${l[0]} s` : 'aucune validation');
+    adb('logcat', '-c');
+    await hold(RIGHT, 2000);
+    l = seeks().pop();
+    rec('flèche droite maintenue 2 s', !!l && l[0] > 40 && l[0] < l[1] - 1, l ? `position ${l[0]} s sur ${l[1]} s` : 'aucune validation');
+    adb('logcat', '-c');
+    await hold(RIGHT, 6000);
+    l = seeks().pop();
+    rec('fin de vidéo, flèche droite maintenue 6 s', !!l && l[0] <= l[1] && l[0] > l[1] - 5 && adb('shell', 'pidof', PKG).toString().trim() !== '', l ? `position ${l[0]} s sur ${l[1]} s` : 'aucune validation');
+    shot('shots/appui-long-fin.png');
+  } catch (e) { rec('essai', false, 'erreur : ' + e.message.slice(0, 100)); diag('appui long'); }
+  await home();
+}
+if (support === 'tv') await holdTests();
 ws.close();
 server.kill();
 
@@ -202,6 +241,8 @@ const title = `Lecteurs Android (${support === 'tv' ? 'TV' : 'téléphone'}) : $
 const table = ['| Réglage | Titre | Moteurs ouverts | Image | Attendu |', '|---|---|---|---|---|',
   ...results.map((r) => `| ${r.engine} | ${r.name} | ${r.got} | ${r.image} | ${r.ok ? '✓' : r.want} |`)].join('\n');
 console.log('\n' + title);
+if (holds.length) console.log('Appui long : ' + holds.map((h) => (h.ok ? '✓ ' : '✗ ') + h.name + ' (' + h.got + ')').join(' ; '));
+if (holds.length && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Appui long (TV)\n\n${holds.map((h) => `- ${h.ok ? '✓' : '✗'} ${h.name} : ${h.got}`).join('\n')}\n`);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ${title}\n\n${table}\n`);
 // Planche des captures dans le journal (les artefacts ne sont pas toujours téléchargeables) : mires de test uniquement, rien de privé.
 // Chaque capture est d'abord mise à la même taille : une capture en portrait dans le lot faisait échouer la planche entière.

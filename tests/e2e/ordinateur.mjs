@@ -1,10 +1,14 @@
 // Le vrai logiciel de bureau construit (Windows, Linux, Mac), lancé tel quel et piloté par le port de débogage de Chromium. Sous Linux : avec xvfb-run.
 //   node tests/e2e/ordinateur.mjs lecture <exécutable ou AppImage>                 ouverture, puis lecture d'une courte vidéo jusqu'au bout
+//   node tests/e2e/ordinateur.mjs appui-long <exécutable ou AppImage>             flèche droite/gauche maintenue (xdotool) sur une vidéo de 20 min : vitesse, début, fin
 //   node tests/e2e/ordinateur.mjs maj <ancienne version installée> <latest.yml>   mise à jour intégrée vers la dernière version publiée (Windows, Linux)
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, chmodSync } from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const [mode, fichier, yml] = process.argv.slice(2);
@@ -64,6 +68,58 @@ async function lecture() {
   return `lecture complète, position ${s.position} s`;
 }
 
+// Appui long : la vraie touche est maintenue (xdotool sur l'écran virtuel, la répétition est celle du serveur X) ; la position vient du socket de mpv.
+async function appuiLong() {
+  const ev = await page();
+  const x = (...a) => execFileSync('xdotool', a, { env: process.env });
+  const DUREE = 1200;
+  mkdirSync('/tmp/appui', { recursive: true });
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=size=320x180:rate=5:duration=${DUREE}`, '-f', 'lavfi', '-i', `sine=frequency=440:duration=${DUREE}`, '-c:v', 'libx264', '-g', '10', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', '/tmp/appui/long.mp4']);
+  const data = readFileSync('/tmp/appui/long.mp4');
+  const server = http.createServer((q, r) => {
+    const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''), a = m ? +m[1] : 0, b = m && m[2] ? +m[2] : data.length - 1;
+    r.writeHead(m ? 206 : 200, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-length': b - a + 1, ...(m ? { 'content-range': `bytes ${a}-${b}/${data.length}` } : {}) });
+    r.end(data.subarray(a, b + 1));
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  let fini = null;
+  ev(`window.fluxDesktop.play({ urls: ['http://127.0.0.1:${server.address().port}/long.mp4'], titles: ['Long'] })`).then((s) => { fini = s; }, () => { fini = { erreur: true }; });
+  const sock = await attendre('socket de mpv', 40, async () => readdirSync(os.tmpdir()).filter((f) => f.endsWith('.sock')).map((f) => path.join(os.tmpdir(), f)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0]);
+  const c = net.connect(sock); let tampon = '', n = 0; const att = new Map();
+  c.on('data', (d) => { tampon += d; let i; while ((i = tampon.indexOf('\n')) >= 0) { const l = tampon.slice(0, i); tampon = tampon.slice(i + 1); try { const m = JSON.parse(l); if (att.has(m.request_id)) { att.get(m.request_id)(m); att.delete(m.request_id); } } catch { /* évènement */ } } });
+  const cmd = (...command) => new Promise((ok) => { const id = ++n; att.set(id, ok); c.write(JSON.stringify({ command, request_id: id }) + '\n'); });
+  const pos = async () => (await cmd('get_property', 'time-pos')).data;
+  await attendre('lecture démarrée', 40, async () => (await pos()) > 1);
+  await sleep(2000);
+  const fen = x('search', '--onlyvisible', '--class', 'mpv').toString().split('\n')[0] || x('search', '--onlyvisible', '--name', '.').toString().split('\n')[0];
+  try { x('windowfocus', fen); } catch { /* sans gestionnaire de fenêtres */ }
+  const tenir = async (touche, ms) => { x('keydown', touche); await sleep(ms); x('keyup', touche); await sleep(1500); };
+  const res = []; const noter = (nom, ok, got) => { res.push(ok); console.log(`${ok ? 'OK   ' : 'ÉCART'} ${nom} : ${got}`); };
+  await cmd('set_property', 'pause', true);
+  await cmd('seek', '0', 'absolute');
+  await sleep(800);
+  let p = await pos();
+  await tenir('Left', 3000);
+  let q = await pos();
+  noter('début : flèche gauche maintenue 3 s', q === 0 || (q >= 0 && q < 1), `de ${p} à ${q} s`);
+  await tenir('Right', 150);
+  p = await pos(); noter('un appui court = 10 s', p > 8 && p < 13, `${p} s`);
+  await cmd('seek', '0', 'absolute'); await sleep(800);
+  await tenir('Right', 2000); p = await pos();
+  noter('flèche droite maintenue 2 s', p > 40 && p < 400, `${p} s sur ${DUREE} s`);
+  await cmd('seek', '0', 'absolute'); await sleep(800);
+  await tenir('Right', 6000); q = await pos();
+  noter('flèche droite maintenue 6 s (plus vite qu\'à 2 s, sans dépasser)', q > 3 * p && q < DUREE, `${q} s sur ${DUREE} s`);
+  await cmd('seek', String(DUREE - 40), 'absolute'); await sleep(800);
+  await tenir('Right', 6000);
+  await sleep(2000);
+  noter('fin de vidéo : flèche droite maintenue', !!fini && !fini.erreur, fini ? JSON.stringify(fini).slice(0, 120) : 'lecteur encore ouvert');
+  capture('appui-long');
+  server.close();
+  if (res.includes(false)) throw new Error('mesures hors attente (voir ci-dessus)');
+  return 'appui long conforme';
+}
+
 async function maj() {
   // Linux : empreinte du fichier ; Windows : numéro inscrit dans l'exécutable installé.
   const windows = process.platform === 'win32';
@@ -90,4 +146,4 @@ async function maj() {
 }
 
 setTimeout(() => fin(1, 'ÉCHEC : trop long'), 330000);
-(mode === 'maj' ? maj() : lecture()).then((m) => fin(0, 'OK : ' + m), (e) => { capture('echec'); fin(1, 'ÉCHEC : ' + e.message); });
+(mode === 'maj' ? maj() : mode === 'appui-long' ? appuiLong() : lecture()).then((m) => fin(0, 'OK : ' + m), (e) => { capture('echec'); fin(1, 'ÉCHEC : ' + e.message); });
