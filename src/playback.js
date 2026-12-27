@@ -34,7 +34,7 @@ export function play(it, q, i, resume) {
   if (!S.pv) {
     S.pv = h(`<div class="player"><video playsinline></video><div class="osd"><div class="osd-title"></div><div class="osd-sub"></div>
       <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div></div><div class="p-err hidden" role="alert"></div><div class="p-spin"><i></i></div>
-      <div class="nextup hidden"><button data-f class="np-skip">Ignorer</button><b></b><span></span><button data-f class="btn np-go">▶ Lire maintenant</button></div>
+      <div class="nextup hidden"><button data-f class="np-skip">Rester</button><b></b><span></span><button data-f class="btn np-go">▶ Lire maintenant</button></div>
       <button data-f class="btn sk-intro hidden">Passer l’intro</button><div class="p-num hidden" role="status"></div>
       <button data-f class="btn p-eps">☰ Épisodes</button>
       <button data-f class="btn p-qual hidden" aria-label="Qualité de la chaîne">Qualité</button>
@@ -47,7 +47,7 @@ export function play(it, q, i, resume) {
     tchInit();
     barDrag();
     $('.np-go', S.pv).onclick = () => go(1);
-    $('.np-skip', S.pv).onclick = () => { const v = $('video', S.pv); if (v.duration) learnSkip(S.queue[S.qi], { cr: v.duration - v.currentTime }); S.npHidden = S.qi; $('.nextup', S.pv).classList.add('hidden'); };
+    $('.np-skip', S.pv).onclick = () => { const v = $('video', S.pv); if (v.duration) learnSkip(S.queue[S.qi], { cr: v.duration - v.currentTime }); S.npManual = S.qi; };
     $('.sk-intro', S.pv).onclick = skipIntro;
     $('video', S.pv).addEventListener('seeking', introSeeked);
     $('.p-eps', S.pv).onclick = episodesPanel;
@@ -85,7 +85,7 @@ export function play(it, q, i, resume) {
     $('video', S.pv).addEventListener('canplay', () => S.pv.classList.remove('loading'));
     $('video', S.pv).addEventListener('ended', () => {
       if (S.queue[S.qi].type === 'live') return;
-      if (S.qi >= S.queue.length - 1) closePlayer(true); else if (S.st.autoNext) go(1);
+      if (S.qi >= S.queue.length - 1) closePlayer(true); else if (S.st.autoNext && S.npManual !== S.qi) go(1);
     });
   }
   app.appendChild(S.pv);
@@ -214,7 +214,7 @@ export function saveProgress(it, t, duration, next, during) {
   kv.set('prog', p, during);
 }
 export async function startItem(resume) {
-  S.npAt = -1; S.npHidden = -1;
+  S.npAt = -1; S.npHidden = -1; S.npManual = -1;
   { const t0 = $('.tch', S.pv); if (t0) t0._lb = null; }
   lv.replay = 0; lv.pausedAt = 0; lv.win = null; lv.epgAt = 0; lv.busy = false;
   const it = S.queue[S.qi];
@@ -282,7 +282,7 @@ export const goBack = () => {
   const anim = document.querySelector('.intro:not(.upd):not(.out)'); if (anim) return anim.click();
   const cf = $('.modal.confirm'); if (cf) return cf._close();
   const pan = $('.modal.panel, .modal.langs'); if (pan) return pan.remove();
-  if (playerOpen()) { const nu = $('.nextup', S.pv); if (nu && !nu.classList.contains('hidden')) return $('.np-skip', S.pv).click(); return closePlayer(); }
+  if (playerOpen()) { const nu = $('.nextup', S.pv); if (nu && !nu.classList.contains('hidden') && S.npManual !== S.qi) return $('.np-skip', S.pv).click(); return closePlayer(); }
   const u = $('.modal.update'); if (u) return u._close();
   const ab = $('.modal.about'); if (ab) return ab._close();
   const sn = $('.modal.seasons'); if (sn) return sn._close();

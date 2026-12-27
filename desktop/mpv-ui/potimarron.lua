@@ -24,7 +24,7 @@ local S = {
   cache_pause = false, core_idle = false, loading = false, loaded = false,
   aid = 'auto', sid = 'auto', title = '', aspect = 1,
   regions = {}, seek_sent = 0, click = nil, dbl = 0,
-  titles = {}, next_hidden = -1, np_at = -1, intro_done = -1, skip_last = nil, seeking = false,
+  titles = {}, next_manual = -1, np_at = -1, intro_done = -1, skip_last = nil, seeking = false,
   base = 0, total = 0, typed = '', -- direct : place de la liste reçue dans la liste complète, numéro en cours de saisie
   heads = {}, epis = {}, -- nom de la série et « S1 : E2 « titre » » de chaque élément de la liste
   vlabels = nil, vcur = 0, -- qualités de la chaîne en cours (HD, Full HD, 4K…)
@@ -1062,7 +1062,6 @@ end)
 -- Carte « Épisode suivant » dès le générique de fin (appris par série ; sinon 2 % de la durée, entre 20 et 50 s avant la fin) ; l'enchaînement automatique n'a lieu qu'à la fin réelle de l'épisode (la carte permet de passer le générique).
 local function next_due()
   if o.live or S.count <= 1 or S.idx >= S.count - 1 or not S.loaded or S.menu then return false end
-  if S.next_hidden == S.idx then return false end
   local dur = S.dur or 0
   local lead = o.skipcr > 0 and o.skipcr or clamp(math.floor(dur * 0.02 + 0.5), 20, 50)
   return dur > 120 and (dur - (S.pos or 0)) <= lead
@@ -1070,9 +1069,10 @@ end
 local function next_wait() return math.max(0, math.ceil(8 - ((S.pos or 0) - (S.np_at >= 0 and S.np_at or (S.pos or 0))))) end
 local function next_dismiss()
   if (S.dur or 0) > 0 then learn('cr', S.dur - (S.pos or 0)) end
-  S.next_hidden = S.idx; redraw()
+  S.next_manual = S.idx -- l'enchaînement automatique est refusé : la carte reste, sans compte à rebours ; en fin d'épisode la lecture reste sur la dernière image
+  mp.set_property('keep-open', 'always'); redraw()
 end
-local function next_play() S.next_hidden = -1; S.np_at = -1; goto_index(S.idx + 1) end
+local function next_play() S.next_manual = -1; mp.set_property('keep-open', 'no'); S.np_at = -1; goto_index(S.idx + 1) end
 -- Épisode suivant demandé avant la fin sans la carte : le reste est considéré comme le générique de fin.
 local function learn_early()
   if not o.live and not next_due() and (S.dur or 0) - (S.pos or 0) > 20 then learn('cr', S.dur - S.pos) end
@@ -1104,7 +1104,7 @@ local function draw_next()
   region(x1, y1, x2, y2, function() end, 'nextcard')
   text(ep_title(S.idx + 1), x1 + 22 * s, y1 + 30 * s, 18 * s, WHITE, 1, 4, true, { x1, y1, x2 - 90 * s, y2 })
   local left = next_wait()
-  if o.autonext then text('Lecture à la fin de l’épisode', x1 + 22 * s, y1 + 56 * s, 14 * s, RED, 1, 4, true) end
+  if o.autonext and S.next_manual ~= S.idx then text('Lecture à la fin de l’épisode', x1 + 22 * s, y1 + 56 * s, 14 * s, RED, 1, 4, true) end
   local bx1, by1, bx2, by2 = x1 + 18 * s, y1 + 76 * s, x2 - 18 * s, y2 - 18 * s
   local hv = over(bx1, by1, bx2, by2)
   if hv then fill(rrect(bx1, by1, bx2, by2, (by2 - by1) / 2), WHITE, 0.95) end
@@ -1112,8 +1112,10 @@ local function draw_next()
   ICON.play(bx1 + 34 * s, (by1 + by2) / 2, 20 * s, hv and '000000' or WHITE, 1)
   text('Lire maintenant', (bx1 + bx2) / 2 + 8 * s, (by1 + by2) / 2, 16 * s, hv and '000000' or WHITE, 1, 5, true)
   region(bx1, by1, bx2, by2, next_play, 'nextgo')
-  text('Ignorer', x2 - 22 * s, y1 + 30 * s, 13 * s, WHITE, over(x2 - 90 * s, y1 + 8 * s, x2 - 10 * s, y1 + 48 * s) and 1 or 0.7, 6, false)
-  region(x2 - 90 * s, y1 + 8 * s, x2 - 10 * s, y1 + 48 * s, next_dismiss, 'nextskip')
+  if S.next_manual ~= S.idx then
+    text('Rester', x2 - 22 * s, y1 + 30 * s, 13 * s, WHITE, over(x2 - 90 * s, y1 + 8 * s, x2 - 10 * s, y1 + 48 * s) and 1 or 0.7, 6, false)
+    region(x2 - 90 * s, y1 + 8 * s, x2 - 10 * s, y1 + 48 * s, next_dismiss, 'nextskip')
+  end
 end
 
 -- Direct : numéro de chaîne tapé au clavier (celui affiché devant son nom) ; 0 tout seul = chaîne précédente.
@@ -1452,7 +1454,7 @@ end
 local function k_back()
   if S.typed ~= '' then S.typed = ''; redraw()
   elseif S.menu then menu_back()
-  elseif next_due() then next_dismiss()
+  elseif next_due() and S.next_manual ~= S.idx then next_dismiss()
   elseif S.fs then mp.set_property_bool('fullscreen', false) -- Échap sort du plein écran (barre des tâches visible) ; il faut Échap encore pour quitter
   else mp.commandv('quit') end
 end
@@ -1517,7 +1519,7 @@ mp.observe_property('panscan', 'number', function(_, v) if v and v > 0 and S.asp
 
 mp.register_event('start-file', function() S.lag, S.lag_base = nil, nil; S.loading = true; S.loaded = false; activity(); redraw() end)
 mp.register_event('file-loaded', function()
-  S.loading = false; S.loaded = true; activity()
+  S.loading = false; S.loaded = true; activity(); mp.set_property('keep-open', 'no')
   -- Film ou série avec sous-titres demandés : la meilleure piste française (sinon anglaise), pas la première venue.
   if not o.live and (mp.get_property('sid') or 'no') ~= 'no' then
     local t = best_sub(function(t) return is_fr(t.lang) end) or best_sub(function(t) return (t.lang or ''):lower():sub(1, 2) == 'en' end)

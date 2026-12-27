@@ -136,6 +136,7 @@ public class PlayerActivity extends AppCompatActivity {
     private TextView nextTitle;
     private TextView nextCount;
     private int nextDismissed = -1;
+    private TextView nextIgnore;
     // Générique : durée de l'intro et début du générique de fin appris par série (valeurs reçues de l'application, renvoyées à la fermeture).
     /** Télévision : bouton où atterrit « bas » (Audio et sous-titres) quand on passe des touches de lecture aux boutons. */
     private View tvTool;
@@ -681,8 +682,8 @@ public class PlayerActivity extends AppCompatActivity {
         FrameLayout.LayoutParams ntp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL);
         ntp.rightMargin = dp(70);
         nextHead.addView(nextTitle, ntp);
-        TextView ignore = text(13, 0xB3FFFFFF, false);
-        ignore.setText("Ignorer");
+        TextView ignore = nextIgnore = text(13, 0xB3FFFFFF, false);
+        ignore.setText("Rester");
         ignore.setClickable(true);
         ignore.setOnClickListener(v -> dismissNext());
         nextHead.addView(ignore, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL));
@@ -1619,6 +1620,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void playNextNow() {
         if (player == null || !player.hasNextMediaItem()) return;
+        if (player instanceof ExoPlayer) ((ExoPlayer) player).setPauseAtEndOfMediaItems(!autoNextOn);
         player.seekToNextMediaItem();
         player.play();
         nextCard.setVisibility(View.GONE);
@@ -1633,7 +1635,8 @@ public class PlayerActivity extends AppCompatActivity {
                 creditsLead = learnedCr;
             }
         }
-        nextCard.setVisibility(View.GONE);
+        // Enchaînement automatique refusé : la carte reste (bouton « Épisode suivant »), la lecture s'arrête à la fin de l'épisode.
+        if (player instanceof ExoPlayer) ((ExoPlayer) player).setPauseAtEndOfMediaItems(true);
     }
 
     /** Affiche la carte « Épisode suivant » dès le générique de fin (appris par série, sinon 3 % de la durée entre 25 et 75 s) ; enchaînement automatique 8 s plus tard. */
@@ -1643,7 +1646,7 @@ public class PlayerActivity extends AppCompatActivity {
         long pos = player.getCurrentPosition();
         long lead = creditsLead > 0 ? creditsLead * 1000L : Math.max(25000L, Math.min(75000L, dur == C.TIME_UNSET ? 0 : dur * 3 / 100));
         boolean show = player.hasNextMediaItem() && dur != C.TIME_UNSET && dur > 120000 && dur - pos <= lead
-                && nextDismissed != player.getCurrentMediaItemIndex() && panel.getVisibility() != View.VISIBLE;
+                && panel.getVisibility() != View.VISIBLE;
         if (!show) {
             nextShownAt = -1;
             if (nextCard.getVisibility() != View.GONE) nextCard.setVisibility(View.GONE);
@@ -1651,7 +1654,9 @@ public class PlayerActivity extends AppCompatActivity {
         }
         if (nextShownAt < 0) nextShownAt = pos;
         nextTitle.setText(titleAt(player.getNextMediaItemIndex()));
-        nextCount.setText(autoNextOn ? "Lecture à la fin de l’épisode" : "");
+        boolean manual = nextDismissed == player.getCurrentMediaItemIndex();
+        nextCount.setText(autoNextOn && !manual ? "Lecture à la fin de l’épisode" : "");
+        if (nextIgnore != null) nextIgnore.setVisibility(manual ? View.GONE : View.VISIBLE);
         if (nextCard.getVisibility() != View.VISIBLE) nextCard.setVisibility(View.VISIBLE);
     }
 
@@ -2756,7 +2761,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (!live && nextCard.getVisibility() == View.VISIBLE) {
             if (tvScrub) endScrub(true);
             // Carte « Épisode suivant » affichée : OK enchaîne, Retour l'ignore.
-            if (code == KeyEvent.KEYCODE_BACK) {
+            if (code == KeyEvent.KEYCODE_BACK && nextDismissed != player.getCurrentMediaItemIndex()) {
                 if (!down) dismissNext();
                 return true;
             }

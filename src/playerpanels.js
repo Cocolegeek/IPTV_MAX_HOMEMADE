@@ -147,11 +147,13 @@ function updateNextUp(v, it) {
   const c = $('.nextup', S.pv);
   const left = v.duration - v.currentTime;
   const lead = skGet(it).cr || Math.max(25, Math.min(75, Math.round(v.duration * 0.03)));
-  const due = it.type !== 'live' && S.qi < S.queue.length - 1 && v.duration > 120 && left <= lead && S.npHidden !== S.qi;
+  const due = it.type !== 'live' && S.qi < S.queue.length - 1 && v.duration > 120 && left <= lead;
   if (!due) { S.npAt = -1; if (!c.classList.contains('hidden')) c.classList.add('hidden'); return; }
   if (S.npAt < 0) S.npAt = v.currentTime;
     $('b', c).textContent = titleOf(S.queue[S.qi + 1]);
-  $('span', c).textContent = S.st.autoNext ? 'Lecture à la fin de l’épisode' : '';
+  const manual = S.npManual === S.qi;
+  $('span', c).textContent = S.st.autoNext && !manual ? 'Lecture à la fin de l’épisode' : '';
+  $('.np-skip', c).style.display = manual ? 'none' : '';
   if (c.classList.contains('hidden')) { c.classList.remove('hidden'); }
 }
 // « Passer l'intro » : saute la durée connue de la série (85 s au départ). Les déplacements faits à la main juste après corrigent la durée apprise.
