@@ -9,7 +9,7 @@ deck=mat('deck',(0.015,0.016,0.02),rough=0.45)
 key=mat('key',(0.02,0.021,0.026),rough=0.35,coat=0.3)
 pad=mat('pad',(0.46,0.48,0.52),metal=1,rough=0.6)
 alu_l=mat('alul',(0.60,0.62,0.66),metal=1,rough=0.42)
-black=mat('glass',(0.004,0.004,0.006),rough=0.05,coat=1.0,coat_rough=0.01)
+black=mat('glass',(0.006,0.006,0.008),rough=0.6,coat=0.0,spec=0.15)
 base=rrect('base',BW,BD,0.06,BT,bev=0.02,material=alu)
 base.location=(0,-BD/2,BT/2)  # plan z=0
 # clavier : zone sombre + touches
