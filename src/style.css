@@ -1347,3 +1347,5 @@ html:not(.side) .sfield input.sf-in:focus{background:rgba(255,255,255,.12) none;
 .tvs .sg .sf-ico{width:1.05rem;height:1.05rem;margin-right:.8rem;opacity:.6}
 .tvs .sg span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .tvs-right .s-empty{padding-top:4rem}
+html:not(.side) .search .grid .card .cap.sbt{margin-top:.25rem;font-size:.85rem;font-weight:400;color:var(--mut)}
+.tvs-right .grid .card .cap.sbt{margin-top:.1rem;font-size:.74rem;font-weight:400;color:var(--mut)}

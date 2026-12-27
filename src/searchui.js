@@ -46,9 +46,17 @@ function peopleSection(host, people) {
   box.onclick = (e) => { const c = e.target.closest ? e.target.closest('.c[data-i]') : null; if (c) actorView(people[+c.dataset.i]); };
 }
 // Affiche en liste (téléphone) : vignette à gauche, colonne de texte centrée (titre, programme, horaires), bouton lecture à droite.
+function subOf(it) {
+  if (!it || (it.type !== 'movie' && it.type !== 'series')) return null;
+  const y = cleanTitle(it.name).year || '';
+  const sub = document.createElement('div'); sub.className = 'cap sbt'; sub.textContent = (it.type === 'movie' ? 'Film' : 'Série') + (y ? ' · ' + y : '');
+  return sub;
+}
 function textCol(c) {
   const t = document.createElement('div'); t.className = 'stxt';
   const cap = c.querySelector('.cap'); if (cap) t.appendChild(cap);
+  // Sous le titre : type et année, pour distinguer deux titres identiques (« Dune » 1984 et 2021).
+  const sub = subOf(c._item); if (sub) t.appendChild(sub);
   c.appendChild(t); c._txt = t;
 }
 // Met le terme cherché en évidence dans un titre (sans accent ni casse), texte échappé.
@@ -56,8 +64,8 @@ function mark(el, q) {
   if (!el || !q) return;
   const t = el.textContent, words = norm(q).split(' ').filter((w) => w.length > 1);
   if (!words.length) return;
-  const flat = norm(t);
-  if (flat.length !== t.length) return; // la normalisation change la longueur : on ne risque pas de décaler
+  // Normalisation lettre à lettre (sans accent ni casse) : la longueur reste celle du titre, même avec « : » ou « œ ».
+  const flat = Array.prototype.map.call(t, (c) => { const n = norm(c); return n.length === 1 ? n : c.toLowerCase(); }).join('');
   const on = new Array(t.length);
   words.forEach((w) => { let i = flat.indexOf(w); while (i >= 0) { for (let k = i; k < i + w.length; k++) on[k] = 1; i = flat.indexOf(w, i + w.length); } });
   let out = '', open = false;
@@ -117,7 +125,7 @@ export function searchView(main) {
     if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
       shown = items; grid.innerHTML = '';
       const f = document.createDocumentFragment();
-      items.forEach((it) => { const c = cardEl(it); if (!idle) mark(c.querySelector('.cap'), S.lastQuery); textCol(c); f.appendChild(c); });
+      items.forEach((it) => { const c = cardEl(it); if (!idle) mark(c.querySelector('.cap:not(.sbt)'), S.lastQuery); textCol(c); f.appendChild(c); });
       grid.appendChild(f);
     }
     info.innerHTML = S.lastQuery.length < 2 || items.length ? '' : done ? `<div class="s-empty">${ICO_SEARCH}<b>Aucun résultat</b><span>Essaie un autre titre ou vérifie l'orthographe.</span></div>` : '<span class="s-wait">Recherche…</span>';
@@ -194,7 +202,7 @@ function searchViewTv(main) {
     if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
       shown = items; grid.innerHTML = '';
       const f = document.createDocumentFragment();
-      items.forEach((it) => { const c = cardEl(it); f.appendChild(c); });
+      items.forEach((it) => { const c = cardEl(it); if (!idle) mark(c.querySelector('.cap'), q); const sub = subOf(it); if (sub) c.appendChild(sub); f.appendChild(c); });
       grid.appendChild(f);
     }
     info.innerHTML = idle || items.length ? '' : done ? `<div class="s-empty">${ICO_SEARCH}<b>Aucun résultat</b><span>Essaie un autre titre ou vérifie l'orthographe.</span></div>` : '<span class="s-wait">Recherche…</span>';

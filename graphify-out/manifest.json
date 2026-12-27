@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "src/style.css": {
-    "mtime": 1798404133.1731987,
-    "seen": 1798404152.529728,
-    "ast_hash": "d224f9b998f8ee06a557602e2722c6f5",
+    "mtime": 1798404305.992949,
+    "seen": 1798404345.8589878,
+    "ast_hash": "b4b5322bdfcbd9bc26df510e175a29cc",
     "semantic_hash": ""
   },
   "src/tmdb.js": {
@@ -864,9 +864,9 @@
     "semantic_hash": ""
   },
   "src/searchui.js": {
-    "mtime": 1798404076.1796246,
-    "seen": 1798404152.5297213,
-    "ast_hash": "239f6de97d9768c0bb17484e4f38241c",
+    "mtime": 1798404305.992949,
+    "seen": 1798404345.8589785,
+    "ast_hash": "7e53c8dec983790bb5fbac7d1902985d",
     "semantic_hash": ""
   },
   "src/settingsui.js": {
