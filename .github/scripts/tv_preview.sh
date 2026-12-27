@@ -43,7 +43,7 @@ key KEYCODE_DPAD_DOWN 1; key KEYCODE_DPAD_RIGHT 0.5; key KEYCODE_DPAD_RIGHT 0.5;
 key KEYCODE_DPAD_CENTER 1.5; shot 13-reglages
 key KEYCODE_DPAD_RIGHT 0.6; key KEYCODE_DPAD_DOWN 0.6; shot 14-reglages-colonne
 # Panneau des pistes (« Autres… ») : le focus doit entrer dans la liste, y descendre, puis revenir au lecteur avec Retour.
-key KEYCODE_BACK 1.5; key KEYCODE_BACK 1.5; key KEYCODE_DPAD_DOWN 1.5; shot 15-pistes-avant
+key KEYCODE_BACK 1.5; key KEYCODE_DPAD_DOWN 1.5; key KEYCODE_DPAD_DOWN 1.0; shot 15-pistes-avant
 key KEYCODE_DPAD_RIGHT 0.5; key KEYCODE_DPAD_RIGHT 0.5; key KEYCODE_DPAD_RIGHT 0.5; shot 16-pistes-autres
 key KEYCODE_DPAD_CENTER 1.5; shot 17-pistes-ouvert
 key KEYCODE_DPAD_DOWN 0.6; key KEYCODE_DPAD_DOWN 0.6; shot 18-pistes-bas
