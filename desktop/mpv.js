@@ -322,6 +322,10 @@ function playOnce(bin, o, launch) {
 const stop = () => { if (child) child.kill(); };
 
 // Programme mpv dans le dossier livré : mpv.exe sous Windows, l'application mpv.app (avec ses bibliothèques) sur Mac.
-const mpvBin = (dir, platform = process.platform) => path.join(dir, ...(platform === 'win32' ? ['mpv.exe'] : platform === 'darwin' ? ['mpv.app', 'Contents', 'MacOS', 'mpv'] : ['mpv']));
+// Linux : mpv livré avec l'application (dossier extrait d'une AppImage de mpv, point d'entrée AppRun) ; à défaut, le mpv installé sur le système.
+const mpvBin = (dir, platform = process.platform) => {
+  if (platform === 'linux') { const f = path.join(dir, 'AppRun'); return fs.existsSync(f) ? f : 'mpv'; }
+  return path.join(dir, ...(platform === 'win32' ? ['mpv.exe'] : platform === 'darwin' ? ['mpv.app', 'Contents', 'MacOS', 'mpv'] : ['mpv']));
+};
 
 module.exports = { mpvBin, play, stop, args, replayUrl, serverStamp };
