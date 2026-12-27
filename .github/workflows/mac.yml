@@ -38,12 +38,20 @@ jobs:
     # Application non signée (pas de compte Apple Developer).
     runs-on: macos-latest
     timeout-minutes: 25
-    env:
-      TAG: ${{ needs.version.outputs.tag }}
+    outputs:
+      tag: ${{ steps.derniere.outputs.tag }}
     steps:
+      # L'attente d'une machine Mac dure souvent dix minutes et d'autres versions sortent entre-temps : on relit ici quelle est la dernière,
+      # sinon le .dmg partait sur une version déjà dépassée et la dernière restait sans rien.
+      - id: derniere
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name); test -n "$TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"; echo "TAG=$TAG" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.version.outputs.tag }}
+          ref: ${{ steps.derniere.outputs.tag }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -100,7 +108,7 @@ jobs:
           path: out
       - env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.version.outputs.tag }}
+          TAG: ${{ needs.mac.outputs.tag }}
         run: gh release upload "$TAG" out/PotimarronTV-mac.dmg --clobber --repo "$GITHUB_REPOSITORY"
   relance:
     # Aucune machine obtenue (GitHub affiche « annulé » mais le résultat vu ici peut être un échec) : nouvel essai, 6 au plus ; ensuite le passage programmé prend le relais.
