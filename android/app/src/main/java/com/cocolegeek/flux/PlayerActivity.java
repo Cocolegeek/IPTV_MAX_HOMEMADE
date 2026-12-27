@@ -1209,6 +1209,74 @@ public class PlayerActivity extends AppCompatActivity {
         return true;
     }
 
+    // ---- Sous-titres choisis automatiquement : meilleure piste, puis essai de la suivante si la piste reste muette ----
+    private boolean subRanked;
+
+    /** Note d'une piste : texte (lisible partout) avant image, ni forcés ni pour malentendants, pas de commentaire. */
+    private static int subScore(Format f) {
+        String mime = f.sampleMimeType == null ? "" : f.sampleMimeType;
+        String label = f.label == null ? "" : f.label.toLowerCase(Locale.ROOT);
+        int sc = 0;
+        if (!(mime.contains("pgs") || mime.contains("vobsub") || mime.contains("dvb") || mime.contains("dvd"))) sc += 8;
+        if ((f.selectionFlags & C.SELECTION_FLAG_FORCED) == 0 && !label.contains("forc")) sc += 4;
+        if ((f.roleFlags & (C.ROLE_FLAG_CAPTION | C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND)) == 0 && !label.contains("sdh") && !label.contains("malentend")) sc += 2;
+        if ((f.roleFlags & C.ROLE_FLAG_COMMENTARY) == 0 && !label.contains("comment")) sc += 1;
+        return sc;
+    }
+
+    /** Précision sur une piste de sous-titres, pour le sélecteur : forcés, malentendants, commentaire, image. */
+    private static String subExtra(Format f) {
+        String mime = f.sampleMimeType == null ? "" : f.sampleMimeType;
+        String label = f.label == null ? "" : f.label.toLowerCase(Locale.ROOT);
+        StringBuilder x = new StringBuilder();
+        if ((f.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 || label.contains("forc")) x.append("  ·  forcés (dialogues étrangers seulement)");
+        else if ((f.roleFlags & (C.ROLE_FLAG_CAPTION | C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND)) != 0 || label.contains("sdh") || label.contains("malentend")) x.append("  ·  pour sourds et malentendants");
+        else if ((f.roleFlags & C.ROLE_FLAG_COMMENTARY) != 0 || label.contains("comment")) x.append("  ·  commentaire");
+        if (mime.contains("pgs") || mime.contains("vobsub") || mime.contains("dvb") || mime.contains("dvd")) x.append("  ·  image");
+        return x.toString();
+    }
+
+    private static boolean langIs(Format f, String two) { return f.language != null && f.language.toLowerCase(Locale.ROOT).startsWith(two); }
+
+    /** Meilleure piste de texte non essayée de la langue ; si minScore >= 0, pas plus mauvaise que ce score. */
+    private Object[] bestSub(String two, int minScore) {
+        Object[] best = null; int bs = -1;
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_TEXT) continue;
+            for (int i = 0; i < g.length; i++) {
+                Format f = g.getTrackFormat(i);
+                if (!g.isTrackSupported(i) || !langIs(f, two)) continue;
+                int sc = subScore(f);
+                if (sc >= minScore && sc > bs) { bs = sc; best = new Object[] {g, i}; }
+            }
+        }
+        return best;
+    }
+
+    private void selectSub(Object[] t) {
+        Tracks.Group g = (Tracks.Group) t[0];
+        int i = (Integer) t[1];
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), i)).build());
+    }
+
+    /** À l'ouverture : si les sous-titres sont activés d'office, on prend la meilleure piste française (sinon anglaise). */
+    private void rankSubtitles() {
+        if (player == null || subRanked || live) return;
+        boolean any = false;
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) if (g.getType() == C.TRACK_TYPE_TEXT) any = true;
+        if (!any) return;
+        subRanked = true;
+        if (!subtitlesOn()) return;
+        Object[] t = bestSub("fr", -1);
+        if (t == null) t = bestSub("en", -1);
+        if (t != null) {
+            Tracks.Group g = (Tracks.Group) t[0];
+            if (!g.isTrackSelected((Integer) t[1])) selectSub(t);
+        }
+    }
+
     private boolean subtitlesOn() {
         if (player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) return false;
         for (Tracks.Group g : player.getCurrentTracks().getGroups()) if (g.getType() == C.TRACK_TYPE_TEXT && g.isSelected()) return true;
@@ -1305,7 +1373,7 @@ public class PlayerActivity extends AppCompatActivity {
                     final Tracks.Group gg = g;
                     final int ti = i;
                     Format tf = g.getTrackFormat(i);
-                    String extra = (tf.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 ? "  ·  forcés" : (tf.roleFlags & C.ROLE_FLAG_CAPTION) != 0 ? "  ·  sourds et malentendants" : "";
+                    String extra = subExtra(tf);
                     row(language(tf, s) + extra, subsOn && g.isTrackSelected(i), () -> choose(C.TRACK_TYPE_TEXT, gg, ti));
                 }
             }
@@ -1321,7 +1389,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (anySubs) {
             header("Sous-titres");
             TextView on = row("Activés", subsOn, () -> {
-                TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
+                        TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
                 boolean picked = false;
                 for (Tracks.Group g : player.getCurrentTracks().getGroups()) if (g.getType() == C.TRACK_TYPE_TEXT && g.isSelected()) picked = true;
                 if (!picked) {
@@ -1335,7 +1403,7 @@ public class PlayerActivity extends AppCompatActivity {
                 player.setTrackSelectionParameters(b.build());
             });
             TextView offSubs = row("Désactivés", !subsOn, () -> {
-                modeChosen = audioIsFrench() ? "vf" : "vo";
+                        modeChosen = audioIsFrench() ? "vf" : "vo";
                 player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
             });
@@ -1766,7 +1834,7 @@ public class PlayerActivity extends AppCompatActivity {
                 final Tracks.Group gg = g;
                 final int ti = i;
                 Format tf = g.getTrackFormat(i);
-                String extra = (tf.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 ? "  ·  forcés" : (tf.roleFlags & C.ROLE_FLAG_CAPTION) != 0 ? "  ·  sourds et malentendants" : "";
+                String extra = subExtra(tf);
                 langRow(langSubs, language(tf, s) + extra, sameTrack(pickS, g, i), () -> {
                     pickS = new Pick(gg, ti);
                     buildLangs();
@@ -2382,6 +2450,7 @@ public class PlayerActivity extends AppCompatActivity {
             @Override
             public void onTracksChanged(Tracks tracks) {
                 if (panel.getVisibility() == View.VISIBLE) buildPanel();
+                rankSubtitles();
                 buildPills();
             }
 
@@ -2401,6 +2470,7 @@ public class PlayerActivity extends AppCompatActivity {
             public void onMediaItemTransition(MediaItem item, int reason) {
                 nextShownAt = -1;
                 skipFromPos = -1;
+                subRanked = false;
                 nextCard.setVisibility(View.GONE);
                 refresh();
                 watchStart();
