@@ -1,0 +1,117 @@
+name: Linux (ajout de l'AppImage à la dernière version)
+# Construit à part, après la publication Android et Windows : un échec ici ne bloque jamais les autres applications.
+# Relancé (programme, nouvelle version) tant que la dernière version n'a pas son AppImage.
+# Adresse stable du téléchargement : https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/PotimarronTV-linux.AppImage
+on:
+  workflow_run:
+    workflows: ['Applications (Android et Windows)']
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ['.github/workflows/linux.yml', 'tests/e2e/mac-lecture.cjs']
+  schedule:
+    - cron: '47 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: linux
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      manque: ${{ steps.v.outputs.manque }}
+    steps:
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > r.json
+          echo "tag=$(jq -r .tag_name r.json)" >> "$GITHUB_OUTPUT"
+          echo "manque=$(jq '[.assets[] | select(.name == "PotimarronTV-linux.AppImage")] | length == 0' r.json)" >> "$GITHUB_OUTPUT"
+  linux:
+    needs: version
+    if: needs.version.outputs.manque == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+      # Cette étiquette doit déjà connaître le code Linux (mpvBin) ; sinon l'AppImage ne trouverait pas son lecteur.
+      - run: grep -q "'AppRun'" desktop/mpv.js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      - run: V="${TAG#v}"; VITE_BUILD="${V##*.}" VITE_VERSION="${V%.*}" npm run build
+        env:
+          VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
+          VITE_PROXY_URL: ${{ vars.PROXY_URL }}
+          VITE_SYNC_URL: ${{ vars.SYNC_URL }}
+      # mpv (GPL) : AppImage portable du projet pkgforge-dev/mpv-AppImage, extraite et livrée dans l'application (AppRun = point d'entrée).
+      - name: Préparer mpv
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/pkgforge-dev/mpv-AppImage/releases/latest > mpvrel.json
+          jq -r '.tag_name, (.assets[] | .name)' mpvrel.json
+          URL=$(jq -r '[.assets[] | select(.name | test("x86_64.*AppImage$") and (test("zsync") | not) and (test("aarch64") | not))][0].browser_download_url' mpvrel.json)
+          test -n "$URL" && test "$URL" != null
+          curl -fsSL --retry 3 -o mpv.AppImage "$URL"
+          sha256sum mpv.AppImage
+          chmod +x mpv.AppImage
+          ./mpv.AppImage --appimage-extract > /dev/null
+          mkdir -p desktop/vendor && mv squashfs-root desktop/vendor/mpv
+          test -x desktop/vendor/mpv/AppRun
+          desktop/vendor/mpv/AppRun --version | head -n 1
+          desktop/vendor/mpv/AppRun --no-config --list-protocols > protocoles.txt; grep -q 'https://' protocoles.txt
+          cp -r dist desktop/app
+      - run: npm ci
+        working-directory: desktop
+      - run: npx electron-builder --linux --publish never -c.extraMetadata.version="${TAG#v}"
+        working-directory: desktop
+      - run: ls -la desktop/dist; cat desktop/dist/latest-linux.yml
+      # Vraie lecture avec le mpv de l'application construite (écran virtuel, sans carte graphique ni son).
+      - name: Essai de lecture
+        timeout-minutes: 4
+        run: |
+          sudo apt-get install -y -qq xvfb ffmpeg > /dev/null
+          xvfb-run -a -s "-screen 0 1280x720x24" node tests/e2e/mac-lecture.cjs desktop/dist/linux-unpacked
+      # L'AppImage elle-même démarre et reste ouverte.
+      - name: Essai d'ouverture
+        timeout-minutes: 3
+        run: |
+          chmod +x desktop/dist/PotimarronTV-linux.AppImage
+          xvfb-run -a -s "-screen 0 1280x720x24" bash -c 'desktop/dist/PotimarronTV-linux.AppImage --appimage-extract-and-run > ouverture.log 2>&1 & P=$!; sleep 12; kill -0 $P && echo "application ouverte" ; R=$?; pkill -f potimarron-tv; exit $R'
+          tail -n 20 ouverture.log || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flux-linux
+          path: |
+            desktop/dist/PotimarronTV-linux.AppImage
+            desktop/dist/PotimarronTV-linux.AppImage.blockmap
+            desktop/dist/latest-linux.yml
+          if-no-files-found: error
+  ajout:
+    needs: [version, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: flux-linux
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: gh release upload "$TAG" out/* --clobber --repo "$GITHUB_REPOSITORY"

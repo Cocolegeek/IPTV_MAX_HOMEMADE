@@ -6,11 +6,11 @@ import { scenario, report, sleep } from './scenario.mjs';
 
 const { _electron } = createRequire(import.meta.url)('playwright');
 const exe = createRequire(path.resolve('desktop/main.js'))('electron');
-const OS = process.platform === 'darwin' ? 'mac' : 'windows', LABEL = OS === 'mac' ? 'logiciel Mac' : 'logiciel Windows';
+const OS = process.platform === 'darwin' ? 'mac' : process.platform === 'linux' ? 'linux' : 'windows', LABEL = 'logiciel ' + { mac: 'Mac', linux: 'Linux', windows: 'Windows' }[OS];
 const KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', ok: 'Enter', back: 'Escape' };
 
 mkdirSync('shots', { recursive: true });
-const app = await _electron.launch({ executablePath: exe, args: [path.resolve('desktop')] });
+const app = await _electron.launch({ executablePath: exe, args: [...(OS === 'linux' ? ['--no-sandbox'] : []), path.resolve('desktop')] });
 const page = await app.firstWindow();
 await page.waitForLoadState('domcontentloaded');
 await page.evaluate(() => { location.href = 'flux://app/index.html?demo=1'; }).catch(() => {}); // la navigation peut couper la réponse
