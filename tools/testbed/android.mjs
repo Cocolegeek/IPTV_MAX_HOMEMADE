@@ -235,6 +235,41 @@ async function holdTests() {
   await home();
 }
 if (support === 'tv') await holdTests();
+
+// Fin d'épisode dans le vrai lecteur : pastilles « Voir le générique » / « Épisode suivant » à plusieurs tailles d'écran et de texte,
+// commandes affichées ou masquées. Le lecteur est mené près de la fin avec les flèches (10 s par appui), puis captures (planche FIN dans le journal).
+async function endShots() {
+  const configs = support === 'tv'
+    ? [{ name: 'tv' }, { name: 'tv-texte', font: '1.3' }]
+    : [{ name: 'pixel5' }, { name: 'petit', size: '480x854', density: '240' }, { name: 'texte', font: '1.3' }, { name: 'tablette', size: '1600x2560', density: '320' }];
+  for (const c of configs) {
+    try {
+      if (c.size) { adb('shell', 'wm', 'size', c.size); adb('shell', 'wm', 'density', c.density); }
+      if (c.font) adb('shell', 'settings', 'put', 'system', 'font_scale', c.font);
+      await sleep(2500);
+      await setup('exo');
+      await ev("document.querySelector('.tab[data-tab=\"series\"]').click()");
+      const card = "[...document.querySelectorAll('.card')].find((x) => x._item && x._item.name === 'Banc série')";
+      await waitFor(`!!(${card})`);
+      await ev(`(${card}).click()`);
+      await waitFor("!!document.querySelector('.modal.detail .btn.primary')");
+      await sleep(800);
+      await ev("document.querySelector('.modal.detail .btn.primary').click()");
+      await sleep(12000);
+      for (let i = 0; i < 12; i++) { adb('shell', 'input', 'keyevent', '22'); await sleep(350); } // ≈ 130 s sur 150 s : la carte apparaît à 20 s de la fin
+      await sleep(support === 'tv' ? 6500 : 4500); // commandes masquées
+      shot(`shots/fin-${c.name}-1-masquees.png`);
+      showControls();
+      await sleep(700);
+      shot(`shots/fin-${c.name}-2-commandes.png`);
+      if (support === 'tv') { key(4); await sleep(1200); shot(`shots/fin-${c.name}-3-generique.png`); } // Retour = « Voir le générique »
+    } catch (e) { console.log(`fin d'épisode ${c.name} : ${e.message.slice(0, 100)}`); diag('fin ' + c.name); }
+    await home();
+    if (c.size) { adb('shell', 'wm', 'size', 'reset'); adb('shell', 'wm', 'density', 'reset'); }
+    if (c.font) adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0');
+  }
+}
+await endShots();
 ws.close();
 server.kill();
 
@@ -258,5 +293,6 @@ sheet('PLANCHE', /^\d.*\.png$/, 384, 216, '4x4', 7);
 // Seconde planche : une ligne par moteur (ExoPlayer en haut, VLC en bas), mêmes écrans dans le même ordre.
 sheet('VISUEL', /^ui-.*-[ab]-.*\.png$/, 640, 360, '4x2', 5);
 // Troisième planche : polices des sous-titres (ExoPlayer en haut, VLC en bas ; ordre : gras-haut, mono, sans, serif).
+sheet('FIN', /^fin-.*\.png$/, 640, 360, '3x4', 6);
 sheet('POLICE', /^ui-.*-police-.*\.png$/, 640, 360, '4x2', 5);
 process.exitCode = results.every((r) => r.ok) ? 0 : 1; // sans process.exit : la fin du journal (planche) serait coupée
