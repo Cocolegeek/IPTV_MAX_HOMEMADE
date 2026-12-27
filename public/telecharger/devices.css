@@ -1,0 +1,109 @@
+/* Page Télécharger : appareils en 3D (CSS pur, sans image ni script lourd). */
+.dl{justify-content:center;padding-top:2.5rem}
+.dl main{max-width:62rem}
+.intro{text-align:center;margin-bottom:2.25rem}
+.intro .pot{width:6rem;height:6rem;margin:0 auto 1rem;animation:float 6s ease-in-out infinite}
+.dl .intro h1{display:flex;justify-content:center;margin:0 0 1rem;font-size:1.6rem}
+.tag{max-width:30rem;margin:0 auto;font-size:1.5rem;font-weight:700;line-height:1.25;letter-spacing:-.02em}
+.sub{margin:.75rem auto 0;color:var(--mut);font-size:1rem}
+.list{display:flex;flex-wrap:wrap;justify-content:center;margin:0 -.4rem}
+.list li+li{border:0}
+.card{position:relative;width:50%;padding:.4rem;list-style:none}
+.card>.os{position:relative;display:block;height:auto;padding:0;border-radius:1.2rem;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;transition:background .2s,box-shadow .2s,transform .2s}
+.card>.os:hover{background:linear-gradient(180deg,rgba(224,27,36,.18),rgba(255,255,255,.03));box-shadow:inset 0 0 0 1px rgba(240,50,59,.55);transform:translateY(-3px)}
+.stage{display:block;position:relative;height:9.5rem;perspective:900px;overflow:hidden}
+.lab{display:flex;align-items:center;height:3.25rem;padding:0 1.1rem 0 1.25rem;font-weight:700}
+.lab>span{flex:1}
+.os:hover .go{color:#fff;transform:translateX(3px)}
+.then{position:absolute;left:.4rem;right:.4rem;bottom:.4rem;z-index:2;padding:.8rem 1rem;border-radius:1.2rem;background:#1b1d26;box-shadow:0 0 0 1px var(--line);font-size:.8125rem;line-height:1.4;color:#d8dae3}
+/* Modèle générique : un pavé à six faces. Taille --w --h --d, centré sur le point d'origine. */
+.dev{--k:.56;position:absolute;left:50%;top:56%;width:0;height:0;transform-style:preserve-3d;transform:scale(var(--k)) rotateX(var(--rx,-8deg)) rotateY(var(--ry,-24deg));animation:sway 7s ease-in-out infinite}
+.dev.live{animation:none;transition:transform .12s linear}
+.dev *{transform-style:preserve-3d}
+.tv{animation-delay:-1.5s}.windows{animation-delay:-3s}.mac{animation-delay:-4.5s}
+@keyframes sway{0%,100%{transform:scale(var(--k)) rotateX(-8deg) rotateY(-34deg)}50%{transform:scale(var(--k)) rotateX(-8deg) rotateY(20deg)}}
+@keyframes float{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-.5rem) rotate(3deg)}}
+.box{position:absolute;left:calc(var(--w)/-2);top:calc(var(--h)/-2);width:var(--w);height:var(--h)}
+.box>i{position:absolute;display:block;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.fr,.bk{left:0;top:0;width:100%;height:100%}
+.fr{transform:translateZ(calc(var(--d)/2))}
+.bk{transform:rotateY(180deg) translateZ(calc(var(--d)/2))}
+.lf,.rt{top:0;left:50%;width:var(--d);height:100%;margin-left:calc(var(--d)/-2)}
+.lf{transform:rotateY(-90deg) translateZ(calc(var(--w)/2))}
+.rt{transform:rotateY(90deg) translateZ(calc(var(--w)/2))}
+.tp,.bt{left:0;top:50%;width:100%;height:var(--d);margin-top:calc(var(--d)/-2)}
+.tp{transform:rotateX(90deg) translateZ(calc(var(--h)/2))}
+.bt{transform:rotateX(-90deg) translateZ(calc(var(--h)/2))}
+.lf,.rt,.tp,.bt{background:linear-gradient(90deg,#9ea2b0,#5d6170)}
+.fr{background:#07080c}
+.bk{background:linear-gradient(135deg,#2a2d38,#12141a)}
+/* Écrans : le mur d'affiches de l'appli, avec la marque. */
+.scr{position:absolute;left:3%;top:2.5%;width:94%;height:95%;border-radius:inherit;background:linear-gradient(0deg,rgba(11,12,17,.75),rgba(11,12,17,.05) 55%),url(../bg-s.webp) 50% 40%/cover;overflow:hidden}
+.scr::after{content:"";position:absolute;left:50%;top:50%;width:26%;height:0;padding-bottom:26%;margin:-13% 0 0 -13%;border-radius:50%;background:url(potimarron.webp) 50%/cover,#e01b24;box-shadow:0 0 0 .5em rgba(224,27,36,.25),0 .5em 2em rgba(0,0,0,.5)}
+.scr::before{content:"";position:absolute;left:0;top:0;width:60%;height:100%;background:linear-gradient(105deg,rgba(255,255,255,.18),transparent 45%);z-index:1}
+/* Téléphone */
+.phone .box,.phone{--w:100px;--h:206px;--d:10px}
+.phone .box{border-radius:16px}
+.phone .fr,.phone .bk{border-radius:16px}
+.phone .fr{background:#05060a;box-shadow:inset 0 0 0 2px #2b2e3a}
+.phone .scr{left:3%;top:1.8%;width:94%;height:96.4%;border-radius:13px}
+.cam{position:absolute;left:50%;top:2.6%;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:#000;box-shadow:0 0 0 2px #1d1f27;z-index:2}
+.phone .bk .cam{left:22%;top:4.5%;width:20px;height:20px;border-radius:7px;background:#07080c;box-shadow:0 0 0 2px #3a3d4b}
+.phone .lf,.phone .rt,.phone .tp,.phone .bt{background:linear-gradient(90deg,#c9ccd8,#6f7384)}
+/* Télé */
+.tvb{--w:250px;--h:146px;--d:8px}
+.tvb .fr{border-radius:4px;box-shadow:inset 0 0 0 3px #1b1d25}
+.tvb .scr{left:1.6%;top:2.8%;width:96.8%;height:94%;border-radius:2px}
+.stand{position:absolute;left:-88px;top:73px;width:16px;height:16px;background:#8d91a0;border-radius:0 0 4px 4px;box-shadow:160px 0 #8d91a0}
+.tvb{top:-4px}.tvb{margin-top:0}
+.tv .tvb .lf,.tv .tvb .rt,.tv .tvb .tp,.tv .tvb .bt{background:#15171e}
+/* Écran Windows */
+.mon{--w:230px;--h:140px;--d:9px}
+.mon .fr{border-radius:6px;box-shadow:inset 0 0 0 3px #22252f}
+.mon .scr{left:1.8%;top:3%;width:96.4%;height:94%;border-radius:3px}
+.mon .scr::after{display:none}
+.winlogo{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;color:#fff;fill:#fff;filter:drop-shadow(0 4px 14px rgba(0,0,0,.6))}
+.mon .lf,.mon .rt,.mon .tp,.mon .bt{background:#2a2d38}
+.neck{position:absolute;left:-14px;top:68px;width:28px;height:44px;background:linear-gradient(90deg,#585c6b,#9ea2b0,#585c6b);transform:translateZ(-4px)}
+.mbase{position:absolute;left:-60px;top:110px;width:120px;height:70px;background:linear-gradient(#7d8190,#b8bbc8);border-radius:6px;transform:rotateX(90deg) translateZ(-4px)}
+/* Mac : portable ouvert, la charnière est à l'arrière du clavier. */
+.mac .lid{position:absolute;left:0;top:0;width:0;height:0;transform:translate3d(0,22px,-66px) rotateX(12deg);transform-origin:50% 100%}
+.lidb{--w:240px;--h:150px;--d:5px;top:-150px}
+.lidb .fr{border-radius:8px 8px 2px 2px;box-shadow:inset 0 0 0 4px #0b0c11}
+.lidb .scr{left:2.6%;top:4%;width:94.8%;height:92%}
+.lidb .scr::after{width:22%;padding-bottom:22%;margin:-11% 0 0 -11%}
+.notch{position:absolute;left:50%;top:3.3%;width:12%;height:3.4%;margin-left:-6%;border-radius:0 0 4px 4px;background:#0b0c11;z-index:2}
+.lidb .bk{background:linear-gradient(135deg,#d6d8e0,#9a9eac)}
+.lidb .lf,.lidb .rt,.lidb .tp,.lidb .bt{background:linear-gradient(90deg,#d6d8e0,#8d91a0)}
+.kb{--w:250px;--h:148px;--d:6px;transform:translateY(22px) rotateX(90deg);top:-74px;margin:0}
+.kb .fr{background:linear-gradient(180deg,#d9dbe3,#b4b8c5);border-radius:3px 3px 8px 8px}
+.kb .bk{background:#8d91a0}
+.kb .lf,.kb .rt,.kb .tp,.kb .bt{background:linear-gradient(90deg,#c4c7d3,#8d91a0)}
+.pad{position:absolute;left:35%;top:62%;width:30%;height:26%;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.pad::before{content:"";position:absolute;left:-60%;top:-110%;width:220%;height:90%;background:repeating-linear-gradient(90deg,rgba(0,0,0,.2) 0 1px,transparent 1px 9.5%);opacity:.7}
+/* Entrée en douceur */
+.intro>*,.card{animation:rise .7s cubic-bezier(.2,.8,.2,1) both}
+.intro .wm{animation-delay:.08s}.tag{animation-delay:.16s}.sub{animation-delay:.24s}
+.card:nth-child(1){animation-delay:.3s}.card:nth-child(2){animation-delay:.38s}.card:nth-child(3){animation-delay:.46s}.card:nth-child(4){animation-delay:.54s}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@media (min-width:700px){
+  .card{width:25%}
+  .stage{height:13rem}
+  .dev{--k:.74}
+  .tag{max-width:none;font-size:2.4rem}
+  .sub{font-size:1.125rem}
+  .intro .pot{width:7.5rem;height:7.5rem}
+  .dl .intro h1{font-size:2rem}
+}
+@media (min-width:900px){
+  .dl{padding-left:4vw;padding-right:4vw}
+  .dl main{margin:0 auto}
+  .wall{left:0;height:62vh;-webkit-mask-image:linear-gradient(#000 10%,transparent 92%);mask-image:linear-gradient(#000 10%,transparent 92%)}
+  .wall::before{background-image:url(../bg.webp)}
+  .dl .pot{width:7.5rem;height:7.5rem}
+  .dl .intro h1{font-size:2rem;margin-bottom:1rem}
+}
+@media (max-width:340px){.card{width:100%}}
+@media (prefers-reduced-motion:reduce){.dev{animation:none}.intro>*,.card{animation:none}}
+.foot{margin-top:1.5rem;text-align:center;color:#7d8191;font-size:.875rem;animation:rise .7s .7s cubic-bezier(.2,.8,.2,1) both}
+.tv{top:46%}
