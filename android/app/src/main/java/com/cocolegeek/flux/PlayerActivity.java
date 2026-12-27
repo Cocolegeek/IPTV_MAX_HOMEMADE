@@ -2119,14 +2119,15 @@ public class PlayerActivity extends AppCompatActivity {
             scrubLiveStart();
             if (previewImg != null) previewImg.setVisibility(View.GONE);
         }
-        // Un appui : 10 s. Touche maintenue : la vitesse monte avec la durée (30, 60, 120 puis 240 s de film par seconde), quelle que soit la cadence de répétition de la télécommande.
+        // Un appui : 10 s. Touche maintenue : la vitesse monte avec la durée (30 s par seconde, puis de plus en plus vite en continu ; plafond : la vidéo entière en 8 s au plus), quelle que soit la cadence de répétition de la télécommande.
         long nowMs = android.os.SystemClock.uptimeMillis();
         if (repeat == 0 || nowMs - holdLast > 600) holdStart = nowMs;
         long step;
         if (repeat == 0) step = 10000L;
         else {
             long held = nowMs - holdStart;
-            long rate = held < 1500 ? 30 : held < 3000 ? 60 : held < 5000 ? 120 : 240;
+            double cap = Math.max(60.0, Math.min(1800.0, dur / 8000.0));
+            long rate = Math.round(Math.min(cap, 30.0 * Math.pow(2.0, (held - 450) / 833.0)));
             step = rate * Math.max(20, Math.min(150, nowMs - holdLast));
         }
         holdLast = nowMs;
@@ -2312,8 +2313,6 @@ public class PlayerActivity extends AppCompatActivity {
         bubble(ms);
         refresh();
     }
-
-    private long holdStart, holdLast;
 
     private void skip(long ms) {
         if (live) { liveSkip(ms); return; }
@@ -2857,21 +2856,7 @@ public class PlayerActivity extends AppCompatActivity {
                     || super.dispatchKeyEvent(event);
         }
         int repeat = event.getRepeatCount();
-        long nowMs = android.os.SystemClock.uptimeMillis();
-        if (repeat == 0) { holdStart = nowMs; holdLast = nowMs; }
-        long step = 10000L;
-        if (repeat > 0) {
-            // Touche maintenue : la vitesse monte en continu (30 s par seconde, puis jusqu'à 30 min par seconde).
-            long held = nowMs - holdStart, dt = nowMs - holdLast;
-            if (held < 450 || dt < 100) step = 0;
-            else {
-                holdLast = nowMs;
-                long durMs = player != null ? player.getDuration() : C.TIME_UNSET;
-                double cap = Math.max(60.0, Math.min(1800.0, (durMs == C.TIME_UNSET ? 1920000L : durMs) / 8000.0)); // la vidéo entière en 8 s au plus
-                double rate = Math.min(cap, 30.0 * Math.pow(2.0, (held - 450) / 833.0));
-                step = Math.round(rate * Math.min(dt, 150L));
-            }
-        }
+        long step = 10000L * (1 + Math.min(repeat / 4, 5));
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
@@ -2892,12 +2877,12 @@ public class PlayerActivity extends AppCompatActivity {
                 return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
             case KeyEvent.KEYCODE_MEDIA_REWIND:
-                if (step > 0) skip(-step);
+                skip(-step);
                 showControls(true);
                 return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT:
             case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
-                if (step > 0) skip(step);
+                skip(step);
                 showControls(true);
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:
