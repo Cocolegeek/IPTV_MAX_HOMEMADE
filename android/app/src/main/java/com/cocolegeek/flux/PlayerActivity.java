@@ -1651,13 +1651,8 @@ public class PlayerActivity extends AppCompatActivity {
         }
         if (nextShownAt < 0) nextShownAt = pos;
         nextTitle.setText(titleAt(player.getNextMediaItemIndex()));
-        long wait = Math.max(0, (8000 - (pos - nextShownAt) + 999) / 1000);
-        nextCount.setText(autoNextOn ? "Lecture dans " + wait + " s" : "");
+        nextCount.setText(autoNextOn ? "Lecture à la fin de l’épisode" : "");
         if (nextCard.getVisibility() != View.VISIBLE) nextCard.setVisibility(View.VISIBLE);
-        if (autoNextOn && wait == 0 && player.isPlaying()) {
-            nextShownAt = -1;
-            playNextNow();
-        }
     }
 
     private void openEpisodes() {

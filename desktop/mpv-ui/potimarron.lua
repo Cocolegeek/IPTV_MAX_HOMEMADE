@@ -1059,7 +1059,7 @@ mp.register_event('playback-restart', function()
   S.pos = pos
 end)
 
--- Carte « Épisode suivant » dès le générique de fin (appris par série ; sinon 2 % de la durée, entre 20 et 50 s avant la fin) ; avec l'enchaînement automatique, lecture 8 s plus tard.
+-- Carte « Épisode suivant » dès le générique de fin (appris par série ; sinon 2 % de la durée, entre 20 et 50 s avant la fin) ; l'enchaînement automatique n'a lieu qu'à la fin réelle de l'épisode (la carte permet de passer le générique).
 local function next_due()
   if o.live or S.count <= 1 or S.idx >= S.count - 1 or not S.loaded or S.menu then return false end
   if S.next_hidden == S.idx then return false end
@@ -1104,7 +1104,7 @@ local function draw_next()
   region(x1, y1, x2, y2, function() end, 'nextcard')
   text(ep_title(S.idx + 1), x1 + 22 * s, y1 + 30 * s, 18 * s, WHITE, 1, 4, true, { x1, y1, x2 - 90 * s, y2 })
   local left = next_wait()
-  if o.autonext then text('Lecture dans ' .. left .. ' s', x1 + 22 * s, y1 + 56 * s, 14 * s, RED, 1, 4, true) end
+  if o.autonext then text('Lecture à la fin de l’épisode', x1 + 22 * s, y1 + 56 * s, 14 * s, RED, 1, 4, true) end
   local bx1, by1, bx2, by2 = x1 + 18 * s, y1 + 76 * s, x2 - 18 * s, y2 - 18 * s
   local hv = over(bx1, by1, bx2, by2)
   if hv then fill(rrect(bx1, by1, bx2, by2, (by2 - by1) / 2), WHITE, 0.95) end
@@ -1308,7 +1308,6 @@ local function tick()
   S.dur = mp.get_property_number('duration')
   if next_due() then
     if S.np_at < 0 then S.np_at = S.pos or 0 end
-    if o.autonext and not S.pause and next_wait() == 0 then next_play() end
   else S.np_at = -1 end
   local cache = mp.get_property_number('demuxer-cache-time')
   S.buf = cache

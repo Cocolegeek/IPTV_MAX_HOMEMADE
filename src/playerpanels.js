@@ -142,7 +142,7 @@ export function qualityPanel() {
   S.pv.appendChild(p);
   focus($('.choice.on', p) || $('.opt', p), false);
 }
-// Carte « Épisode suivant » dès le générique de fin (appris par série ; sinon 3 % de la durée, entre 25 et 75 s) ; avec l'enchaînement automatique, lecture 8 s plus tard.
+// Carte « Épisode suivant » dès le générique de fin (appris par série ; sinon 3 % de la durée, entre 25 et 75 s) ; la suite automatique n'a lieu qu'à la fin réelle de l'épisode.
 function updateNextUp(v, it) {
   const c = $('.nextup', S.pv);
   const left = v.duration - v.currentTime;
@@ -150,11 +150,9 @@ function updateNextUp(v, it) {
   const due = it.type !== 'live' && S.qi < S.queue.length - 1 && v.duration > 120 && left <= lead && S.npHidden !== S.qi;
   if (!due) { S.npAt = -1; if (!c.classList.contains('hidden')) c.classList.add('hidden'); return; }
   if (S.npAt < 0) S.npAt = v.currentTime;
-  const wait = Math.max(0, Math.ceil(8 - (v.currentTime - S.npAt)));
-  $('b', c).textContent = titleOf(S.queue[S.qi + 1]);
-  $('span', c).textContent = S.st.autoNext ? 'Lecture dans ' + wait + ' s' : '';
+    $('b', c).textContent = titleOf(S.queue[S.qi + 1]);
+  $('span', c).textContent = S.st.autoNext ? 'Lecture à la fin de l’épisode' : '';
   if (c.classList.contains('hidden')) { c.classList.remove('hidden'); }
-  if (S.st.autoNext && wait === 0 && !v.paused) { S.npAt = -1; go(1); }
 }
 // « Passer l'intro » : saute la durée connue de la série (85 s au départ). Les déplacements faits à la main juste après corrigent la durée apprise.
 let intro = null; // { it, il, pos, at, own } : dernier saut (durée retenue, position suivie, heure)
