@@ -59,8 +59,8 @@ function api(q) {
     case 'get_series_categories': return [cat('3', 'Essais')];
     case 'get_live_streams': return [{ stream_id: 1, name: 'Chaîne d’essai', category_id: '1' }];
     case 'get_vod_streams': return MOVIES.map((m, i) => ({ stream_id: m.id, name: m.name, category_id: '2', container_extension: m.ext, added: String(now() - i * 60) }));
-    case 'get_series': return [{ series_id: 201, name: 'Banc série', category_id: '3', last_modified: String(now()) }];
-    case 'get_series_info': return { info: {}, episodes: { 1: [1, 2].map((n) => ({ id: 300 + n, title: `Épisode ${n}`, episode_num: n, container_extension: 'mp4', info: {} })) } };
+    case 'get_series': return [{ series_id: 201, name: 'Banc série', category_id: '3', last_modified: String(now()) }, { series_id: 202, name: 'Banc série sous-titres', category_id: '3', last_modified: String(now()) }];
+    case 'get_series_info': { const sub = q.get('series_id') === '202'; return { info: {}, episodes: { 1: [1, 2].map((n) => ({ id: (sub ? 400 : 300) + n, title: `Épisode ${n}`, episode_num: n, container_extension: sub ? 'mkv' : 'mp4', info: {} })) } }; }
     case 'get_vod_info': return { info: {} };
     case 'get_short_epg': return { epg_listings: [] };
     default: return { user_info: { auth: 1, status: 'Active', username: 'demo' }, server_info: { timezone: 'Europe/Paris' } };
@@ -96,7 +96,7 @@ export function start() {
     }
     const [, kind, , , name = ''] = u.pathname.split('/');
     if (kind === 'movie') return send(req, res, join(DIR, basename(name)));
-    if (kind === 'series') return send(req, res, join(DIR, '101.mp4'));
+    if (kind === 'series') return send(req, res, join(DIR, /\.mkv$/.test(name) ? '102.mkv' : '101.mp4'));
     if (kind === 'live') return send(req, res, join(DIR, name.endsWith('.ts') ? 'live.ts' : 'live.m3u8'));
     // Segments HLS de la chaîne (chemins relatifs à la liste).
     if (/seg\d+\.ts$/.test(u.pathname)) return send(req, res, join(DIR, basename(u.pathname)));

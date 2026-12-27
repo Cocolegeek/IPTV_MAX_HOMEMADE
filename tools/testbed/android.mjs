@@ -257,9 +257,9 @@ async function endShots() {
         ws.close(); ws = await connect(); attach();
         await sleep(2000);
       }
-      await setup('exo');
+      await setup('exo', { audioMode: 'vostfr', subSize: 'xl', subBg: 'box' }); // sous-titres affichés pendant toute la fin d'épisode
       await ev("document.querySelector('.tab[data-tab=\"series\"]').click()");
-      const card = "[...document.querySelectorAll('.card')].find((x) => x._item && x._item.name === 'Banc série')";
+      const card = "[...document.querySelectorAll('.card')].find((x) => x._item && x._item.name === 'Banc série sous-titres')";
       await waitFor(`!!(${card})`);
       await ev(`(${card}).click()`);
       await waitFor("!!document.querySelector('.modal.detail .btn.primary')");

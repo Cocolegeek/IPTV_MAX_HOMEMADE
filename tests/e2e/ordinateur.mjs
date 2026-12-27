@@ -5,7 +5,7 @@
 //   node tests/e2e/ordinateur.mjs maj <ancienne version installée> <latest.yml>   mise à jour intégrée vers la dernière version publiée (Windows, Linux)
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, chmodSync } from 'node:fs';
+import { mkdirSync, readFileSync, chmodSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
@@ -157,6 +157,10 @@ async function finEpisode() {
   c.on('data', (d) => { tampon += d; let i; while ((i = tampon.indexOf('\n')) >= 0) { const l = tampon.slice(0, i); tampon = tampon.slice(i + 1); try { const m = JSON.parse(l); if (att.has(m.request_id)) { att.get(m.request_id)(m); att.delete(m.request_id); } } catch { /* évènement */ } } });
   const cmd = (...command) => new Promise((ok) => { const id = ++n; att.set(id, ok); c.write(JSON.stringify({ command, request_id: id }) + '\n'); });
   await attendre('lecture démarrée', 40, async () => ((await cmd('get_property', 'time-pos')).data || 0) > 1);
+  // Sous-titres affichés pendant toute la fin d'épisode (une longue réplique toutes les 2 s).
+  const at = (n) => `00:${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')},000`;
+  writeFileSync('/tmp/appui/s.srt', Array.from({ length: 75 }, (_, i) => `${i + 1}\n${at(i * 2)} --> ${at(i * 2 + 2)}\nUne réplique assez longue pour tenir sur la largeur de l'écran,\net une seconde ligne de sous-titre\n`).join('\n'));
+  await cmd('sub-add', '/tmp/appui/s.srt', 'select');
   const fen = x('search', '--onlyvisible', '--class', 'mpv').split('\n')[0];
   const geos = {};
   const tailles = [['plein', null], ['reduit', [800, 500]], ['petit', [520, 320]]];
