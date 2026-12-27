@@ -338,3 +338,31 @@ thead .me{color:#fff}
 .tvs .ic:nth-child(2){top:27%}.tvs .ic:nth-child(3){top:39%}.tvs .ic:nth-child(4){top:51%}.tvs .ic:nth-child(5){top:63%}.tvs .ic:nth-child(6){top:75%}
 .ph .ht i{font-size:12px}.ph .ht u{font-size:5.5px}.ph .ht span{height:14px;line-height:14px;font-size:7px}.ph .rtitle{font-size:7px}
 .pill em{font-size:4px;letter-spacing:-.15px}
+.scr{will-change:transform;backface-visibility:hidden}
+@keyframes sway{0%,100%{transform:scale(var(--k)) rotateX(-6deg) rotateY(-24deg)}50%{transform:scale(var(--k)) rotateX(-6deg) rotateY(14deg)}}
+/* Téléphone : écran dessiné en triple taille puis réduit, pour un texte net quand le modèle penche */
+.phone .scr{--s:3;left:3%;top:1.8%;width:282%;height:289.2%;border-radius:calc(13px*var(--s));transform:scale(.33333);transform-origin:0 0}
+.ph .mh{border-radius:calc(8px*var(--s))}
+.ph .ht i{font-size:calc(12px*var(--s))}
+.ph .ht u{font-size:calc(5.5px*var(--s));margin:calc(2px*var(--s)) 0 calc(4px*var(--s))}
+.ph .ht span{height:calc(14px*var(--s));line-height:calc(14px*var(--s));font-size:calc(7px*var(--s));border-radius:calc(3px*var(--s))}
+.ph .rtitle{font-size:calc(7px*var(--s))}
+.ph .pz{border-radius:calc(3px*var(--s))}
+.ph .pill em{font-size:calc(4px*var(--s));letter-spacing:calc(-.15px*var(--s));line-height:calc(21px*var(--s))}
+.ph .pill em::before{width:calc(5px*var(--s));height:calc(5px*var(--s));margin-left:calc(-2.5px*var(--s));border-radius:calc(1.5px*var(--s))}
+/* Télé, ordinateur, Mac : même méthode (triple taille puis réduction) */
+.wd{--s:3;transform:scale(.33333);transform-origin:0 0;border-radius:calc(3px*var(--s))}
+.tvb .scr.wd{width:290.4%;height:282%}
+.mon .scr.wd{width:289.2%;height:282%}
+.lidb .scr.wd{width:284.4%;height:276%}
+.wd .ht i{font-size:calc(15px*var(--s))}
+.wd .ht u{font-size:calc(5.5px*var(--s));margin-bottom:calc(6px*var(--s))}
+.wd .ht span{width:calc(46px*var(--s));height:calc(13px*var(--s));line-height:calc(13px*var(--s));font-size:calc(5.5px*var(--s));border-radius:calc(3px*var(--s))}
+.wd .top em{font-size:calc(6px*var(--s))}
+.wd .rtitle{font-size:calc(7px*var(--s))}
+.wd .pz{border-radius:calc(3px*var(--s))}
+.wd .top .srch{width:calc(5px*var(--s));height:calc(5px*var(--s));box-shadow:0 0 0 calc(1px*var(--s)) #c9ccd8}
+.wd .top .srch::after{left:calc(5px*var(--s));top:calc(5px*var(--s));width:calc(3px*var(--s));height:calc(1px*var(--s))}
+.tvs .ic::after{box-shadow:inset 0 0 0 calc(1.2px*var(--s)) #a2a6b6;border-radius:calc(2px*var(--s))}
+.tvs .ic.on::after{box-shadow:inset 0 0 0 calc(1.2px*var(--s)) #fff}
+.wd .hbg{background-position:50% 20%}
