@@ -539,11 +539,18 @@ local function seek_live(d)
   hud('seek', (d > 0 and '+' or '−') .. math.abs(d) .. ' s', d > 0 and 0.78 or 0.22, 0.7)
   seek_wall(t)
 end
-local function seek_rel(d)
+local function span(n) -- durée lisible : « 45 s », « 2 min 30 s », « 1 h 05 »
+  n = math.abs(n)
+  if n < 60 then return n .. ' s' end
+  if n < 3600 then local m, r = math.floor(n / 60), n % 60; return m .. ' min' .. (r > 0 and (' ' .. r .. ' s') or '') end
+  return math.floor(n / 3600) .. ' h ' .. string.format('%02d', math.floor(n % 3600 / 60))
+end
+local function seek_rel(d, total)
   if o.live then return seek_live(d) end
   if not mp.get_property_bool('seekable') then return end
   mp.commandv('seek', tostring(d), 'relative')
-  hud('seek', (d > 0 and '+' or '−') .. math.abs(d) .. ' s', d > 0 and 0.78 or 0.22, 0.7)
+  local t = total or d -- touche maintenue : le total depuis le début de l'appui
+  hud('seek', (t > 0 and '+' or '−') .. span(t), t > 0 and 0.78 or 0.22, 0.7)
   activity(); redraw()
 end
 local function add_volume(d)
@@ -1390,11 +1397,11 @@ local function on_wheel(d)
 end
 
 -- Touche maintenue : un appui = 10 s ; au-delà d'une demi-seconde la vitesse monte avec la durée (de 30 s par seconde jusqu'à 30 min par seconde, en continu).
-local hold = { seen = -9, t0 = 0, last = 0 }
+local hold = { seen = -9, t0 = 0, last = 0, sum = 0 }
 local function hold_seek(dir)
   local t = now()
   if t - hold.seen > 0.6 then
-    hold.t0 = t; hold.last = t; hold.seen = t
+    hold.t0 = t; hold.last = t; hold.seen = t; hold.sum = 10 * dir
     seek_rel(10 * dir)
     return
   end
@@ -1404,7 +1411,9 @@ local function hold_seek(dir)
   hold.last = t
   local cap = math.max(60, math.min(1800, (mp.get_property_number('duration') or 1920) / 8)) -- la vidéo entière en 8 s au plus
   local rate = math.min(cap, 30 * 2 ^ ((held - 0.45) / 0.833))
-  seek_rel(dir * math.floor(rate * math.min(dt, 0.15)))
+  local d = dir * math.floor(rate * math.min(dt, 0.15))
+  hold.sum = hold.sum + d
+  seek_rel(d, hold.sum)
 end
 local function k_left()
   local m = S.menu

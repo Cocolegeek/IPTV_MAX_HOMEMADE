@@ -90,17 +90,27 @@ function tchSeek(sec) {
   showOsd();
 }
 // Flèche maintenue : un appui = 10 s ; au-delà d'une demi-seconde la vitesse monte avec la durée (de 30 s par seconde jusqu'à 30 min par seconde, en continu).
-const hk = { seen: 0, t0: 0, last: 0 };
+const hk = { seen: 0, t0: 0, last: 0, sum: 0, tm: 0 };
+const span = (n) => { n = Math.abs(Math.round(n)); return n < 60 ? n + ' s' : n < 3600 ? ((n / 60) | 0) + ' min' + (n % 60 ? ' ' + (n % 60) + ' s' : '') : ((n / 3600) | 0) + ' h ' + String(((n % 3600) / 60) | 0).padStart(2, '0'); };
+// Pastille centrale pendant la touche maintenue : le total avancé depuis le début de l'appui.
+function holdBadge(sum) {
+  let b = $('.p-hold', S.pv);
+  if (!b) { b = h('<div class="p-fast p-hold"></div>'); S.pv.appendChild(b); }
+  b.textContent = (sum < 0 ? '◀◀  −' : '▶▶  +') + span(sum);
+  b.classList.add('on'); clearTimeout(hk.tm); hk.tm = setTimeout(() => b.classList.remove('on'), 700);
+}
 export function holdSeek(v, dir) {
   const t = performance.now();
-  if (t - hk.seen > 600) { hk.t0 = hk.last = hk.seen = t; v.currentTime = Math.max(0, v.currentTime + 10 * dir); return; }
+  if (t - hk.seen > 600) { hk.t0 = hk.last = hk.seen = t; hk.sum = 10 * dir; v.currentTime = Math.max(0, v.currentTime + 10 * dir); return; }
   hk.seen = t;
   const held = t - hk.t0, dt = t - hk.last;
   if (held < 450 || dt < 100) return;
   hk.last = t;
   const cap = Math.max(60, Math.min(1800, (v.duration || 1920) / 8)); // plafond : la vidéo entière en 8 s au plus
   const rate = Math.min(cap, 30 * Math.pow(2, (held - 450) / 833));
-  v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + dir * Math.round(rate * Math.min(dt, 150) / 1000)));
+  const step = dir * Math.round(rate * Math.min(dt, 150) / 1000);
+  hk.sum += step; holdBadge(hk.sum);
+  v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + step));
 }
 // Souris : on clique ou on fait glisser sur la barre de progression ; la lecture se place au relâchement (aperçu pendant le glissement).
 export function barDrag() {
