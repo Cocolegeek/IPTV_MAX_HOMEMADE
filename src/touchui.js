@@ -98,7 +98,8 @@ export function holdSeek(v, dir) {
   const held = t - hk.t0, dt = t - hk.last;
   if (held < 450 || dt < 100) return;
   hk.last = t;
-  const rate = Math.min(1800, 30 * Math.pow(2, (held - 450) / 833));
+  const cap = Math.max(60, Math.min(1800, (v.duration || 1920) / 8)); // plafond : la vidéo entière en 8 s au plus
+  const rate = Math.min(cap, 30 * Math.pow(2, (held - 450) / 833));
   v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + dir * Math.round(rate * Math.min(dt, 150) / 1000)));
 }
 // Souris : on clique ou on fait glisser sur la barre de progression ; la lecture se place au relâchement (aperçu pendant le glissement).

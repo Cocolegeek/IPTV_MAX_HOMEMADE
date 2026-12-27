@@ -2866,7 +2866,9 @@ public class PlayerActivity extends AppCompatActivity {
             if (held < 450 || dt < 100) step = 0;
             else {
                 holdLast = nowMs;
-                double rate = Math.min(1800.0, 30.0 * Math.pow(2.0, (held - 450) / 833.0));
+                long durMs = player != null ? player.getDuration() : C.TIME_UNSET;
+                double cap = Math.max(60.0, Math.min(1800.0, (durMs == C.TIME_UNSET ? 1920000L : durMs) / 8000.0)); // la vidéo entière en 8 s au plus
+                double rate = Math.min(cap, 30.0 * Math.pow(2.0, (held - 450) / 833.0));
                 step = Math.round(rate * Math.min(dt, 150L));
             }
         }

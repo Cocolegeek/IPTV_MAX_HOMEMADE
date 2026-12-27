@@ -1402,7 +1402,8 @@ local function hold_seek(dir)
   local held, dt = t - hold.t0, t - hold.last
   if held < 0.45 or dt < 0.1 then return end
   hold.last = t
-  local rate = math.min(1800, 30 * 2 ^ ((held - 0.45) / 0.833))
+  local cap = math.max(60, math.min(1800, (mp.get_property_number('duration') or 1920) / 8)) -- la vidéo entière en 8 s au plus
+  local rate = math.min(cap, 30 * 2 ^ ((held - 0.45) / 0.833))
   seek_rel(dir * math.floor(rate * math.min(dt, 0.15)))
 end
 local function k_left()
