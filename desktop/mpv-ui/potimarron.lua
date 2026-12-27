@@ -1241,7 +1241,7 @@ end
 
 -- ---------- boucle : temps, masquage automatique, animations ----------
 local anim
--- Piste de sous-titres choisie automatiquement mais muette : après `potimarron-subwait` secondes de lecture (180 par défaut) sans
+-- Piste de sous-titres choisie automatiquement mais muette : après `potimarron-subwait` secondes de lecture (45 par défaut) sans
 -- aucune ligne affichée, on passe une fois à la meilleure autre piste de la même langue. Un choix à la main arrête la surveillance.
 local function sub_watch_tick()
   local w = S.subwatch
@@ -1250,7 +1250,7 @@ local function sub_watch_tick()
   if (mp.get_property('sub-text') or '') ~= '' then w.seen = true; return end
   if mp.get_property_bool('core-idle') or mp.get_property_bool('seeking') then return end
   w.t = w.t + 0.25
-  if w.t < (tonumber(mp.get_opt('potimarron-subwait')) or 180) then return end
+  if w.t < (tonumber(mp.get_opt('potimarron-subwait')) or 45) then return end
   local cur
   for _, t in ipairs(tracks('sub')) do if t.selected then cur = t end end
   if not cur then S.subwatch = nil; return end
