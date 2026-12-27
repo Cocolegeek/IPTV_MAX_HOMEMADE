@@ -158,9 +158,11 @@ async function finEpisode() {
   const cmd = (...command) => new Promise((ok) => { const id = ++n; att.set(id, ok); c.write(JSON.stringify({ command, request_id: id }) + '\n'); });
   await attendre('lecture démarrée', 40, async () => ((await cmd('get_property', 'time-pos')).data || 0) > 1);
   const fen = x('search', '--onlyvisible', '--class', 'mpv').split('\n')[0];
+  const geos = {};
   const tailles = [['plein', null], ['reduit', [800, 500]], ['petit', [520, 320]]];
   for (const [nom, t] of tailles) {
     if (t) { await cmd('set_property', 'fullscreen', false); await sleep(600); x('windowsize', fen, String(t[0]), String(t[1])); await sleep(800); }
+    { const m = Object.fromEntries(x('getwindowgeometry', '--shell', fen).trim().split('\n').map((l) => l.split('='))); geos[nom] = [+m.X, +m.Y, Math.min(+m.WIDTH, 1280 - Math.max(0, +m.X)), Math.min(+m.HEIGHT, 720 - Math.max(0, +m.Y))].map((v, i) => (i < 2 ? Math.max(0, v) : v - (v % 2))); }
     await cmd('set_property', 'pause', false);
     await cmd('seek', String(DUREE - 14), 'absolute'); await sleep(1500);
     x('mousemove', '300', '200'); x('mousemove', '320', '210'); await sleep(700);
@@ -173,11 +175,14 @@ async function finEpisode() {
   server.close();
   try {
     const f = readdirSync('shots').filter((f) => /^linux-fin-.*\.png$/.test(f)).sort();
-    console.log('captures fin d’épisode :', f.join(' '));
-    f.forEach((x, i) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', 'shots/' + x, '-vf', 'scale=640:360', `shots/t${String(i).padStart(2, '0')}.png`]));
-    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', '1', '-i', 'shots/t%02d.png', '-vf', 'tile=3x3:padding=4', '-frames:v', '1', '-q:v', '5', 'shots/finpc.jpg']);
-    readFileSync('shots/finpc.jpg').toString('base64').match(/.{1,8000}/g).forEach((l) => console.log('FINPC:' + l));
-  } catch (e) { console.log('planche impossible : ' + e.message.slice(0, 100)); }
+    console.log('captures fin d’épisode :', f.join(' '), '| fenêtres :', JSON.stringify(geos));
+    // Une image par capture, rognée sur la fenêtre du lecteur, dans le journal (FINPC<n>:<nom>:<base64>).
+    f.forEach((name, i) => {
+      const g = geos[name.replace(/^linux-fin-(\w+)-.*$/, '$1')] || [0, 0, 1280, 720];
+      execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', 'shots/' + name, '-vf', `crop=${g[2]}:${g[3]}:${g[0]}:${g[1]}`, '-q:v', '6', `shots/c${i}.jpg`]);
+      readFileSync(`shots/c${i}.jpg`).toString('base64').match(/.{1,8000}/g).forEach((l) => console.log(`FINPC${i}:${name}:${l}`));
+    });
+  } catch (e) { console.log('images impossibles : ' + e.message.slice(0, 100)); }
   return 'captures de fin d’épisode prises (' + tailles.map((t) => t[0]).join(', ') + ')';
 }
 
