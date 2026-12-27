@@ -752,15 +752,29 @@ local function text_w(str, size) return (select(2, tostring(str):gsub('[^\128-\1
 
 local function is_fr(lang) lang = (lang or ''):lower(); return lang == 'fr' or lang == 'fra' or lang == 'fre' end
 local function sub_is_on() return mp.get_property_bool('sub-visibility') ~= false and (mp.get_property('sid') or 'no') ~= 'no' end
+-- Meilleure piste de sous-titres d'une langue : texte (lisible partout) avant image, ni forcés ni malentendants, titre sans « forced » ou « commentaire ».
+local TEXT_SUB = { subrip = 1, srt = 1, ass = 1, ssa = 1, webvtt = 1, mov_text = 1, text = 1 }
+local function sub_score(t)
+  local title = (t.title or ''):lower()
+  local sc = 0
+  if TEXT_SUB[(t.codec or ''):lower()] then sc = sc + 8 end
+  if not t.forced and not title:find('forc') then sc = sc + 4 end
+  if not t['hearing-impaired'] and not title:find('sdh') and not title:find('malentend') then sc = sc + 2 end
+  if not title:find('comment') then sc = sc + 1 end
+  return sc
+end
+local function best_sub(match)
+  local best
+  for _, t in ipairs(tracks('sub')) do
+    if match(t) and (not best or sub_score(t) > sub_score(best)) then best = t end
+  end
+  return best
+end
 -- Choix rapides : une entrée par langue d'audio, avec ou sans sous-titres français, le français en premier.
 local function av_options()
   local subs_on = sub_is_on()
-  local frsub
-  local ntext = 0
-  for _, t in ipairs(tracks('sub')) do
-    ntext = ntext + 1
-    if not frsub and is_fr(t.lang) and not t.forced then frsub = t end
-  end
+  local ntext = #tracks('sub')
+  local frsub = best_sub(function(t) return is_fr(t.lang) and not t.forced end)
   local seen, list, n = {}, {}, 0
   for i, t in ipairs(tracks('audio')) do
     n = n + 1
@@ -1431,6 +1445,11 @@ mp.observe_property('panscan', 'number', function(_, v) if v and v > 0 and S.asp
 mp.register_event('start-file', function() S.lag, S.lag_base = nil, nil; S.loading = true; S.loaded = false; activity(); redraw() end)
 mp.register_event('file-loaded', function()
   S.loading = false; S.loaded = true; activity()
+  -- Film ou série avec sous-titres demandés : la meilleure piste française (sinon anglaise), pas la première venue.
+  if not o.live and (mp.get_property('sid') or 'no') ~= 'no' then
+    local t = best_sub(function(t) return is_fr(t.lang) end) or best_sub(function(t) return (t.lang or ''):lower():sub(1, 2) == 'en' end)
+    if t and not t.selected then mp.set_property('sid', tostring(t.id)) end
+  end
   redraw()
 end)
 mp.register_event('end-file', function() S.loading = false; S.loaded = false; redraw() end)
