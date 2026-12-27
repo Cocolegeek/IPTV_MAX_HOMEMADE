@@ -322,3 +322,19 @@ thead .me{color:#fff}
 @media (max-width:520px){table{min-width:0;font-size:.8125rem}th,td{padding:.75rem .5rem}}
 @media (prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none;transition:none}}
 .foot{margin-top:4rem}
+
+/* Télé : menu latéral (icônes, il s'ouvre au survol dans l'appli) */
+.tvs .rail-nav{left:0;top:0;width:11%;height:100%;background:linear-gradient(90deg,#0b0c11 55%,rgba(11,12,17,0));z-index:3}
+.tvs .logo{position:absolute;left:32%;top:7%;width:36%;height:0;padding-bottom:36%;background:url(potimarron.webp) 50%/contain no-repeat}
+.tvs .ic{left:26%;width:48%;height:0;padding-bottom:48%;border-radius:30%;background:none}
+.tvs .ic::after{content:"";position:absolute;left:28%;top:28%;width:44%;height:44%;border-radius:2px;box-shadow:inset 0 0 0 1.2px #a2a6b6}
+.tvs .ic.on{background:rgba(255,255,255,.2)}
+.tvs .ic.on::after{box-shadow:inset 0 0 0 1.2px #fff;background:rgba(255,255,255,.25)}
+.tvs .ic:nth-child(2){top:30%}.tvs .ic:nth-child(3){top:44%}.tvs .ic:nth-child(4){top:58%}.tvs .ic:nth-child(5){top:72%}.tvs .ic:nth-child(6){top:86%}
+.tvs .ht{left:15%;bottom:23%;width:58%}
+.tvs .rtitle{left:15%}
+.tvs .rail .pz:nth-child(1){left:15%}.tvs .rail .pz:nth-child(2){left:31%}.tvs .rail .pz:nth-child(3){left:47%}.tvs .rail .pz:nth-child(4){left:63%}.tvs .rail .pz:nth-child(5){left:79%}
+.tvs .hf{background:linear-gradient(90deg,rgba(11,12,17,.92) 8%,rgba(11,12,17,.35) 50%,rgba(11,12,17,0) 80%),linear-gradient(0deg,#0b0c11 1%,rgba(11,12,17,0) 52%)}
+.tvs .ic:nth-child(2){top:27%}.tvs .ic:nth-child(3){top:39%}.tvs .ic:nth-child(4){top:51%}.tvs .ic:nth-child(5){top:63%}.tvs .ic:nth-child(6){top:75%}
+.ph .ht i{font-size:12px}.ph .ht u{font-size:5.5px}.ph .ht span{height:14px;line-height:14px;font-size:7px}.ph .rtitle{font-size:7px}
+.pill em{font-size:4px;letter-spacing:-.15px}
