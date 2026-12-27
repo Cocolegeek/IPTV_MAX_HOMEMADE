@@ -52,6 +52,4 @@ export const S = {
   updCheckFail: undefined,
   updAt: undefined,
   upCard: undefined,
-  notesFor: undefined,
-  upNotes: undefined,
 };
