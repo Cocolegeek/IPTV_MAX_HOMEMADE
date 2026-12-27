@@ -1,6 +1,7 @@
 // Le vrai logiciel de bureau construit (Windows, Linux, Mac), lancé tel quel et piloté par le port de débogage de Chromium. Sous Linux : avec xvfb-run.
 //   node tests/e2e/ordinateur.mjs lecture <exécutable ou AppImage>                 ouverture, puis lecture d'une courte vidéo jusqu'au bout
 //   node tests/e2e/ordinateur.mjs appui-long <exécutable ou AppImage>             flèche droite/gauche maintenue (xdotool) sur une vidéo de 20 min : vitesse, début, fin
+//   node tests/e2e/ordinateur.mjs fin-episode <exécutable ou AppImage>            carte de fin d'épisode (deux épisodes de 150 s) en plein écran et en fenêtre réduite, commandes visibles ou masquées
 //   node tests/e2e/ordinateur.mjs maj <ancienne version installée> <latest.yml>   mise à jour intégrée vers la dernière version publiée (Windows, Linux)
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -130,6 +131,54 @@ async function appuiLong() {
   return 'appui long conforme';
 }
 
+// Fin d'épisode dans le vrai lecteur mpv : les pastilles ne doivent toucher ni la barre de lecture ni les commandes. Captures de l'écran virtuel (planche FINPC dans le journal).
+async function finEpisode() {
+  const ev = await page();
+  const x = (...a) => execFileSync('xdotool', a, { env: process.env }).toString();
+  const DUREE = 150;
+  mkdirSync('/tmp/appui', { recursive: true });
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=size=640x360:rate=10:duration=${DUREE}`, '-f', 'lavfi', '-i', `sine=frequency=440:duration=${DUREE}`, '-c:v', 'libx264', '-g', '10', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', '/tmp/appui/ep.mp4']);
+  const data = readFileSync('/tmp/appui/ep.mp4');
+  const server = http.createServer((q, r) => {
+    const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''), a = m ? +m[1] : 0, b = m && m[2] ? +m[2] : data.length - 1;
+    r.writeHead(m ? 206 : 200, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-length': b - a + 1, ...(m ? { 'content-range': `bytes ${a}-${b}/${data.length}` } : {}) });
+    r.end(data.subarray(a, b + 1));
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const u = `http://127.0.0.1:${server.address().port}/ep.mp4`;
+  ev(`window.fluxDesktop.play({ urls: ['${u}', '${u}?2'], titles: ['Épisode 1', 'Épisode 2'], autoNext: true })`).catch(() => {});
+  const essai = (f) => new Promise((ok) => { const k = net.connect(f); k.once('connect', () => ok(k)); k.once('error', () => ok(null)); });
+  const c = await attendre('socket de mpv', 40, async () => {
+    for (const f of readdirSync(os.tmpdir()).filter((f) => /^flux-.*\.sock$/.test(f)).map((f) => path.join(os.tmpdir(), f)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)) { const k = await essai(f); if (k) return k; }
+    return null;
+  });
+  c.on('error', () => {});
+  let tampon = '', n = 0; const att = new Map();
+  c.on('data', (d) => { tampon += d; let i; while ((i = tampon.indexOf('\n')) >= 0) { const l = tampon.slice(0, i); tampon = tampon.slice(i + 1); try { const m = JSON.parse(l); if (att.has(m.request_id)) { att.get(m.request_id)(m); att.delete(m.request_id); } } catch { /* évènement */ } } });
+  const cmd = (...command) => new Promise((ok) => { const id = ++n; att.set(id, ok); c.write(JSON.stringify({ command, request_id: id }) + '\n'); });
+  await attendre('lecture démarrée', 40, async () => ((await cmd('get_property', 'time-pos')).data || 0) > 1);
+  const fen = x('search', '--onlyvisible', '--class', 'mpv').split('\n')[0];
+  const tailles = [['plein', null], ['reduit', [800, 500]], ['petit', [520, 320]]];
+  for (const [nom, t] of tailles) {
+    if (t) { await cmd('set_property', 'fullscreen', false); await sleep(600); x('windowsize', fen, String(t[0]), String(t[1])); await sleep(800); }
+    await cmd('set_property', 'pause', false);
+    await cmd('seek', String(DUREE - 14), 'absolute'); await sleep(1500);
+    x('mousemove', '300', '200'); x('mousemove', '320', '210'); await sleep(700);
+    capture(`fin-${nom}-1-commandes`);
+    await sleep(4500); // commandes masquées
+    capture(`fin-${nom}-2-masquees`);
+    x('mousemove', '300', '200'); x('mousemove', '330', '215'); await sleep(500);
+    capture(`fin-${nom}-3-commandes`);
+  }
+  server.close();
+  try {
+    const f = readdirSync('shots').filter((f) => /^linux-fin-.*\.png$/.test(f)).sort();
+    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...f.flatMap((x) => ['-i', 'shots/' + x]), '-filter_complex', f.map((_, i) => `[${i}:v]scale=560:-1[v${i}]`).join(';') + ';' + f.map((_, i) => `[v${i}]`).join('') + `xstack=inputs=${f.length}:layout=${f.map((_, i) => `${(i % 3) * 560}_${Math.floor(i / 3) * 330}`).join('|')}`, '-frames:v', '1', '-q:v', '6', 'shots/finpc.jpg']);
+    readFileSync('shots/finpc.jpg').toString('base64').match(/.{1,8000}/g).forEach((l) => console.log('FINPC:' + l));
+  } catch (e) { console.log('planche impossible : ' + e.message.slice(0, 100)); }
+  return 'captures de fin d’épisode prises (' + tailles.map((t) => t[0]).join(', ') + ')';
+}
+
 async function maj() {
   // Linux : empreinte du fichier ; Windows : numéro inscrit dans l'exécutable installé.
   const windows = process.platform === 'win32';
@@ -156,4 +205,4 @@ async function maj() {
 }
 
 setTimeout(() => fin(1, 'ÉCHEC : trop long'), 330000);
-(mode === 'maj' ? maj() : mode === 'appui-long' ? appuiLong() : lecture()).then((m) => fin(0, 'OK : ' + m), (e) => { capture('echec'); fin(1, 'ÉCHEC : ' + e.message); });
+(mode === 'maj' ? maj() : mode === 'appui-long' ? appuiLong() : mode === 'fin-episode' ? finEpisode() : lecture()).then((m) => fin(0, 'OK : ' + m), (e) => { capture('echec'); fin(1, 'ÉCHEC : ' + e.message); });
