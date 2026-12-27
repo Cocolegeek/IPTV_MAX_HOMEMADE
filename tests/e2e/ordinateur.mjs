@@ -116,6 +116,11 @@ async function appuiLong() {
   await cmd('seek', '0', 'absolute'); await sleep(800);
   await tenir('Right', 6000); q = await pos();
   noter('flèche droite maintenue 6 s (plus vite qu\'à 2 s, sans dépasser)', q > 3 * p && q < DUREE, `${q} s sur ${DUREE} s`);
+  // Échap : d'abord on sort du plein écran (la lecture continue), un second Échap ferme la lecture. Essayé en dernier pour la fermeture.
+  const fs0 = (await cmd('get_property', 'fullscreen')).data;
+  await tenir('Escape', 100);
+  const fs1 = (await cmd('get_property', 'fullscreen')).data;
+  noter('Échap sort du plein écran sans fermer la lecture', fs0 === true && fs1 === false && fini === null, `plein écran ${fs0} puis ${fs1}, lecture ${fini === null ? 'ouverte' : 'fermée'}`);
   await cmd('seek', String(DUREE - 40), 'absolute'); await sleep(800);
   await tenir('Right', 6000);
   await sleep(2000);
