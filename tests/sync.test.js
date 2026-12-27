@@ -53,4 +53,16 @@ describe('synchronisation entre deux appareils', () => {
     a = await device();
     expect(a.kv.get('prog', {}).movie1).toBeUndefined();
   });
+  it('pendant une lecture, la position enregistrée toutes les 10 s n’est envoyée que toutes les 5 min, puis à la sortie', async () => {
+    const a = await device();
+    let puts = 0; const f = fetch;
+    vi.stubGlobal('fetch', (u, o) => { if (o && o.method === 'PUT') puts++; return f(u, o); });
+    const at = (t, during) => a.kv.set('prog', { movie9: { t, d: 5000, at: Date.now(), item: { id: 9 } } }, during);
+    for (let t = 10; t <= 290; t += 10) { at(t, true); await vi.advanceTimersByTimeAsync(10000); }
+    expect(puts).toBe(0);
+    for (let t = 300; t <= 320; t += 10) { at(t, true); await vi.advanceTimersByTimeAsync(10000); }
+    expect(puts).toBe(1);
+    at(333); await vi.advanceTimersByTimeAsync(5000);
+    expect(puts).toBe(2); expect(JSON.parse(remote.v).prog.movie9.t).toBe(333);
+  });
 });
