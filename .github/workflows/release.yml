@@ -122,7 +122,7 @@ jobs:
           VITE_SYNC_URL: ${{ vars.SYNC_URL }}
           VITE_BUILD: ${{ needs.version.outputs.build }}
           VITE_VERSION: ${{ needs.version.outputs.label }}
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: mpv
         with:
           path: mpv.7z
