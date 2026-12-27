@@ -1,0 +1,63 @@
+name: Mesure de l'APK (temporaire)
+# Compare l'espace occupé et la mise à jour par-dessus : APK actuel (bibliothèques non compressées) contre compressées. Sur cette branche seulement, rien n'est publié.
+on:
+  push:
+    branches: [claude/project-thread-1g8ad0]
+    paths: ['.github/workflows/mesure-apk.yml', 'tools/measure/**']
+permissions:
+  contents: read
+jobs:
+  mesure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - run: sed -i 's/abiFilters "arm64-v8a", "armeabi-v7a"/abiFilters "x86_64", "x86"/' android/app/build.gradle
+      # A : comme aujourd'hui (non compressé)
+      - run: |
+          sed -i '/useLegacyPackaging/d' android/app/build.gradle
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/A.apk
+        working-directory: android
+      # B : bibliothèques compressées
+      - run: |
+          sed -i 's/jniLibs { }/jniLibs { useLegacyPackaging true }/;s/packagingOptions {/packagingOptions {\n        jniLibs { useLegacyPackaging true }/' app/build.gradle
+          grep -n -A2 packagingOptions app/build.gradle || sed -i 's/    buildTypes {/    packagingOptions { jniLibs { useLegacyPackaging true } }\n    buildTypes {/' app/build.gradle
+          grep -n useLegacyPackaging app/build.gradle
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/B.apk
+        working-directory: android
+      - run: ls -l /tmp/A.apk /tmp/B.apk | tee /tmp/tailles-apk.txt
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - run: node tools/testbed/server.mjs --build
+      - name: Autoriser KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          force-avd-creation: false
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash tools/measure/essai.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: mesure, path: shots }
