@@ -11,21 +11,24 @@ import { cnReady } from './pumpkin.js';
 import { focus, current, onBack, onMenu, onKey, onLongOk } from './nav.js';
 import { idbGet, idbSet } from './cache.js';
 import { $, h, esc } from './dom.js';
-import { tabIcon } from './icons.js';
+import { tabIcon, EYE } from './icons.js';
+import { log } from './log.js';
 import { S } from './state.js';
 import { guideMenu } from './guide.js';
 import { syncStart, onRemoteChange } from './sync.js';
 import { prepareIndex, indexReady, searchView } from './searchui.js';
 import { settingsView, panel, renderUpdate, checkUpdate, watchDemo, demoUp } from './settingsui.js';
 import { touchUi, holdSeek } from './touchui.js';
-import { avPanel, showOsd, episodesPanel, qualityPanel } from './playerpanels.js';
+import { avPanel, showOsd, episodesPanel, qualityPanel, skipIntro } from './playerpanels.js';
 import { outsideClose, toast } from './ui.js';
 import { featureHero, hash, heroEl, updateHero } from './heroui.js';
 import { warmTitles, rowHints, dropDetails } from './detailui.js';
-import { startItem, go, closePlayer, playerOpen, goBack } from './playback.js';
+import { startItem, go, channelDigit, closePlayer, playerOpen, goBack } from './playback.js';
 import { homeRowInit } from './homerow.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { liveSearchBar } from './livesearch.js';
+import { refreshDiscover } from './discover.js';
+import { mustChoose, whoView } from './profilesui.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
 
 // Version web seulement : le site se garde en cache (retour instantané, démarrage hors ligne). Inactif dans les applications Android / Windows et en développement.
@@ -41,6 +44,9 @@ const tabs = [['home', 'Accueil'], ['live', 'TV'], ['movies', 'Films'], ['series
 S.tab = 'home';
 document.documentElement.classList.toggle('low', S.st.lowPower);
 // Menu : barre du haut, ou barre latérale (télévision par défaut). Jamais sur téléphone : il garde sa barre du bas et sa recherche en liste.
+// Taille du texte : tout est en rem, la page entière suit.
+export const applyText = () => document.documentElement.style.setProperty('--ui', { l: 1.12, xl: 1.25 }[S.st.uiSize] || 1);
+applyText();
 export const applyMenu = () => document.documentElement.classList.toggle('side', !isPhone && (S.st.menu === 'side' || ((S.st.menu || 'auto') === 'auto' && isTv)));
 applyMenu();
 if (window.matchMedia && matchMedia('(pointer:coarse)').matches && !isTv) {
@@ -68,8 +74,9 @@ export function loginView(err, typed) {
     ${err ? `<p class="err">${esc(err)}</p>` : ''}
     <input data-f id="srv" placeholder="URL du serveur ou lien M3U" value="${esc(val.server)}" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
     <input data-f id="usr" placeholder="Nom d'utilisateur" value="${esc(val.user)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
-    <input data-f id="pwd" placeholder="Mot de passe" type="password" value="${esc(val.pass)}" autocomplete="off">
+    <div class="pw"><input data-f id="pwd" placeholder="Mot de passe" type="password" value="${esc(val.pass)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"><button data-f class="eye" id="eye" aria-label="Afficher le mot de passe" aria-pressed="false">${EYE}</button></div>
     <button data-f class="btn primary" id="go">Se connecter</button>
+    ${account.get() ? '<button data-f class="btn" id="back">Annuler</button>' : ''}
     ${isNative || api.defaultProxy() || custom ? '' : '<button data-f class="btn" id="adv">Options avancées</button>'}
     <p class="ver">Version ${versionLabel()}${window.fluxDesktop ? ' · ' + (/Mac/.test(navigator.userAgent) ? 'Mac' : /Linux/.test(navigator.userAgent) ? 'Linux' : 'Windows') : ''}</p>
     ${isNative || (api.defaultProxy() && !custom) ? '' : `<input data-f id="prx" class="${custom ? '' : 'hidden'}" placeholder="URL du proxy" value="${esc(custom)}" autocapitalize="off" autocomplete="off">`}
@@ -86,6 +93,9 @@ export function loginView(err, typed) {
   };
   srv.addEventListener('paste', () => setTimeout(spread, 0));
   srv.addEventListener('change', spread);
+  const eye = $('#eye', v), pwd = $('#pwd', v);
+  eye.onclick = () => { const show = pwd.type === 'password'; pwd.type = show ? 'text' : 'password'; eye.classList.toggle('on', show); eye.setAttribute('aria-pressed', show ? 'true' : 'false'); };
+  const back = $('#back', v); if (back) back.onclick = () => location.reload();
   const adv = $('#adv', v);
   if (adv) adv.onclick = () => { $('#prx', v).classList.remove('hidden'); adv.remove(); focus($('#prx', v)); };
   $('#go', v).onclick = async () => {
@@ -107,12 +117,24 @@ export function loginView(err, typed) {
       const matches = (link) => { const l = api.parseAccount(link); return l.server === a.server && l.user === a.user && l.pass === a.pass; };
       if (S.pasted && matches(S.pasted)) m3u.set(S.pasted);
       else if (m3u.get() && !matches(m3u.get())) m3u.set('');
-      S.acct = a; account.set(a); boot();
-    } catch (e) { loginView('Échec : ' + e.message, a); }
+      S.acct = a; account.set(a); boot(true);
+    } catch (e) { loginView(e.message, a); }
   };
   // Entrée dans un champ = Se connecter (sur la télé, OK sert à ouvrir le clavier).
   if (!isTv) v.addEventListener('keydown', (e) => { if (e.keyCode === 13 && e.target.tagName === 'INPUT' && !$('#go', v).disabled) { e.preventDefault(); $('#go', v).click(); } });
   focus($('#srv', v));
+}
+
+// Le catalogue n'a pas pu être chargé : le compte est gardé, on propose de réessayer avant de parler d'identifiants.
+function failView(e) {
+  app.innerHTML = '';
+  const v = h(`<div class="view login"><div class="login-card fail"><div class="brand">${logoMark()}</div><h2>${e.account ? 'Abonnement indisponible' : 'Connexion impossible'}</h2><p class="sub" role="alert">${esc(e.message)}</p>
+    <button data-f class="btn primary">Réessayer</button><button data-f class="btn">Modifier mes accès</button></div></div>`);
+  const [again, edit] = v.querySelectorAll('.btn');
+  again.onclick = () => boot();
+  edit.onclick = () => loginView('', S.acct);
+  app.appendChild(v);
+  focus(again, false);
 }
 
 // ---------- chargement ----------
@@ -149,6 +171,7 @@ function warmUp() {
     liveFlat().slice(0, 40).forEach(add);
     list.slice(0, 48).forEach((x) => epgNow(x));
   }, 2500);
+  setTimeout(() => { refreshDiscover().catch(() => {}); }, 12000); // tendances et suggestions de l'accueil, prêtes pour la prochaine ouverture
   // 3) Fiches TMDB (affiche, langue, résumé) des premiers titres de Films et de Séries.
   setTimeout(() => {
     ['movies', 'series'].forEach((t) => { const p = panes[t]; if (p) [...p.el.querySelectorAll('.card')].slice(0, 10).forEach((c) => c._item && enrich(c._item)); });
@@ -222,7 +245,8 @@ const quickIntro = () => new URLSearchParams(location.search).has('nointro') || 
 // jouées par le compositeur, continuent ensuite sans lui. Pas d'attente si l'onglet est en arrière-plan (pas d'image à afficher).
 const firstFrame = () => Promise.race([new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0))), new Promise((ok) => setTimeout(ok, 150))]);
 
-async function boot() {
+// `fresh` : le compte vient d'être vérifié par l'écran de connexion.
+async function boot(fresh) {
   syncStart(S.acct);
   S.pending = null; for (const k in panes) delete panes[k];
   if (!quickIntro() && S.st.introSound !== false) prepareAudio(); // contexte audio créé seulement si l'animation joue le son
@@ -260,8 +284,9 @@ async function boot() {
   const scr = quickIntro() ? startInstall() : startIntro({ sound: S.st.introSound !== false, progress: true });
   app.innerHTML = '';
   try {
+    if (!fresh) await api.login(S.acct); // abonnement expiré ou suspendu : dit tel quel, au lieu d'un catalogue vide
     S.cat = await api.loadCatalog(S.acct, (m, frac) => scr.progress(frac * 0.55));
-  } catch (e) { scr.cancel(); return loginView('Impossible de charger : ' + e.message); }
+  } catch (e) { log('chargement', e); scr.cancel(); return failView(e); }
   { const c0 = S.cat, k0 = ckey(); setTimeout(() => idbSet(k0, c0), 2500); } markCat(); // l'écriture (copie du catalogue entier) attend que l'accueil soit affiché
   scr.progress(0.55);
   shell(); showTab('home'); warmUp();
@@ -276,11 +301,15 @@ export async function refreshCatalog() {
   const a = S.acct;
   if (Date.now() - catAt() < CAT_TTL) return;
   try {
+    await api.login(a); // garde à jour la fin de l'abonnement
     const next = await api.loadCatalog(a);
     markCat();
     if (S.acct !== a || catSig(next) === catSig(S.pending || S.cat)) return;
     S.pending = next; idbSet(ckey(), next);
-  } catch { /* hors ligne ou serveur occupé : on garde le catalogue en cache */ }
+  } catch (e) { // hors ligne ou serveur occupé : on garde le catalogue en cache
+    log('catalogue', e);
+    if (e.account && S.acct === a) toast(e.message, 6000);
+  }
 }
 
 function shell() {
@@ -651,7 +680,7 @@ S.npHidden = -1;
 
 
 
-onLongOk((c) => { if (c && c._resume && !playerOpen() && !$('.modal')) resumeMenu(c); });
+onLongOk((c) => { if (!c || playerOpen() || $('.modal')) return; if (c._resume) resumeMenu(c); else if (c._item.type === 'live') guideMenu(c); });
 onKey((k) => {
   const anim = document.querySelector('.intro:not(.upd):not(.out)');
   if (anim) { if (k === 'ok' || k === 'back') anim.click(); return true; }
@@ -667,11 +696,16 @@ onKey((k) => {
   if (k === 'cc') { avPanel(); return true; } // touche « sous-titres » de la télécommande
   // Carte « Épisode suivant » affichée : OK enchaîne tout de suite (comme dans l'app Android et sous Windows), Retour l'ignore (goBack).
   if (k === 'ok' && !$('.nextup', S.pv).classList.contains('hidden')) { go(1); return true; }
+  if (k === 'ok' && live && channelDigit('ok')) return true;
+  // « Passer l'intro » affiché de lui-même (commandes masquées) : OK le valide.
+  if (k === 'ok' && !$('.sk-intro', S.pv).classList.contains('hidden') && (!$('.osd', S.pv).classList.contains('on') || $('.sk-intro', S.pv).classList.contains('focus'))) { skipIntro(); return true; }
   showOsd();
   if (k === 'ok' || k === 'play' || k === 'pause') { v.paused ? v.play() : v.pause(); return true; }
   if (k === 'left' || k === 'rw') { if (!live) holdSeek(v, -1); return true; }
   if (k === 'right' && live && !$('.p-qual', S.pv).classList.contains('hidden')) { qualityPanel(); return true; } // chaîne : droite = qualité
   if (k === 'right' || k === 'ff') { if (!live) holdSeek(v, 1); return true; }
+  // Série : haut va d'abord sur « Passer l'intro » s'il est là, puis ouvre les épisodes.
+  if (k === 'up' && !live && !touchUi()) { const b = $('.sk-intro', S.pv); if (!b.classList.contains('hidden') && !b.classList.contains('focus')) { b.classList.add('focus'); return true; } }
   if (k === 'up') { if (live) go(-1); else if (it.type === 'ep' && S.queue.length > 1 && !touchUi()) episodesPanel(); return true; } // série : haut = épisodes
   if (k === 'down') { if (live) go(1); else if (!touchUi()) avPanel(); return true; } // film ou série : bas = audio et sous-titres (comme sur l'app Android TV)
   return false;
@@ -679,6 +713,8 @@ onKey((k) => {
 onMenu(() => { if (playerOpen() && !$('.modal.panel')) panel(); });
 
 onBack(goBack);
+// Direct : chiffres de la télécommande ou du clavier = numéro de la chaîne.
+addEventListener('keydown', (e) => { if (/^\d$/.test(e.key) && !e.repeat && !e.ctrlKey && playerOpen() && !$('.modal') && S.queue[S.qi].type === 'live') { e.preventDefault(); channelDigit(e.key); } });
 // PC : « / » ou Ctrl+F ouvre la recherche.
 addEventListener('keydown', (e) => {
   if (!((e.ctrlKey && e.keyCode === 70) || e.key === '/') || /INPUT|TEXTAREA/.test(e.target.tagName) || !$('.topbar') || playerOpen() || $('.modal')) return;
@@ -750,8 +786,9 @@ if (installedBuild && !kv.get('seenBuild', 0)) kv.set('seenBuild', installedBuil
 
 
 // ---------- démarrage ----------
-if (S.acct) boot(); else loginView();
-if (new URLSearchParams(location.search).has('demo')) { S.acct = { demo: true, m3u: new URLSearchParams(location.search).get('demo') === 'iptv' ? api.DEMO_M3U : '' }; boot(); }
+const demoAsked = new URLSearchParams(location.search).has('demo');
+if (S.acct && !demoAsked && mustChoose()) whoView(() => boot()); else if (S.acct) boot(); else loginView();
+if (demoAsked) { S.acct = { demo: true, m3u: new URLSearchParams(location.search).get('demo') === 'iptv' ? api.DEMO_M3U : '' }; boot(); }
 setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 15 * 60000);
 setInterval(renderUpdate, 30000);

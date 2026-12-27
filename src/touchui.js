@@ -179,7 +179,7 @@ export function tchTools() {
   box.innerHTML = '';
   const add = (icon, label, fn) => { const b = h(`<button class="tch-tool">${icon}<span>${label}</span></button>`); b.onclick = (e) => { e.stopPropagation(); fn(); }; box.appendChild(b); };
   add(TI.lock, 'Verrouiller l’écran', () => tchLock(true));
-  if (it.type === 'ep' && S.queue.length > 1) add(TI.eps, 'Épisodes', () => { clearTimeout(S.osdT); episodesPanel(); });
+  if ((it.type === 'ep' || it.type === 'live') && S.queue.length > 1) add(TI.eps, it.type === 'live' ? 'Chaînes' : 'Épisodes', () => { clearTimeout(S.osdT); episodesPanel(); });
   // Audio et sous-titres : pistes seulement. La roue : qualité de l'image (chaînes à plusieurs qualités) et sous-titres activés / désactivés.
   add(TI.cc, 'Audio et sous-titres', () => { clearTimeout(S.osdT); langDialog(); });  // (tactile uniquement : la télécommande passe par avPanel)
   if (chosen(it) || S.P.tracks().subs.length) add(TI.gear, 'Réglages', () => { clearTimeout(S.osdT); settingsPanel(); });

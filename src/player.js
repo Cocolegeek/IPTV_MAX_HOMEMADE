@@ -117,6 +117,26 @@ export function createPlayer(video) {
     if (A && a != null) for (let i = 0; i < A.length; i++) A[i].enabled = i === a;
     if (T) for (let i = 0; i < T.length; i++) if (T[i].kind === 'subtitles' || T[i].kind === 'captions') T[i].mode = i === s ? 'showing' : 'disabled';
   };
-  api.stop = destroy;
+  // Décalage des sous-titres en secondes (positif : plus tard). Les répliques arrivent au fil du flux : chacune retient le décalage déjà reçu.
+  let delay = 0, shifter = 0;
+  const shift = () => {
+    const T = video.textTracks || [];
+    for (let i = 0; i < T.length; i++) {
+      const cues = T[i].cues || [];
+      for (let n = 0; n < cues.length; n++) {
+        const c = cues[n], d = delay - (c._shift || 0);
+        if (d) { c._shift = delay; if (d > 0) { c.endTime += d; c.startTime += d; } else { c.startTime += d; c.endTime += d; } }
+      }
+    }
+  };
+  api.subDelay = (d) => {
+    if (d == null) return delay;
+    delay = Math.round(d * 10) / 10;
+    clearInterval(shifter);
+    if (delay) shifter = setInterval(shift, 500);
+    shift();
+    return delay;
+  };
+  api.stop = () => { api.subDelay(0); destroy(); };
   return api;
 }

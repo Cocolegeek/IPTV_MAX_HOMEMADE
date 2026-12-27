@@ -326,7 +326,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'menu') handlers.menu && handlers.menu();
   else if (k === 'ok') {
     // Affiche de « Poursuivre la lecture » / « Regardées récemment » : OK bref ouvre, OK long (0,6 s) ouvre le menu (retirer).
-    if (cur && cur._resume && handlers.long) {
+    if (cur && (cur._resume || cur._hold) && handlers.long) {
       if (e.repeat) return;
       lpCur = cur; clearTimeout(lpT);
       lpT = setTimeout(() => { lpT = 0; if (lpCur && lpCur.isConnected) handlers.long(lpCur); lpCur = null; }, 600);

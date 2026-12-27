@@ -1,7 +1,9 @@
 // Réglages, À propos, Nouveautés et carte de mise à jour.
 import { logText } from './log.js';
 import { account, settings, kv, defaults } from './store.js';
-import { isNative, isPhone } from './native.js';
+import { login } from './api.js';
+import { infoLine, useLine } from './subscription.js';
+import { isNative, isPhone, isTv } from './native.js';
 import { findUpdate, installUpdate, installDesktop, downloadDesktop, checkDesktop, releaseNotes, installedBuild } from './update.js';
 import { versionLabel, showVersion } from './version.js';
 import { logoMark, wordmark, fillNotes } from './screens.js';
@@ -10,14 +12,16 @@ import { idbSet } from './cache.js';
 import { $, h, esc } from './dom.js';
 import { fmt } from './format.js';
 import { S } from './state.js';
-import { app, applyMenu, loginView, ckey, refreshCatalog } from './app.js';
+import { app, applyMenu, applyText, loginView, ckey, refreshCatalog } from './app.js';
 import { seen } from './rows.js';
 import subDemo from './img/subs-demo.webp';
 import { go } from './playback.js';
 import { top, open } from './detailui.js';
 import { confirmPop, outsideClose, toast } from './ui.js';
 import { avPanel } from './playerpanels.js';
-import { syncStart, syncAvailable, profileName } from './sync.js';
+import { syncStart, syncAvailable } from './sync.js';
+import { currentProfile } from './profiles.js';
+import { profilesView } from './profilesui.js';
 
 // ---------- réglages ----------
 // Chaque réglage : libellé, explication courte, valeurs possibles (cliquer fait défiler), affichage.
@@ -39,6 +43,7 @@ const OPT = {
     get: () => (S.st.intro === false ? 'off' : S.st.introSound === false ? 'silent' : 'sound'),
     set: (v) => { S.st.intro = v !== 'off'; S.st.introSound = v === 'sound'; },
   },
+  uiSize: { kind: 'seg', label: 'Taille du texte', vals: ['m', 'l', 'xl'], fmt: (v) => ({ m: 'Normale', l: 'Grande', xl: 'Très grande' }[v]) },
   menu: { kind: 'seg', label: 'Menu', hint: 'Auto : barre latérale sur télévision', vals: ['auto', 'top', 'side'], fmt: (v) => ({ auto: 'Auto', top: 'Barre du haut', side: 'Barre latérale' }[v]), seg: (v) => ({ auto: 'Auto', top: 'En haut', side: 'Sur le côté' }[v]) },
   lowPower: { kind: 'switch', label: 'Animations réduites', hint: 'Pour les anciennes TV et appareils lents' },
   buffer: { kind: 'seg', label: 'Mémoire tampon', hint: 'Plus elle est grande, moins la vidéo saccade (démarrage plus lent)', vals: [0, 10, 20, 30, 60, 90], fmt: (v) => (v ? v + ' s' : 'Auto') },
@@ -56,6 +61,7 @@ function applyOpt(key, val, onChange) {
   settings.set(S.st);
   document.documentElement.classList.toggle('low', S.st.lowPower);
   if (key === 'menu') applyMenu();
+  if (key === 'uiSize') applyText();
   if (key === 'sync') syncStart(S.acct);
   onChange && onChange(key);
 }
@@ -141,6 +147,16 @@ async function whatsNewView() {
   if (l.length) fillNotes(box, l); else box.textContent = 'Aucune note de version pour l’instant.';
   more();
 }
+// Texte à coller dans un message pour signaler un problème : version, appareil, réglages de lecture et journal (sans adresse ni identifiant).
+const diagnostic = () => ['Potimarron TV ' + versionLabel(), navigator.userAgent, screen.width + '×' + screen.height + ' · moteur ' + S.st.engine + ' · direct ' + S.st.liveFormat + ' · qualité ' + (S.st.maxQuality || 'auto'), '', logText()].join('\n');
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch { /* page non sécurisée ou ancien navigateur : méthode classique */ }
+  const a = document.createElement('textarea');
+  a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch { /* refusé */ }
+  a.remove();
+  return ok;
+}
 function aboutView() {
   const m = h(`<div class="modal about pop"><div class="ab-in"><div class="cp-head"><h1 class="wm">${wordmark()}</h1><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="ab-body scroll-y" data-rd>
     <p>Potimarron TV est un lecteur. Il ne fournit, n’héberge et ne recommande aucun contenu : tu dois disposer des droits sur les flux que tu lis.</p>
@@ -150,34 +166,18 @@ function aboutView() {
     <p>Vignettes d’épisodes et de programmes : TVmaze (tvmaze.com, licence CC BY-SA).</p>
     <h3>Diagnostic</h3>
     <pre class="diag" style="white-space:pre-wrap;font-size:.8em;opacity:.8">${esc(logText())}</pre>
+    ${isTv ? '' : '<button data-f class="btn diag-copy">Copier le diagnostic</button>'}
     <h3>Composants</h3>
     <p>ExoPlayer / Media3 (Apache-2.0), FFmpeg (GPL-3.0), VLC / libVLC (LGPL-2.1+), mpv (GPL-2.0+), Capacitor et Electron (MIT), hls.js et mpegts.js (Apache-2.0), polices Plus Jakarta Sans et Audiowide (SIL OFL 1.1). Détail dans NOTICE.md du dépôt.</p>
     </div><i class="rd-fade"></i></div></div>`);
   app.appendChild(m);
   readMore(m);
+  const cp = $('.diag-copy', m); if (cp) cp.onclick = () => copyText(diagnostic()).then((ok) => toast(ok ? 'Diagnostic copié' : 'Copie impossible sur cet appareil'));
   const last = current();
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
   $('.d-close', m).onclick = m._close;
   outsideClose(m);
   focus($('.d-close', m));
-}
-// Nom de profil (facultatif) : deux personnes sur le même compte IPTV, chacune avec ses favoris et sa progression.
-function profileDlg(from) {
-  const m = h(`<div class="modal pickopt pop"><div class="cp-in"><div class="cp-head"><h2>Nom de profil</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><p class="meta cf-t">Facultatif. Si plusieurs personnes utilisent le même compte IPTV, donne à chacune un nom différent : chacune retrouve ses propres favoris et sa progression. Utilise le même nom sur tes appareils.</p><input data-f class="cp-q" maxlength="30" placeholder="Ex. Corentin" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" value="${esc(profileName())}"><div class="cf-b"><button data-f class="btn cf-ok">Enregistrer</button></div></div></div>`);
-  const last = from || current();
-  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
-  const save = () => {
-    const v = $('input', m).value.trim();
-    if (v !== profileName()) { kv.set('profile', v); syncStart(S.acct); }
-    const b = last && last.querySelector && last.querySelector('b'); if (b) b.textContent = v || 'Aucun';
-    m._close();
-  };
-  $('.cf-ok', m).onclick = save;
-  $('input', m).addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
-  $('.d-close', m).onclick = m._close;
-  app.appendChild(m);
-  outsideClose(m);
-  focus($('input', m), false);
 }
 // Aperçu des sous-titres : image de film fixe + mêmes réglages que le lecteur (tailles en fraction de la hauteur, comme ExoPlayer).
 // Approximation fidèle de la taille, de la couleur, du fond et de la famille de police ; le rendu exact dépend du moteur de l'appareil.
@@ -220,6 +220,13 @@ function subDlg(from, done) {
   outsideClose(m);
   focus($('.segb.on', list));
 }
+// « Mon abonnement » : redemande son état au serveur (date de fin, connexions utilisées).
+async function checkAccount(b) {
+  const val = b.querySelector('b');
+  val.textContent = 'Vérification…';
+  try { toast(useLine(await login(S.acct)), 4000); } catch (e) { toast(e.message, 6000); }
+  val.textContent = infoLine();
+}
 export function settingsView(main) {
   // Écran épuré : seulement ce qui relève d'un choix personnel. Le reste a une bonne valeur par défaut (épisode suivant
   // automatique, menu selon l'appareil, tampon, format du direct…) et se règle, si besoin, dans « Avancé ».
@@ -237,16 +244,20 @@ export function settingsView(main) {
     sb.appendChild(actionRow('Plus de détails', '›', (b) => subDlg(b, () => { size._draw(); pv.draw(); })));
   }
   const app_ = section('Application et compte');
+  app_.appendChild(optButton('uiSize'));
   app_.appendChild(optButton('intro'));
   app_.appendChild(actionRow('Nouveautés', justUpdated() ? '<i class="new-dot">Nouveau</i>' : '›', whatsNewView));
   app_.appendChild(actionRow('À propos et licences', '›', aboutView));
   if (syncAvailable() && !(S.acct && S.acct.demo)) {
     const sy = section('Synchronisation');
     sy.appendChild(optButton('sync'));
-    sy.appendChild(actionRow('Nom de profil', esc(profileName()) || 'Aucun', profileDlg));
+  }
+  if (S.acct && !S.acct.demo) {
+    app_.appendChild(actionRow('Profils', esc(currentProfile().name), profilesView));
+    app_.appendChild(actionRow('Mon abonnement', esc(infoLine()), checkAccount));
   }
   const host = S.acct && S.acct.server ? String(S.acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
-  app_.appendChild(actionRow('Se déconnecter', esc(S.acct && S.acct.demo ? 'Mode démonstration' : host), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { idbSet(ckey(), null); account.clear(); S.acct = null; loginView(); }), 'danger'));
+  app_.appendChild(actionRow('Se déconnecter', esc(S.acct && S.acct.demo ? 'Mode démonstration' : host), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { idbSet(ckey(), null); account.clear(); kv.set('acctInfo', null); S.acct = null; loginView(); }), 'danger'));
   // Réglages techniques : repliés par défaut pour garder l'écran net.
   const adv = section('');
   const advBody = h('<div class="adv hidden"></div>');

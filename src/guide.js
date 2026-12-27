@@ -3,10 +3,11 @@
 import * as api from './api.js';
 import { $, h, esc } from './dom.js';
 import { S } from './state.js';
-import { focus } from './nav.js';
+import { focus, current } from './nav.js';
 import { hm } from './format.js';
 import { outsideClose } from './ui.js';
 import { open } from './detailui.js';
+import { likeButton, titleOf2 } from './rows.js';
 
 const mem = new Map(); // chaîne -> { at, list } : 10 minutes, comme le programme en cours
 const minutes = (a, b) => { const m = Math.round((b - a) / 60); return m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : '') : m + ' min'; };
@@ -21,16 +22,18 @@ export async function guideList(it) {
 
 export function guideMenu(c) {
   const it = c._item;
-  const m = h(`<div class="modal pickopt pop guide"><div class="cp-in"><div class="cp-head"><h2>${esc(it.name || 'Chaîne')}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"><div class="sk-list" aria-label="Chargement du programme"><div class="sk-row"><i class="sk"></i><i class="sk"></i></div><div class="sk-row"><i class="sk"></i><i class="sk"></i></div><div class="sk-row"><i class="sk"></i><i class="sk"></i></div></div></div></div></div>`);
+  const m = h(`<div class="modal pickopt pop guide"><div class="cp-in"><div class="cp-head"><h2>${esc(titleOf2(it))}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"><div class="sk-list" aria-label="Chargement du programme"><div class="sk-row"><i class="sk"></i><i class="sk"></i></div><div class="sk-row"><i class="sk"></i><i class="sk"></i></div><div class="sk-row"><i class="sk"></i><i class="sk"></i></div></div></div></div></div>`);
+  $('.cp-head', m).insertBefore(likeButton(it), $('.d-close', m));
   const list = $('.cp-list', m), last = c;
   m._close = () => { m.remove(); if (last.isConnected) focus(last); };
   document.querySelector('#app').appendChild(m);
   $('.d-close', m).onclick = m._close;
   outsideClose(m);
-  focus($('.d-close', m));
+  focus($('.like', m));
   guideList(it).then((rows) => {
     if (!m.isConnected) return;
     list.innerHTML = '';
+    const kept = current(); // le cœur ou la croix déjà choisis à la télécommande gardent la sélection
     if (!rows.length) { list.appendChild(h('<div class="cap">Aucun programme disponible pour cette chaîne.</div>')); return; }
     const now = Date.now() / 1000;
     let first = null;
@@ -43,6 +46,6 @@ export function guideMenu(c) {
       list.appendChild(b);
       if (!first) first = b;
     });
-    focus(first);
+    if (!kept || !m.contains(kept)) focus(first);
   });
 }

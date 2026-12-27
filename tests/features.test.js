@@ -1,0 +1,103 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { readInfo, trouble, busyLine, useLine, infoLine, keepInfo } from '../src/subscription.js';
+import { httpCause } from '../src/api.js';
+import { bestTrailer } from '../src/tmdb.js';
+import { introDue, learnSkip, skGet } from '../src/skip.js';
+import { profiles, currentProfile, addProfile, renameProfile, useProfile, dropProfile, nameError } from '../src/profiles.js';
+import { matchTrend } from '../src/trends.js';
+import { norm } from '../src/search.js';
+
+const now = 1766000000;
+const reply = (u) => ({ user_info: { auth: 1, status: 'Active', ...u }, server_info: { timestamp_now: now } });
+
+describe('abonnement', () => {
+  beforeEach(() => localStorage.clear());
+  it('rien à dire quand il est valable ou sans date', () => {
+    expect(trouble(readInfo(reply({ exp_date: String(now + 86400) })))).toBe('');
+    expect(trouble(readInfo(reply({ exp_date: null })))).toBe('');
+    expect(trouble(readInfo({}))).toBe('');
+  });
+  it('dit qu’il a expiré, d’après l’heure du serveur ou son état', () => {
+    expect(trouble(readInfo(reply({ exp_date: String(now - 86400) })))).toMatch(/expiré le/);
+    expect(trouble(readInfo(reply({ status: 'Expired' })))).toMatch(/expiré/);
+    expect(trouble(readInfo(reply({ status: 'Banned' })))).toMatch(/désactivé/);
+  });
+  it('compte les connexions', () => {
+    expect(busyLine(readInfo(reply({ max_connections: '1', active_cons: '0' })))).toBe('');
+    expect(busyLine(readInfo(reply({ max_connections: '1', active_cons: '1' })))).toMatch(/déjà utilisé/);
+    expect(useLine(readInfo(reply({ max_connections: '2', active_cons: '1' })))).toBe('Connexions utilisées : 1 sur 2');
+  });
+  it('résume l’état dans les Réglages', () => {
+    expect(infoLine()).toBe('');
+    keepInfo(readInfo(reply({ status: 'Expired' }))); expect(infoLine()).toBe('Expiré');
+    keepInfo(readInfo(reply({ exp_date: String(now + 86400) }))); expect(infoLine()).toMatch(/^Jusqu’au /);
+  });
+  it('traduit les refus du serveur', () => {
+    [401, 403, 404, 461, 500, 503].forEach((n) => expect(httpCause(n)).toBeTruthy());
+  });
+});
+
+describe('passer l’intro', () => {
+  beforeEach(() => localStorage.clear());
+  const ep = { type: 'ep', parent: { id: 7 } };
+  it('n’apparaît qu’au début d’un vrai épisode, avec les commandes', () => {
+    expect(introDue(60, 1500, null, true)).toBe(true);
+    expect(introDue(60, 1500, null, false)).toBe(false);
+    expect(introDue(400, 1500, null, true)).toBe(false);
+    expect(introDue(60, 300, null, true)).toBe(false);
+  });
+  it('apparaît seul là où la série l’a déjà passée', () => {
+    expect(introDue(42, 1500, 40, false)).toBe(true);
+    expect(introDue(80, 1500, 40, false)).toBe(false);
+  });
+  it('retient les valeurs par série, bornées', () => {
+    learnSkip(ep, { is: 40 }); learnSkip(ep, { il: 1000, cr: null });
+    expect(skGet(ep)).toEqual({ is: 40, il: 240 });
+  });
+});
+
+describe('accueil', () => {
+  it('retrouve les tendances dans le catalogue : numéro TMDB, sinon titre et année', () => {
+    const a = { tid: 5, name: 'Dune (2021)' }, b = { name: 'Le Film (2010)' }, c = { name: 'Le Film (2024)' };
+    const titles = () => new Map([[norm('Le Film'), [b, c]]]);
+    const got = matchTrend([{ kind: 'movie', id: 5, title: 'x' }, { kind: 'movie', id: 9, title: 'Le Film', year: '2024' }, { kind: 'movie', id: 10, title: 'Inconnu', year: '2024' }], [a, b, c], [], titles);
+    expect(got).toEqual([a, c]);
+  });
+  it('choisit la bande-annonce YouTube, en français d’abord', () => {
+    const v = (key, iso_639_1, type, site) => ({ key, iso_639_1, type: type || 'Trailer', site: site || 'YouTube' });
+    expect(bestTrailer([v('en', 'en'), v('fr', 'fr')])).toBe('fr');
+    expect(bestTrailer([v('x', 'fr', 'Trailer', 'Vimeo'), v('en', 'en')])).toBe('en');
+    expect(bestTrailer([])).toBeFalsy();
+  });
+});
+
+describe('profils', () => {
+  beforeEach(() => localStorage.clear());
+  const read = (k) => JSON.parse(localStorage.getItem(k));
+  it('garde ce qui existait dans le premier profil, sans toucher à sa clé de synchronisation', () => {
+    localStorage.setItem('prog', '{"movie1":{"t":5}}');
+    expect(currentProfile().name).toBe('Moi');
+    renameProfile(currentProfile(), 'Paul');
+    expect(currentProfile().name).toBe('Paul'); expect(read('profile')).toBeNull(); expect(read('prog').movie1.t).toBe(5);
+  });
+  it('sépare la reprise et les favoris, et les retrouve', () => {
+    localStorage.setItem('prog', '{"movie1":{"t":5}}'); localStorage.setItem('settings', '{"subSize":"l"}');
+    const [me] = profiles(), lea = addProfile(' Léa ');
+    useProfile(lea);
+    expect(read('prog')).toBeNull(); expect(read('profile')).toBe('Léa'); expect(read('settings').subSize).toBe('l');
+    localStorage.setItem('likes', '{"movie2":{}}');
+    useProfile(me); expect(read('prog').movie1.t).toBe(5); expect(read('likes')).toBeNull(); expect(read('profile')).toBeNull();
+    useProfile(lea); expect(read('likes').movie2).toBeTruthy();
+  });
+  it('supprime le profil ouvert et revient au premier', () => {
+    localStorage.setItem('prog', '{"movie1":{"t":5}}');
+    const lea = addProfile('Léa'); useProfile(lea); dropProfile();
+    expect(profiles().length).toBe(1); expect(read('prog').movie1.t).toBe(5); expect(localStorage.getItem('data:' + lea.id)).toBeNull();
+    dropProfile(); expect(profiles().length).toBe(1);
+  });
+  it('refuse un nom vide ou déjà pris', () => {
+    addProfile('Léa');
+    expect(nameError(' ')).toBeTruthy(); expect(nameError('léa')).toBeTruthy(); expect(nameError('Tom')).toBe('');
+    expect(nameError('Moi', currentProfile())).toBe('');
+  });
+});

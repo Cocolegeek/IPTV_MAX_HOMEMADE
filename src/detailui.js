@@ -6,14 +6,14 @@ import { focus, current } from './nav.js';
 import { $, h, esc } from './dom.js';
 import { cleanCat } from './channels.js';
 import { progOf, verId, setVer } from './library.js';
-import { epName, hours, born } from './format.js';
+import { epName, hours, born, fmt } from './format.js';
 import { S } from './state.js';
 import { toast } from './ui.js';
 import { hash, infoReady } from './heroui.js';
 import { app } from './app.js';
 import { likeButton, rowEl, titleOf2, cardEl, wireCards, seen, getImage } from './rows.js';
 import { pushRecent } from './livetv.js';
-import { play, go } from './playback.js';
+import { play, chosen, rememberQ, liveQueue } from './playback.js';
 
 // ---------- ouverture d'un élément ----------
 // Titres proches : ceux que TMDB suggère et que ton catalogue contient ; à défaut, les mieux notés de la même catégorie.
@@ -41,7 +41,7 @@ function fillTitles(t, to) {
   }
 }
 // Construit en arrière-plan par tranches (la première fiche ouverte n'attend plus 50 000 titres) ; terminé d'un coup si on en a besoin avant.
-function titleMap(list) {
+export function titleMap(list) {
   const t = titleState(list);
   if (t.at < list.length) { clearTimeout(t.t); t.t = 0; fillTitles(t, list.length); }
   return t.map;
@@ -243,6 +243,19 @@ function plotMore(m) {
     if (!b._w) { b._w = 1; b.onclick = () => { const o = p.classList.toggle('open'); b.textContent = o ? 'Voir moins' : 'Voir plus'; }; }
   });
 }
+// Bande-annonce (YouTube, par TMDB) : ouverte dans l'application YouTube ou le navigateur de l'appareil.
+function trailerButton(m, key) {
+  const put = () => {
+    const act = $('.actions', m);
+    if (!m.parentNode || !act || $('.trailer', act)) return;
+    const b = h('<button data-f class="btn trailer">Bande-annonce</button>');
+    b.onclick = () => window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(key), '_blank', 'noopener');
+    const like = $('.like', act);
+    if (like) act.insertBefore(b, like.nextSibling); else act.appendChild(b);
+  };
+  m._trailer = put; // les boutons d'une série sont redessinés quand on change de version
+  if ($('.actions .like', m)) put();
+}
 async function fillDetails(m, it, infoP) {
   const [d, pi] = await Promise.all([details(it), infoP]);
   if (!m.parentNode) return;
@@ -261,6 +274,7 @@ async function fillDetails(m, it, infoP) {
   else if (pic) pic.classList.add('none');
   const bd = (d && d.backdrop) || [].concat(i.backdrop_path || [])[0];
   if (bd && !(it.tmdb && it.tmdb.backdrop)) { $('.d-bg', m).style.backgroundImage = `url("${bd}")`; m.classList.add('has-bd'); }
+  if (d && d.trailer) trailerButton(m, d.trailer);
   const director = (d && d.director && d.director.length ? d.director.join(', ') : i.director) || '';
   let html = '';
   const acts = $('.actions', m);
@@ -291,8 +305,8 @@ async function fillDetails(m, it, infoP) {
   const wait = (m._enter || 0) - Date.now();
   if (wait > 0) setTimeout(heavy, wait); else heavy();
 }
-export async function open(it) {
-  if (it.type === 'live') { pushRecent(it); return play(it, S.cat.live, S.cat.live.indexOf(it)); }
+export async function open(it, card) {
+  if (it.type === 'live') { const q = liveQueue(it, card), at = q.indexOf(it); pushRecent(it); return play(it, at < 0 ? [it] : q, Math.max(0, at)); }
   const m = h(`<div class="modal detail"><div class="d-card scroll-y"><div class="d-bg"></div><div class="d-fade"></div><div class="d-body">
     <div class="d-head"><div class="d-poster"></div><div class="d-main">
     <h1>${esc(nice((it.tmdb && it.tmdb.title) || cleanTitle(it.name).title))}</h1>
@@ -323,10 +337,18 @@ export async function open(it) {
   const act = $('.actions', m);
   if (it.type === 'movie') {
     const pr = progOf(it);
-    const b = h(`<button data-f class="btn primary">▶ ${pr && pr.t > 30 ? 'Reprendre' : 'Lecture'}</button>`);
+    const b = h(`<button data-f class="btn primary">▶ ${pr && pr.t > 30 ? 'Reprendre à ' + fmt(pr.t) : 'Lecture'}</button>`);
     b.onclick = () => { leaveFor(m); play(it, [it], 0, pr && pr.t); };
     act.appendChild(b); focus(b, false, document.documentElement.classList.contains('touch'));
     act.appendChild(likeButton(it));
+    // Plusieurs versions du film : celle qui va démarrer est écrite, et se change ici (le lecteur retient le même choix).
+    if (it.vars && it.vars.length > 1) {
+      const vb = h('<button data-f class="btn ver-pick"></button>');
+      const draw = () => { const v = chosen(it); vb.textContent = v.label + ' ▾'; vb.setAttribute('aria-label', 'Version : ' + v.label); };
+      draw();
+      vb.onclick = () => chooseSheet('Versions', it.vars.map((v) => [v.id, v.label, '']), chosen(it).id, (id) => { rememberQ(it, it.vars.filter((v) => String(v.id) === String(id))[0].id); draw(); }, vb);
+      act.appendChild(vb);
+    }
   } else {
     let info = await infoP;
     if (!m.parentNode) return; // fiche fermée pendant le chargement
@@ -411,6 +433,7 @@ export async function open(it) {
       if (seasons.length) showSeason(startS);
       // Télévision sans épisode à reprendre : la zone des boutons est vide, le focus va directement au premier épisode.
       if (!act.firstChild) { act.style.display = 'none'; focus($('.ep', eps) || $('.sn.sel', m), false, document.documentElement.classList.contains('touch')); } else focus(act.firstChild, false, document.documentElement.classList.contains('touch'));
+      if (m._trailer) m._trailer();
       if (changed && $('.ver-pick', m)) focus($('.ver-pick', m), false);
     };
     render(false);

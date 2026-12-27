@@ -24,6 +24,7 @@ export const defaults = {
   subPos: 'mid',       // low | mid | high (hauteur des sous-titres)
   subFont: 'sans',     // sans | serif | mono (police des sous-titres)
   subBg: 'outline',    // outline | shadow | box (contour, ombre ou bandeau)
+  uiSize: 'm',         // m | l | xl (taille du texte de toute l'interface)
   menu: 'auto',        // auto | top | side (auto : barre latérale sur télévision)
   livePreview: true,   // aperçu en miniature de la chaîne sélectionnée dans le direct (ouvre une 2e connexion brève au serveur)
   thumbs: true,        // Android : aperçus d'images pendant l'avance à la télécommande (2e connexion brève au serveur)

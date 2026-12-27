@@ -1,5 +1,5 @@
 // Logiciel Windows : l'application web dans Electron, lecture vidéo par mpv, mises à jour automatiques.
-const { app, BrowserWindow, ipcMain, protocol, net, session, dialog, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, session, dialog, Menu, shell } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -66,7 +66,8 @@ function createWindow() {
   });
   // Ouverte agrandie (plein écran de travail) mais avec la barre de titre : réduire / fermer restent accessibles ; F11 passe en vrai plein écran.
   win.maximize(); win.show();
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // Bande-annonce : ouverte dans le navigateur de l'ordinateur ; toute autre adresse reste refusée.
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]+$/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('flux://app/')) e.preventDefault(); });
   // Bouton « précédent » de la souris et Alt+Gauche : comme Échap.
   const goBack = () => ['keyDown', 'keyUp'].forEach((type) => win.webContents.sendInputEvent({ type, keyCode: 'Escape' }));

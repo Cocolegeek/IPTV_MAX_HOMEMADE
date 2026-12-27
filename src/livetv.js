@@ -95,10 +95,10 @@ export function progSearch(isAlive, onMore) {
 }
 // Dernières chaînes regardées.
 export const liveRecent = () => kv.get('liveRecent', []).map((x) => fresh(x)).filter((x, i, a) => a.indexOf(x) === i);
+export const slimLive = (x) => ({ type: 'live', id: x.id, name: x.name, icon: x.icon, cat: x.cat, catName: x.catName });
 export function pushRecent(it) {
-  const slim = (x) => ({ type: 'live', id: x.id, name: x.name, icon: x.icon, cat: x.cat, catName: x.catName });
   const l = kv.get('liveRecent', []).filter((x) => fresh(x).id !== it.id);
-  l.unshift(slim(it));
+  l.unshift(slimLive(it));
   kv.set('liveRecent', l.slice(0, 16));
   const pn = panes.live; if (pn && pn.el && pn.el._pin) pn.el._pin();
   publishHome();

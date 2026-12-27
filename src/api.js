@@ -1,6 +1,7 @@
 // Client API Xtream Codes + données de démo.
 import { account } from './store.js';
 import { isNative } from './native.js';
+import { readInfo, trouble, keepInfo } from './subscription.js';
 import { groupLive, groupMovies, groupSeries, liveCat } from './quality.js';
 import { demoVod, demoEpisodes } from './demovod.js';
 
@@ -43,6 +44,14 @@ export function netCause(e) {
   return /^[A-Za-z]{3,40}Exception$/.test(c) ? c : '';
 }
 
+// Réponse d'erreur du serveur, en clair : ce qui se passe et quoi faire.
+export function httpCause(n) {
+  if (n === 401 || n === 403) return 'Le serveur refuse l’accès (HTTP ' + n + ') : vérifie tes identifiants et la date de fin de ton abonnement';
+  if (n === 404) return 'Rien à cette adresse (HTTP 404) : vérifie l’URL du serveur';
+  if (n >= 500 && n < 600) return 'Le serveur de ton fournisseur est en panne ou surchargé (HTTP ' + n + ') : réessaie dans quelques minutes';
+  return 'Le serveur refuse la connexion (HTTP ' + n + ') : réessaie dans quelques minutes, ou demande à ton fournisseur';
+}
+
 async function call(a, action, extra = '') {
   const url = `${base(a)}/player_api.php?username=${encodeURIComponent(a.user)}&password=${encodeURIComponent(a.pass)}${action ? '&action=' + action : ''}${extra}`;
   let r;
@@ -72,15 +81,18 @@ async function call(a, action, extra = '') {
     // Les messages du proxy sont courts et en texte brut : on les affiche tels quels.
     // Seuls les messages connus du Worker sont repris : un autre texte pourrait contenir les identifiants.
     if (/^(URL invalide|Protocole refusé|ALLOWED_HOSTS non configuré|Serveur injoignable|Hôte non autorisé : [\w.\-\[\]:]+)$/.test(body)) throw new Error(body);
-    throw new Error('Le serveur refuse la connexion (HTTP ' + r.status + ')');
+    throw new Error(httpCause(r.status));
   }
   try { return await r.json(); } catch { throw new Error('Réponse inattendue : est-ce bien un serveur Xtream ?'); }
 }
 
 export async function login(a) {
   const j = await call(a, '');
-  if (!j.user_info || j.user_info.auth === 0) throw new Error('Identifiants refusés');
-  return j;
+  const info = readInfo(j), t = trouble(info);
+  if (!t && (!j.user_info || +j.user_info.auth === 0)) throw new Error('Identifiants refusés : vérifie le nom d’utilisateur et le mot de passe (majuscules comprises)');
+  keepInfo(info);
+  if (t) throw Object.assign(new Error(t), { account: true });
+  return info;
 }
 
 const group = (cats, items) => {

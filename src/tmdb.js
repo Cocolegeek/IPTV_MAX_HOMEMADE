@@ -319,6 +319,25 @@ export function person(id) {
   p.then((v) => { if (!v) personMem.delete(id); });
   return p;
 }
+// La bande-annonce à proposer : officielle et en français d'abord, sinon en anglais.
+export function bestTrailer(list) {
+  const rank = (v) => (v.type === 'Trailer' ? 4 : 0) + (v.iso_639_1 === 'fr' ? 2 : 0) + (v.official ? 1 : 0);
+  const ok = list.filter((v) => v.site === 'YouTube' && v.key && (v.type === 'Trailer' || v.type === 'Teaser'));
+  return ok.length ? ok.reduce((a, b) => (rank(b) > rank(a) ? b : a)).key : '';
+}
+// Titres dont on parle cette semaine (TMDB), gardés un jour. Renvoie [{ kind, id, title, original }].
+export async function trending() {
+  const old = kv.get('trend', null), key = tmdbKey.get();
+  if (old && Date.now() - old.at < 864e5) return old.list;
+  if (!key) return [];
+  try {
+    const pages = await Promise.all([1, 2, 3].map((p) => tmdbGet('trending/all/week?page=' + p, key, 'fr-FR')));
+    const list = [].concat(...pages.map((j) => j.results || [])).filter((x) => x.media_type === 'movie' || x.media_type === 'tv')
+      .map((x) => ({ kind: x.media_type, id: x.id, title: x.title || x.name || '', original: x.original_title || x.original_name || '', year: String(x.release_date || x.first_air_date || '').slice(0, 4) }));
+    if (list.length) kv.set('trend', { at: Date.now(), list });
+    return list;
+  } catch { return (old && old.list) || []; }
+}
 export async function details(item) {
   const key = tmdbKey.get();
   if (!key || item.type === 'live') return null;
@@ -340,7 +359,7 @@ export async function details(item) {
   const p = (async () => {
     await slot();
     try {
-      const j = await tmdbGet(`${kind}/${id}?append_to_response=credits,reviews,recommendations,similar`, key, 'fr-FR');
+      const j = await tmdbGet(`${kind}/${id}?append_to_response=credits,reviews,recommendations,similar,videos&include_video_language=fr,en`, key, 'fr-FR');
       let reviews = (j.reviews && j.reviews.results) || [];
       if (!reviews.length) { try { reviews = (await tmdbGet(`${kind}/${id}/reviews`, key)).results || []; } catch { /* sans avis */ } }
       const crew = (j.credits && j.credits.crew) || [];
@@ -354,6 +373,7 @@ export async function details(item) {
         director: director.slice(0, 3),
         cast: ((j.credits && j.credits.cast) || []).slice(0, 12).map((c) => ({ id: c.id, name: c.name, role: c.character, photo: img(c.profile_path, 'w185') })),
         reviews: reviews.slice(0, 3).map((r) => ({ author: r.author, rating: r.author_details && r.author_details.rating, text: String(r.content || '').replace(/\s+/g, ' ').slice(0, 420) })),
+        trailer: bestTrailer((j.videos && j.videos.results) || []),
         near: near.map((m) => ({ title: m.title || m.name, original: m.original_title || m.original_name, year: String(m.release_date || m.first_air_date || '').slice(0, 4) })),
       };
     } catch { return null; } finally { free(); }

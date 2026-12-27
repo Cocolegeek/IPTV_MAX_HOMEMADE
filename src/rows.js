@@ -12,7 +12,8 @@ import { loadArt, hash, hover } from './heroui.js';
 import { armPreview, stopPreview } from './preview.js';
 import { top, byAdded, byRating, rowHints, open } from './detailui.js';
 import { src, strip } from './playback.js';
-import { liveGroups, liveFlat, liveRecent } from './livetv.js';
+import { liveGroups, liveFlat, liveRecent, slimLive } from './livetv.js';
+import { discoverRows } from './discover.js';
 import { app, panes, catSel } from './app.js';
 
 // Un film en plusieurs versions apparaît dans la catégorie de chacune de ses versions (`cats`).
@@ -24,8 +25,8 @@ export function likeButton(it) {
   const draw = () => { const on = isLiked(it); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', on ? 'Retirer de mes favoris' : 'Ajouter à mes favoris'); };
   draw();
   b.onclick = () => {
-    const m = likes(), k = likeKey(it);
-    if (m[k]) { keysOf(it).forEach((x) => delete m[x]); toast('Retiré de tes favoris'); } else { m[keysOf(it)[0]] = { at: Date.now(), item: strip(it) }; toast('Ajouté à tes favoris'); }
+    const m = likes(), k = likeKey(it), live = it.type === 'live';
+    if (m[k]) { keysOf(it).forEach((x) => delete m[x]); toast(live ? 'Retirée de tes chaînes' : 'Retiré de tes favoris'); } else { m[keysOf(it)[0]] = { at: Date.now(), item: live ? slimLive(it) : strip(it) }; toast(live ? 'Ajoutée à tes chaînes' : 'Ajouté à tes favoris'); }
     kv.set('likes', m); draw();
     Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); });
   };
@@ -95,8 +96,9 @@ export function pinRows(t) {
   const uniq = (x, i, a) => a.indexOf(x) === i; // deux versions d'un même titre réuni : une seule carte
   const resume = t === 'live' ? [] : Object.values(prog()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).map((p) => fresh(p.item)).filter(uniq).slice(0, 20);
   if (resume.length) rows.push({ id: 'resume', title: 'Poursuivre la lecture', items: resume, resume: true });
-  const liked = t === 'live' ? [] : Object.values(likes()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).map((p) => fresh(p.item)).filter(uniq).slice(0, 40);
-  if (liked.length) rows.push({ id: 'liked', title: 'Mes favoris', items: liked });
+  const liked = Object.values(likes()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).map((p) => fresh(p.item)).filter(uniq);
+  // Chaînes : dans l'ordre où elles ont été ajoutées, comme les touches d'une télécommande ; films et séries : le dernier ajout d'abord.
+  if (liked.length) rows.push(t === 'live' ? { id: 'liked', title: 'Mes chaînes', items: liked.reverse(), wide: true } : { id: 'liked', title: 'Mes favoris', items: liked.slice(0, 40) });
   if (t === 'live') { const rec = liveRecent(); if (rec.length) rows.push({ id: 'recent', title: 'Regardées récemment', items: rec, wide: true, resume: 'recent' }); }
   return rows;
 }
@@ -117,8 +119,11 @@ export function buildRows(t) {
     return rows;
   }
   if (t === 'home') {
+    const d = discoverRows();
+    if (d.trend) rows.push(d.trend);
     add('Films récemment ajoutés', top(S.cat.movies, 40, byAdded));
     add('Séries récemment ajoutées', top(S.cat.series, 40, byAdded));
+    if (d.more) rows.push(d.more);
     add('Mieux notés', top([...S.cat.movies, ...S.cat.series], 40, byRating));
     byCat(S.cat.movies).slice(0, 4).forEach(([k, v]) => add(k, v));
     byCat(S.cat.series).slice(0, 3).forEach(([k, v]) => add('Séries · ' + k, v));
@@ -172,6 +177,8 @@ export function cardEl(it, wide, resume, label) {
   }
   if (it.type === 'live') { const lt = document.createElement('div'); lt.className = 'live-tag'; lt.textContent = 'DIRECT'; art.appendChild(lt); }
   c._item = it; c._art = art;
+  c._hold = it.type === 'live'; // OK long : programme de la chaîne et ajout à « Mes chaînes »
+  c.setAttribute('role', 'button'); c.setAttribute('aria-label', cap.textContent);
   whenVisible(c, () => loadArt(art, it));
   return c;
 }
@@ -182,7 +189,7 @@ export function wireCards(el) {
     if (!c || !c._item) return;
     if (e.target.closest('.rm')) { if (c._resume === 'recent') removeRecent(c._item, c); else removeProg(c._item, c); return; }
     if (c._fv && Date.now() - c._fv < 800) return; // appui long déjà traité
-    open(c._item);
+    open(c._item, c);
   });
   // Clic droit (PC) ou appui long (téléphone) sur une affiche de « Poursuivre la lecture » : menu pour la retirer.
   el.addEventListener('contextmenu', (e) => {

@@ -10,15 +10,18 @@ import { focus, toMenu, current } from './nav.js';
 import { $, h } from './dom.js';
 import { TI } from './icons.js';
 import { lv } from './livetime.js';
-import { pushRecent } from './livetv.js';
+import { pushRecent, liveFlat, liveRecent } from './livetv.js';
 import { prog, keysOf } from './library.js';
 import { skGet, learnSkip } from './skip.js';
 import { S } from './state.js';
 import { index } from './searchui.js';
 import { touchUi, barDrag, holdFast, tchTap, tchTools, tchInit } from './touchui.js';
-import { episodesPanel, qualityPanel, showOsd, onTime } from './playerpanels.js';
+import { episodesPanel, qualityPanel, showOsd, onTime, skipIntro, introSeeked, introReset } from './playerpanels.js';
 import { afterPlayback } from './endscreen.js';
 import { app, panes, showTab } from './app.js';
+import { trouble, busyLine } from './subscription.js';
+import { confirmPop } from './ui.js';
+import { log } from './log.js';
 import { stopPreview } from './preview.js';
 import { closeAudio } from './screens.js';
 
@@ -30,9 +33,10 @@ export function play(it, q, i, resume) {
   S.queue = q; S.qi = i;
   if (!S.pv) {
     S.pv = h(`<div class="player"><video playsinline></video><div class="osd"><div class="osd-title"></div><div class="osd-sub"></div>
-      <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div></div><div class="p-err hidden"></div><div class="p-spin"><i></i></div>
+      <div class="bar"><div class="bar-fill"></div></div><div class="osd-time"></div></div><div class="p-err hidden" role="alert"></div><div class="p-spin"><i></i></div>
       <div class="nextup hidden"><button data-f class="np-skip">Ignorer</button><b></b><span></span><button data-f class="btn np-go">▶ Lire maintenant</button></div>
-      <button data-f class="btn p-eps" aria-label="Épisodes">☰ Épisodes</button>
+      <button data-f class="btn sk-intro hidden">Passer l’intro</button><div class="p-num hidden" role="status"></div>
+      <button data-f class="btn p-eps">☰ Épisodes</button>
       <button data-f class="btn p-qual hidden" aria-label="Qualité de la chaîne">Qualité</button>
       <button class="btn p-close" aria-label="Fermer">✕</button>
       <div class="tch"><div class="tch-top"><button class="tch-back" aria-label="Retour">${TI.back}</button><div class="tch-title"></div></div>
@@ -44,6 +48,8 @@ export function play(it, q, i, resume) {
     barDrag();
     $('.np-go', S.pv).onclick = () => go(1);
     $('.np-skip', S.pv).onclick = () => { const v = $('video', S.pv); if (v.duration) learnSkip(S.queue[S.qi], { cr: v.duration - v.currentTime }); S.npHidden = S.qi; $('.nextup', S.pv).classList.add('hidden'); };
+    $('.sk-intro', S.pv).onclick = skipIntro;
+    $('video', S.pv).addEventListener('seeking', introSeeked);
     $('.p-eps', S.pv).onclick = episodesPanel;
     $('.p-qual', S.pv).onclick = qualityPanel;
     $('.p-close', S.pv).onclick = closePlayer;
@@ -67,7 +73,12 @@ export function play(it, q, i, resume) {
     });
     S.pv.addEventListener('mousemove', () => { if (!touchUi()) showOsd(); }); // le « mousemove » compat d'un appui tactile rallumerait les commandes juste avant le clic
     $('.p-err', S.pv).onclick = () => startItem();
-    S.P.onError = (m) => { S.pv.classList.remove('loading'); const e = $('.p-err', S.pv); e.textContent = m + ' — OK pour réessayer'; e.classList.remove('hidden'); };
+    S.P.onError = (m) => { S.pv.classList.remove('loading'); const e = $('.p-err', S.pv), it = S.queue[S.qi];
+      const say = (t) => { e.innerHTML = ''; e.appendChild(h('<b></b>')).textContent = t; e.appendChild(h('<small></small>')).textContent = touchUi() ? 'Touche pour réessayer' : 'OK pour réessayer, Retour pour quitter'; };
+      say(it.type === 'live' ? 'Cette chaîne ne répond pas' : 'Cette vidéo ne répond pas');
+      e.classList.remove('hidden');
+      log('lecture', m);
+      whyNot().then((t) => { if (t && S.queue[S.qi] === it && !e.classList.contains('hidden')) say(t); }); };
     $('video', S.pv).addEventListener('timeupdate', onTime);
     $('video', S.pv).addEventListener('playing', () => { $('.p-err', S.pv).classList.add('hidden'); S.pv.classList.remove('loading'); });
     $('video', S.pv).addEventListener('waiting', () => S.pv.classList.add('loading'));
@@ -80,6 +91,20 @@ export function play(it, q, i, resume) {
   app.appendChild(S.pv);
   startItem(resume);
 }
+// Lecture refusée : le compte en est-il la cause (abonnement expiré, suspendu, connexions toutes prises) ? Vide si ce n'est pas lui.
+async function whyNot() {
+  if (!S.acct || S.acct.demo) return '';
+  const ask = api.login(S.acct).then((i) => trouble(i) || busyLine(i), (e) => (e.account ? e.message : ''));
+  return Promise.race([ask, new Promise((ok) => setTimeout(() => ok(''), 5000))]);
+}
+// File de zapping d'une chaîne : l'ordre affiché à l'écran. Lancée depuis « Mes chaînes » ou « Regardées récemment », on zappe dans cette rangée.
+export function liveQueue(it, card) {
+  const row = card && card.closest && card.closest('.row.liked, .row.recent');
+  const near = row ? [...row.querySelectorAll('.card')].map((c) => c._item) : [];
+  return near.length > 1 && near.includes(it) ? near : liveFlat();
+}
+// Chaîne précédée de son numéro dans la liste en cours : c'est celui que l'on tape sur la télécommande.
+export const channelTitle = (q, i) => (q.length > 1 ? i + 1 + ' · ' : '') + titleOf(q[i]);
 export const titleOf = (it) => { const t = (it.tmdb && it.tmdb.title) || cleanTitle(it.name).title || it.name; return it.type === 'live' ? capLive(it, '') : nice(t); };
 // Chaîne en plusieurs qualités : flux choisi (celui retenu dans le lecteur, sinon la meilleure qualité qui ne dépasse pas le réglage).
 const liveQ = () => kv.get('liveQ', {});
@@ -125,20 +150,23 @@ async function playOnDevice(q, i, resume) {
       origLang = await Promise.race([look, new Promise((ok) => setTimeout(() => ok(''), 150))]);
     }
   }
-  let seen = q[i], ended = false;
+  let seen = q[i], ended = false, fail = null;
   try {
     const opts = {
       urls: list.map((x) => api.streamUrl(S.acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...S.st, liveFormat: 'm3u8' } : S.st)),
       alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(S.acct, src(x), { ...S.st, liveFormat: 'ts' }) : '')),
       // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
       variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(S.acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...S.st, liveFormat: 'm3u8' } : S.st), a: x.type === 'live' && auto ? api.streamUrl(S.acct, { type: 'live', id: v.id }, { ...S.st, liveFormat: 'ts' }) : '' })) }) : '')),
-      titles: list.map(titleOf),
+      titles: list.map((x, k) => (isLive ? channelTitle(q, from + k) : titleOf(x))),
       // Télévision : nom de la série en haut à droite, « S1 : E1 « titre » » dessous.
       heads: list.map((x) => (x.type === 'ep' && x.parent ? titleOf(x.parent) : '')),
       epis: list.map((x) => (x.type === 'ep' ? `S${x.season} : E${x.num}${x.ept ? ` « ${x.ept} »` : ''}` : '')),
       // Replay (catch-up) : jours d'archive de chaque chaîne et fuseau du serveur, pour reculer au-delà de la mémoire du lecteur.
       arch: list.map((x) => (x.type === 'live' ? (src(x).arch || 0) : 0)), tz: list.some((x) => x.type === 'live' && src(x).arch > 0) ? await api.serverTz(S.acct) : '',
-      index: i - from, position: resume || 0, live: q[i].type === 'live', thumbs: !!S.st.thumbs, autoNext: !!S.st.autoNext, skipCr: skGet(q[i]).cr || 0,
+      index: i - from, position: resume || 0, live: isLive,
+      // Direct : place de cette fenêtre dans la liste complète et chaîne regardée juste avant (numéros, « chaîne précédente »).
+      base: from, total: q.length, last: isLive ? lastChannel(q, i) : -1,
+      thumbs: !!S.st.thumbs, autoNext: !!S.st.autoNext, skipIl: skGet(q[i]).il || 0, skipIs: skGet(q[i]).is == null ? -1 : skGet(q[i]).is, skipCr: skGet(q[i]).cr || 0,
       engine: S.st.engine || 'exo', origLang, audioMode: S.st.audioMode || 'auto', buffer: S.st.buffer || (isLive ? 15 : 45), maxQuality: S.st.maxQuality || LIVE_CAP, aspect: S.st.aspect, subSize: S.st.subSize, subColor: S.st.subColor, subFont: S.st.subFont, subBold: !!S.st.subBold, subPos: S.st.subPos, subBg: S.st.subBg,
     };
     progList = list;
@@ -152,20 +180,26 @@ async function playOnDevice(q, i, resume) {
     if (r.picks) { try { const pk = typeof r.picks === 'string' ? JSON.parse(r.picks) : r.picks; Object.keys(pk).forEach((n) => { const x = list[+n]; if (x && x.vars && x.vars[pk[n]]) rememberQ(x, x.vars[pk[n]].id); }); } catch { /* ignoré */ } }
     const it = list[r.index];
     if (it) seen = it;
+    // Numéro hors de la fenêtre transmise : le lecteur se referme et rouvre aussitôt sur cette chaîne.
+    if (isLive && r.jump >= 0 && q[r.jump]) { pushRecent(it); S.playing = false; return playOnDevice(q, r.jump); }
     ended = !!r.ended && r.duration > 0 && r.position >= r.duration * 0.9;
     if (it && it.type === 'live') { pushRecent(it); if (S.retCard) S.retCard = { isConnected: false, _item: it }; }
     // Durées apprises dans le lecteur (intro, générique de fin), retenues pour la série.
-    if (it && (r.skipCr > 0)) learnSkip(it, { cr: r.skipCr > 0 ? r.skipCr : null });
+    if (it) learnSkip(it, { il: r.skipIl > 0 ? r.skipIl : null, is: r.skipIs >= 0 ? r.skipIs : null, cr: r.skipCr > 0 ? r.skipCr : null });
     if (it && it.type !== 'live' && r.duration && r.position > 5) saveProgress(it, r.position, r.duration, list[r.index + 1]);
   } catch (e) {
-    hideLoading();
-    alert('Lecture impossible : ' + e.message);
+    fail = e;
+    log('lecture', e);
   }
   hideLoading();
   S.playing = false;
   delete panes.home;
   if (S.tab === 'home' && $('#main') && !$('.modal')) showTab('home');
-  afterPlayback(seen, ended);
+  await afterPlayback(seen, ended);
+  if (!fail) return;
+  const why = await whyNot();
+  if (S.playing) return; // déjà relancé entre-temps
+  confirmPop('Lecture impossible', why || (seen.type === 'live' ? 'Cette chaîne ne répond pas pour le moment.' : 'Cette vidéo ne répond pas pour le moment.') + ' Vérifie ta connexion, puis réessaie.', 'Réessayer', () => play(q[i], q, i, resume), true, 'Fermer');
 }
 // `during` : sauvegarde en cours de lecture (la synchronisation entre appareils est alors espacée).
 export function saveProgress(it, t, duration, next, during) {
@@ -187,7 +221,7 @@ export async function startItem(resume) {
   const video = $('video', S.pv);
   $('.p-err', S.pv).classList.add('hidden');
   S.pv.classList.add('loading');
-  $('.osd-title', S.pv).textContent = titleOf(it);
+  $('.osd-title', S.pv).textContent = it.type === 'live' ? channelTitle(S.queue, S.qi) : titleOf(it);
   $('.osd-sub', S.pv).textContent = '';
   // Rien ne doit rester du film précédent : barre et temps remis à zéro, et pas de barre sur un direct.
   $('.bar-fill', S.pv).style.width = '0'; $('.osd-time', S.pv).textContent = '';
@@ -195,7 +229,8 @@ export async function startItem(resume) {
   if (it.type === 'live') api.shortEpg(S.acct, it.id).then((e) => { if (e && S.queue[S.qi] === it) $('.osd-sub', S.pv).textContent = e.title; });
   showOsd();
   tchTools();
-  $('.p-eps', S.pv).classList.toggle('hidden', !(it.type === 'ep' && S.queue.length > 1));
+  introReset(); $('.sk-intro', S.pv).classList.add('hidden');
+  { const b = $('.p-eps', S.pv); b.classList.toggle('hidden', !((it.type === 'ep' || it.type === 'live') && S.queue.length > 1)); b.textContent = it.type === 'live' ? '☰ Chaînes' : '☰ Épisodes'; }
   { const v = chosen(it); const b = $('.p-qual', S.pv); b.classList.toggle('hidden', !v); if (v) b.textContent = '⚙ ' + v.label; }
   const web = { ...S.st, buffer: S.st.buffer || (it.type === 'live' ? 15 : 45), liveFormat: S.st.liveFormat === 'auto' ? 'm3u8' : S.st.liveFormat };
   const url = api.streamUrl(S.acct, it.type === 'ep' ? { ...it, type: 'series' } : src(it), web);
@@ -206,13 +241,34 @@ export function go(d) {
   // Épisode suivant demandé avant la fin, sans la carte : le reste est considéré comme le générique de fin.
   const v = $('video', S.pv), it = S.queue[S.qi];
   if (d === 1 && v && v.duration && $('.nextup', S.pv).classList.contains('hidden') && v.duration - v.currentTime > 20) learnSkip(it, { cr: v.duration - v.currentTime });
-  S.qi = (S.qi + d + S.queue.length) % S.queue.length; $('.nextup', S.pv).classList.add('hidden'); startItem();
+  goTo((S.qi + d + S.queue.length) % S.queue.length);
+}
+// Chaîne regardée avant celle-ci, si elle est dans la liste en cours.
+const lastChannel = (q, i) => { const x = liveRecent().filter((c) => c !== q[i])[0]; return x ? q.indexOf(x) : -1; };
+// Numéro tapé à la télécommande ou au clavier : la chaîne s'ouvre au dernier chiffre possible, ou 1,6 s après ; 0 tout seul = chaîne précédente.
+let typed = '', typedT = 0;
+export function channelDigit(d) {
+  const q = S.queue, box = $('.p-num', S.pv);
+  const end = () => { const n = +typed; typed = ''; box.classList.add('hidden'); if (n > 0 && n <= q.length && n - 1 !== S.qi) goTo(n - 1); };
+  clearTimeout(typedT);
+  if (d === 'ok') { if (!typed) return false; end(); return true; }
+  if (!typed && d === '0') { const n = lastChannel(q, S.qi); if (n >= 0) goTo(n); return true; }
+  typed += d;
+  const x = q[+typed - 1];
+  box.innerHTML = '<b></b><span></span>'; $('b', box).textContent = typed; $('span', box).textContent = x ? titleOf(x) : 'Aucune chaîne';
+  box.classList.remove('hidden');
+  if (typed.length >= String(q.length).length) typedT = setTimeout(end, 500); else typedT = setTimeout(end, 1600);
+  return true;
+}
+export function goTo(i) {
+  S.qi = i; $('.nextup', S.pv).classList.add('hidden'); startItem();
   // Chaîne atteinte en zappant : retenue dans « Regardées récemment » et sélectionnée au retour.
   const now = S.queue[S.qi];
   if (now.type === 'live') { pushRecent(now); if (S.retCard) S.retCard = { isConnected: false, _item: now }; }
 }
 export const strip = (i) => { const { tmdb, _t, ...r } = i; return r; };
 export function closePlayer(done) {
+  clearTimeout(typedT); typed = '';
   const ended = done === true, it = S.queue[S.qi], video = $('video', S.pv);
   // Position exacte retenue en sortant (la sauvegarde pendant la lecture n'a lieu que toutes les 10 s).
   if (it && it.type !== 'live' && video.duration && (ended || video.currentTime > 5)) saveProgress(it, ended ? video.duration : video.currentTime, video.duration, S.queue[S.qi + 1]);

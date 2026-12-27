@@ -56,7 +56,7 @@ function args(o, pipe) {
     '--title=${force-media-title} - Potimarron TV',
     '--audio-fallback-to-null=yes', // ordinateur sans sortie audio : la vidéo se lit quand même et se termine normalement
   ];
-  if (ui) list.push('--script=' + o.ui, '--script-opts=potimarron-live=' + (o.live ? 'yes' : 'no') + ',potimarron-autonext=' + (o.autoNext ? 'yes' : 'no') + ',potimarron-skipil=' + (Number(o.skipIl) > 0 ? Math.round(Number(o.skipIl)) : 0) + ',potimarron-skipcr=' + (Number(o.skipCr) > 0 ? Math.round(Number(o.skipCr)) : 0));
+  if (ui) list.push('--script=' + o.ui, '--script-opts=potimarron-live=' + (o.live ? 'yes' : 'no') + ',potimarron-autonext=' + (o.autoNext ? 'yes' : 'no') + ',potimarron-skipil=' + (Number(o.skipIl) > 0 ? Math.round(Number(o.skipIl)) : 0) + ',potimarron-skipis=' + (Number(o.skipIs) >= 0 ? Math.round(Number(o.skipIs)) : -1) + ',potimarron-skipcr=' + (Number(o.skipCr) > 0 ? Math.round(Number(o.skipCr)) : 0));
   else list.push('--osd-playing-msg=${force-media-title}');
   list.push(...subtitleStyle(o));
   list.push(...languages(o));
@@ -147,6 +147,9 @@ function playOnce(bin, o, launch) {
   const variants = urls.map((_, i) => (Array.isArray(o.variants) ? parseVariants(o.variants[i]) : null));
   const vcur = variants.map((v) => (v ? v.cur : 0));
   const arch = Array.isArray(o.arch) ? o.arch : [];
+  // Direct : `urls` n'est qu'une fenêtre de la liste complète (`total` chaînes, à partir de `base`) ; `last` = chaîne regardée juste avant.
+  const base = Math.max(0, o.base | 0), total = Math.max(base + urls.length, o.total | 0);
+  let last = Number.isInteger(o.last) ? o.last : -1;
   let replayT = 0; // 0 : direct ; sinon heure (secondes Unix) de départ du replay en cours
   let epgTimer = null;
   const unit = (i) => (variants[i] ? variants[i].list[vcur[i]] : { u: urls[i], a: alts[i] });
@@ -158,7 +161,7 @@ function playOnce(bin, o, launch) {
     child = proc;
     // Windows : le lecteur passe avant l'interface de l'application (catalogue, affiches, mises à jour) pendant la lecture.
     if (process.platform === 'win32' && proc && proc.pid) { try { require('os').setPriority(proc.pid, require('os').constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* sans droit : on garde la priorité normale */ } }
-    const state = { index: start, position: 0, duration: 0, picks: {}, skipIl: -1, skipCr: -1 };
+    const state = { index: start, position: 0, duration: 0, picks: {}, skipIl: -1, skipIs: -1, skipCr: -1, jump: -1 };
     let socket = null;
     let done = false;
     let lastProg = 0;
@@ -222,7 +225,7 @@ function playOnce(bin, o, launch) {
         replayT = 0;
         clearTimeout(loadT);
         loaded = false;
-        if (i !== state.index) { state.index = i; state.position = 0; state.duration = 0; resume = 0; retries = 0; }
+        if (i !== state.index) { last = base + state.index; state.index = i; state.position = 0; state.duration = 0; resume = 0; retries = 0; }
         send('set_property', 'force-media-title', String(titles[i] || 'Flux'));
         send('script-message-to', 'potimarron', 'flux-index', String(i), String(urls.length));
         sendVariants();
@@ -241,6 +244,12 @@ function playOnce(bin, o, launch) {
           }, 15000);
         }
       };
+      // Chaîne n° n de la liste complète ; hors de la fenêtre reçue, le lecteur se ferme et l'application le rouvre dessus.
+      const goAbs = (n) => {
+        if (!Number.isInteger(n) || n < 0 || n >= total || n === base + state.index) return;
+        if (n >= base && n < base + urls.length) open(n - base);
+        else { state.jump = n; send('quit'); }
+      };
       const handle = (msg) => {
         if (msg.event === 'property-change') {
           if (msg.name === 'time-pos' && msg.data > 0) {
@@ -254,8 +263,10 @@ function playOnce(bin, o, launch) {
           const step = { 'flux-prev': -1, 'flux-next': 1 }[name];
           if (name === 'flux-learn') {
             const n = Math.round(Number(msg.args[2]));
-            if (Number.isFinite(n) && n > 0 && n < 1000) { if (msg.args[1] === 'il') state.skipIl = n; else if (msg.args[1] === 'cr') state.skipCr = n; }
-          } else if (step) open((state.index + step + urls.length) % urls.length);
+            if (Number.isFinite(n) && n > 0 && n < 1000) { if (msg.args[1] === 'il') state.skipIl = n; else if (msg.args[1] === 'is') state.skipIs = n; else if (msg.args[1] === 'cr') state.skipCr = n; }
+          } else if (step) { if (o.live) goAbs((base + state.index + step + total) % total); else open((state.index + step + urls.length) % urls.length); }
+          else if (name === 'flux-channel') goAbs(Number(msg.args[1]) - 1);
+          else if (name === 'flux-last') goAbs(last);
           else if (name === 'flux-quality') {
             const v = variants[state.index], j = Number(msg.args[1]);
             if (v && Number.isInteger(j) && j >= 0 && j < v.list.length && j !== vcur[state.index]) { vcur[state.index] = j; state.picks[state.index] = j; tried.delete(state.index); if (!o.live && state.position > 5) resume = Math.floor(state.position); open(state.index); }
@@ -273,6 +284,7 @@ function playOnce(bin, o, launch) {
           // La reprise ne vaut que pour le premier titre ouvert.
           if (resume) { send('seek', resume, 'absolute'); resume = 0; }
           send('script-message-to', 'potimarron', 'flux-index', String(state.index), String(urls.length));
+          if (o.live) send('script-message-to', 'potimarron', 'flux-base', String(base), String(total));
           sendVariants();
           sendTitles();
           if (!hinted) { hinted = true; if (!o.ui) send('show-text', 'A audio  ·  S sous-titres  ·  R format  ·  Z remplir  ·  Échap quitter', 5000); }

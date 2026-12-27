@@ -62,11 +62,15 @@ import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.Renderer;
+import androidx.media3.exoplayer.text.TextOutput;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.CaptionStyleCompat;
 import androidx.media3.ui.SubtitleView;
 import androidx.media3.ui.PlayerView;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.concurrent.ExecutorService;
@@ -186,12 +190,22 @@ public class PlayerActivity extends AppCompatActivity {
     private final Runnable frameRelease = this::releaseFrames;
     private int introLen;
     private int creditsLead;
+    private int introStart = -1;
     private int learnedIl = -1;
+    private int learnedIs = -1;
     private int learnedCr = -1;
-    private int skipDoneIdx = -1;
-    private long skipFromPos = -1;
-    private long skipAt;
-    private boolean skipOwn;
+    /** « Passer l'intro » : bouton flottant, épisode où elle a été passée, durée en cours d'ajustement et heure du dernier geste (0 : aucun). */
+    private TextView introBtn;
+    private int introDone = -1;
+    private double introCur;
+    private long introAt;
+    private boolean introOwn;
+    // Direct : la liste reçue n'est qu'une fenêtre de la liste complète (« total » chaînes, à partir de « base ») ; numéros comptés dans la liste complète.
+    private int base, total, lastChannel = -1, curChannel = -1, jump = -1;
+    private String typed = "";
+    private final Runnable typedGo = this::commitNumber;
+    /** Décalage des sous-titres, en microsecondes (positif : plus tard). Lu par le fil de lecture. */
+    private volatile long subDelayUs;
     private long nextShownAt = -1;
     private boolean episodesView;
     private boolean autoNextOn = true;
@@ -315,6 +329,7 @@ public class PlayerActivity extends AppCompatActivity {
         tvLive = !phone && live;
         String[] queued0 = getIntent().getStringArrayExtra("titles");
         seriesMode = !live && queued0 != null && queued0.length > 1;
+        final boolean channels = live && queued0 != null && queued0.length > 1;
         heads = getIntent().getStringArrayExtra("heads");
         epis = getIntent().getStringArrayExtra("epis");
         // Haut : retour, titre, réglages
@@ -509,7 +524,7 @@ public class PlayerActivity extends AppCompatActivity {
             row.setGravity(Gravity.CENTER);
             if (live) row.addView(liveBadge, new LinearLayout.LayoutParams(0, dp(44), 1f));
             row.addView(tool(Icon.LOCK, "Verrouiller l'écran", () -> lock(true)), new LinearLayout.LayoutParams(0, dp(44), 1f));
-            if (series) row.addView(tool(Icon.LIST, "Épisodes", () -> openEpisodes()), new LinearLayout.LayoutParams(0, dp(44), 1f));
+            if (series || channels) row.addView(tool(Icon.LIST, channels ? "Chaînes" : "Épisodes", () -> openEpisodes()), new LinearLayout.LayoutParams(0, dp(44), 1f));
             row.addView(tool(Icon.CC, "Audio et sous-titres", () -> openLangs()), new LinearLayout.LayoutParams(0, dp(44), 1f));
             if (series) {
                 row.addView(tool(Icon.NEXT, "Épisode suivant", () -> {
@@ -559,15 +574,16 @@ public class PlayerActivity extends AppCompatActivity {
             info.addView(liveBadge, new FrameLayout.LayoutParams(-2, -1, Gravity.START));
             LinearLayout tools = new LinearLayout(this);
             tools.setOrientation(LinearLayout.HORIZONTAL);
-            if (series) {
-                // Série : bouton « Épisodes » pour voir la liste et en choisir un pendant la lecture.
+            if (series || channels) {
+                // Bouton « Épisodes » (série) ou « Chaînes » (direct) pour voir la liste et en choisir un pendant la lecture.
                 Icon eps = new Icon(this, Icon.LIST);
                 eps.setOnClickListener(v -> openEpisodes());
                 tools.addView(eps, new LinearLayout.LayoutParams(dp(44), dp(40)));
+                tvTool = eps;
             }
             Icon cc = new Icon(this, Icon.CC);
             cc.setOnClickListener(v -> openPanel(true));
-            tvTool = cc;
+            if (!channels) tvTool = cc;
             tools.addView(cc, new LinearLayout.LayoutParams(dp(44), dp(40)));
             Icon sett = new Icon(this, Icon.GEAR);
             sett.setOnClickListener(v -> openPanel(false));
@@ -697,6 +713,22 @@ public class PlayerActivity extends AppCompatActivity {
         ncp.rightMargin = dp(28);
         ncp.bottomMargin = dp(tvVod ? 190 : 112);
         root.addView(nextCard, ncp);
+
+        introBtn = text(15, Color.WHITE, true);
+        introBtn.setText(tvVod ? "Passer l’intro  ·  OK" : "Passer l’intro");
+        introBtn.setPadding(dp(20), dp(11), dp(20), dp(11));
+        GradientDrawable inb = new GradientDrawable();
+        inb.setColor(0xB3080A0F);
+        inb.setCornerRadius(dp(40));
+        inb.setStroke(dp(2), 0xDDFFFFFF);
+        introBtn.setBackground(inb);
+        introBtn.setOnClickListener(v -> skipIntro());
+        introBtn.setFocusable(false); // télécommande : OK, ou la pastille de la rangée du bas
+        introBtn.setVisibility(View.GONE);
+        FrameLayout.LayoutParams inp = new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.BOTTOM);
+        inp.rightMargin = dp(tvVod ? 40 : 28);
+        inp.bottomMargin = dp(tvVod ? 40 : 112);
+        root.addView(introBtn, inp);
 
         if (live) {
             timeView.setVisibility(View.GONE);
@@ -1059,15 +1091,17 @@ public class PlayerActivity extends AppCompatActivity {
         boolean showAv = audioCount > 1 || textCount > 0;
         int modeNow = resizeMode();
         StringBuilder sig = new StringBuilder();
-        final int cap = seriesMode ? 3 : 4; // la rangée doit tenir en largeur
+        final boolean intro = introDue();
+        final int cap = (seriesMode ? 3 : 4) - (intro ? 1 : 0); // la rangée doit tenir en largeur
         if (showAv && opts.size() > 1) for (int i = 0; i < Math.min(cap, opts.size()); i++) sig.append(opts.get(i)[0]).append(opts.get(i)[5]).append('|');
-        sig.append(showAv).append(seriesMode).append(modeNow);
+        sig.append(showAv).append(seriesMode).append(modeNow).append(intro);
         if (sig.toString().equals(pillSig)) return;
         pillSig = sig.toString();
         View fv = pills.findFocus();
         int keep = fv == null ? -1 : pills.indexOfChild(fv);
         pills.removeAllViews();
         View firstPill = null;
+        if (intro) firstPill = pill("Passer l’intro", false, this::skipIntro);
         if (showAv) {
             if (opts.size() > 1) {
                 for (int i = 0; i < Math.min(cap, opts.size()); i++) {
@@ -1385,6 +1419,11 @@ public class PlayerActivity extends AppCompatActivity {
                     row(language(tf, s) + extra, subsOn && g.isTrackSelected(i), () -> choose(C.TRACK_TYPE_TEXT, gg, ti));
                 }
             }
+            if (subsOn) {
+                header("Décalage : " + delayText());
+                row("Plus tôt", false, () -> { shiftSubs(-500000); buildPanel(); });
+                row("Plus tard", false, () -> { shiftSubs(500000); buildPanel(); });
+            }
             View keepAv = keep >= 0 && keep < panelRows.size() ? panelRows.get(keep) : null;
             if (keepAv != null && keepAv.isFocusable()) keepAv.requestFocus();
             else if (first != null) first.requestFocus();
@@ -1509,6 +1548,60 @@ public class PlayerActivity extends AppCompatActivity {
         return (int) Math.max(lo, Math.min(hi, v));
     }
 
+    private String delayText() {
+        return subDelayUs == 0 ? "0 s" : String.format(Locale.FRENCH, "%+.1f s", subDelayUs / 1e6);
+    }
+
+    private void shiftSubs(long us) {
+        subDelayUs += us;
+        if (vlc != null) vlc.setSubtitleDelay(subDelayUs);
+    }
+
+    /**
+     * ExoPlayer n'a pas de réglage de décalage : les moteurs de sous-titres sont enveloppés, seule l'heure qu'on leur donne change.
+     * Leur fin de lecture ne doit pas retarder celle du film : ils sont finis dès que toutes les répliques sont lues.
+     */
+    private Renderer delayed(Renderer r) {
+        return (Renderer) Proxy.newProxyInstance(Renderer.class.getClassLoader(), new Class<?>[] {Renderer.class}, (self, m, a) -> {
+            String name = m.getName();
+            if ("equals".equals(name)) return self == a[0];
+            if ("hashCode".equals(name)) return System.identityHashCode(self);
+            if ("isEnded".equals(name)) return r.isEnded() || r.hasReadStreamToEnd();
+            try {
+                return "render".equals(name) ? m.invoke(r, (Long) a[0] - subDelayUs, a[1]) : m.invoke(r, a);
+            } catch (InvocationTargetException e) {
+                throw e.getCause() == null ? e : e.getCause();
+            }
+        });
+    }
+
+    /** « Passer l'intro » : 5 premières minutes d'un épisode avec les commandes, et de lui-même 12 s là où la série l'a déjà passée (mêmes règles que src/skip.js). */
+    private boolean introDue() {
+        if (!seriesMode || locked || player == null || introDone == player.getCurrentMediaItemIndex()) return false;
+        if (panel.getVisibility() == View.VISIBLE || langDlg.getVisibility() == View.VISIBLE || nextCard.getVisibility() == View.VISIBLE) return false;
+        long dur = player.getDuration(), pos = player.getCurrentPosition();
+        if (dur == C.TIME_UNSET || dur <= 600000 || pos < 3000 || pos > 300000) return false;
+        return controls || (introStart >= 0 && pos >= introStart * 1000L - 3000 && pos <= introStart * 1000L + 12000);
+    }
+
+    private void updateIntro() {
+        // Télévision, commandes affichées : le bouton est une pastille de la rangée du bas (buildPills).
+        int v = introDue() && !(tvVod && controls) ? View.VISIBLE : View.GONE;
+        if (introBtn.getVisibility() != v) introBtn.setVisibility(v);
+    }
+
+    private void skipIntro() {
+        if (player == null) return;
+        long from = player.getCurrentPosition();
+        introCur = introLen > 0 ? introLen : 85;
+        introDone = player.getCurrentMediaItemIndex();
+        introAt = System.currentTimeMillis();
+        introOwn = true;
+        learnedIs = introStart = clampInt(from / 1000, 1, 600);
+        player.seekTo(Math.min(from + Math.round(introCur * 1000), player.getDuration() - 30000));
+        refresh();
+    }
+
     /** Épisode suivant demandé avant la fin sans la carte : le reste est considéré comme le générique de fin. */
     private void learnCreditsIfEarly() {
         if (player == null || nextCard.getVisibility() == View.VISIBLE) return;
@@ -1573,8 +1666,8 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void buildEpisodes() {
         layoutPanel(false);
-        header("Épisodes");
-        row("‹  Retour aux réglages", false, () -> {
+        header(live ? "Chaînes" : "Épisodes");
+        if (!live) row("‹  Retour aux réglages", false, () -> {
             episodesView = false;
             buildPanel();
             panel.scrollTo(0, 0);
@@ -1584,14 +1677,19 @@ public class PlayerActivity extends AppCompatActivity {
         for (int i = 0; i < player.getMediaItemCount(); i++) {
             final int at = i;
             TextView r = row(titleAt(i), i == now, () -> {
+                closePanel();
+                if (live) { goChannel(base + at); return; }
                 player.seekTo(at, 0);
                 player.play();
-                closePanel();
                 showControls(true);
             });
             if (i == now) current = r;
         }
-        if (current != null) current.requestFocus();
+        if (current != null) {
+            current.requestFocus();
+            final View c = current;
+            panel.post(() -> panel.scrollTo(0, Math.max(0, c.getTop() - panel.getHeight() / 3)));
+        }
     }
 
     /** VlcPlayerActivity : même interface, moteur VLC. */
@@ -1850,6 +1948,18 @@ public class PlayerActivity extends AppCompatActivity {
             }
         }
         if (s == 0) langNote(langSubs, "Aucun sous-titre sur ce flux.");
+        if (pickS != null) {
+            langNote(langSubs, "Décalage : " + delayText());
+            LinearLayout two = new LinearLayout(this);
+            TextView less = langButton("Plus tôt", false), more = langButton("Plus tard", false);
+            less.setOnClickListener(v -> { shiftSubs(-500000); buildLangs(); });
+            more.setOnClickListener(v -> { shiftSubs(500000); buildLangs(); });
+            LinearLayout.LayoutParams lm = new LinearLayout.LayoutParams(-2, -2);
+            lm.rightMargin = dp(10);
+            two.addView(less, lm);
+            two.addView(more);
+            langSubs.addView(two);
+        }
     }
 
     private void applyLangs() {
@@ -2238,8 +2348,8 @@ public class PlayerActivity extends AppCompatActivity {
         if (player == null) return;
         boolean playing = player.getPlayWhenReady();
         playIcon.set(playing ? Icon.PAUSE : Icon.PLAY);
-        prevIcon.setAlpha(player.hasPreviousMediaItem() ? 1f : 0.35f);
-        nextIcon.setAlpha(player.hasNextMediaItem() ? 1f : 0.35f);
+        prevIcon.setAlpha((live ? total > 1 : player.hasPreviousMediaItem()) ? 1f : 0.35f);
+        nextIcon.setAlpha((live ? total > 1 : player.hasNextMediaItem()) ? 1f : 0.35f);
         boolean loading = player.getPlaybackState() == Player.STATE_BUFFERING && !liveScrub;
         spinner.setVisibility(loading ? View.VISIBLE : View.GONE);
         CharSequence title = player.getMediaMetadata().title;
@@ -2273,6 +2383,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
         if (tvVod && controls) buildPills();
         updateNext();
+        updateIntro();
     }
 
     @Override
@@ -2299,7 +2410,14 @@ public class PlayerActivity extends AppCompatActivity {
                 .setConnectTimeoutMs(15000).setReadTimeoutMs(15000);
         if (agent != null) http.setUserAgent(agent);
         // Décodeur FFmpeg en secours pour les sons que l'appareil ne sait pas lire (AC3, E-AC3, DTS…).
-        DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
+        DefaultRenderersFactory renderers = new DefaultRenderersFactory(this) {
+            @Override
+            protected void buildTextRenderers(Context context, TextOutput output, Looper looper, int mode, ArrayList<Renderer> out) {
+                int first = out.size();
+                super.buildTextRenderers(context, output, looper, mode, out);
+                for (int i = first; i < out.size(); i++) out.set(i, delayed(out.get(i)));
+            }
+        }
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 .setEnableDecoderFallback(true);
         return new ExoPlayer.Builder(this, renderers)
@@ -2341,6 +2459,7 @@ public class PlayerActivity extends AppCompatActivity {
                 return;
             }
             player = vlc;
+            vlc.setSubtitleDelay(subDelayUs);
         } else {
             player = createExo(agent, buffer * 1000);
         }
@@ -2377,7 +2496,11 @@ public class PlayerActivity extends AppCompatActivity {
         thumbsOn = getIntent().getBooleanExtra("thumbs", false);
         framesOff = !thumbsOn;
         autoNextOn = getIntent().getBooleanExtra("autoNext", true);
-        introLen = getIntent().getIntExtra("skipIl", 0);
+        introLen = learnedIl > 0 ? learnedIl : getIntent().getIntExtra("skipIl", 0);
+        introStart = learnedIs >= 0 ? learnedIs : getIntent().getIntExtra("skipIs", -1);
+        base = getIntent().getIntExtra("base", 0);
+        total = Math.max(base + urls.length, getIntent().getIntExtra("total", 0));
+        if (curChannel < 0) lastChannel = getIntent().getIntExtra("last", -1);
         creditsLead = getIntent().getIntExtra("skipCr", 0);
         if (player instanceof ExoPlayer) ((ExoPlayer) player).setPauseAtEndOfMediaItems(!autoNextOn);
         player.addListener(new Player.Listener() {
@@ -2463,22 +2586,26 @@ public class PlayerActivity extends AppCompatActivity {
                 buildPills();
             }
 
-            // Juste après « Passer le générique », un déplacement à la main corrige la durée apprise pour la série.
+            // Juste après « Passer l'intro », les déplacements à la main corrigent la durée apprise pour la série.
             @Override
             public void onPositionDiscontinuity(Player.PositionInfo oldPos, Player.PositionInfo newPos, int reason) {
-                if (reason != Player.DISCONTINUITY_REASON_SEEK) return;
-                if (skipOwn) { skipOwn = false; return; }
-                if (skipFromPos >= 0 && System.currentTimeMillis() - skipAt < 12000) {
-                    learnedIl = clampInt((newPos.positionMs - skipFromPos) / 1000, 10, 240);
-                    introLen = learnedIl;
-                    skipFromPos = -1;
-                }
+                if (reason != Player.DISCONTINUITY_REASON_SEEK || introAt == 0) return;
+                if (introOwn) { introOwn = false; return; }
+                if (System.currentTimeMillis() - introAt > 12000) return;
+                introAt = System.currentTimeMillis();
+                introCur += (newPos.positionMs - oldPos.positionMs) / 1000.0;
+                learnedIl = introLen = clampInt(Math.round(introCur), 10, 240);
             }
 
             @Override
             public void onMediaItemTransition(MediaItem item, int reason) {
                 nextShownAt = -1;
-                skipFromPos = -1;
+                introAt = 0;
+                int ch = base + player.getCurrentMediaItemIndex();
+                if (live && ch != curChannel) {
+                    if (curChannel >= 0) lastChannel = curChannel;
+                    curChannel = ch;
+                }
                 subRanked = false;
                 nextCard.setVisibility(View.GONE);
                 refresh();
@@ -2521,9 +2648,58 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private boolean channel(boolean previous, boolean down) {
-        if (down && (previous ? player.hasPreviousMediaItem() : player.hasNextMediaItem())) {
-            if (previous) player.seekToPreviousMediaItem(); else player.seekToNextMediaItem();
-            player.prepare();
+        if (down) goChannel((base + player.getCurrentMediaItemIndex() + (previous ? total - 1 : 1)) % total);
+        return true;
+    }
+
+    /** Chaîne n° n (à partir de 0) de la liste complète ; hors de la fenêtre reçue, le lecteur se ferme et l'application le rouvre dessus. */
+    private void goChannel(int n) {
+        if (player == null || isFinishing() || n < 0 || n >= total || n == base + player.getCurrentMediaItemIndex()) return;
+        int at = n - base;
+        if (at < 0 || at >= player.getMediaItemCount()) {
+            jump = n;
+            finish();
+            return;
+        }
+        player.seekToDefaultPosition(at);
+        player.prepare();
+        player.play();
+    }
+
+    private void commitNumber() {
+        handler.removeCallbacks(typedGo);
+        int n = typed.isEmpty() ? 0 : Integer.parseInt(typed);
+        typed = "";
+        hud.setVisibility(View.GONE);
+        goChannel(n - 1);
+    }
+
+    /** Direct : chiffres de la télécommande = numéro affiché devant le nom de la chaîne ; 0 tout seul (ou « dernière chaîne ») = chaîne précédente. */
+    private boolean numberKey(int code, boolean down, boolean first) {
+        if (!live || total < 2) return false;
+        int d = code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9 ? code - KeyEvent.KEYCODE_0
+                : code >= KeyEvent.KEYCODE_NUMPAD_0 && code <= KeyEvent.KEYCODE_NUMPAD_9 ? code - KeyEvent.KEYCODE_NUMPAD_0 : -1;
+        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        if (code == KeyEvent.KEYCODE_LAST_CHANNEL || (d == 0 && typed.isEmpty())) {
+            if (down && first) goChannel(lastChannel);
+            return true;
+        }
+        if (!typed.isEmpty() && (ok || code == KeyEvent.KEYCODE_BACK)) {
+            if (!down) {
+                if (!ok) typed = "";
+                commitNumber();
+            }
+            return true;
+        }
+        if (d < 0) return false;
+        if (down && first && typed.length() < 6) {
+            typed += d;
+            int at = Integer.parseInt(typed) - 1 - base;
+            hud.setText(at >= 0 && at < player.getMediaItemCount() ? titleAt(at) : typed);
+            hud.setVisibility(View.VISIBLE);
+            handler.removeCallbacks(hudHide);
+            handler.removeCallbacks(typedGo);
+            handler.postDelayed(typedGo, typed.length() >= String.valueOf(total).length() ? 500 : 1600);
         }
         return true;
     }
@@ -2559,6 +2735,12 @@ public class PlayerActivity extends AppCompatActivity {
                 return true;
             }
             return super.dispatchKeyEvent(event);
+        }
+        if (numberKey(code, down, event.getRepeatCount() == 0)) return true;
+        // « Passer l'intro » affiché de lui-même : OK le valide.
+        if (introBtn.getVisibility() == View.VISIBLE && !controls && !tvScrub && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
+            if (down && event.getRepeatCount() == 0) skipIntro();
+            return true;
         }
         if (!live && nextCard.getVisibility() == View.VISIBLE) {
             if (tvScrub) endScrub(true);
@@ -2729,7 +2911,9 @@ public class PlayerActivity extends AppCompatActivity {
         setResult(RESULT_OK, new Intent()
                 .putExtra("mode", modeChosen)
                 .putExtra("picks", picks.toString())
+                .putExtra("jump", jump)
                 .putExtra("skipIl", learnedIl)
+                .putExtra("skipIs", learnedIs)
                 .putExtra("skipCr", learnedCr)
                 .putExtra("index", index)
                 .putExtra("ended", ended)
@@ -2764,6 +2948,7 @@ public class PlayerActivity extends AppCompatActivity {
         remember();
         if (!isFinishing()) sendProgress();
         handler.removeCallbacksAndMessages(null);
+        typed = "";
         if (player != null) {
             if (view != null) view.setPlayer(null);
             player.release();

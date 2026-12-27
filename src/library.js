@@ -7,8 +7,7 @@ export const likes = () => kv.get('likes', {});
 // Un titre réuni à partir de plusieurs versions : sa reprise et son favori peuvent être rangés sous l'identifiant d'une de ses versions
 // (avant le regroupement, ou depuis un autre appareil). `keysOf` donne toutes les clés possibles, celle de la carte en premier.
 export const keysOf = (it) => {
-  if (it.type === 'live') return ['live' + it.id];
-  const t = it.type === 'series' ? 'series' : 'movie';
+  const t = it.type === 'live' ? 'live' : it.type === 'series' ? 'series' : 'movie';
   return [t + it.id].concat((it.vars || []).filter((v) => v.id !== it.id).map((v) => t + v.id));
 };
 // La clé la plus récente parmi celles des versions ; à défaut, celle de la carte.

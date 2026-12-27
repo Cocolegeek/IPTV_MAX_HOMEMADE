@@ -2,11 +2,13 @@
 import { focus } from './nav.js';
 import { $, h, esc } from './dom.js';
 import { fmt } from './format.js';
-import { skGet } from './skip.js';
+import { skGet, learnSkip, introDue, INTRO } from './skip.js';
 import { S } from './state.js';
 import { touchUi, tchSync } from './touchui.js';
-import { titleOf, rememberQ, chosen, saveProgress, startItem, go } from './playback.js';
+import { titleOf, channelTitle, rememberQ, chosen, saveProgress, startItem, go, goTo } from './playback.js';
 
+// « +0,5 s », « −1 s » : décalage des sous-titres.
+export const delayLabel = (d) => (d ? (d > 0 ? '+' : '−') + String(Math.abs(d)).replace('.', ',') + ' s' : '0 s');
 // Audio et sous-titres : deux colonnes, le choix ne s'applique qu'avec « Appliquer » (comme sur Netflix mobile).
 export function langDialog() {
   if ($('.modal.langs', S.pv)) return;
@@ -22,6 +24,11 @@ export function langDialog() {
     const off = h(`<button class="lg-it${s < 0 ? ' on' : ''}"><i></i><span>Désactivé</span></button>`); off.onclick = () => { s = -1; draw(); }; ls.appendChild(off);
     if (!tr.subs.length) ls.appendChild(h('<p class="lg-none">Aucun sous-titre sur ce flux.</p>'));
     tr.subs.forEach((x, i) => { const b = h(`<button class="lg-it${s === i ? ' on' : ''}"><i></i><span>${esc(x.name)}</span></button>`); b.onclick = () => { s = i; draw(); }; ls.appendChild(b); });
+    if (tr.subs.length && s >= 0) {
+      const d = h(`<div class="lg-delay"><span>Décalage</span><button aria-label="Sous-titres plus tôt">−</button><b>${delayLabel(S.P.subDelay())}</b><button aria-label="Sous-titres plus tard">+</button></div>`);
+      d.querySelectorAll('button').forEach((b, i) => { b.onclick = () => { $('b', d).textContent = delayLabel(S.P.subDelay(S.P.subDelay() + (i ? 0.5 : -0.5))); }; });
+      ls.appendChild(d);
+    }
   };
   const close = () => { m.remove(); showOsd(); };
   // Rien à choisir : une phrase et un bouton.
@@ -42,11 +49,14 @@ export function langDialog() {
 }
 export function episodesPanel() {
   if ($('.modal.panel', S.pv)) return;
-  const p = h('<div class="modal panel"><h2>Épisodes</h2><div class="opts"></div></div>');
+  const live = S.queue[S.qi].type === 'live';
+  const p = h(`<div class="modal panel"><h2>${live ? 'Chaînes' : 'Épisodes'}</h2><div class="opts"></div></div>`);
   const box = $('.opts', p);
+  // Chaînes : cent de chaque côté de celle qui est ouverte suffisent (une liste complète en compte des milliers).
   S.queue.forEach((e, n) => {
-    const b = h(`<button data-f class="opt choice${n === S.qi ? ' on' : ''}" role="radio"><span>${esc(e.type === 'ep' ? `${e.num}. ${e.ept || 'Épisode ' + e.num}` : titleOf(e))}</span><i class="tick"></i></button>`);
-    b.onclick = () => { p.remove(); S.qi = n; startItem(); };
+    if (live && Math.abs(n - S.qi) > 100) return;
+    const b = h(`<button data-f class="opt choice${n === S.qi ? ' on' : ''}" role="radio"><span>${esc(e.type === 'ep' ? `${e.num}. ${e.ept || 'Épisode ' + e.num}` : live ? channelTitle(S.queue, n) : titleOf(e))}</span><i class="tick"></i></button>`);
+    b.onclick = () => { p.remove(); if (n !== S.qi || !live) goTo(n); };
     box.appendChild(b);
   });
   S.pv.appendChild(p);
@@ -71,6 +81,14 @@ export function avPanel() {
     row('Désactivés', sOn < 0, () => { S.P.setTracks(null, -1); draw(true); });
     if (!tr.subs.length) box.appendChild(h('<p class="pn-none">Aucun sous-titre sur ce flux.</p>'));
     tr.subs.forEach((x, i) => row(x.name, i === sOn, () => { S.P.setTracks(null, x.i); draw(true); }));
+    if (sOn >= 0) {
+      box.appendChild(h(`<h3 class="pn-h">Décalage des sous-titres : ${delayLabel(S.P.subDelay())}</h3>`));
+      [['Plus tôt', -0.5], ['Plus tard', 0.5]].forEach(([label, d]) => {
+        const b = h(`<button data-f class="opt"><span>${label}</span></button>`);
+        b.onclick = () => { S.P.subDelay(S.P.subDelay() + d); draw(true); };
+        box.appendChild(b);
+      });
+    }
     const rows = box.querySelectorAll('.opt');
     focus((idx >= 0 && rows[idx]) || box.querySelector('.choice.on') || rows[0], false);
   };
@@ -138,6 +156,33 @@ function updateNextUp(v, it) {
   if (c.classList.contains('hidden')) { c.classList.remove('hidden'); }
   if (S.st.autoNext && wait === 0 && !v.paused) { S.npAt = -1; go(1); }
 }
+// « Passer l'intro » : saute la durée connue de la série (85 s au départ). Les déplacements faits à la main juste après corrigent la durée apprise.
+let intro = null; // { it, il, pos, at, own } : dernier saut (durée retenue, position suivie, heure)
+export function skipIntro() {
+  const v = $('video', S.pv), it = S.queue[S.qi], from = v.currentTime;
+  const il = skGet(it).il || INTRO, to = Math.min(from + il, v.duration - 30);
+  intro = { it, il, pos: to, at: Date.now(), own: true };
+  learnSkip(it, { is: from });
+  $('.sk-intro', S.pv).classList.add('hidden');
+  v.currentTime = to;
+}
+export const introReset = () => { intro = null; };
+export function introSeeked() {
+  const v = $('video', S.pv);
+  if (!intro || intro.it !== S.queue[S.qi]) return;
+  const d = v.currentTime - intro.pos;
+  intro.pos = v.currentTime;
+  if (intro.own) { intro.own = false; return; }
+  if (Date.now() - intro.at > 12000) return;
+  intro.at = Date.now(); intro.il += d; // plusieurs appuis de suite : chacun prolonge l'ajustement
+  learnSkip(intro.it, { il: intro.il });
+}
+export function updateIntro() {
+  const v = $('video', S.pv), it = S.queue[S.qi];
+  if (intro && !v.seeking) intro.pos = v.currentTime;
+  const due = it.type === 'ep' && !(intro && intro.it === it) && introDue(v.currentTime, v.duration, skGet(it).is, $('.osd', S.pv).classList.contains('on'));
+  const b = $('.sk-intro', S.pv); b.classList.toggle('hidden', !due); if (!due) b.classList.remove('focus');
+}
 export function showOsd() {
   const o = $('.osd', S.pv), x = $('.p-close', S.pv), t = $('.tch', S.pv);
   o.classList.add('on'); x.classList.add('on'); t.classList.add('on');
@@ -152,6 +197,7 @@ export function onTime() {
   $('.osd-time', S.pv).textContent = `${fmt(v.currentTime)} / ${fmt(v.duration)}`;
   tchSync();
   updateNextUp(v, it);
+  updateIntro();
   const now = Date.now();
   if (now - S.saveT > 10000) {
     S.saveT = now;

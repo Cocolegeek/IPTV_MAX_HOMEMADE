@@ -2,12 +2,12 @@
 -- Script maison, sans aucune dépendance : il remplace l'interface de base de mpv (--osc=no).
 -- Options : --script-opts=potimarron-live=yes|no (direct : pas de barre de progression ni de saut dans le temps),
 --           potimarron-autonext=yes|no (série : enchaîne seul l'épisode suivant ; sinon la carte « Épisode suivant » attend un clic),
---           potimarron-skipil / potimarron-skipcr = durée de l'intro et avance du générique de fin apprises pour la série (0 = valeurs par défaut).
+--           potimarron-skipil / skipis / skipcr = durée et début de l'intro, avance du générique de fin, appris pour la série (0 ou -1 = pas encore).
 local mp = require 'mp'
 local options = require 'mp.options'
 local utils = require 'mp.utils'
 
-local o = { live = false, autonext = true, skipil = 0, skipcr = 0 }
+local o = { live = false, autonext = true, skipil = 0, skipis = -1, skipcr = 0 }
 options.read_options(o, 'potimarron')
 
 local ov = mp.create_osd_overlay('ass-events')
@@ -24,7 +24,8 @@ local S = {
   cache_pause = false, core_idle = false, loading = false, loaded = false,
   aid = 'auto', sid = 'auto', title = '', aspect = 1,
   regions = {}, seek_sent = 0, click = nil, dbl = 0,
-  titles = {}, next_hidden = -1, np_at = -1, intro_done = -1, skip_last = nil, seeking = false, skip_own = false,
+  titles = {}, next_hidden = -1, np_at = -1, intro_done = -1, skip_last = nil, seeking = false,
+  base = 0, total = 0, typed = '', -- direct : place de la liste reçue dans la liste complète, numéro en cours de saisie
   heads = {}, epis = {}, -- nom de la série et « S1 : E2 « titre » » de chaque élément de la liste
   vlabels = nil, vcur = 0, -- qualités de la chaîne en cours (HD, Full HD, 4K…)
 }
@@ -317,6 +318,14 @@ local function open_menu(title, items, parent, sel)
   S.menu = { title = title, items = items, parent = parent, sel = sel or 1, scroll = 0 }
   activity(); redraw()
 end
+local function round1(v) return math.floor(v * 10 + (v >= 0 and 0.5 or -0.5)) / 10 end
+local function sub_delay_label(v) return (string.format('%+.1f s', v):gsub('%.', ',')) end
+local function sub_delay(d, quiet)
+  local v = round1((mp.get_property_number('sub-delay') or 0) + d)
+  mp.set_property_number('sub-delay', v)
+  if not quiet and not (S.menu and S.menu.kind == 'langs') then hud('text', 'Décalage des sous-titres : ' .. sub_delay_label(v), 0.5, 1.4) end
+  redraw()
+end
 -- Panneau « Audio et sous-titres » façon télévision Netflix : un panneau à droite, « Sous-titres » puis « Audio » dans une seule liste,
 -- coche blanche sur le choix actuel, contour blanc sur la ligne sélectionnée. Un choix s'applique tout de suite et le panneau reste ouvert.
 -- Deux panneaux : « Audio et sous-titres » (pistes seulement, bouton à bulle) et « Réglages » (roue : qualité de l'image, sous-titres activés / désactivés).
@@ -340,6 +349,11 @@ local function langs_rows(m)
       rows[#rows + 1] = { head = 'Audio' }
       for i, it in ipairs(m.a) do rows[#rows + 1] = { c = 1, i = i, it = it } end
     end
+  end
+  if m.mode ~= 'set' and m.subs and not m.s[1].check then
+    rows[#rows + 1] = { head = 'Décalage des sous-titres : ' .. sub_delay_label(mp.get_property_number('sub-delay') or 0) }
+    rows[#rows + 1] = { c = 5, i = 1, it = { label = 'Plus tôt' } }
+    rows[#rows + 1] = { c = 5, i = 2, it = { label = 'Plus tard' } }
   end
   if #rows == 0 then rows[#rows + 1] = { none = 'Aucun réglage pour ce flux' } end
   m.rows = rows
@@ -405,6 +419,7 @@ local function open_langs(col, parent, mode)
   activity(); redraw()
 end
 local function langs_pick(m, c, i)
+  if c == 5 then sub_delay(i == 1 and -0.5 or 0.5); langs_rows(m); return end
   local list = c == 1 and m.a or c == 2 and m.s or c == 4 and m.t or m.q
   local it = list[i]
   if not it then return end
@@ -432,6 +447,7 @@ local function langs_pick(m, c, i)
     mp.set_property('sid', 'no')
   end
   for _, x in ipairs(list) do x.check = (x == it) end
+  langs_rows(m)
   for r, row in ipairs(m.rows) do if row.c == c and row.i == i then m.cur = r end end
 end
 -- Ligne sélectionnable suivante ou précédente (les titres de section et « aucune piste » sont sautés).
@@ -439,14 +455,6 @@ local function langs_step(m, d)
   local r = m.cur
   repeat r = r + d until r < 1 or r > #m.rows or selectable(m.rows[r])
   if m.rows[r] and selectable(m.rows[r]) then m.cur = r; m.follow = true end
-  redraw()
-end
-local function round1(v) return math.floor(v * 10 + (v >= 0 and 0.5 or -0.5)) / 10 end
-local function sub_delay_label(v) return (string.format('%+.1f s', v):gsub('%.', ',')) end
-local function sub_delay(d, quiet)
-  local v = round1((mp.get_property_number('sub-delay') or 0) + d)
-  mp.set_property_number('sub-delay', v)
-  if not quiet and not (S.menu and S.menu.kind == 'langs') then hud('text', 'Décalage des sous-titres : ' .. sub_delay_label(v), 0.5, 1.4) end
   redraw()
 end
 local function sub_scale(d)
@@ -462,7 +470,7 @@ local function open_episodes(parent)
     local at = i
     items[#items + 1] = { label = ep_title(i), check = i == S.idx, fn = function() close_menu(); if at ~= S.idx then goto_index(at) end end }
   end
-  open_menu('Épisodes', items, parent, S.idx + 1)
+  open_menu(o.live and 'Chaînes' or 'Épisodes', items, parent, S.idx + 1)
 end
 -- Chaîne en plusieurs qualités : on change seulement de flux, la chaîne reste la même (l'application recharge l'adresse).
 local function has_qualities() return o.live and S.vlabels and #S.vlabels > 1 end
@@ -740,7 +748,7 @@ local function draw_bottom()
   ICON.cc(rx - ccw + size / 2, cy, size * 0.6, WHITE, 1)
   region(rx - ccw, cy - size / 2, rx, cy + size / 2, toggle_av, 'cc')
   rx = rx - ccw - gap
-  if S.count > 1 and not o.live then
+  if S.count > 1 then
     pill(rx - size, rx)
     button(rx - size / 2, cy, size, 'list', function() open_episodes(nil) end, 'eps')
   end
@@ -996,34 +1004,52 @@ local function draw_center()
 end
 
 -- Générique : les durées sont apprises par série (renvoyées à l'application avec « flux-learn »), avec des valeurs de départ.
+local LEARN = { il = { 'skipil', 10, 240 }, is = { 'skipis', 1, 600 }, cr = { 'skipcr', 15, 360 } }
 local function learn(kind, v)
-  v = math.floor(v + 0.5)
-  if kind == 'il' then v = clamp(v, 10, 240); o.skipil = v else v = clamp(v, 15, 360); o.skipcr = v end
+  local k = LEARN[kind]
+  v = clamp(math.floor(v + 0.5), k[2], k[3])
+  o[k[1]] = v
   mp.commandv('script-message', 'flux-learn', kind, tostring(v))
 end
+-- Fin de l'intro donnée par le fichier : chapitre « Intro », « Opening », « Générique »… en cours, s'il y en a un.
+local function intro_chapter(pos)
+  local l = mp.get_property_native('chapter-list') or {}
+  for i, c in ipairs(l) do
+    local t = (c.title or ''):lower()
+    local named = t:find('intro') or t:find('opening') or t:find('^op$') or t:find('générique')
+    if named and not t:find('fin') and l[i + 1] and pos >= c.time and pos < l[i + 1].time - 2 then return l[i + 1].time end
+  end
+end
+-- « Passer l'intro » : exact s'il y a un chapitre ; sinon pendant les 5 premières minutes avec les commandes,
+-- et de lui-même pendant 12 s là où l'intro de la série a déjà été passée (mêmes règles que src/skip.js).
 local function intro_due()
   local dur, pos = S.dur or 0, S.pos or 0
-  return not o.live and S.count > 1 and S.loaded and not S.menu and S.intro_done ~= S.idx and dur > 600 and pos >= 3 and pos <= 240
+  if o.live or S.count <= 1 or not S.loaded or S.menu or S.intro_done == S.idx then return false end
+  if intro_chapter(pos) then return true end
+  return dur > 600 and pos >= 3 and pos <= 300 and (S.visible or (o.skipis >= 0 and pos >= o.skipis - 3 and pos <= o.skipis + 12))
 end
 local function skip_intro()
-  local dur, from = S.dur or 0, S.pos or 0
-  local il = o.skipil > 0 and o.skipil or 85
-  local to = math.min(from + il, dur - 30)
-  S.skip_last = { from = from, to = to, at = now() }
+  local from = S.pos or 0
+  local exact = intro_chapter(from)
+  local to = exact or math.min(from + (o.skipil > 0 and o.skipil or 85), (S.dur or 0) - 30)
   S.intro_done = S.idx
-  S.skip_own = true
+  if not exact then S.skip_last = { il = to - from, at = now(), own = true }; learn('is', from) end
   mp.commandv('seek', tostring(to), 'absolute')
   redraw()
 end
--- Juste après « Passer le générique », un déplacement à la main corrige la durée apprise pour la série.
-mp.register_event('seek', function() S.seeking = true end)
+-- Juste après « Passer l'intro », les déplacements à la main corrigent la durée apprise.
+mp.register_event('seek', function()
+  if not S.seeking then S.seek_from = S.pos end
+  S.seeking = true
+end)
 mp.register_event('playback-restart', function()
   if not S.seeking then return end
   S.seeking = false
-  if S.skip_own then S.skip_own = false; return end
-  local l = S.skip_last
-  local pos = mp.get_property_number('time-pos')
-  if l and pos and now() - l.at < 12 and math.abs(pos - l.to) > 3 then learn('il', pos - l.from); S.skip_last = nil end
+  local l, pos = S.skip_last, mp.get_property_number('time-pos')
+  if not l or not pos or not S.seek_from then return end
+  if l.own then l.own = false; S.pos = pos; return end
+  if now() - l.at < 12 then l.il = l.il + pos - S.seek_from; l.at = now(); learn('il', l.il) end
+  S.pos = pos
 end)
 
 -- Carte « Épisode suivant » dès le générique de fin (appris par série ; sinon 3 % de la durée, entre 25 et 75 s avant la fin) ; avec l'enchaînement automatique, lecture 8 s plus tard.
@@ -1047,15 +1073,15 @@ end
 local function draw_intro()
   if not intro_due() or next_due() then return end
   local s, W, H = S.s, S.W, S.H
-  local w, h = 250 * s, 46 * s
-  local x2 = W - 36 * s
+  local w, h = 170 * s, 46 * s
+  local x2 = W - 48 * s
   local x1 = x2 - w
-  local y2 = (S.visible and (H - 124 * s) or (H - 48 * s))
+  local y2 = (S.visible and (H - 200 * s) or (H - 48 * s))
   local y1 = y2 - h
   local hv = over(x1, y1, x2, y2)
   fill(rrect(x1, y1, x2, y2, 23 * s), hv and WHITE or '080A0F', hv and 0.95 or 0.6)
   stroke(rrect(x1, y1, x2, y2, 23 * s), WHITE, 0.85, 2 * s)
-  text('Passer le générique  ▸▸', (x1 + x2) / 2, (y1 + y2) / 2, 17 * s, hv and '000000' or WHITE, 1, 5, true)
+  text('Passer l’intro', (x1 + x2) / 2, (y1 + y2) / 2, 17 * s, hv and '000000' or WHITE, 1, 5, true)
   region(x1, y1, x2, y2, skip_intro, 'skipintro')
 end
 local function draw_next()
@@ -1081,6 +1107,35 @@ local function draw_next()
   region(bx1, by1, bx2, by2, next_play, 'nextgo')
   text('Ignorer', x2 - 22 * s, y1 + 30 * s, 13 * s, WHITE, over(x2 - 90 * s, y1 + 8 * s, x2 - 10 * s, y1 + 48 * s) and 1 or 0.7, 6, false)
   region(x2 - 90 * s, y1 + 8 * s, x2 - 10 * s, y1 + 48 * s, next_dismiss, 'nextskip')
+end
+
+-- Direct : numéro de chaîne tapé au clavier (celui affiché devant son nom) ; 0 tout seul = chaîne précédente.
+local number_timer
+local function number_go()
+  if number_timer then number_timer:kill(); number_timer = nil end
+  local n = tonumber(S.typed) or 0
+  S.typed = ''
+  if n >= 1 and n <= S.total then mp.commandv('script-message', 'flux-channel', tostring(n)) end
+  redraw()
+end
+local function number_key(d)
+  if not o.live or S.menu or S.total <= 1 then return end
+  if S.typed == '' and d == '0' then mp.commandv('script-message', 'flux-last'); return end
+  S.typed = S.typed .. d
+  if number_timer then number_timer:kill() end
+  number_timer = mp.add_timeout(#S.typed >= #tostring(S.total) and 0.5 or 1.6, number_go)
+  redraw()
+end
+local function draw_number()
+  if S.typed == '' then return end
+  local s, W = S.s, S.W
+  local n = tonumber(S.typed) or 0
+  local name = S.titles[n - S.base] and S.titles[n - S.base]:gsub('^%d+ · ', '') or (n > S.total and 'Aucune chaîne' or '')
+  local w = math.max(110 * s, text_w(name, 18 * s) + 40 * s)
+  local x2, y1 = W - 36 * s, 90 * s
+  fill(rrect(x2 - w, y1, x2, y1 + (name ~= '' and 84 or 60) * s, 16 * s), '080A0F', 0.8)
+  text(S.typed, x2 - 20 * s, y1 + 30 * s, 34 * s, WHITE, 1, 6, true)
+  if name ~= '' then text(name, x2 - 20 * s, y1 + 62 * s, 18 * s, 'B8BCC8', 1, 6, false) end
 end
 
 local function draw_menu()
@@ -1226,7 +1281,9 @@ function redraw()
     if o.live then draw_top(); draw_bottom() else draw_top_vod(); draw_bottom_vod() end
   end
   draw_center()
+  draw_intro()
   draw_next()
+  draw_number()
   if S.menu then if S.menu.kind == 'langs' then draw_langs() else draw_menu() end end
   if #out == 0 then
     if S.shown then ov:remove(); S.shown = false end
@@ -1373,7 +1430,8 @@ local function k_down()
 end
 local function k_enter()
   if not S.menu and next_due() then next_play(); return end
-  if intro_due() then skip_intro(); return end
+  if S.typed ~= '' then number_go(); return end
+  if intro_due() and not S.visible then skip_intro(); return end
   local m = S.menu
   if m and m.kind == 'langs' then
     local row = m.rows[m.cur]
@@ -1383,7 +1441,8 @@ local function k_enter()
   if S.menu then local it = S.menu.items[S.menu.sel]; if it and it.fn then it.fn(); redraw() end else toggle_pause() end
 end
 local function k_back()
-  if S.menu then menu_back()
+  if S.typed ~= '' then S.typed = ''; redraw()
+  elseif S.menu then menu_back()
   elseif next_due() then next_dismiss()
   else mp.commandv('quit') end
 end
@@ -1411,6 +1470,10 @@ bind('a', 'pt_audio', function() open_langs(1, nil, 'av') end)
 bind('s', 'pt_subs', function() open_langs(2, nil, 'av') end)
 bind('Z', 'pt_sub_early', function() sub_delay(-0.1) end, { repeatable = true })
 bind('X', 'pt_sub_late', function() sub_delay(0.1) end, { repeatable = true })
+for d = 0, 9 do
+  bind(tostring(d), 'pt_num' .. d, function() number_key(tostring(d)) end)
+  bind('KP' .. d, 'pt_kp' .. d, function() number_key(tostring(d)) end)
+end
 bind('MENU', 'pt_menukey', toggle_menu)
 bind('n', 'pt_nextep', function() if not o.live and not S.menu and S.count > 1 then learn_early(); next_play() end end)
 
@@ -1474,6 +1537,7 @@ mp.register_script_message('flux-epg', function(json)
 end)
 mp.register_script_message('flux-arch', function(v) S.arch = (v == '1'); redraw() end)
 mp.register_script_message('flux-replay', function(t) S.replay = math.floor(tonumber(t) or 0); S.lag, S.lag_base = nil, nil; redraw() end)
+mp.register_script_message('flux-base', function(b, n) S.base, S.total = tonumber(b) or 0, tonumber(n) or 0 end)
 mp.register_script_message('flux-index', function(i, n) S.idx, S.count = tonumber(i) or 0, tonumber(n) or 1; redraw() end)
 
 redraw()

@@ -1,9 +1,10 @@
-// Passer le générique : durées apprises par série.
+// Générique : « Passer l'intro » et début du générique de fin, appris par série.
 import { kv } from './store.js';
 
-// ---------- générique : passer l'intro, épisode suivant dès le générique de fin ----------
-// Xtream ne donne aucun chapitre : durée de l'intro et début du générique de fin sont appris par série (réglages de l'utilisateur), avec des valeurs de départ.
+// Xtream ne donne aucun chapitre. Pour chaque série on retient : `is` l'instant où l'intro a été passée, `il` sa durée, `cr` l'avance du générique de fin.
 const skKey = (it) => (it && it.type === 'ep' && it.parent ? 'series' + it.parent.id : null);
+const LIMITS = { is: [0, 600], il: [10, 240], cr: [15, 360] };
+export const INTRO = 85; // durée la plus courante d'un générique, tant que la série n'a rien appris
 export const skGet = (it) => {
   const k = skKey(it); if (!k) return {};
   const m = kv.get('skips', {});
@@ -13,7 +14,9 @@ export const skGet = (it) => {
 export function learnSkip(it, o) {
   const k = skKey(it); if (!k) return;
   const m = kv.get('skips', {}), cur = { ...skGet(it) };
-  if (o.il != null) cur.il = Math.max(10, Math.min(240, Math.round(o.il)));
-  if (o.cr != null) cur.cr = Math.max(15, Math.min(360, Math.round(o.cr)));
+  Object.keys(LIMITS).forEach((n) => { if (o[n] != null) cur[n] = Math.max(LIMITS[n][0], Math.min(LIMITS[n][1], Math.round(o[n]))); });
   m[k] = cur; kv.set('skips', m);
 }
+// Quand proposer « Passer l'intro » (mêmes règles dans PlayerActivity.java et potimarron.lua) : pendant les 5 premières minutes d'un épisode,
+// avec les commandes ; et de lui-même pendant 12 s là où l'intro de la série a déjà été passée une fois.
+export const introDue = (t, duration, start, shown) => duration > 600 && t >= 3 && t <= 300 && (shown || (start != null && t >= start - 3 && t <= start + 12));

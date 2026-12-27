@@ -81,11 +81,13 @@ async function run() {
   timer = 0;
   if (busy || !id || !base()) return;
   busy = true;
+  const me = id; // changement de profil ou de compte entre-temps : rien ne doit être écrit chez l'autre
   try {
     const url = base() + '/v1/' + id;
     const r = await fetch(url, { cache: 'no-store' });
     if (!r.ok) throw new Error('lecture ' + r.status);
     const remote = await r.json();
+    if (id !== me) return;
     const now = Date.now();
     const localDead = kv.get('syncDead', {});
     const dead = {}; KINDS.forEach((k) => { dead[k] = mergeDead(localDead[k], remote.dead && remote.dead[k], now); });
@@ -107,6 +109,7 @@ async function run() {
   } catch (e) { log('synchronisation', e); } finally { busy = false; }
 }
 
+export function syncStop() { clearTimeout(timer); timer = 0; id = ''; }
 // À appeler au démarrage et à chaque changement de compte.
 export async function syncStart(acct) {
   clearTimeout(timer); timer = 0;

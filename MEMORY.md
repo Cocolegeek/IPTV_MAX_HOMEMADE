@@ -3,6 +3,7 @@
 Résumé court, à lire en premier. Le journal détaillé de toutes les sessions est dans `docs/HISTORIQUE.md` (≈150 Ko : ne pas le lire en entier ; `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`). Le graphe du code est dans `graphify-out/` (voir CLAUDE.md). À la fin d'un lot de travail : ajouter le détail dans `docs/HISTORIQUE.md` et ne mettre ici que le résumé.
 
 ## Où on en est
+- 27 déc. : améliorations de l'audit : écran « Réessayer » et état de l'abonnement, « Mes chaînes », numéros et liste des chaînes, « Passer l'intro » (réécrit), décalage des sous-titres, bande-annonce, version et reprise sur la fiche film, tendances, taille du texte. Essayé dans Chromium et avec un vrai mpv ; Android à confirmer sur appareil. Profils (« Qui regarde ? ») sans code PIN, refusé par l'utilisateur. Détail : `docs/HISTORIQUE.md`.
 - 27 déc. : Réglages refaits (lignes regroupées, carte de mise à jour discrète) ; aperçu des sous-titres en direct avec la taille seule, le reste dans la fenêtre « Plus de détails » (police, couleur, fond, épaisseur, position), transmis à ExoPlayer, VLC et mpv. Vérifié en captures (TV, PC, téléphone), pas sur appareil.
 - 27 déc. : version Linux (AppImage, mpv livré, mise à jour intégrée essayée) publiée par `linux.yml`, bouton sur la page Télécharger. La 2.39 cassait toute lecture sur ordinateur (corrigé en 2.41) : une vraie lecture (`tests/e2e/ordinateur.mjs`) bloque désormais la publication Windows, Linux et Mac. Détail : `docs/HISTORIQUE.md`.
 - 27 déc. : reprise perdue (« Poursuivre la lecture ») si l'appli s'arrêtait pendant un film : la position n'était enregistrée qu'à la sortie du lecteur natif. Elle l'est maintenant toutes les 10 s (Windows, Mac, Linux, Android) et à la fermeture de la fenêtre. Essai réel `tests/e2e/reprise.mjs` (échoue sans la correction, passe avec, Windows et Linux). Android : à confirmer sur appareil.
@@ -36,6 +37,7 @@ Résumé court, à lire en premier. Le journal détaillé de toutes les sessions
 - Identifiants techniques `flux` (appId, `FluxSetup.exe`, `flux://`) : ne pas renommer.
 
 ## Backlog (à faire plus tard, proprement)
+- **Idées de l'audit non faites** (effort moyen) : grille des programmes multi-chaînes, image dans l'image Android, fréquence d'image TV, rappel de programme, filtres genre / année.
 - **Chiffrement des identifiants** : mot de passe seul chiffré (Android Keystore, `safeStorage` d'Electron), vérification au retour et repli sur la saisie du mot de passe ; à tester sur appareil.
 - **Découper le reste de `PlayerActivity.java`** (~2500 lignes d'état partagé) : seulement avec un test sur appareil.
 - **Signature Windows** : refusée par l'utilisateur (payante).

@@ -214,6 +214,13 @@ final class VlcPlayer extends SimpleBasePlayer {
         mp.play();
     }
 
+    private long subtitleDelay; // microsecondes, positif : plus tard
+
+    void setSubtitleDelay(long us) {
+        subtitleDelay = us;
+        if (started) mp.setSpuDelay(us);
+    }
+
     private void onEvent(MediaPlayer.Event event) {
         switch (event.type) {
             case MediaPlayer.Event.Playing:
@@ -225,6 +232,7 @@ final class VlcPlayer extends SimpleBasePlayer {
                         seekAt = SystemClock.elapsedRealtime();
                     }
                     if (parameters.speed != 1f) mp.setRate(parameters.speed);
+                    if (subtitleDelay != 0) mp.setSpuDelay(subtitleDelay);
                     applyScale();
                     handler.postDelayed(tracksLater, 1500);
                 }
