@@ -1,6 +1,7 @@
 name: Linux (ajout de l'AppImage à la dernière version)
 # Construit à part, après la publication Android et Windows : un échec ici ne bloque jamais les autres applications.
 # Relancé (programme, nouvelle version) tant que la dernière version n'a pas son AppImage.
+# Un push sur ces fichiers construit et essaie le code de main, sans rien publier.
 # Adresse stable du téléchargement : https://github.com/Cocolegeek/IPTV_MAX_HOMEMADE/releases/latest/download/PotimarronTV-linux.AppImage
 on:
   workflow_run:
@@ -9,14 +10,14 @@ on:
     branches: [main]
   push:
     branches: [main]
-    paths: ['.github/workflows/linux.yml', 'tests/e2e/mac-lecture.cjs']
+    paths: ['.github/workflows/linux.yml', 'tests/e2e/linux.mjs', 'desktop/**']
   schedule:
     - cron: '47 */6 * * *'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: linux
+  group: linux-${{ github.event_name == 'push' && 'essai' || 'publication' }}
 jobs:
   version:
     runs-on: ubuntu-latest
@@ -33,17 +34,19 @@ jobs:
           echo "manque=$(jq '[.assets[] | select(.name == "PotimarronTV-linux.AppImage")] | length == 0' r.json)" >> "$GITHUB_OUTPUT"
   linux:
     needs: version
-    if: needs.version.outputs.manque == 'true'
+    if: github.event_name == 'push' || needs.version.outputs.manque == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       TAG: ${{ needs.version.outputs.tag }}
+      MPV_URL: https://github.com/pkgforge-dev/mpv-AppImage/releases/download/v0.42.0%402026-12-11_1797008334/mpv-v0.42.0-anylinux-x86_64.AppImage
+      MPV_SHA256: 837b501955a2717e58cdf1575b2e488badd0935f35abcfd98607d6b33df0cf36
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.version.outputs.tag }}
-      # Cette étiquette doit déjà connaître le code Linux (mpvBin) ; sinon l'AppImage ne trouverait pas son lecteur.
-      - run: grep -q "'AppRun'" desktop/mpv.js
+          ref: ${{ github.event_name == 'push' && github.sha || needs.version.outputs.tag }}
+      # Les versions d'avant demandaient libfuse2, absent des Linux récents : on ne les publie pas.
+      - run: grep -q '"appimage"' desktop/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -57,22 +60,25 @@ jobs:
           VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
           VITE_PROXY_URL: ${{ vars.PROXY_URL }}
           VITE_SYNC_URL: ${{ vars.SYNC_URL }}
-      # mpv (GPL) : AppImage portable du projet pkgforge-dev/mpv-AppImage, extraite et livrée dans l'application (AppRun = point d'entrée).
+      # mpv (GPL) : AppImage portable de pkgforge-dev/mpv-AppImage, version et empreinte figées, livrée dépliée (AppRun = point d'entrée).
+      - uses: actions/cache@v4
+        id: mpv
+        with:
+          path: mpv.AppImage
+          key: mpv-${{ env.MPV_SHA256 }}
+      - name: Télécharger mpv
+        if: steps.mpv.outputs.cache-hit != 'true'
+        run: curl -fsSL --retry 3 -o mpv.AppImage "$MPV_URL"
       - name: Préparer mpv
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/pkgforge-dev/mpv-AppImage/releases/latest > mpvrel.json
-          jq -r '.tag_name, (.assets[] | .name)' mpvrel.json
-          URL=$(jq -r '[.assets[] | select(.name | test("x86_64.*AppImage$") and (test("zsync") | not) and (test("aarch64") | not))][0].browser_download_url' mpvrel.json)
-          test -n "$URL" && test "$URL" != null
-          curl -fsSL --retry 3 -o mpv.AppImage "$URL"
-          sha256sum mpv.AppImage
+          echo "$MPV_SHA256  mpv.AppImage" | sha256sum -c -
           chmod +x mpv.AppImage
-          ./mpv.AppImage --appimage-extract > /dev/null
-          mkdir -p desktop/vendor && mv squashfs-root desktop/vendor/mpv
-          test -x desktop/vendor/mpv/AppRun
-          desktop/vendor/mpv/AppRun --version | head -n 1
+          mkdir deplie && (cd deplie && ../mpv.AppImage --appimage-extract > /dev/null; ls -la)
+          # Selon la version, « squashfs-root » est le dossier ou un lien vers lui.
+          D=$(readlink -f deplie/squashfs-root || true); [ -d "$D" ] || D=$(readlink -f deplie/AppDir)
+          mkdir -p desktop/vendor && cp -a "$D" desktop/vendor/mpv
+          ls -la desktop/vendor/mpv; du -sh desktop/vendor/mpv
+          desktop/vendor/mpv/AppRun --version > v.txt; head -n 1 v.txt
           desktop/vendor/mpv/AppRun --no-config --list-protocols > protocoles.txt; grep -q 'https://' protocoles.txt
           cp -r dist desktop/app
       - run: npm ci
@@ -80,29 +86,32 @@ jobs:
       - run: npx electron-builder --linux --publish never -c.extraMetadata.version="${TAG#v}"
         working-directory: desktop
       - run: ls -la desktop/dist; cat desktop/dist/latest-linux.yml
-      # Vraie lecture avec le mpv de l'application construite (écran virtuel, sans carte graphique ni son).
-      - name: Essai de lecture
-        timeout-minutes: 4
+      # L'AppImage est lancée telle quelle et lit une vidéo jusqu'au bout (écran virtuel, ni carte graphique ni son) ; sinon rien n'est publié.
+      - name: Essai d'ouverture et de lecture
+        timeout-minutes: 8
         run: |
-          sudo apt-get install -y -qq xvfb ffmpeg > /dev/null
-          xvfb-run -a -s "-screen 0 1280x720x24" node tests/e2e/mac-lecture.cjs desktop/dist/linux-unpacked
-      # L'AppImage elle-même démarre et reste ouverte.
-      - name: Essai d'ouverture
-        timeout-minutes: 3
-        run: |
-          chmod +x desktop/dist/PotimarronTV-linux.AppImage
-          xvfb-run -a -s "-screen 0 1280x720x24" bash -c 'desktop/dist/PotimarronTV-linux.AppImage --appimage-extract-and-run > ouverture.log 2>&1 & P=$!; sleep 12; kill -0 $P && echo "application ouverte" ; R=$?; pkill -f potimarron-tv; exit $R'
-          tail -n 20 ouverture.log || true
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb ffmpeg > /dev/null
+          xvfb-run -a -s "-screen 0 1280x720x24" node tests/e2e/linux.mjs lecture desktop/dist/PotimarronTV-linux.AppImage
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: captures-linux, path: shots, retention-days: 7 }
+      # La même application avec un vieux numéro : elle sert à essayer la mise à jour intégrée après la publication.
+      - if: github.event_name != 'push'
+        run: npx electron-builder --linux --publish never -c.extraMetadata.version=1.0.0 -c.directories.output=ancien
+        working-directory: desktop
+      - if: github.event_name != 'push'
+        uses: actions/upload-artifact@v4
+        with: { name: ancien-linux, path: desktop/ancien/PotimarronTV-linux.AppImage, retention-days: 1, if-no-files-found: error }
       - uses: actions/upload-artifact@v4
         with:
           name: flux-linux
           path: |
             desktop/dist/PotimarronTV-linux.AppImage
-            desktop/dist/PotimarronTV-linux.AppImage.blockmap
             desktop/dist/latest-linux.yml
           if-no-files-found: error
   ajout:
     needs: [version, linux]
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -115,3 +124,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
         run: gh release upload "$TAG" out/* --clobber --repo "$GITHUB_REPOSITORY"
+  maj:
+    # Essai de la mise à jour intégrée : une application 1.0.0 trouve, télécharge et installe la version qui vient d'être publiée.
+    needs: [version, ajout]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: flux-linux, path: publie }
+      - uses: actions/download-artifact@v4
+        with: { name: ancien-linux, path: ancien }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb ffmpeg > /dev/null
+          xvfb-run -a -s "-screen 0 1280x720x24" node tests/e2e/linux.mjs maj ancien/PotimarronTV-linux.AppImage publie/latest-linux.yml
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: captures-maj, path: shots, retention-days: 7 }

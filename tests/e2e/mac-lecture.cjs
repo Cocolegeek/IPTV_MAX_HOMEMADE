@@ -1,5 +1,4 @@
 // Lecture réelle sur Mac : le mpv de l'application construite lit une courte vidéo jusqu'au bout, par le même code que le logiciel (desktop/mpv.js).
-//   (Linux : node tests/e2e/mac-lecture.cjs desktop/dist/linux-unpacked, sous xvfb)
 //   node tests/e2e/mac-lecture.cjs "desktop/dist/mac-arm64/Potimarron TV.app"      (ffmpeg requis)
 const { execFileSync } = require('child_process');
 const fs = require('fs');
@@ -8,8 +7,7 @@ const os = require('os');
 const path = require('path');
 const mpv = require('../../desktop/mpv.js');
 
-const app = path.resolve(process.argv[2]);
-const res = /\.app$/.test(app) ? path.join(app, 'Contents', 'Resources') : path.join(app, 'resources'); // .app (Mac) ou dossier « linux-unpacked »
+const res = path.join(path.resolve(process.argv[2]), 'Contents', 'Resources');
 const file = path.join(os.tmpdir(), 'essai.mp4');
 execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25:duration=6', '-f', 'lavfi', '-i', 'sine=duration=6', '-pix_fmt', 'yuv420p', '-shortest', file]);
 const data = fs.readFileSync(file);

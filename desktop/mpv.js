@@ -123,6 +123,13 @@ function play(bin, o, launch = spawn, platform = process.platform) {
   });
 }
 
+// Linux : les variables posées par notre AppImage (dossier, bibliothèques) ne doivent pas égarer celle de mpv.
+function linuxEnv() {
+  const env = { ...process.env };
+  ['APPDIR', 'APPIMAGE', 'ARGV0', 'OWD', 'LD_LIBRARY_PATH'].forEach((k) => delete env[k]);
+  return env;
+}
+
 function playOnce(bin, o, launch) {
   const urls = Array.isArray(o.urls) ? o.urls : [];
   // Uniquement des flux réseau : jamais de fichiers locaux ni de protocoles spéciaux de mpv.
@@ -141,7 +148,7 @@ function playOnce(bin, o, launch) {
   const pipe = process.platform === 'win32' ? '\\\\.\\pipe\\' + id : path.join(require('os').tmpdir(), id + '.sock');
 
   return new Promise((resolve, reject) => {
-    const proc = launch(bin, args(o, pipe), { stdio: 'ignore' });
+    const proc = launch(bin, args(o, pipe), { stdio: 'ignore', ...(process.platform === 'linux' ? { env: linuxEnv() } : {}) });
     child = proc;
     // Windows : le lecteur passe avant l'interface de l'application (catalogue, affiches, mises à jour) pendant la lecture.
     if (platform === 'win32' && proc && proc.pid) { try { require('os').setPriority(proc.pid, require('os').constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* sans droit : on garde la priorité normale */ } }

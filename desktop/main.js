@@ -19,8 +19,6 @@ let update = { state: 'idle' };
 
 // Le son de l'animation de démarrage doit jouer sans clic préalable.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-// Linux : le bac à sable de Chromium exige des droits que l'AppImage n'a pas (et que beaucoup de distributions refusent).
-if (process.platform === 'linux') app.commandLine.appendSwitch('no-sandbox');
 // Même identifiant que l'installeur : la barre des tâches rattache la fenêtre au raccourci et à l'icône du potimarron.
 app.setAppUserModelId('com.cocolegeek.flux');
 

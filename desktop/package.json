@@ -21,6 +21,7 @@
     "win": { "target": "nsis", "icon": "icon.ico" },
     "mac": { "target": [{ "target": "dmg", "arch": ["arm64"] }], "icon": "icon.png", "category": "public.app-category.video", "minimumSystemVersion": "14.0", "identity": null },
     "linux": { "target": [{ "target": "AppImage", "arch": ["x64"] }], "icon": "icon.png", "category": "AudioVideo", "executableName": "potimarron-tv" },
+    "toolsets": { "appimage": "1.0.3" },
     "appImage": { "artifactName": "PotimarronTV-linux.${ext}" },
     "dmg": { "artifactName": "PotimarronTV-mac.${ext}" },
     "nsis": { "oneClick": true, "perMachine": false, "artifactName": "FluxSetup.${ext}" },
