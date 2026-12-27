@@ -31,6 +31,10 @@ android {
             }
         }
     }
+    // Bibliothèques natives compressées dans l'APK (VLC pèse 43 Mo, 19 Mo une fois compressé) : téléchargement de la mise à jour presque divisé par deux.
+    packagingOptions {
+        jniLibs { useLegacyPackaging true }
+    }
     buildTypes {
         release {
             minifyEnabled false

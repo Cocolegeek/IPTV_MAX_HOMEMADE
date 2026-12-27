@@ -367,3 +367,9 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 
 - `public/telecharger.html` et `public/telecharger/mac/index.html`, style commun `public/telecharger/page.css`. L'appareil du visiteur est détecté et proposé en premier. Texte réduit au strict nécessaire (demande de l'utilisateur) : aucune description, l'avertissement de Windows n'apparaît qu'après l'appui. Potimarron : `public/telecharger/potimarron.webp` (tiré de `desktop/icon.png`).
 - Mac : deux étapes (le geste vers Applications est animé), commande `xattr` + `open` dans un bloc avec bouton Copier. L'ancien conseil « clic droit, Ouvrir » est retiré : il ne marche plus depuis macOS 15. Le lien prend la version la plus récente qui contient un .dmg, car la construction Mac manque parfois.
+
+## 27 déc. 2026 : APK Android allégé (bibliothèques natives compressées)
+
+- `android/app/build.gradle` : `packagingOptions { jniLibs { useLegacyPackaging true } }`. `libvlc.so` pèse environ 43 Mo (arm64) et 40 Mo (32 bits) ; compressée, moins de la moitié. Aucune architecture ni aucun format retiré.
+- Mesuré sur émulateur (API 30, x86_64 + x86) : APK 120,8 → 63,8 Mo ; espace occupé une fois installé 118,0 → 114,6 milliers de Ko, car Android n'extrait que l'architecture de l'appareil. Installation par-dessus l'ancien APK et démarrage OK ; banc d'essai téléphone 16/16 (ExoPlayer et VLC). Pas essayé sur appareil réel.
+- Pistes non faites : R8 (à essayer sur appareil : Capacitor et VLC utilisent la réflexion), images de démarrage en WebP, un APK par architecture (le choix du fichier dans `src/update.js` serait à revoir).
