@@ -1015,7 +1015,7 @@ public class PlayerActivity extends AppCompatActivity {
                 textCount++;
                 Format tf = g.getTrackFormat(i);
                 boolean fr = tf.language != null && tf.language.startsWith("fr");
-                if (fr && frG == null && (tf.selectionFlags & C.SELECTION_FLAG_FORCED) == 0) { frG = g; frI = i; }
+                if (fr && frG == null && (tf.selectionFlags & C.SELECTION_FLAG_FORCED) == 0 && (tf.label == null || !tf.label.toLowerCase(Locale.ROOT).contains("forc"))) { frG = g; frI = i; }
             }
         }
         // Une entrée par langue d'audio (la piste sélectionnée si la langue en a plusieurs), le français en premier.

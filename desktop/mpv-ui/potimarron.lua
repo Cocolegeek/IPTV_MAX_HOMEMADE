@@ -774,7 +774,7 @@ end
 local function av_options()
   local subs_on = sub_is_on()
   local ntext = #tracks('sub')
-  local frsub = best_sub(function(t) return is_fr(t.lang) and not t.forced end)
+  local frsub = best_sub(function(t) return is_fr(t.lang) and not t.forced and not (t.title or ''):lower():find('forc') end)
   local seen, list, n = {}, {}, 0
   for i, t in ipairs(tracks('audio')) do
     n = n + 1

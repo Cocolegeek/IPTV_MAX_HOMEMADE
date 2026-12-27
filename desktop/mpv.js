@@ -143,6 +143,8 @@ function playOnce(bin, o, launch) {
   return new Promise((resolve, reject) => {
     const proc = launch(bin, args(o, pipe), { stdio: 'ignore' });
     child = proc;
+    // Windows : le lecteur passe avant l'interface de l'application (catalogue, affiches, mises à jour) pendant la lecture.
+    if (platform === 'win32' && proc && proc.pid) { try { require('os').setPriority(proc.pid, require('os').constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* sans droit : on garde la priorité normale */ } }
     const state = { index: start, position: 0, duration: 0, picks: {}, skipIl: -1, skipCr: -1 };
     let socket = null;
     let done = false;
