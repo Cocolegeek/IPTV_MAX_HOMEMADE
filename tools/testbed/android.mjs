@@ -34,18 +34,21 @@ async function connect() {
   }
   throw new Error('WebView introuvable');
 }
-const ws = await connect();
+let ws = await connect();
 let id = 0;
 const waiting = new Map();
 const consoleLines = []; // messages et erreurs de la page, recopiés dans le journal quand un essai échoue
+const attach = () => {
 ws.onmessage = (m) => {
-  const msg = JSON.parse(m.data);
-  if (msg.method === 'Runtime.consoleAPICalled') consoleLines.push(msg.params.type + ' ' + msg.params.args.map((a) => a.value ?? a.description ?? a.type).join(' '));
-  if (msg.method === 'Runtime.exceptionThrown') consoleLines.push('exception ' + (msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text));
-  const w = waiting.get(msg.id);
-  if (w) { waiting.delete(msg.id); w(msg); }
+    const msg = JSON.parse(m.data);
+    if (msg.method === 'Runtime.consoleAPICalled') consoleLines.push(msg.params.type + ' ' + msg.params.args.map((a) => a.value ?? a.description ?? a.type).join(' '));
+    if (msg.method === 'Runtime.exceptionThrown') consoleLines.push('exception ' + (msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text));
+    const w = waiting.get(msg.id);
+    if (w) { waiting.delete(msg.id); w(msg); }
+  };
+  ws.send(JSON.stringify({ id: 0, method: 'Runtime.enable' }));
 };
-ws.send(JSON.stringify({ id: 0, method: 'Runtime.enable' }));
+attach();
 const ev = (expression) => new Promise((ok, no) => {
   const n = ++id;
   const timer = setTimeout(() => no(new Error('pas de réponse de la WebView')), 15000);
@@ -201,10 +204,11 @@ for (const engine of ['exo', 'vlc']) {
 const holds = [];
 async function holdTests() {
   try { console.log('adb root :', adb('root').toString().trim()); await sleep(4000); adb('wait-for-device'); await sleep(2000); } catch (e) { console.log('adb root impossible :', e.message.slice(0, 80)); }
-  const dev = (adb('shell', 'getevent', '-p').toString().split(/\n(?=add device)/).find((b) => /KEY \([^)]*\)[\s\S]*\b0069\b|\b0069\b/.test(b) && /\b006a\b/.test(b)) || '').match(/(\/dev\/input\/event\d+)/);
+  let dev = (adb('shell', 'getevent', '-p').toString().split(/\n(?=add device)/).find((b) => /KEY \([^)]*\)[\s\S]*\b0069\b|\b0069\b/.test(b) && /\b006a\b/.test(b)) || '').match(/(\/dev\/input\/event\d+)/);
   const rec = (name, ok, got) => { holds.push({ name, ok, got }); console.log(`${ok ? 'OK   ' : 'ÉCART'} appui long : ${name} : ${got}`); };
-  if (!dev) return rec('périphérique de touches', false, 'introuvable');
-  const send = (code, v) => { adb('shell', 'sendevent', dev[1], '1', String(code), String(v)); adb('shell', 'sendevent', dev[1], '0', '0', '0'); };
+  if (!dev) dev = [null, '/dev/input/event0'];
+  // Sans droits administrateur sur l'émulateur : les évènements passent par la console de l'émulateur (la répétition de touche est fabriquée par Android).
+  const send = (code, v) => { try { adb('emu', 'event', 'send', `1:${code}:${v}`, '0:0:0'); } catch (e) { adb('shell', 'sendevent', dev[1], '1', String(code), String(v)); adb('shell', 'sendevent', dev[1], '0', '0', '0'); } };
   const hold = async (code, ms) => { send(code, 1); await sleep(ms); send(code, 0); await sleep(2500); };
   const seeks = () => [...adb('logcat', '-d', '-s', 'FluxSeek:I').toString().matchAll(/valide (-?\d+) \/ (-?\d+)/g)].map((m) => [+m[1] / 1000, +m[2] / 1000]);
   const RIGHT = 106, LEFT = 105;
@@ -247,6 +251,12 @@ async function endShots() {
       if (c.size) { adb('shell', 'wm', 'size', c.size); adb('shell', 'wm', 'density', c.density); }
       if (c.font) adb('shell', 'settings', 'put', 'system', 'font_scale', c.font);
       await sleep(2500);
+      if (c.size || c.font) { // l'écran change : l'application est relancée et la page rouverte
+        adb('shell', 'am', 'force-stop', PKG);
+        adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity');
+        ws.close(); ws = await connect(); attach();
+        await sleep(2000);
+      }
       await setup('exo');
       await ev("document.querySelector('.tab[data-tab=\"series\"]').click()");
       const card = "[...document.querySelectorAll('.card')].find((x) => x._item && x._item.name === 'Banc série')";
