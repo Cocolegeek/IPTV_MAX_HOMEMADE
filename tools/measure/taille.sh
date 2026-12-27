@@ -1,8 +1,9 @@
 #!/bin/bash
-# Espace occupé par l'appli sur l'émulateur : APK + bibliothèques extraites (+ données). Usage : taille.sh étiquette
+# Espace occupé par l'appli sur l'émulateur (root) : dossier d'installation (APK, bibliothèques extraites, oat) et données. Usage : taille.sh étiquette
 P=com.cocolegeek.flux
-echo "== $1"
-adb shell "du -sk /data/app/*/$P-* 2>/dev/null || du -sk /data/app/$P-* 2>/dev/null"
-adb shell "du -ak /data/app/*/$P-* 2>/dev/null | sort -n -r | head -6"
-adb shell "du -sk /data/data/$P 2>/dev/null"
-# relance
+D=$(adb shell pm path $P | tr -d '\r' | sed 's/^package://;s#/base.apk$##')
+echo "== $1 : $D"
+[ -n "$D" ] || { echo "ERREUR : dossier introuvable"; exit 1; }
+adb shell du -sk "$D"
+adb shell find "$D" -type f -exec du -k {} +
+adb shell du -sk /data/data/$P
