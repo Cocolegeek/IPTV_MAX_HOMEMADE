@@ -31,6 +31,18 @@ export function parseAccount(server, user, pass) {
   return { server: s, user: u, pass: p };
 }
 
+// Android : cause exacte d'une connexion ratée, d'après la classe de l'exception Java (jamais son message : il peut contenir l'adresse et les identifiants).
+export function netCause(e) {
+  const c = String((e && e.code) || '');
+  if (e && e.message === 'délai') return 'aucune réponse en une minute';
+  if (/UnknownHost/.test(c)) return 'adresse introuvable depuis ce réseau. Vérifie l’adresse, ou essaie en Wi-Fi puis en 4G/5G';
+  if (/SSL|Certificate|CertPath/.test(c)) return 'connexion sécurisée refusée (certificat du serveur). Vérifie la date du téléphone, ou l’adresse donnée par ton fournisseur';
+  if (/SocketTimeout/.test(c)) return 'le serveur ne répond pas (délai dépassé). Essaie en Wi-Fi puis en 4G/5G';
+  if (/ConnectException|NoRouteToHost/.test(c)) return 'connexion refusée. Vérifie l’adresse et le port';
+  if (/SocketException|EOFException|ProtocolException/.test(c)) return 'connexion coupée par le serveur. Patiente quelques minutes';
+  return /^[A-Za-z]{3,40}Exception$/.test(c) ? c : '';
+}
+
 async function call(a, action, extra = '') {
   const url = `${base(a)}/player_api.php?username=${encodeURIComponent(a.user)}&password=${encodeURIComponent(a.pass)}${action ? '&action=' + action : ''}${extra}`;
   let r;
@@ -51,6 +63,8 @@ async function call(a, action, extra = '') {
     clearTimeout(timer);
     if (/^Serveur injoignable \(/.test(e.message)) throw e;
     if (desktop && desktop.http && e.message !== 'délai') throw new Error('Serveur injoignable (appel interne : ' + String(e.message).replace(/^Error invoking remote method '[^']*': /, '').slice(0, 80) + ')');
+    const why = netCause(e);
+    if (why) throw new Error('Serveur injoignable : ' + why);
     throw new Error('Serveur injoignable (ou connexion coupée par le serveur), vérifie l’adresse et ta connexion, ou patiente quelques minutes');
   }
   if (!r.ok) {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseAccount } from '../src/api.js';
+import { parseAccount, netCause } from '../src/api.js';
 import { qualityOf, baseName, groupLive } from '../src/quality.js';
 import { norm } from '../src/search.js';
 import { serverStamp, replayUrl } from '../src/catchup.js';
@@ -15,6 +15,18 @@ describe('parseAccount', () => {
   it('refuse une adresse vide ou invalide', () => {
     expect(parseAccount('', 'u', 'p').server).toBe('');
     expect(parseAccount('http://', 'u', 'p').server).toBe('');
+  });
+});
+
+describe('cause d’une connexion ratée (Android)', () => {
+  it('traduit la classe de l’exception, sans jamais reprendre son message', () => {
+    const err = (code) => Object.assign(new Error('http://srv.tld/player_api.php?username=secret&password=secret'), { code });
+    ['UnknownHostException', 'SSLHandshakeException', 'SocketTimeoutException', 'ConnectException', 'SocketException', 'IOException', '', undefined]
+      .forEach((c) => expect(netCause(err(c))).not.toMatch(/secret|srv\.tld/));
+    expect(netCause(err('UnknownHostException'))).toMatch(/introuvable/);
+    expect(netCause(err('SSLHandshakeException'))).toMatch(/certificat/);
+    expect(netCause(err('SocketTimeoutException'))).toMatch(/délai/);
+    expect(netCause(new TypeError('Failed to fetch'))).toBe('');
   });
 });
 

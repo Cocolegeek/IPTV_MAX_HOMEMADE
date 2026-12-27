@@ -1,6 +1,8 @@
 <!-- Journal détaillé de toutes les sessions (≈150 Ko). Ne pas le lire en entier : chercher avec `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`. Le résumé à jour est MEMORY.md. -->
 # État du projet (au 5 décembre 2026)
 
+- **« Clac » pendant un film sous Windows (27 déc., retour d'Aurèle, vidéo à l'appui)** : la vidéo contient trois notes (1319, 1976, 2637 Hz, décalées de 70 ms, même décroissance) : la fin du son d'ouverture (`tudum`, `src/screens.js`). Le contexte audio n'était jamais fermé ; hypothèse non reproduite : la sortie audio de ce PC se bloque puis repart et joue la fin du son. `closeAudio()` ferme le contexte après le son et avant chaque lecture native ; pas de son si la première image arrive plus de 1,5 s après le lancement.
+- **Android, « Serveur injoignable » (27 déc.)** : `netCause()` (`src/api.js`) affiche la cause d'après la classe de l'exception Java (nom introuvable, certificat, délai, refus), jamais son message.
 - **Mac : publication et lecture (24 déc.)** :
   - *Publication* : `macos-14` est retiré par GitHub (job annulé aussitôt), rester sur `macos-latest`. Un job sans machine s'affiche « cancelled », mais `needs.mac.result == 'cancelled'` n'était pas vrai dans `relance` : tester `!= 'success'`. `workflow_run` après « Applications », puis `gh release upload`.
   - *Lecture* : `tests/e2e/mac-lecture.cjs` lit une vidéo jusqu'au bout avec le mpv de l'application et `desktop/mpv.js` (journal et signal affichés en cas d'échec) ; lancé par `mac.yml` et `mac-diagnostic.yml`. SIGSEGV intermittent après création d'une texture (vo gpu-next, OSD), 1 lecture sur 2 environ sur les machines virtuelles ; avant, la fin par signal était prise pour une fermeture normale, d'où le retour à la fiche sans message.

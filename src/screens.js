@@ -18,13 +18,22 @@ export function prepareAudio() {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
     if (!actx) actx = new C();
-    if (actx.state === 'suspended' && actx.resume) actx.resume();
+    if (actx.state === 'suspended' && actx.resume) { const r = actx.resume(); if (r && r.catch) r.catch(() => {}); } // refusé si le contexte est fermé entre-temps
     return actx;
   } catch { return null; }
+}
+// Fermé dès que le son est joué, et avant toute vidéo : un contexte resté ouvert garde une sortie audio de l'appareil et peut rejouer la fin
+// du son plus tard, en plein film (sur un PC où la sortie audio se bloque puis repart).
+let closeT = 0;
+export function closeAudio() {
+  clearTimeout(closeT);
+  const c = actx; actx = null;
+  try { if (c && c.state !== 'closed' && c.close) { const r = c.close(); if (r && r.catch) r.catch(() => {}); } } catch { /* déjà fermé */ }
 }
 export function tudum(K = 0.62) { // K : échelle de temps (0,62 = ouverture accélérée)
   const ctx = prepareAudio();
   if (!ctx) return;
+  clearTimeout(closeT); closeT = setTimeout(closeAudio, 3000 * K + 800);
   try {
     const t = ctx.currentTime + 0.05;
     const master = ctx.createGain(); master.gain.value = 0.85;
@@ -128,7 +137,8 @@ export function startIntro({ sound, progress, free }) {
   // La barre n'apparaît que si le chargement dépasse la scène : un lancement normal ne montre que la marque.
   const slow = setTimeout(() => el.classList.add('waiting'), INTRO_MS - 200);
   // Le son part avec la première image affichée, pas à la création.
-  if (sound) requestAnimationFrame(() => requestAnimationFrame(tudum));
+  // Fenêtre cachée au lancement : l'image arrive bien plus tard, le son n'a alors plus de sens.
+  if (sound) requestAnimationFrame(() => requestAnimationFrame(() => { if (el.isConnected && Date.now() - t0 < 1500) tudum(); else closeAudio(); }));
   const leave = leaver(el);
   const done = () => { clearTimeout(slow); ui.stop(); leave(); };
   return {

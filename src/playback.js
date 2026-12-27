@@ -20,6 +20,7 @@ import { episodesPanel, qualityPanel, showOsd, onTime } from './playerpanels.js'
 import { afterPlayback } from './endscreen.js';
 import { app, panes, showTab } from './app.js';
 import { stopPreview } from './preview.js';
+import { closeAudio } from './screens.js';
 
 export function play(it, q, i, resume) {
   stopPreview();
@@ -141,6 +142,7 @@ async function playOnDevice(q, i, resume) {
       engine: S.st.engine || 'exo', origLang, audioMode: S.st.audioMode || 'auto', buffer: S.st.buffer || (isLive ? 15 : 45), maxQuality: S.st.maxQuality || LIVE_CAP, aspect: S.st.aspect, subSize: S.st.subSize, subColor: S.st.subColor, subBg: S.st.subBg,
     };
     progList = list;
+    closeAudio(); // aucun son de l'interface pendant un film
     let r = await playNative(opts);
     // Le moteur n'a pas su lire : l'autre (VLC ↔ ExoPlayer) reprend seul, à la même place.
     if (r && r.failed) r = await playNative({ ...opts, engine: opts.engine === 'vlc' ? 'exo' : 'vlc', fallback: true, index: r.index, position: r.position || opts.position });
