@@ -1100,7 +1100,7 @@ local function draw_next()
   local s, W, H = S.s, S.W, S.H
   local manual = S.next_manual == S.idx
   local h = 46 * s
-  local y2 = (S.visible and (H - 132 * s) or (H - 44 * s))
+  local y2 = (S.visible and (H - 178 * s) or (H - 44 * s))
   local y1 = y2 - h
   local x2 = W - 36 * s
   local x1 = x2 - 214 * s
