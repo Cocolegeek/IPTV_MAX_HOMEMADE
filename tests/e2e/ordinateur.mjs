@@ -1,6 +1,6 @@
 // Le vrai logiciel de bureau construit (Windows, Linux, Mac), lancé tel quel et piloté par le port de débogage de Chromium. Sous Linux : avec xvfb-run.
 //   node tests/e2e/ordinateur.mjs lecture <exécutable ou AppImage>                 ouverture, puis lecture d'une courte vidéo jusqu'au bout
-//   node tests/e2e/ordinateur.mjs maj <AppImage ancienne> <latest-linux.yml>      mise à jour intégrée vers la dernière version publiée (Linux)
+//   node tests/e2e/ordinateur.mjs maj <ancienne version installée> <latest.yml>   mise à jour intégrée vers la dernière version publiée (Windows, Linux)
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, chmodSync } from 'node:fs';
@@ -29,11 +29,13 @@ async function page() {
   await new Promise((ok, non) => { ws.onopen = ok; ws.onerror = () => non(new Error('port de débogage')); });
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (attente.has(d.id)) { attente.get(d.id)(d); attente.delete(d.id); } };
   let n = 0;
-  return async (expression) => {
+  const ev = async (expression) => {
     const d = await new Promise((ok) => { attente.set(++n, ok); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); });
     if (d.error || d.result.exceptionDetails) throw new Error(JSON.stringify(d.error || d.result.exceptionDetails.exception));
     return d.result.result.value;
   };
+  await attendre('page chargée', 20, () => ev('!!(window.fluxDesktop && document.body)').catch(() => false));
+  return ev;
 }
 
 async function lecture() {
@@ -63,8 +65,12 @@ async function lecture() {
 }
 
 async function maj() {
-  const attendu = /^sha512: (\S+)/m.exec(readFileSync(yml, 'utf8'))[1];
-  const empreinte = () => createHash('sha512').update(readFileSync(image)).digest('base64');
+  // Linux : empreinte du fichier ; Windows : numéro inscrit dans l'exécutable installé.
+  const windows = process.platform === 'win32';
+  const attendu = (windows ? /^version: (\S+)/m : /^sha512: (\S+)/m).exec(readFileSync(yml, 'utf8'))[1];
+  const empreinte = () => (windows ? execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Item '${image}').VersionInfo.ProductVersion`]).toString().trim().split('.').slice(0, 3).join('.')
+    : createHash('sha512').update(readFileSync(image)).digest('base64'));
+  console.log('au départ :', empreinte().slice(0, 12), '· attendu :', attendu.slice(0, 12));
   if (empreinte() === attendu) throw new Error("l'application de départ est déjà la dernière");
   const ev = await page();
   const etat = () => ev('window.fluxDesktop.updateState()');
@@ -73,11 +79,13 @@ async function maj() {
   await ev('window.fluxDesktop.downloadNow()');
   await attendre('téléchargement', 180, async () => { const e = await etat(); if (e.error) throw new Error(e.error); return e.state === 'ready'; });
   ev('window.fluxDesktop.installNow()').catch(() => {});
-  await attendre('fichier remplacé', 60, () => { try { return empreinte() === attendu; } catch { return false; } });
+  await attendre('fichier remplacé', 120, () => { try { return empreinte() === attendu; } catch { return false; } });
   await sleep(10000);
-  execFileSync('pgrep', ['-f', 'potimarron-tv']); // échoue si l'application ne s'est pas relancée
+  // L'application doit s'être relancée toute seule.
+  if (windows) { if (!/Potimarron/.test(execFileSync('tasklist', ['/FI', 'IMAGENAME eq Potimarron TV.exe']).toString())) throw new Error("l'application ne s'est pas relancée"); }
+  else execFileSync('pgrep', ['-f', 'potimarron-tv']);
   capture('apres-maj');
-  try { execFileSync('pkill', ['-f', 'potimarron-tv']); } catch { /* déjà fermée */ }
+  try { if (windows) execFileSync('taskkill', ['/F', '/T', '/IM', 'Potimarron TV.exe']); else execFileSync('pkill', ['-f', 'potimarron-tv']); } catch { /* déjà fermée */ }
   return 'mise à jour installée et application relancée : ' + d.version;
 }
 

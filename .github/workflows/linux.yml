@@ -96,11 +96,9 @@ jobs:
         if: ${{ !cancelled() }}
         with: { name: captures-linux, path: shots, retention-days: 7 }
       # La même application avec un vieux numéro : elle sert à essayer la mise à jour intégrée après la publication.
-      - if: github.event_name != 'push'
-        run: npx electron-builder --linux --publish never -c.extraMetadata.version=1.0.0 -c.directories.output=ancien
+      - run: npx electron-builder --linux --publish never -c.extraMetadata.version=1.0.0 -c.directories.output=ancien
         working-directory: desktop
-      - if: github.event_name != 'push'
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with: { name: ancien-linux, path: desktop/ancien/PotimarronTV-linux.AppImage, retention-days: 1, if-no-files-found: error }
       - uses: actions/upload-artifact@v4
         with:
@@ -125,16 +123,18 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
         run: gh release upload "$TAG" out/* --clobber --repo "$GITHUB_REPOSITORY"
   maj:
-    # Essai de la mise à jour intégrée : une application 1.0.0 trouve, télécharge et installe la version qui vient d'être publiée.
-    needs: [version, ajout]
+    # Essai de la mise à jour intégrée : une application 1.0.0 trouve, télécharge et installe la dernière version publiée.
+    needs: [version, linux, ajout]
+    if: ${{ !cancelled() && needs.linux.result == 'success' && needs.ajout.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - uses: actions/download-artifact@v4
-        with: { name: flux-linux, path: publie }
+      - run: gh release download -p latest-linux.yml -D publie --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with: { name: ancien-linux, path: ancien }
       - run: |

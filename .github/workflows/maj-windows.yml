@@ -1,0 +1,29 @@
+name: Essai de mise à jour Windows
+# À la demande : installe une version déjà publiée, puis vérifie qu'elle trouve, télécharge et installe la dernière. Ne publie rien.
+on:
+  workflow_dispatch:
+    inputs:
+      depuis: { description: 'Version de départ', default: 'v2.39.368' }
+permissions:
+  contents: read
+jobs:
+  maj:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          DEPUIS: ${{ inputs.depuis }}
+        run: |
+          gh release download "$DEPUIS" -p FluxSetup.exe -D ancien --repo "$GITHUB_REPOSITORY"
+          gh release download -p latest.yml -D publie --repo "$GITHUB_REPOSITORY"
+          cat publie/latest.yml
+          ./ancien/FluxSetup.exe //S
+          for i in $(seq 1 30); do E=$(find "$(cygpath "$LOCALAPPDATA")/Programs" -name 'Potimarron TV.exe' 2>/dev/null | head -n 1); [ -n "$E" ] && break; sleep 2; done
+          sleep 8; taskkill //F //T //IM 'Potimarron TV.exe' || true
+          node tests/e2e/ordinateur.mjs maj "$E" publie/latest.yml
