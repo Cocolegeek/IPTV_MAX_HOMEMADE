@@ -25,6 +25,7 @@ import { featureHero, hash, heroEl, updateHero } from './heroui.js';
 import { warmTitles, rowHints, dropDetails } from './detailui.js';
 import { startItem, go, channelDigit, closePlayer, playerOpen, goBack } from './playback.js';
 import { homeRowInit } from './homerow.js';
+import { nextMatches, matchesRow } from './sport.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { liveSearchBar } from './livesearch.js';
 import { refreshDiscover } from './discover.js';
@@ -397,6 +398,16 @@ function buildCatalogPane(t, pane) {
     pinned.forEach((e) => e.remove());
     pinned = pinRows(t).map((r) => rowEl(r));
     pinned.slice().reverse().forEach((e) => host.insertBefore(e, host.firstChild));
+    // Prochains matchs : seulement sur « Tout », et si le catalogue a des chaînes de sport.
+    if (t === 'live' && !catSel.live && !S.liveGroup && !pane._matches && liveGroups().some((g) => g.name === 'Sport')) {
+      pane._matches = 1;
+      nextMatches().then((list) => {
+        if (!list.length || !host.isConnected) { pane._matches = 0; return; }
+        const row = matchesRow(list, (m) => { const i = $('.lsfield input', pane) || $('.lsfield input'); if (i) { i.value = m.home; i.dispatchEvent(new Event('input', { bubbles: true })); } });
+        pinned.push(row);
+        host.insertBefore(row, host.firstChild);
+      }).catch(() => { pane._matches = 0; });
+    }
   };
   pane._pin = renderPin;
   renderPin();
