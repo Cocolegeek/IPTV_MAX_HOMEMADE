@@ -14,10 +14,10 @@ async function load(url) {
 }
 
 // Coins arrondis (bord lissé) et fondu sombre sur le bas de l'image. Modifie `px` sur place.
-function finish(px, w, h, radius) {
+function finish(px, w, h, radius, selected) {
   const from = h * 0.55;
   for (let y = 0; y < h; y++) {
-    const dark = y > from ? 1 - 0.55 * ((y - from) / (h - from)) : 1;
+    const dark = y > from ? 1 - (selected ? 0.25 : 0.55) * ((y - from) / (h - from)) : 1;
     const dy = Math.max(radius - (y + 0.5), y + 0.5 - (h - radius), 0);
     for (let x = 0; x < w; x++) {
       const dx = Math.max(radius - (x + 0.5), x + 0.5 - (w - radius), 0);
@@ -29,11 +29,11 @@ function finish(px, w, h, radius) {
   return px;
 }
 
-// Vignette sélectionnée : couleurs plus vives (saturation + 35 %), sans dépasser l'alpha (prémultiplié). Modifie `px` sur place.
+// Vignette sélectionnée : couleurs plus vives (saturation + 60 %, lumière + 15 %), sans dépasser l'alpha (prémultiplié). Modifie `px` sur place.
 function vivid(px) {
   for (let i = 0; i < px.length; i += 4) {
     const g = px[i] * 0.07 + px[i + 1] * 0.72 + px[i + 2] * 0.21;
-    for (let c = 0; c < 3; c++) px[i + c] = Math.max(0, Math.min(px[i + 3], (g + (px[i + c] - g) * 1.35) * 1.06));
+    for (let c = 0; c < 3; c++) px[i + c] = Math.max(0, Math.min(px[i + 3], (g + (px[i + c] - g) * 1.6) * 1.15));
   }
   return px;
 }
@@ -51,7 +51,7 @@ async function still(url, w, h, selected) {
   const out = img.crop({ x: Math.floor((s.width - cw) / 2), y: Math.floor((s.height - ch) / 2), width: cw, height: ch }).resize({ width: w, height: h, quality: 'good' });
   const px = Buffer.from(out.toBitmap());
   if (px.length !== w * h * 4) throw new Error('taille inattendue');
-  finish(px, w, h, Math.round(h * 0.09));
+  finish(px, w, h, Math.round(h * 0.09), selected);
   return selected ? vivid(px) : px;
 }
 

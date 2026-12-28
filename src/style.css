@@ -1489,7 +1489,8 @@ html:not(.touch) .ep.focus,html:not(.touch) .ep.focus:hover,.panel .opt.epr.focu
 html:not(.touch) .ep.focus::before,.panel .opt.epr.focus::before{opacity:1}
 html:not(.touch) .ep.focus .et b,.panel .opt.epr.focus .ept b{color:#fff}
 html:not(.touch) .ep.focus .et small,html:not(.touch) .ep.focus .pl,.panel .opt.epr.focus .ept small,.panel .opt.epr.focus .epp{color:rgba(255,255,255,.82)}
-html:not(.touch) .ep.focus .eth,.panel .opt.epr.focus .eth2{-webkit-transform:scale(1.05);transform:scale(1.05);box-shadow:0 0 0 .2rem #ff2d3a,0 0 1.7rem .1rem rgba(255,45,58,.6);-webkit-filter:saturate(1.35) brightness(1.06);filter:saturate(1.35) brightness(1.06)}
+html:not(.touch) .ep.focus .eth,.panel .opt.epr.focus .eth2{-webkit-transform:scale(1.05);transform:scale(1.05);box-shadow:0 0 0 .2rem #ff2d3a,0 0 1.7rem .1rem rgba(255,45,58,.6);-webkit-filter:saturate(1.6) brightness(1.15);filter:saturate(1.6) brightness(1.15)}
+html:not(.touch) .ep.focus .eth::after,.panel .opt.epr.focus .eth2 .shade{opacity:.45}
 html:not(.touch) .ep.focus .eth .n{color:#fff}
 html.touch .ep:active::before{opacity:.7}
 html.touch .ep:active .eth{-webkit-transform:scale(.97);transform:scale(.97)}

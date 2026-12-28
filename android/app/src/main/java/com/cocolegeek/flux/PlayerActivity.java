@@ -1822,7 +1822,7 @@ public class PlayerActivity extends AppCompatActivity {
         img.setScaleType(ImageView.ScaleType.CENTER_CROP);
         img.setAlpha(0f);
         th.addView(img, new FrameLayout.LayoutParams(-1, -1));
-        View shade = new View(this); // fondu vers le bas : le numéro reste lisible sur toutes les images
+        final View shade = new View(this); // fondu vers le bas : le numéro reste lisible sur toutes les images
         shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0x00000000, 0x99000000}));
         th.addView(shade, new FrameLayout.LayoutParams(-1, -1));
         TextView n = text(13, Color.WHITE, true);
@@ -1837,7 +1837,10 @@ public class PlayerActivity extends AppCompatActivity {
         ring.setCornerRadius(rad);
         ring.setStroke(dp(3), HOT);
         android.graphics.ColorMatrix vm = new android.graphics.ColorMatrix();
-        vm.setSaturation(1.35f);
+        vm.setSaturation(1.6f);
+        android.graphics.ColorMatrix lm = new android.graphics.ColorMatrix();
+        lm.setScale(1.15f, 1.15f, 1.15f, 1f); // un peu plus de lumière
+        vm.postConcat(lm);
         final android.graphics.ColorMatrixColorFilter vivid = new android.graphics.ColorMatrixColorFilter(vm);
         r.addView(th, new LinearLayout.LayoutParams(w, hh));
         LinearLayout col = new LinearLayout(this);
@@ -1872,6 +1875,7 @@ public class PlayerActivity extends AppCompatActivity {
         r.setOnFocusChangeListener((v, on) -> {
             th.setForeground(on ? ring : null);
             img.setColorFilter(on ? vivid : null);
+            shade.setAlpha(on ? 0.45f : 1f);
             th.animate().scaleX(on ? 1.06f : 1f).scaleY(on ? 1.06f : 1f).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
             tt.setTextColor(on ? Color.WHITE : 0xD6FFFFFF);
         });
