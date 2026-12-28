@@ -68,6 +68,7 @@ public class NativePlayerPlugin extends Plugin {
             intent.putExtra("skipIl", call.getInt("skipIl", 0));
             intent.putExtra("skipIs", call.getInt("skipIs", -1));
             intent.putExtra("skipCr", call.getInt("skipCr", 0));
+            intent.putExtra("marks", call.getString("marks", ""));
             intent.putExtra("base", call.getInt("base", 0));
             intent.putExtra("total", call.getInt("total", 0));
             intent.putExtra("last", call.getInt("last", -1));

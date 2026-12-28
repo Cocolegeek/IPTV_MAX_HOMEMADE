@@ -196,6 +196,10 @@ public class PlayerActivity extends AppCompatActivity {
     private int introLen;
     private int creditsLead;
     private int introStart = -1;
+    /** Repères exacts de TheIntroDB, un jeu par élément de la liste : {début intro, fin intro, début résumé, fin résumé, début générique} en secondes, -1 = absent. */
+    private double[][] marks = new double[0][];
+    private double exTo = -1;
+    private String exLabel = null;
     private int learnedIl = -1;
     private int learnedIs = -1;
     private int learnedCr = -1;
@@ -1099,7 +1103,7 @@ public class PlayerActivity extends AppCompatActivity {
         final boolean intro = introDue();
         final int cap = (seriesMode ? 3 : 4) - (intro ? 1 : 0); // la rangée doit tenir en largeur
         if (showAv && opts.size() > 1) for (int i = 0; i < Math.min(cap, opts.size()); i++) sig.append(opts.get(i)[0]).append(opts.get(i)[5]).append('|');
-        sig.append(showAv).append(seriesMode).append(modeNow).append(intro);
+        sig.append(showAv).append(seriesMode).append(modeNow).append(intro).append(exLabel);
         if (sig.toString().equals(pillSig)) return;
         pillSig = sig.toString();
         View fv = pills.findFocus();
@@ -1107,7 +1111,7 @@ public class PlayerActivity extends AppCompatActivity {
         pills.removeAllViews();
         otherPill = null;
         View firstPill = null;
-        if (intro) firstPill = pill("Passer l’intro", false, this::skipIntro);
+        if (intro) firstPill = pill(exLabel != null ? exLabel : "Passer l’intro", false, this::skipIntro);
         if (showAv) {
             if (opts.size() > 1) {
                 for (int i = 0; i < Math.min(cap, opts.size()); i++) {
@@ -1583,7 +1587,32 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     /** « Passer l'intro » : 5 premières minutes d'un épisode avec les commandes, et de lui-même 12 s là où la série l'a déjà passée (mêmes règles que src/skip.js). */
+    private double[] marksNow() {
+        if (player == null || live) return null;
+        int i = player.getCurrentMediaItemIndex(), n = marks.length;
+        long dur = player.getDuration();
+        if (i < 0 || i >= n || dur == C.TIME_UNSET || dur <= 0) return null;
+        double d = dur / 1000.0;
+        double[] m = marks[i], o = {-1, -1, -1, -1, -1};
+        if (m[1] > m[0] && m[0] >= 0 && m[1] < d * 0.5 && m[1] - m[0] < 400) { o[0] = m[0]; o[1] = m[1]; }
+        if (m[3] > m[2] && m[2] >= 0 && m[3] < d * 0.4) { o[2] = m[2]; o[3] = m[3]; }
+        if (m[4] > d * 0.5 && m[4] < d - 5) o[4] = m[4];
+        return o;
+    }
+
+    /** Intro ou résumé en cours d'après les repères exacts : renseigne exLabel et exTo (sinon null). */
+    private void exactNow() {
+        exLabel = null; exTo = -1;
+        double[] m = marksNow();
+        if (m == null || locked || panel.getVisibility() == View.VISIBLE || langDlg.getVisibility() == View.VISIBLE || nextCard.getVisibility() == View.VISIBLE) return;
+        double t = player.getCurrentPosition() / 1000.0;
+        if (m[1] >= 0 && t >= m[0] && t < m[1] - 1) { exLabel = "Passer l’intro"; exTo = m[1]; }
+        else if (m[3] >= 0 && t >= m[2] && t < m[3] - 1) { exLabel = "Passer le résumé"; exTo = m[3]; }
+    }
+
     private boolean introDue() {
+        exactNow();
+        if (exLabel != null) return true;
         if (true) return false; // « Passer l'intro » retiré (28/12/2026) : sans le moment exact de l'intro, le saut tombait mal ; code gardé, désactivé
         if (!seriesMode || locked || player == null || introDone == player.getCurrentMediaItemIndex()) return false;
         if (panel.getVisibility() == View.VISIBLE || langDlg.getVisibility() == View.VISIBLE || nextCard.getVisibility() == View.VISIBLE) return false;
@@ -1595,11 +1624,14 @@ public class PlayerActivity extends AppCompatActivity {
     private void updateIntro() {
         // Télévision, commandes affichées : le bouton est une pastille de la rangée du bas (buildPills).
         int v = introDue() && !(tvVod && controls) ? View.VISIBLE : View.GONE;
+        if (exLabel != null) { String lb = exLabel + (tvVod ? "  ·  OK" : ""); if (!lb.contentEquals(introBtn.getText())) introBtn.setText(lb); }
         if (introBtn.getVisibility() != v) introBtn.setVisibility(v);
     }
 
     private void skipIntro() {
         if (player == null) return;
+        exactNow();
+        if (exLabel != null) { player.seekTo(Math.round(exTo * 1000)); introBtn.setVisibility(View.GONE); refresh(); return; }
         long from = player.getCurrentPosition();
         introCur = introLen > 0 ? introLen : 85;
         introDone = player.getCurrentMediaItemIndex();
@@ -1652,7 +1684,8 @@ public class PlayerActivity extends AppCompatActivity {
         if (live || player == null || nextCard == null) return;
         long dur = player.getDuration();
         long pos = player.getCurrentPosition();
-        long lead = creditsLead > 0 ? creditsLead * 1000L : Math.max(20000L, Math.min(50000L, dur == C.TIME_UNSET ? 0 : dur * 2 / 100));
+        double[] mk = marksNow();
+        long lead = mk != null && mk[4] > 0 && dur != C.TIME_UNSET ? Math.max(1000L, dur - Math.round(mk[4] * 1000)) : creditsLead > 0 ? creditsLead * 1000L : Math.max(20000L, Math.min(50000L, dur == C.TIME_UNSET ? 0 : dur * 2 / 100));
         boolean show = player.hasNextMediaItem() && dur != C.TIME_UNSET && dur > 120000 && dur - pos <= lead
                 && panel.getVisibility() != View.VISIBLE;
         if (!show) {
@@ -2546,6 +2579,16 @@ public class PlayerActivity extends AppCompatActivity {
         total = Math.max(base + urls.length, getIntent().getIntExtra("total", 0));
         if (curChannel < 0) lastChannel = getIntent().getIntExtra("last", -1);
         creditsLead = getIntent().getIntExtra("skipCr", 0);
+        try {
+            String mr = getIntent().getStringExtra("marks");
+            String[] rows = mr == null || mr.isEmpty() ? new String[0] : mr.split("\\|");
+            marks = new double[rows.length][];
+            for (int r = 0; r < rows.length; r++) {
+                String[] f = rows[r].split(":");
+                marks[r] = new double[] {-1, -1, -1, -1, -1};
+                for (int k = 0; k < 5 && k < f.length; k++) marks[r][k] = Double.parseDouble(f[k]);
+            }
+        } catch (RuntimeException e) { marks = new double[0][]; }
         if (player instanceof ExoPlayer) ((ExoPlayer) player).setPauseAtEndOfMediaItems(!autoNextOn);
         player.addListener(new Player.Listener() {
             @Override

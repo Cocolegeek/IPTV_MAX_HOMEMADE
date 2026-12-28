@@ -21,3 +21,6 @@ export function learnSkip(it, o) {
 // avec les commandes ; et de lui-même pendant 12 s là où l'intro de la série a déjà été passée une fois.
 export const INTRO_BUTTON = false; // « Passer l'intro » retiré (28/12/2026) : sans le moment exact de l'intro, le saut tombait mal ; le code reste, désactivé
 export const introDue = (t, duration, start, shown) => INTRO_BUTTON && duration > 600 && t >= 3 && t <= 300 && (shown || (start != null && t >= start - 3 && t <= start + 12));
+
+// Repères exacts (TheIntroDB) : bouton « Passer l'intro » / « Passer le résumé » pendant le passage, et début du générique de fin.
+export const exactDue = (m, t) => m && (m.ie != null && t >= m.is && t < m.ie - 1 ? { label: 'Passer l’intro', to: m.ie } : m.re != null && t >= m.rs && t < m.re - 1 ? { label: 'Passer le résumé', to: m.re } : null);

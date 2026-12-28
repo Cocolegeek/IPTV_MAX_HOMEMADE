@@ -2,7 +2,8 @@
 import { focus } from './nav.js';
 import { $, h, esc } from './dom.js';
 import { fmt } from './format.js';
-import { skGet, learnSkip, introDue, INTRO } from './skip.js';
+import { skGet, learnSkip, introDue, INTRO, exactDue } from './skip.js';
+import { marksOf, usable } from './introdb.js';
 import { S } from './state.js';
 import { touchUi, tchSync } from './touchui.js';
 import { titleOf, channelTitle, rememberQ, chosen, saveProgress, startItem, go, goTo } from './playback.js';
@@ -146,7 +147,8 @@ export function qualityPanel() {
 function updateNextUp(v, it) {
   const c = $('.nextup', S.pv);
   const left = v.duration - v.currentTime;
-  const lead = skGet(it).cr || Math.max(20, Math.min(50, Math.round(v.duration * 0.02)));
+  const mk = usable(marksOf(it), v.duration);
+  const lead = mk && mk.cs ? v.duration - mk.cs : skGet(it).cr || Math.max(20, Math.min(50, Math.round(v.duration * 0.02)));
   const due = it.type !== 'live' && S.qi < S.queue.length - 1 && v.duration > 120 && left <= lead;
   if (!due) { S.npAt = -1; if (!c.classList.contains('hidden')) c.classList.add('hidden'); return; }
   // Deux pastilles discrètes (comme Netflix) : « Épisode suivant » se remplit jusqu'à la vraie fin de l'épisode ; « Voir le générique » refuse l'enchaînement.
@@ -165,6 +167,8 @@ function updateNextUp(v, it) {
 let intro = null; // { it, il, pos, at, own } : dernier saut (durée retenue, position suivie, heure)
 export function skipIntro() {
   const v = $('video', S.pv), it = S.queue[S.qi], from = v.currentTime;
+  const ex = exactDue(usable(marksOf(it), v.duration), from);
+  if (ex) { $('.sk-intro', S.pv).classList.add('hidden'); v.currentTime = ex.to; return; }
   const il = skGet(it).il || INTRO, to = Math.min(from + il, v.duration - 30);
   intro = { it, il, pos: to, at: Date.now(), own: true };
   learnSkip(it, { is: from });
@@ -185,6 +189,9 @@ export function introSeeked() {
 export function updateIntro() {
   const v = $('video', S.pv), it = S.queue[S.qi];
   if (intro && !v.seeking) intro.pos = v.currentTime;
+  const ex = exactDue(usable(marksOf(it), v.duration), v.currentTime);
+  if (ex) { const b = $('.sk-intro', S.pv); if (b.textContent !== ex.label) b.textContent = ex.label; b.classList.remove('hidden'); return; }
+  $('.sk-intro', S.pv).textContent = 'Passer l’intro';
   const due = it.type === 'ep' && !(intro && intro.it === it) && introDue(v.currentTime, v.duration, skGet(it).is, $('.osd', S.pv).classList.contains('on'));
   const b = $('.sk-intro', S.pv); b.classList.toggle('hidden', !due); if (!due) b.classList.remove('focus');
 }

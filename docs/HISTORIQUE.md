@@ -426,3 +426,8 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 ## 28 déc. 2026 (matin) : remplissage continu, « Passer l'intro » retiré
 - Remplissage de « Épisode suivant » continu : web (requestAnimationFrame), mpv (`time-pos` relu à chaque image), Android (rappel toutes les 33 ms). Avant : 4 mises à jour par seconde.
 - « Passer l'intro » désactivé partout (`INTRO_BUTTON=false` dans `src/skip.js`, `intro_due` Lua, `introDue` Java) : sans le moment exact de l'intro, le saut tombait mal. Code gardé, réactivable.
+
+## 28 déc. 2026 : repères exacts TheIntroDB
+- `src/introdb.js` : `GET https://api.theintrodb.org/v4/media?tmdb_id=…[&season=&episode=]` (sans clé, CORS ouvert), champs `intro`, `recap`, `credits` en `start_ms`/`end_ms` (début nul = début du film, fin nulle pour le générique). Cache 30 jours (3 jours si rien), 400 entrées. Seul le numéro TMDB part.
+- `usable()` écarte les repères qui ne collent pas à la durée réelle (autre montage). Web : bouton + début de la pastille « Épisode suivant ». Natif : chaîne `marks` (`is:ie:rs:re:cs` par élément, `|` entre éléments) lue par `PlayerActivity` (intent `marks`) et `potimarron.lua` (`potimarron-marks`). 4 premiers éléments de la liste préchargés (2 s au plus).
+- Couverture mesurée le 28/12 sur S1E3 de 20 séries connues et 30 films connus. Pistes non faites : « aperçu » (preview) du prochain épisode, repères pour les éléments au-delà du 4e dans un lecteur natif.

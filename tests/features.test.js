@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { readInfo, trouble, busyLine, useLine, infoLine, keepInfo } from '../src/subscription.js';
 import { httpCause } from '../src/api.js';
 import { bestTrailer } from '../src/tmdb.js';
-import { introDue, learnSkip, skGet } from '../src/skip.js';
+import { introDue, learnSkip, skGet, exactDue } from '../src/skip.js';
+import { usable } from '../src/introdb.js';
 import { profiles, currentProfile, addProfile, renameProfile, useProfile, dropProfile, nameError } from '../src/profiles.js';
 import { matchTrend } from '../src/trends.js';
 import { norm } from '../src/search.js';
@@ -40,15 +41,22 @@ describe('abonnement', () => {
 describe('passer l’intro', () => {
   beforeEach(() => localStorage.clear());
   const ep = { type: 'ep', parent: { id: 7 } };
-  it('n’apparaît qu’au début d’un vrai épisode, avec les commandes', () => {
-    expect(introDue(60, 1500, null, true)).toBe(true);
-    expect(introDue(60, 1500, null, false)).toBe(false);
-    expect(introDue(400, 1500, null, true)).toBe(false);
-    expect(introDue(60, 300, null, true)).toBe(false);
+  it('la devinette est désactivée : seuls les repères exacts affichent le bouton', () => {
+    expect(introDue(60, 1500, null, true)).toBe(false);
+    expect(introDue(42, 1500, 40, false)).toBe(false);
   });
-  it('apparaît seul là où la série l’a déjà passée', () => {
-    expect(introDue(42, 1500, 40, false)).toBe(true);
-    expect(introDue(80, 1500, 40, false)).toBe(false);
+  it('repères exacts : bouton pendant l’intro ou le résumé seulement', () => {
+    const m = { is: 100, ie: 190, rs: 0, re: 30 };
+    expect(exactDue(m, 10)).toEqual({ label: 'Passer le résumé', to: 30 });
+    expect(exactDue(m, 50)).toBe(null);
+    expect(exactDue(m, 120)).toEqual({ label: 'Passer l’intro', to: 190 });
+    expect(exactDue(m, 189.5)).toBe(null);
+    expect(exactDue(null, 5)).toBeFalsy();
+  });
+  it('repères d’une autre version de la vidéo : ignorés', () => {
+    expect(usable({ is: 60, ie: 120, cs: 2600 }, 2700)).toEqual({ is: 60, ie: 120, cs: 2600 });
+    expect(usable({ is: 60, ie: 120, cs: 3400 }, 2700)).toEqual({ is: 60, ie: 120 });
+    expect(usable({ ie: 1500, is: 1400 }, 2700)).toBe(null);
   });
   it('retient les valeurs par série, bornées', () => {
     learnSkip(ep, { is: 40 }); learnSkip(ep, { il: 1000, cr: null });

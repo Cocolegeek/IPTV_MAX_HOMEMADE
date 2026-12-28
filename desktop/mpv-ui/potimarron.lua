@@ -2,12 +2,13 @@
 -- Script maison, sans aucune dépendance : il remplace l'interface de base de mpv (--osc=no).
 -- Options : --script-opts=potimarron-live=yes|no (direct : pas de barre de progression ni de saut dans le temps),
 --           potimarron-autonext=yes|no (série : enchaîne seul l'épisode suivant ; sinon la carte « Épisode suivant » attend un clic),
+--           potimarron-marks = repères exacts de TheIntroDB, « début intro:fin intro:début résumé:fin résumé:début générique » (secondes, -1 = absent) par élément, séparés par « | ».
 --           potimarron-skipil / skipis / skipcr = durée et début de l'intro, avance du générique de fin, appris pour la série (0 ou -1 = pas encore).
 local mp = require 'mp'
 local options = require 'mp.options'
 local utils = require 'mp.utils'
 
-local o = { live = false, autonext = true, skipil = 0, skipis = -1, skipcr = 0 }
+local o = { live = false, autonext = true, skipil = 0, skipis = -1, skipcr = 0, marks = '' }
 options.read_options(o, 'potimarron')
 
 local ov = mp.create_osd_overlay('ass-events')
@@ -1029,7 +1030,35 @@ local function intro_chapter(pos)
 end
 -- « Passer l'intro » : exact s'il y a un chapitre ; sinon pendant les 5 premières minutes avec les commandes,
 -- et de lui-même pendant 12 s là où l'intro de la série a déjà été passée (mêmes règles que src/skip.js).
+-- Repères exacts (TheIntroDB) de l'élément en cours, contrôlés d'après la durée réelle ; l'intro ou le résumé en cours : étiquette et cible.
+local MARKS = nil
+local function marks_now()
+  if not MARKS then
+    MARKS = {}
+    for row in (o.marks or ''):gmatch('[^|]+') do
+      local m = {}
+      for v in row:gmatch('[^:]+') do m[#m + 1] = tonumber(v) or -1 end
+      while #m < 5 do m[#m + 1] = -1 end
+      MARKS[#MARKS + 1] = m
+    end
+  end
+  local m, d = MARKS[(S.idx or 0) + 1], S.dur or 0
+  if o.live or not m or d <= 0 then return nil end
+  local r = { -1, -1, -1, -1, -1 }
+  if m[2] > m[1] and m[1] >= 0 and m[2] < d * 0.5 and m[2] - m[1] < 400 then r[1], r[2] = m[1], m[2] end
+  if m[4] > m[3] and m[3] >= 0 and m[4] < d * 0.4 then r[3], r[4] = m[3], m[4] end
+  if m[5] > d * 0.5 and m[5] < d - 5 then r[5] = m[5] end
+  return r
+end
+local function exact_now()
+  local m, t = marks_now(), S.pos or 0
+  if not m or S.menu or not S.loaded then return nil end
+  if m[2] >= 0 and t >= m[1] and t < m[2] - 1 then return 'Passer l’intro', m[2] end
+  if m[4] >= 0 and t >= m[3] and t < m[4] - 1 then return 'Passer le résumé', m[4] end
+  return nil
+end
 local function intro_due()
+  if exact_now() then return true end
   do return false end -- « Passer l'intro » retiré (28/12/2026) : sans le moment exact de l'intro, le saut tombait mal ; code gardé, désactivé
   local dur, pos = S.dur or 0, S.pos or 0
   if o.live or S.count <= 1 or not S.loaded or S.menu or S.intro_done == S.idx then return false end
@@ -1037,6 +1066,8 @@ local function intro_due()
   return dur > 600 and pos >= 3 and pos <= 300 and (S.visible or (o.skipis >= 0 and pos >= o.skipis - 3 and pos <= o.skipis + 12))
 end
 local function skip_intro()
+  local label, target = exact_now()
+  if label then mp.commandv('seek', tostring(target), 'absolute'); redraw(); return end
   local from = S.pos or 0
   local exact = intro_chapter(from)
   local to = exact or math.min(from + (o.skipil > 0 and o.skipil or 85), (S.dur or 0) - 30)
@@ -1063,6 +1094,8 @@ end)
 -- Carte « Épisode suivant » dès le générique de fin (appris par série ; sinon 2 % de la durée, entre 20 et 50 s avant la fin) ; l'enchaînement automatique n'a lieu qu'à la fin réelle de l'épisode (la carte permet de passer le générique).
 local function next_lead()
   local dur = S.dur or 0
+  local m = marks_now()
+  if m and m[5] > 0 and dur > m[5] then return dur - m[5] end
   return o.skipcr > 0 and o.skipcr or clamp(math.floor(dur * 0.02 + 0.5), 20, 50)
 end
 local function next_due()
@@ -1084,7 +1117,8 @@ end
 local function draw_intro()
   if not intro_due() or next_due() then return end
   local s, W, H = S.s, S.W, S.H
-  local w, h = 170 * s, 46 * s
+  local label = exact_now() or 'Passer l’intro'
+  local w, h = (label == 'Passer le résumé' and 200 or 170) * s, 46 * s
   local x2 = W - 48 * s
   local x1 = x2 - w
   local y2 = (S.visible and (H - 200 * s) or (H - 48 * s))
@@ -1092,7 +1126,7 @@ local function draw_intro()
   local hv = over(x1, y1, x2, y2)
   fill(rrect(x1, y1, x2, y2, 23 * s), hv and WHITE or '080A0F', hv and 0.95 or 0.6)
   stroke(rrect(x1, y1, x2, y2, 23 * s), WHITE, 0.85, 2 * s)
-  text('Passer l’intro', (x1 + x2) / 2, (y1 + y2) / 2, 17 * s, hv and '000000' or WHITE, 1, 5, true)
+  text(label, (x1 + x2) / 2, (y1 + y2) / 2, 17 * s, hv and '000000' or WHITE, 1, 5, true)
   region(x1, y1, x2, y2, skip_intro, 'skipintro')
 end
 local function draw_next()

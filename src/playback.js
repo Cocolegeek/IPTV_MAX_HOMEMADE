@@ -13,6 +13,7 @@ import { lv } from './livetime.js';
 import { pushRecent, liveFlat, liveRecent } from './livetv.js';
 import { prog, keysOf } from './library.js';
 import { skGet, learnSkip } from './skip.js';
+import { loadMarks, pack } from './introdb.js';
 import { S } from './state.js';
 import { index } from './searchui.js';
 import { touchUi, barDrag, holdFast, tchTap, tchTools, tchInit } from './touchui.js';
@@ -151,6 +152,8 @@ async function playOnDevice(q, i, resume) {
     }
   }
   let seen = q[i], ended = false, fail = null;
+  // Repères exacts d'intro et de générique pour les 4 premiers éléments (2 s au plus d'attente) ; les lecteurs natifs les reçoivent en une chaîne.
+  if (!isLive) await Promise.race([Promise.all(list.slice(Math.max(0, i - from), Math.max(0, i - from) + 4).map(loadMarks)), new Promise((ok) => setTimeout(ok, 2000))]);
   try {
     const opts = {
       urls: list.map((x) => api.streamUrl(S.acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...S.st, liveFormat: 'm3u8' } : S.st)),
@@ -166,6 +169,7 @@ async function playOnDevice(q, i, resume) {
       index: i - from, position: resume || 0, live: isLive,
       // Direct : place de cette fenêtre dans la liste complète et chaîne regardée juste avant (numéros, « chaîne précédente »).
       base: from, total: q.length, last: isLive ? lastChannel(q, i) : -1,
+      marks: isLive ? '' : pack(list),
       thumbs: !!S.st.thumbs, autoNext: !!S.st.autoNext, skipIl: skGet(q[i]).il || 0, skipIs: skGet(q[i]).is == null ? -1 : skGet(q[i]).is, skipCr: skGet(q[i]).cr || 0,
       engine: S.st.engine || 'exo', origLang, audioMode: S.st.audioMode || 'auto', buffer: S.st.buffer || (isLive ? 15 : 45), maxQuality: S.st.maxQuality || LIVE_CAP, aspect: S.st.aspect, subSize: S.st.subSize, subColor: S.st.subColor, subFont: S.st.subFont, subBold: !!S.st.subBold, subPos: S.st.subPos, subBg: S.st.subBg,
     };
@@ -219,6 +223,7 @@ export async function startItem(resume) {
   lv.replay = 0; lv.pausedAt = 0; lv.win = null; lv.epgAt = 0; lv.busy = false;
   const it = S.queue[S.qi];
   const video = $('video', S.pv);
+  loadMarks(it); loadMarks(S.queue[S.qi + 1]); // repères d'intro et de générique : arrivent seuls, sans retarder la lecture
   $('.p-err', S.pv).classList.add('hidden');
   S.pv.classList.add('loading');
   $('.osd-title', S.pv).textContent = it.type === 'live' ? channelTitle(S.queue, S.qi) : titleOf(it);
