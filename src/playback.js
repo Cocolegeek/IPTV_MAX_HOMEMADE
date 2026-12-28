@@ -1,7 +1,7 @@
 // Lecture : ouverture du lecteur, file d’attente, progression, retour.
 import * as api from './api.js';
 import { settings, kv } from './store.js';
-import { enrich, cleanTitle, nice } from './tmdb.js';
+import { enrich, cleanTitle, nice, episodeStills } from './tmdb.js';
 import { capLive } from './channels.js';
 import { pickVariant } from './quality.js';
 import { isNative, isTv, isPhone, playNative, onNativeProgress } from './native.js';
@@ -154,6 +154,12 @@ async function playOnDevice(q, i, resume) {
   let seen = q[i], ended = false, fail = null;
   // Repères exacts d'intro et de générique de toute la liste (30 demandes au plus, en parallèle ; 2,5 s d'attente au plus, le reste arrive au cache pour la fois suivante). Les lecteurs natifs les reçoivent en une chaîne.
   if (!isLive) await Promise.race([Promise.all(list.slice(Math.max(0, i - from), Math.max(0, i - from) + 30).map(loadMarks)), new Promise((ok) => setTimeout(ok, 2500))]);
+  // Vignettes manquantes d'une série : images TMDB / TVmaze, 1,5 s d'attente au plus (le lecteur affiche sans elles sinon).
+  const stillsOf = list.map((x) => (x.type === 'ep' && x.img) || '');
+  if (!isLive && list.some((x) => x.type === 'ep' && !x.img && x.parent)) {
+    const seasons = [...new Set(list.filter((x) => x.type === 'ep' && !x.img && x.parent).map((x) => x.season))].slice(0, 3);
+    await Promise.race([Promise.all(seasons.map(async (sn) => { const st = await episodeStills(list.find((x) => x.type === 'ep' && x.season === sn).parent, sn).catch(() => null); if (st) list.forEach((x, k) => { if (x.type === 'ep' && x.season === sn && !stillsOf[k] && st[x.num]) stillsOf[k] = st[x.num]; }); })), new Promise((ok) => setTimeout(ok, 1500))]);
+  }
   try {
     const opts = {
       urls: list.map((x) => api.streamUrl(S.acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...S.st, liveFormat: 'm3u8' } : S.st)),
@@ -161,6 +167,9 @@ async function playOnDevice(q, i, resume) {
       // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
       variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(S.acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...S.st, liveFormat: 'm3u8' } : S.st), a: x.type === 'live' && auto ? api.streamUrl(S.acct, { type: 'live', id: v.id }, { ...S.st, liveFormat: 'ts' }) : '' })) }) : '')),
       titles: list.map((x, k) => (isLive ? channelTitle(q, from + k) : titleOf(x))),
+      // Vignettes des épisodes (panneau « Épisodes » du lecteur Android) : celles du serveur, sinon TMDB / TVmaze (voir plus haut).
+      stills: stillsOf,
+      plots: list.map((x) => (x.type === 'ep' && x.plot ? String(x.plot).slice(0, 220) : '')),
       // Télévision : nom de la série en haut à droite, « S1 : E1 « titre » » dessous.
       heads: list.map((x) => (x.type === 'ep' && x.parent ? titleOf(x.parent) : '')),
       epis: list.map((x) => (x.type === 'ep' ? `S${x.season} : E${x.num}${x.ept ? ` « ${x.ept} »` : ''}` : '')),

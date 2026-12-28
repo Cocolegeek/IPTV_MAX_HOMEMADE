@@ -1454,3 +1454,25 @@ html:not(.touch) .modal.actor .more.focus{padding:.3rem .6rem;border-radius:.4re
 .matches .mc small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:.45rem;color:var(--mut);font-size:.75rem;line-height:1.2}
 .matches .mc b{display:block;font-size:.95rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .matches .mc.focus{transform:scale(1.05);background:#2b2c34;box-shadow:0 10px 26px rgba(0,0,0,.55)}
+
+/* Épisodes : grandes vignettes, fondus (panneau du lecteur web et liste de la fiche) */
+.panel.eps{width:31rem}
+.panel .opt.epr{display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;text-align:left;padding:.55rem .7rem;margin-bottom:.35rem;border:0;background:transparent}
+.panel .opt.epr.on{background:rgba(255,255,255,.1)}
+.panel .opt.epr .tick{display:none}
+.eth2{position:relative;display:block;flex:0 0 11rem;width:11rem;height:6.2rem;margin-right:.9rem;border-radius:.55rem;overflow:hidden;background:#1b1d27 center/cover no-repeat}
+.eth2 .shade{position:absolute;left:0;right:0;bottom:0;height:60%;background:-webkit-linear-gradient(top,rgba(0,0,0,0),rgba(0,0,0,.65));background:linear-gradient(to bottom,rgba(0,0,0,0),rgba(0,0,0,.65))}
+.eth2 em{position:absolute;left:.5rem;bottom:.3rem;font-style:normal;font-size:.85rem;font-weight:700;color:#fff}
+.eth2{opacity:.55;transition:opacity .35s}.eth2.on{opacity:1}
+.panel .opt.epr .ept{display:block;min-width:0;flex:1}
+.panel .opt.epr .ept b{display:block;font-size:1rem;line-height:1.25}
+.panel .opt.epr .ept small{display:block;margin-top:.15rem;color:var(--mut);font-size:.78rem}
+.panel .opt.epr .epp{display:-webkit-box;margin-top:.35rem;color:rgba(255,255,255,.6);font-size:.78rem;line-height:1.35;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.panel .opt.epr.focus{background:#fff;color:#000}.panel .opt.epr.focus .ept small,.panel .opt.epr.focus .epp{color:#333}
+@media (max-width:640px){.panel.eps{width:100%}.eth2{flex-basis:8.5rem;width:8.5rem;height:4.8rem}}
+/* Liste de la fiche : vignette plus grande, bord arrondi, fondu en bas et à l'apparition */
+.ep .eth{-webkit-transition:opacity .3s;transition:opacity .3s;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.ep .eth::after{content:"";position:absolute;left:0;right:0;bottom:0;height:45%;background:-webkit-linear-gradient(top,rgba(0,0,0,0),rgba(0,0,0,.6));background:linear-gradient(to bottom,rgba(0,0,0,0),rgba(0,0,0,.6));pointer-events:none}
+.ep .eth .n{z-index:1}
+@media (min-width:641px){.ep .eth{flex-basis:16rem;width:16rem;padding-top:9rem}}
+@media (max-width:640px){.ep .eth{flex-basis:13rem;width:13rem;padding-top:7.31rem}}

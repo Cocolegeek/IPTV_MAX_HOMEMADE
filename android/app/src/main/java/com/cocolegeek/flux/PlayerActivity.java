@@ -155,6 +155,9 @@ public class PlayerActivity extends AppCompatActivity {
     private String pillSig = "";
     private String[] heads;
     private String[] epis;
+    private String[] stills;
+    private String[] plots;
+    private static final HashMap<String, Bitmap> STILLS = new HashMap<>(); // vignettes déjà chargées (panneau des épisodes)
     /** Panneau latéral : true = « Audio et sous-titres » (pistes seulement) ; false = réglages (qualité de l'image, sous-titres activés ou non…). */
     private boolean panelAv;
     // Télécommande : déplacement sur la barre de progression (position visée, validée au bout d'un instant ou par OK) + aperçu image.
@@ -341,6 +344,8 @@ public class PlayerActivity extends AppCompatActivity {
         final boolean channels = live && queued0 != null && queued0.length > 1;
         heads = getIntent().getStringArrayExtra("heads");
         epis = getIntent().getStringArrayExtra("epis");
+        stills = getIntent().getStringArrayExtra("stills");
+        plots = getIntent().getStringArrayExtra("plots");
         // Haut : retour, titre, réglages
         FrameLayout t = new FrameLayout(this);
         t.setBackground(fade(true));
@@ -1723,6 +1728,14 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void buildEpisodes() {
         layoutPanel(false);
+        boolean pics = !live && stills != null;
+        if (pics) {
+            // Vignettes : panneau plus large, fond translucide qui s'estompe vers l'image.
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
+            lp.width = dp(phone ? 400 : 460);
+            panel.setLayoutParams(lp);
+            panel.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0x55101018, 0xE6101018, 0xF2101018}));
+        }
         header(live ? "Chaînes" : "Épisodes");
         if (!live) row("‹  Retour aux réglages", false, () -> {
             episodesView = false;
@@ -1730,16 +1743,17 @@ public class PlayerActivity extends AppCompatActivity {
             panel.scrollTo(0, 0);
         });
         int now = player.getCurrentMediaItemIndex();
-        TextView current = null;
+        View current = null;
         for (int i = 0; i < player.getMediaItemCount(); i++) {
             final int at = i;
-            TextView r = row(titleAt(i), i == now, () -> {
+            Runnable go = () -> {
                 closePanel();
                 if (live) { goChannel(base + at); return; }
                 player.seekTo(at, 0);
                 player.play();
                 showControls(true);
-            });
+            };
+            View r = pics ? episodeRow(i, i == now, go) : row(titleAt(i), i == now, go);
             if (i == now) current = r;
         }
         if (current != null) {
@@ -1747,6 +1761,98 @@ public class PlayerActivity extends AppCompatActivity {
             final View c = current;
             panel.post(() -> panel.scrollTo(0, Math.max(0, c.getTop() - panel.getHeight() / 3)));
         }
+    }
+
+    /** Ligne d'épisode : grande vignette qui apparaît en fondu, numéro, titre et saison. */
+    private View episodeRow(int i, boolean selected, Runnable action) {
+        String t = titleAt(i), sub = "";
+        String raw = epis != null && i < epis.length ? epis[i] : "";
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^S(\\d+) : E(\\d+)(?: « (.*) »)?$").matcher(raw);
+        if (m.matches()) {
+            sub = "Saison " + m.group(1) + " · Épisode " + m.group(2);
+            t = m.group(3) != null && !m.group(3).isEmpty() ? m.group(3) : "Épisode " + m.group(2);
+        }
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(10), dp(8), dp(12), dp(8));
+        r.setBackground(focusable(selected ? 0x26FFFFFF : 0x00000000, 0x4DFFFFFF, dp(12)));
+        final int w = dp(phone ? 138 : 160), hh = w * 9 / 16, rad = dp(8);
+        FrameLayout th = new FrameLayout(this);
+        th.setBackgroundColor(0xFF1B1D27);
+        th.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), rad); }
+        });
+        th.setClipToOutline(true);
+        final ImageView img = new ImageView(this);
+        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        img.setAlpha(0f);
+        th.addView(img, new FrameLayout.LayoutParams(-1, -1));
+        View shade = new View(this); // fondu vers le bas : le numéro reste lisible sur toutes les images
+        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0x00000000, 0x99000000}));
+        th.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+        TextView n = text(13, Color.WHITE, true);
+        n.setShadowLayer(0, 0, 0, 0);
+        n.setText(m.matches() ? m.group(2) : String.valueOf(i + 1));
+        FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        np.leftMargin = dp(8);
+        np.bottomMargin = dp(4);
+        th.addView(n, np);
+        r.addView(th, new LinearLayout.LayoutParams(w, hh));
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        TextView tt = text(phone ? 15 : 16, selected ? RED : Color.WHITE, true);
+        tt.setShadowLayer(0, 0, 0, 0);
+        tt.setText(t);
+        tt.setMaxLines(2);
+        tt.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        col.addView(tt);
+        if (!sub.isEmpty()) {
+            TextView st = text(12, 0xB3FFFFFF, false);
+            st.setShadowLayer(0, 0, 0, 0);
+            st.setText(sub);
+            st.setPadding(0, dp(3), 0, 0);
+            col.addView(st);
+        }
+        String plot = plots != null && i < plots.length ? plots[i] : "";
+        if (plot != null && !plot.trim().isEmpty()) { // résumé court, deux lignes
+            TextView pt = text(12, 0x99FFFFFF, false);
+            pt.setShadowLayer(0, 0, 0, 0);
+            pt.setText(plot.trim());
+            pt.setMaxLines(2);
+            pt.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            pt.setPadding(0, dp(4), 0, 0);
+            col.addView(pt);
+        }
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1f);
+        cp.leftMargin = dp(12);
+        r.addView(col, cp);
+        r.setFocusable(true);
+        r.setClickable(true);
+        r.setOnClickListener(v -> action.run());
+        target.addView(r);
+        panelRows.add(r);
+        String u = stills != null && i < stills.length ? stills[i] : "";
+        if (u != null && u.startsWith("http")) loadStill(u, img);
+        return r;
+    }
+
+    /** Charge une vignette en arrière-plan puis l'affiche en fondu ; rien ne s'affiche si le réseau échoue (le fond sombre et le numéro restent). */
+    private void loadStill(final String u, final ImageView into) {
+        Bitmap have = STILLS.get(u);
+        if (have != null) { into.setImageBitmap(have); into.setAlpha(1f); return; }
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                Bitmap b = android.graphics.BitmapFactory.decodeStream(c.getInputStream());
+                c.disconnect();
+                if (b == null) return;
+                synchronized (STILLS) { if (STILLS.size() > 120) STILLS.clear(); STILLS.put(u, b); }
+                handler.post(() -> { into.setImageBitmap(b); into.animate().alpha(1f).setDuration(260).start(); });
+            } catch (Exception e) { /* pas de vignette */ }
+        }).start();
     }
 
     /** VlcPlayerActivity : même interface, moteur VLC. */

@@ -70,7 +70,7 @@ export async function similarTo(it) {
   }
   return { items: out, backdrop: d && d.backdrop };
 }
-export const episodesOf = (series, info, s) => info.seasons[s].map((x) => ({ type: 'ep', id: x.id, ext: x.ext, name: `${series.name} · S${s}E${x.num}`, key: 'ep' + x.id, parent: series, season: s, num: x.num, ept: epName(x.title, series.name, x.num) }));
+export const episodesOf = (series, info, s) => info.seasons[s].map((x) => ({ type: 'ep', id: x.id, ext: x.ext, name: `${series.name} · S${s}E${x.num}`, key: 'ep' + x.id, parent: series, season: s, num: x.num, ept: epName(x.title, series.name, x.num), img: x.img || '', plot: x.plot || '' }));
 function nearInCatalog(it, d) {
   const list = it.type === 'series' ? S.cat.series : S.cat.movies;
   const map = titleMap(list);
