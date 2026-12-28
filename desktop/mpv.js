@@ -294,15 +294,15 @@ function playOnce(bin, o, launch) {
             if (u) { clearTimeout(retry); replayT = T; loaded = false; send('script-message-to', 'potimarron', 'flux-replay', String(T)); send('set_property', 'pause', false); send('loadfile', u, 'replace'); }
           }
           else if (name === 'flux-still') {
-            const [i, w, h] = msg.args.slice(1, 4).map(Number), u = Number.isInteger(i) ? stillUrl(i) : '';
+            const [i, w, h] = msg.args.slice(1, 4).map(Number), u = Number.isInteger(i) ? stillUrl(i) : '', sel = msg.args[4] === '1';
             if (u && Number.isInteger(w) && Number.isInteger(h) && w > 15 && h > 15 && w <= 1200 && h <= 800) {
               stillJobs.push(async () => {
-                const px = await o.still(u, w, h);
+                const px = await o.still(u, w, h, sel);
                 if (done) return;
                 if (!stillDir) stillDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'potimarron-'));
-                const file = path.join(stillDir, i + '-' + w + 'x' + h + '.bgra');
+                const file = path.join(stillDir, i + '-' + w + 'x' + h + (sel ? 's' : '') + '.bgra');
                 await fs.promises.writeFile(file, px);
-                if (!done) send('script-message-to', 'potimarron', 'flux-still-ready', String(i), String(w), String(h), file);
+                if (!done) send('script-message-to', 'potimarron', 'flux-still-ready', String(i), String(w), String(h), sel ? '1' : '0', file);
               });
               nextStill();
             }

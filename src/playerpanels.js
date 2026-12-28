@@ -60,7 +60,7 @@ export function episodesPanel() {
     if (live && Math.abs(n - S.qi) > 100) return;
     if (e.type === 'ep') {
       // Épisode : grande vignette (fondu à l'apparition), titre et résumé court.
-      const b = h(`<button data-f class="opt choice epr${n === S.qi ? ' on' : ''}" role="radio"><span class="eth2"><i class="shade"></i><em>${esc(e.num)}</em></span><span class="ept"><b>${esc(e.ept || 'Épisode ' + e.num)}</b><small>Saison ${esc(e.season)} · Épisode ${esc(e.num)}</small>${e.plot ? `<span class="epp">${esc(String(e.plot).slice(0, 180))}</span>` : ''}</span><i class="tick"></i></button>`);
+      const b = h(`<button data-f class="opt choice epr${n === S.qi ? ' on' : ''}" role="radio"><span class="eth2"><i class="shade"></i><em>${esc(e.num)}</em></span><span class="ept"><b>${esc(e.ept || 'Épisode ' + e.num)}</b><small>${n === S.qi ? 'En cours · ' : ''}Saison ${esc(e.season)} · Épisode ${esc(e.num)}</small>${e.plot ? `<span class="epp">${esc(String(e.plot).slice(0, 180))}</span>` : ''}</span><i class="tick"></i></button>`);
       const th = $('.eth2', b);
       const set = (u) => { const im = new Image(); im.onload = () => { th.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; th.classList.add('on'); }; im.src = u; };
       if (e.img) set(e.img); else pics.push([e, set]);

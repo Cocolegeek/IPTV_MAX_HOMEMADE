@@ -437,3 +437,7 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - Android : `episodeRow`, `nearStills` (charge les lignes proches de l'écran seulement, 3 à la fois, RGB_565).
 - PC : `draw_eps` dans `potimarron.lua` demande chaque vignette visible (`flux-still`), `desktop/stills.js` (nativeImage) la prépare en BGRA prémultiplié à la taille exacte, coins arrondis et bas assombri, `overlay-add` l'affiche. Sans image : numéro sur fond sombre. Fichiers temporaires effacés à la fin de la lecture.
 - Essai : mpv 0.37 réel sous Xvfb (800 × 500, 720p, 1080p) ; `ordinateur.mjs fin-episode` contrôle la couleur des vignettes dans l'AppImage.
+
+## 28 déc. 2026 : sélection des épisodes
+- Demande : plus de texte rouge à la sélection, il reste blanc. L'épisode en lecture est repéré par « En cours · » dans la sous-ligne.
+- Même effet partout : vignette agrandie, liseré blanc, icône lecture, voile en dégradé, autres titres légèrement adoucis. Web : `::before` et transitions (fin de `style.css`). Android : `episodeRow`, `episodeVeil`, `PlayBadge`. PC : `veil()` glisse d'une ligne à l'autre ; l'icône est peinte dans l'image par `playIcon` (`desktop/stills.js`), car mpv pose les images au-dessus du dessin.

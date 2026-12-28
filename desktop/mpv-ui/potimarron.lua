@@ -1227,7 +1227,7 @@ local function draw_menu()
     local hv = over(x1, ry1, x2, ry2)
     if hv then m.sel = i end
     if m.sel == i then fill(rrect(x1 + 6 * s, ry1 + 2 * s, x2 - 6 * s, ry2 - 2 * s, 10 * s), WHITE, hv and 0.12 or 0.09) end
-    if it.check then ICON.check(x1 + 28 * s, mid, 20 * s, RED, 1) end
+    if it.check then ICON.check(x1 + 28 * s, mid, 20 * s, WHITE, 1) end
     local lx = x1 + (m.parent and 54 or 24) * s
     if m.title ~= 'Réglages' then lx = x1 + 54 * s end
     text(it.label, lx, mid, 18 * s, WHITE, 1, 4, it.check, { x1, ry1, x2 - (it.value and 150 or 20) * s, ry2 })
@@ -1324,13 +1324,13 @@ end
 -- Vignettes (overlay-add de mpv) : pixels préparés par l'application (desktop/stills.js), toujours au-dessus du dessin ASS.
 -- `pics.want` = celles du dessin en cours ; seules les différences avec l'écran sont envoyées à mpv.
 local pics = { ready = {}, asked = {}, want = {}, on = {} }
-local function still(i, x, y, w, h)
+local function still(i, x, y, w, h, sel)
   if not S.pics[i] then return false end
-  local key = i .. ':' .. w .. 'x' .. h
+  local key = i .. ':' .. w .. 'x' .. h .. (sel and 's' or '')
   if pics.ready[key] then pics.want[#pics.want + 1] = { key = key .. '@' .. x .. ',' .. y, file = pics.ready[key], x = x, y = y, w = w, h = h }; return true
   elseif not pics.asked[key] then
     pics.asked[key] = true
-    mp.commandv('script-message', 'flux-still', tostring(i - 1), tostring(w), tostring(h))
+    mp.commandv('script-message', 'flux-still', tostring(i - 1), tostring(w), tostring(h), sel and '1' or '0')
   end
   return false
 end
@@ -1343,8 +1343,8 @@ local function show_pics()
   end
   pics.on, pics.want = pics.want, {}
 end
-mp.register_script_message('flux-still-ready', function(i, w, h, file)
-  pics.ready[(tonumber(i) + 1) .. ':' .. w .. 'x' .. h] = file
+mp.register_script_message('flux-still-ready', function(i, w, h, sel, file)
+  pics.ready[(tonumber(i) + 1) .. ':' .. w .. 'x' .. h .. (sel == '1' and 's' or '')] = file
   if S.menu and S.menu.kind == 'eps' then redraw() end
 end)
 
@@ -1362,6 +1362,17 @@ local function wrap(str, size, width, max)
   return lines
 end
 
+-- Voile de sélection : dégradé horizontal, coins arrondis (bandes en pixels entiers, découpées par le contour).
+local function veil(x1, y1, x2, y2, r)
+  local path, n = rrect(x1, y1, x2, y2, r), 28
+  x1, x2 = math.floor(x1), math.ceil(x2)
+  for k = 0, n - 1 do
+    local a, b = x1 + math.floor((x2 - x1) * k / n), x1 + math.floor((x2 - x1) * (k + 1) / n)
+    E(string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&HFFFFFF&\\1a&H%s&\\clip(%s)\\p1}%s', a2(0.21 - 0.17 * k / (n - 1)), path, rect(a, y1, b, y2)))
+  end
+end
+
+local anim -- minuterie d'animation (créée plus bas)
 -- Panneau « Épisodes » : à droite, pleine hauteur, fondu vers l'image ; vignette, titre, saison et court résumé.
 local function draw_eps()
   local s, W, H = S.s, S.W, S.H
@@ -1391,30 +1402,45 @@ local function draw_eps()
   if m.sel < m.scroll + 1 then m.scroll = m.sel - 1 elseif m.sel > m.scroll + vis then m.scroll = m.sel - vis end
   m.vis = vis
   for r = 1, vis do
+    if over(x1, top + (r - 1) * rowh, x2, top + r * rowh) then m.sel = m.scroll + r end
+  end
+  -- Le voile glisse d'un épisode à l'autre.
+  local goal, t = m.sel - m.scroll - 1, now()
+  local gap = goal - (m.at or goal)
+  local dt = clamp(t - (m.at_t or t), 0, 0.05)
+  if math.abs(gap) > 3 or math.abs(gap) < 0.01 then m.at = goal else m.at = goal - gap * math.exp(-dt * 20) end
+  m.at_t, m.gliding = t, m.at ~= goal
+  if m.gliding and anim and not anim._on then anim._on = true; anim:resume() end
+  local vy = top + m.at * rowh
+  veil(x1 + pad - 10 * s, vy + 1 * s, x2 - pad + 4 * s, vy + rowh - 1 * s, 13 * s)
+  for r = 1, vis do
     local i = m.scroll + r
     local it = m.items[i]
     local ry1 = top + (r - 1) * rowh
     local ry2 = ry1 + rowh
-    if over(x1, ry1, x2, ry2) then m.sel = i end
-    local bx1, bx2 = x1 + pad - 8 * s, x2 - pad + 4 * s
-    if m.sel == i then
-      fill(rrect(bx1, ry1 + 2 * s, bx2, ry2 - 2 * s, 12 * s), WHITE, 0.13)
-    end
+    local on = m.sel == i
     local ix, iy = math.floor(x1 + pad), math.floor(ry1 + 10 * s)
     local sn, en, name = (S.epis[i] or ''):match('^S(%d+) : E(%d+)(.*)$')
     name = name and name:match('« (.+) »') or nil
     -- Sans vignette (ou en attendant) : fond sombre et numéro.
-    if not still(i, ix, iy, tw, th) then
+    -- Épisode sélectionné : vignette un peu plus grande, liseré blanc et icône lecture (déjà dans l'image).
+    local gx, gy = on and math.floor(4 * s) or 0, on and math.floor(2.25 * s) or 0
+    if on then
+      local b = 2.5 * s
+      fill(rrect(ix - gx - b, iy - gy - b, ix + tw + gx + b, iy + th + gy + b, (th + 2 * gy) * 0.09 + b), WHITE, 1)
+    end
+    if not (on and still(i, ix - gx, iy - gy, tw + 2 * gx, th + 2 * gy, true)) and not still(i, ix, iy, tw, th) then
+      if on then fill(rrect(ix - gx, iy - gy, ix + tw + gx, iy + th + gy, th * 0.09), '1F212C', 1) end
       fill(rrect(ix, iy, ix + tw, iy + th, th * 0.09), '1F212C', 1)
       text(en or tostring(i), ix + tw / 2, iy + th / 2, 26 * s, WHITE, 0.35, 5, true)
     end
-    local lx, rx = ix + tw + 14 * s, x2 - pad - 6 * s
+    local lx, rx = ix + tw + 18 * s, x2 - pad - 6 * s
     local clip = { lx, ry1, rx, ry2 }
     local plot = wrap(S.plots[i] or '', 14 * s, (rx - lx) * 1.08, 2)
     local y = (ry1 + ry2) / 2 - (42 + #plot * 18) * s / 2
-    text(name or (en and 'Épisode ' .. en) or it.label, lx, y, 18 * s, it.check and RED or WHITE, 1, 7, true, clip)
-    if sn then text('Saison ' .. sn .. ' · Épisode ' .. en, lx, y + 22 * s, 13.5 * s, 'B8BCC8', 1, 7, false, clip) end
-    for n, l in ipairs(plot) do text(l, lx, y + (26 + n * 18) * s, 14 * s, 'B8BCC8', 0.85, 7, false, clip) end
+    text(name or (en and 'Épisode ' .. en) or it.label, lx, y, 18 * s, WHITE, on and 1 or 0.84, 7, true, clip)
+    if sn then text((it.check and 'En cours · ' or '') .. 'Saison ' .. sn .. ' · Épisode ' .. en, lx, y + 22 * s, 13.5 * s, on and 'E2E4EA' or 'B8BCC8', 1, 7, false, clip) end
+    for n, l in ipairs(plot) do text(l, lx, y + (26 + n * 18) * s, 14 * s, on and 'E2E4EA' or 'B8BCC8', on and 1 or 0.85, 7, false, clip) end
     region(x1, ry1, x2, ry2, it.fn, 'item')
   end
   if #m.items > vis then
@@ -1455,7 +1481,6 @@ function redraw()
 end
 
 -- ---------- boucle : temps, masquage automatique, animations ----------
-local anim
 local function tick()
   S.pos = mp.get_property_number('time-pos') or S.pos
   S.dur = mp.get_property_number('duration')
@@ -1472,7 +1497,7 @@ local function tick()
   if S.pause then S.visible = true end
   if S.visible and not S.menu and not S.drag and not S.vdrag and not S.pause and now() - S.last > 3 then S.visible = false end
   redraw()
-  local busy = S.flash or S.hud or S.loading or S.cache_pause or S.out_at or (S.loaded and S.core_idle and not S.pause)
+  local busy = (S.menu and S.menu.gliding) or S.flash or S.hud or S.loading or S.cache_pause or S.out_at or (S.loaded and S.core_idle and not S.pause)
   if busy then if not anim._on then anim._on = true; anim:resume() end
   elseif anim._on then anim._on = false; anim:stop() end
 end

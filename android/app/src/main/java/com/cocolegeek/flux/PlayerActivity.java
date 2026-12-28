@@ -1211,7 +1211,7 @@ public class PlayerActivity extends AppCompatActivity {
             r.setPadding(dp(14), dp(11), dp(14), dp(11));
             r.setBackground(focusable(0x00000000, 0xFFFFFFFF, dp(6)));
         } else {
-            r.setTextColor(selected ? RED : Color.WHITE);
+            r.setTextColor(Color.WHITE);
             r.setText((selected ? "✓  " : "     ") + label);
             r.setPadding(dp(14), dp(12), dp(14), dp(12));
             r.setBackground(focusable(0x00000000, 0x33FFFFFF, dp(10)));
@@ -1791,13 +1791,16 @@ public class PlayerActivity extends AppCompatActivity {
             sub = "Saison " + m.group(1) + " · Épisode " + m.group(2);
             t = m.group(3) != null && !m.group(3).isEmpty() ? m.group(3) : "Épisode " + m.group(2);
         }
+        if (selected) sub = sub.isEmpty() ? "En cours" : "En cours · " + sub; // repère discret, le titre reste blanc
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(10), dp(8), dp(12), dp(8));
-        r.setBackground(focusable(selected ? 0x26FFFFFF : 0x00000000, 0x4DFFFFFF, dp(12)));
+        r.setClipToPadding(false); // la vignette sélectionnée déborde un peu
+        r.setClipChildren(false);
+        r.setBackground(episodeVeil());
         final int w = dp(phone ? 138 : 160), hh = w * 9 / 16, rad = dp(8);
-        FrameLayout th = new FrameLayout(this);
+        final FrameLayout th = new FrameLayout(this);
         th.setBackgroundColor(0xFF1B1D27);
         th.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), rad); }
@@ -1817,10 +1820,18 @@ public class PlayerActivity extends AppCompatActivity {
         np.leftMargin = dp(8);
         np.bottomMargin = dp(4);
         th.addView(n, np);
+        final ImageView play = new ImageView(this);
+        play.setImageDrawable(new PlayBadge());
+        play.setAlpha(0f);
+        th.addView(play, new FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER));
+        final GradientDrawable ring = new GradientDrawable();
+        ring.setColor(0x00000000);
+        ring.setCornerRadius(rad);
+        ring.setStroke(dp(2) + dp(1) / 2, Color.WHITE);
         r.addView(th, new LinearLayout.LayoutParams(w, hh));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        TextView tt = text(phone ? 15 : 16, selected ? RED : Color.WHITE, true);
+        final TextView tt = text(phone ? 15 : 16, 0xD6FFFFFF, true);
         tt.setShadowLayer(0, 0, 0, 0);
         tt.setText(t);
         tt.setMaxLines(2);
@@ -1844,8 +1855,15 @@ public class PlayerActivity extends AppCompatActivity {
             col.addView(pt);
         }
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1f);
-        cp.leftMargin = dp(12);
+        cp.leftMargin = dp(14);
         r.addView(col, cp);
+        // Sélection : la vignette s'agrandit, prend un liseré blanc et montre l'icône lecture ; le texte reste blanc.
+        r.setOnFocusChangeListener((v, on) -> {
+            th.setForeground(on ? ring : null);
+            th.animate().scaleX(on ? 1.06f : 1f).scaleY(on ? 1.06f : 1f).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            play.animate().alpha(on ? 1f : 0f).setDuration(180).start();
+            tt.setTextColor(on ? Color.WHITE : 0xD6FFFFFF);
+        });
         r.setFocusable(true);
         r.setClickable(true);
         r.setOnClickListener(v -> action.run());
@@ -1854,6 +1872,43 @@ public class PlayerActivity extends AppCompatActivity {
         String u = stills != null && i < stills.length ? stills[i] : "";
         if (u != null && u.startsWith("http")) stillWait.add(new Object[] {r, u, img});
         return r;
+    }
+
+    /** Fond d'un épisode : voile en dégradé qui apparaît et disparaît en fondu à la sélection (ou au toucher). */
+    private StateListDrawable episodeVeil() {
+        GradientDrawable f = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0x38FFFFFF, 0x0AFFFFFF});
+        f.setCornerRadius(dp(13));
+        StateListDrawable d = new StateListDrawable();
+        d.addState(new int[] {android.R.attr.state_focused}, f);
+        d.addState(new int[] {android.R.attr.state_pressed}, f);
+        d.addState(new int[] {}, new android.graphics.drawable.ColorDrawable(0x00000000));
+        d.setEnterFadeDuration(160);
+        d.setExitFadeDuration(200);
+        return d;
+    }
+
+    /** Icône lecture : disque sombre translucide et triangle blanc. */
+    private static final class PlayBadge extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path tri = new android.graphics.Path();
+
+        @Override public void draw(android.graphics.Canvas c) {
+            android.graphics.Rect b = getBounds();
+            float r = b.width() / 2f, x = b.exactCenterX(), y = b.exactCenterY();
+            p.setColor(0x9E0A0B10);
+            c.drawCircle(x, y, r, p);
+            tri.rewind();
+            tri.moveTo(x - r * 0.26f, y - r * 0.42f);
+            tri.lineTo(x + r * 0.46f, y);
+            tri.lineTo(x - r * 0.26f, y + r * 0.42f);
+            tri.close();
+            p.setColor(Color.WHITE);
+            c.drawPath(tri, p);
+        }
+
+        @Override public void setAlpha(int a) { }
+        @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     /** Charge une vignette en arrière-plan puis l'affiche en fondu ; rien ne s'affiche si le réseau échoue (le fond sombre et le numéro restent). */
