@@ -5,7 +5,7 @@ import { createIndex, norm } from './search.js';
 import { focus, current } from './nav.js';
 import { $, h, esc } from './dom.js';
 import { cleanCat } from './channels.js';
-import { progOf, epPct, verId, setVer } from './library.js';
+import { progOf, epPct, epResume, verId, setVer } from './library.js';
 import { epName, hours, clock, age, fmt } from './format.js';
 import { S } from './state.js';
 import { toast } from './ui.js';
@@ -427,7 +427,7 @@ export async function open(it, card) {
         const thumbs = [];
         info.seasons[s].forEach((e) => {
           const row = h(`<div data-f class="ep"><div class="eth"><div class="n">${esc(e.num)}</div>${epBar(epPct(it, s, e.num))}</div><div class="et"><b>${esc(epName(e.title, it.name, e.num))}</b><small>${esc(clock(e.dur))}</small><div class="pl">${esc(e.plot || '')}</div></div></div>`);
-          row.onclick = () => { const q = queueOf(s), at = info.seasons[s].indexOf(e); leaveFor(m); play(q[at], q, at); };
+          row.onclick = () => { const q = queueOf(s), at = info.seasons[s].indexOf(e); const from = epResume(it, s, e.num); leaveFor(m); play(q[at], q, at, from); };
           const th = $('.eth', row);
           const setTh = (u) => { th.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; th.classList.add('on'); };
           if (e.img) getImage(e.img, setTh, () => thumbs.push([e, th, setTh]));

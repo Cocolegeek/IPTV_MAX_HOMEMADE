@@ -464,13 +464,13 @@ local function sub_scale(d)
   mp.set_property_number('sub-scale', v)
   redraw()
 end
-local function goto_index(i) mp.commandv('script-message', 'flux-goto', tostring(i)) end
+local function goto_index(i, resume) mp.commandv('script-message', 'flux-goto', tostring(i), resume and 'resume' or '') end
 local function ep_title(i) return S.titles[i + 1] or ('Épisode ' .. (i + 1)) end
 local function open_episodes(parent)
   local items = {}
   for i = 0, S.count - 1 do
     local at = i
-    items[#items + 1] = { label = ep_title(i), check = i == S.idx, fn = function() close_menu(); if at ~= S.idx then goto_index(at) end end }
+    items[#items + 1] = { label = ep_title(i), check = i == S.idx, fn = function() close_menu(); if at ~= S.idx then goto_index(at, true) end end } -- un épisode entamé reprend où il s'est arrêté
   end
   open_menu(o.live and 'Chaînes' or 'Épisodes', items, parent, S.idx + 1)
   if not o.live and (S.epis[S.idx + 1] or '') ~= '' then

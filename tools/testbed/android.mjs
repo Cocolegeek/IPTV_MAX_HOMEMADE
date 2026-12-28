@@ -186,7 +186,7 @@ async function episodesShots() {
     const card = "[...document.querySelectorAll('.card')].find((c) => c._item && c._item.name === 'Banc vignettes')";
     await waitFor(`!!(${card})`);
     // Avancement d'essai : épisode 2 terminé, 3 à 45 %, 4 (sans vignette) à 20 %.
-    await ev("localStorage.setItem('eps', JSON.stringify({ series203: { at: Date.now(), e: { '1:2': 100, '1:3': 45, '1:4': 20 } } }))");
+    await ev("localStorage.setItem('eps', JSON.stringify({ series203: { at: Date.now(), e: { '1:2': 100, '1:3': 45, '1:4': 20 }, t: { '1:3': 90 } } }))");
     await ev(`(${card}).click()`);
     await waitFor("!!document.querySelector('.modal.detail .btn.primary')");
     await sleep(2500);
@@ -213,10 +213,15 @@ async function episodesShots() {
       for (let i = 0; i < 6; i++) { key(20); await sleep(300); }
       await sleep(2500);
       shot('shots/episodes-3-bas.png');
+      if (support === 'tv') { // épisode 3 entamé (90 s) : il doit reprendre vers 1:30
+        for (let i = 0; i < 4; i++) { key(19); await sleep(300); }
+        key(23); await sleep(8000); key(127); await sleep(1500);
+        shot('shots/episodes-4-reprise.png');
+      }
     }
   } catch (e) { console.log('panneau Épisodes : ' + e.message.slice(0, 120)); diag('épisodes'); }
   await home();
-  sheet('EPISODES', /^episodes-.*\.png$/, 960, 540, '1x3', 5);
+  sheet('EPISODES', /^episodes-.*\.png$/, 960, 540, '1x4', 5);
 }
 
 const FILMS = ['Banc MP4 standard', 'Banc MKV deux langues', 'Banc MKV dernière génération', 'Banc AVI ancien', 'Banc WMV ancien'];

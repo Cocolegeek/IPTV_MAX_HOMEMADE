@@ -219,6 +219,7 @@ function playOnce(bin, o, launch) {
         if (o.ui) send('script-message-to', 'potimarron', 'flux-variants', v ? JSON.stringify({ labels: v.list.map((x) => x.l), cur: vcur[state.index], film: !o.live }) : '');
       };
       // Un seul titre chargé à la fois : mpv n'enchaîne jamais de lui-même (erreur, coupure du direct).
+      const resumes = urls.map((_, i) => Number(String(o.resumes || '').split(',')[i]) || 0); // où reprendre un épisode choisi dans la liste
       let resume = o.live ? 0 : Number(o.position) || 0;
       let buffer = '';
       let retries = 0;
@@ -269,6 +270,7 @@ function playOnce(bin, o, launch) {
         if (msg.event === 'property-change') {
           if (msg.name === 'time-pos' && msg.data > 0) {
             state.position = msg.data;
+            if (!o.live && loaded && state.duration > 0 && msg.data > 30) resumes[state.index] = state.duration - msg.data < 90 || msg.data / state.duration >= 0.945 ? 0 : Math.floor(msg.data);
             // Position transmise toutes les 10 s : ce qui est déjà vu reste enregistré même si l'application s'arrête d'un coup (plantage, PC éteint).
             if (o.onProgress && !o.live && state.position > 5 && state.duration > 0 && Date.now() - lastProg > 10000) { lastProg = Date.now(); try { o.onProgress({ index: state.index, position: state.position, duration: state.duration }); } catch { /* ignoré */ } }
           }
@@ -307,7 +309,7 @@ function playOnce(bin, o, launch) {
               nextStill();
             }
           }
-          else if (name === 'flux-goto') { const i = Number(msg.args[1]); if (Number.isInteger(i) && i >= 0 && i < urls.length) open(i); }
+          else if (name === 'flux-goto') { const i = Number(msg.args[1]); if (Number.isInteger(i) && i >= 0 && i < urls.length) { open(i); if (msg.args[2] === 'resume' && !o.live) resume = resumes[i]; } }
         } else if (msg.event === 'file-loaded') {
           loaded = true; clearTimeout(loadT);
           // La reprise ne vaut que pour le premier titre ouvert.

@@ -450,3 +450,4 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - Trait rouge au ras de chaque vignette (plein = vu, comme Netflix) : fiche, panneau web, Android, PC. Stockage `eps` (`markEp`, `epPct` dans `src/library.js`) : `{ série: { at, e: { 'saison:numéro': % } } }`, par profil, synchronisé (`mergeEps` dans `src/sync.js`, réunion des appareils). Vu = moins de 90 s restantes ou 95 %.
 - Lecteurs natifs : `pcts` (liste séparée par des virgules), mis à jour pendant la lecture (`notePct` Android, `S.pcts` Lua). PC : le trait est peint dans l'image (`finish`, `desktop/stills.js`), figé à l'ouverture du panneau.
 - Les épisodes vus avant cette version n'ont pas de trait (seul le dernier en cours était mémorisé).
+- Reprise : toucher un épisode entamé (fiche, listes des lecteurs) le reprend à `t` (`epResume`, plus de 30 s et pas encore vu), sinon début. Lecteurs natifs : `resumes` ; « épisode suivant » part toujours du début.

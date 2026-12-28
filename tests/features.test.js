@@ -7,7 +7,7 @@ import { usable } from '../src/introdb.js';
 import { profiles, currentProfile, addProfile, renameProfile, useProfile, dropProfile, nameError } from '../src/profiles.js';
 import { matchTrend } from '../src/trends.js';
 import { norm } from '../src/search.js';
-import { markEp, epPct } from '../src/library.js';
+import { markEp, epPct, epResume } from '../src/library.js';
 import { mergeEps } from '../src/sync.js';
 import { kv } from '../src/store.js';
 
@@ -121,11 +121,16 @@ describe('avancement des épisodes', () => {
     expect([1, 2, 3].map((n) => epPct(parent, 1, n))).toEqual([100, 30, 0]);
     expect(epPct({ ...parent, id: 8, vars: [{ id: 7 }] }, '1', '2')).toBe(30); // autre version de la même série
   });
+  it('un épisode entamé reprend, un épisode vu ou à peine commencé repart du début', () => {
+    markEp(ep(1), 2950, 3000); markEp(ep(2), 900, 3000); markEp(ep(3), 12, 3000);
+    expect([1, 2, 3, 4].map((n) => epResume(parent, 1, n))).toEqual([0, 900, 0, 0]);
+    markEp(ep(2), 2990, 3000); expect(epResume(parent, 1, 2)).toBe(0);
+  });
   it('épisode en cours enregistré avant ce suivi : repris de la progression', () => {
     kv.set('prog', { series7: { t: 600, d: 1200, at: 1, ep: { season: 1, num: 4 } } });
     expect(epPct(parent, 1, 4)).toBe(50); expect(epPct(parent, 1, 3)).toBe(0);
   });
   it('réunit deux appareils, le plus récent l’emporte', () => {
-    expect(mergeEps({ s: { at: 2, e: { '1:1': 40, '1:2': 10 } } }, { s: { at: 1, e: { '1:1': 90, '1:3': 5 } }, z: { at: 1, e: {} } })).toEqual({ s: { at: 2, e: { '1:1': 40, '1:2': 10, '1:3': 5 } }, z: { at: 1, e: {} } });
+    expect(mergeEps({ s: { at: 2, e: { '1:1': 40, '1:2': 10 } } }, { s: { at: 1, e: { '1:1': 90, '1:3': 5 } }, z: { at: 1, e: {} } })).toEqual({ s: { at: 2, e: { '1:1': 40, '1:2': 10, '1:3': 5 }, t: {} }, z: { at: 1, e: {} } });
   });
 });

@@ -62,6 +62,7 @@ public class NativePlayerPlugin extends Plugin {
             JSArray stills = call.getArray("stills");
             if (stills != null) intent.putExtra("stills", stills.<String>toList().toArray(new String[0]));
             intent.putExtra("pcts", call.getString("pcts", ""));
+            intent.putExtra("resumes", call.getString("resumes", ""));
             JSArray plots = call.getArray("plots");
             if (plots != null) intent.putExtra("plots", plots.<String>toList().toArray(new String[0]));
             intent.putExtra("fallback", Boolean.TRUE.equals(call.getBoolean("fallback", false)));

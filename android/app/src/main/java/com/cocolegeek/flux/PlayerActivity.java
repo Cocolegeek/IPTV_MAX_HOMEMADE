@@ -158,6 +158,7 @@ public class PlayerActivity extends AppCompatActivity {
     private String[] stills;
     private String[] plots;
     private int[] pcts = new int[0]; // avancement de chaque épisode (0 à 100)
+    private int[] resumes = new int[0]; // secondes où reprendre un épisode choisi dans la liste (0 : début)
     private static final HashMap<String, Bitmap> STILLS = new HashMap<>(); // vignettes déjà chargées (panneau des épisodes)
     private static final ExecutorService STILL_POOL = Executors.newFixedThreadPool(3);
     private final ArrayList<Object[]> stillWait = new ArrayList<>(); // { ligne, adresse, image } : chargées seulement à l'approche de l'écran
@@ -349,12 +350,8 @@ public class PlayerActivity extends AppCompatActivity {
         epis = getIntent().getStringArrayExtra("epis");
         stills = getIntent().getStringArrayExtra("stills");
         plots = getIntent().getStringArrayExtra("plots");
-        String pc = getIntent().getStringExtra("pcts");
-        if (pc != null && !pc.isEmpty()) {
-            String[] a = pc.split(",");
-            pcts = new int[a.length];
-            for (int i = 0; i < a.length; i++) try { pcts[i] = Integer.parseInt(a[i]); } catch (NumberFormatException e) { /* 0 */ }
-        }
+        pcts = ints("pcts");
+        resumes = ints("resumes");
         // Haut : retour, titre, réglages
         FrameLayout t = new FrameLayout(this);
         t.setBackground(fade(true));
@@ -1760,7 +1757,8 @@ public class PlayerActivity extends AppCompatActivity {
             Runnable go = () -> {
                 closePanel();
                 if (live) { goChannel(base + at); return; }
-                player.seekTo(at, 0);
+                // Épisode entamé : il reprend où il s'est arrêté ; celui en cours continue.
+                if (at != player.getCurrentMediaItemIndex()) player.seekTo(at, at < resumes.length ? resumes[at] * 1000L : 0);
                 player.play();
                 showControls(true);
             };
@@ -3169,6 +3167,16 @@ public class PlayerActivity extends AppCompatActivity {
         }
     }
 
+    /** Liste d'entiers reçue de l'application, séparés par des virgules. */
+    private int[] ints(String key) {
+        String v = getIntent().getStringExtra(key);
+        if (v == null || v.isEmpty()) return new int[0];
+        String[] a = v.split(",");
+        int[] out = new int[a.length];
+        for (int i = 0; i < a.length; i++) try { out[i] = Integer.parseInt(a[i]); } catch (NumberFormatException e) { /* 0 */ }
+        return out;
+    }
+
     /** Avancement de l'épisode en cours, pour le trait rouge de sa vignette (90 dernières secondes : terminé). */
     private void notePct() {
         if (live || player == null) return;
@@ -3177,6 +3185,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (i < 0 || i >= pcts.length || d == C.TIME_UNSET || d <= 0 || p <= 5000) return;
         int v = (int) Math.max(1, Math.round(p * 100.0 / d));
         pcts[i] = d - p < 90_000 || v >= 95 ? 100 : v;
+        if (i < resumes.length) resumes[i] = pcts[i] < 100 && p > 30_000 ? (int) (p / 1000) : 0;
     }
 
     /** Position transmise à l'application pendant la lecture (toutes les 10 s et à la mise en arrière-plan). */

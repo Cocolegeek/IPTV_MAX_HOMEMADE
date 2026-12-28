@@ -5,7 +5,7 @@ import { fmt } from './format.js';
 import { skGet, learnSkip, introDue, INTRO, exactDue } from './skip.js';
 import { marksOf, usable } from './introdb.js';
 import { S } from './state.js';
-import { epPct } from './library.js';
+import { epPct, epResume } from './library.js';
 import { epBar } from './rows.js';
 import { episodeStills } from './tmdb.js';
 import { touchUi, tchSync } from './touchui.js';
@@ -66,7 +66,7 @@ export function episodesPanel() {
       const th = $('.eth2', b);
       const set = (u) => { const im = new Image(); im.onload = () => { th.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; th.classList.add('on'); }; im.src = u; };
       if (e.img) set(e.img); else pics.push([e, set]);
-      b.onclick = () => { p.remove(); goTo(n); };
+      b.onclick = () => { p.remove(); if (n !== S.qi) goTo(n, epResume(e.parent, e.season, e.num)); };
       box.appendChild(b);
       return;
     }

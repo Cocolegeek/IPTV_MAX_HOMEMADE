@@ -43,7 +43,7 @@ export function mergeEps(a, b) {
   const out = {};
   new Set([...Object.keys(a || {}), ...Object.keys(b || {})]).forEach((k) => {
     const [old, last] = [(a || {})[k], (b || {})[k]].filter((x) => x && x.e).sort((x, y) => (x.at || 0) - (y.at || 0)).concat(null);
-    if (old) out[k] = last ? { at: last.at, e: { ...old.e, ...last.e } } : old;
+    if (old) out[k] = last ? { at: last.at, e: { ...old.e, ...last.e }, t: { ...old.t, ...last.t } } : old;
   });
   return out;
 }

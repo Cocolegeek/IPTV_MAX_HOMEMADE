@@ -60,15 +60,15 @@
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/NativePlayerPlugin.java": {
-    "mtime": 1798461551.7529142,
-    "seen": 1798461614.3590827,
-    "ast_hash": "940e4100e44e0efc7f25d341ab2d4010",
+    "mtime": 1798461979.3309286,
+    "seen": 1798462073.5117488,
+    "ast_hash": "381160336041761f96f860c886cecb57",
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/PlayerActivity.java": {
-    "mtime": 1798461551.7543714,
-    "seen": 1798461614.3590858,
-    "ast_hash": "94f2dd472ba1ff280fcd2312c78bf6b9",
+    "mtime": 1798461979.3333082,
+    "seen": 1798462073.5117524,
+    "ast_hash": "b4ae456c4640d59314d0e246eb03b8c4",
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/UpdatePlugin.java": {
@@ -126,15 +126,15 @@
     "semantic_hash": ""
   },
   "desktop/mpv-ui/potimarron.lua": {
-    "mtime": 1798461551.752424,
-    "seen": 1798461614.3590999,
-    "ast_hash": "98668efb2a6cda6d4acff63e416942e7",
+    "mtime": 1798461979.3302557,
+    "seen": 1798462073.511769,
+    "ast_hash": "4ea15c76a013f6cbc7ea1bc1964be243",
     "semantic_hash": ""
   },
   "desktop/mpv.js": {
-    "mtime": 1798461551.7490885,
-    "seen": 1798461614.3591008,
-    "ast_hash": "bb9e0ddb413747a7e614b6710ee89159",
+    "mtime": 1798461979.329472,
+    "seen": 1798462073.5117705,
+    "ast_hash": "2d995f30bb662e10211dfac9cf2ea4f0",
     "semantic_hash": ""
   },
   "desktop/netdiag.js": {
@@ -732,9 +732,9 @@
     "semantic_hash": ""
   },
   "docs/HISTORIQUE.md": {
-    "mtime": 1798461611.914352,
-    "seen": 1798461614.3592186,
-    "ast_hash": "7dcce572d5b1f0fb7958f5525d67bb9d",
+    "mtime": 1798462071.145541,
+    "seen": 1798462073.5118842,
+    "ast_hash": "1c35c78c9487047167074e665ee24229",
     "semantic_hash": ""
   },
   ".github/dependabot.yml": {
@@ -798,9 +798,9 @@
     "semantic_hash": ""
   },
   "src/detailui.js": {
-    "mtime": 1798461570.4676037,
-    "seen": 1798461614.3591208,
-    "ast_hash": "c8306d3d3764130591460a1c0200b8d9",
+    "mtime": 1798461979.3291633,
+    "seen": 1798462073.5117915,
+    "ast_hash": "3314cdf6f0dd44b45745c7f19990c503",
     "semantic_hash": ""
   },
   "src/dom.js": {
@@ -828,9 +828,9 @@
     "semantic_hash": ""
   },
   "src/library.js": {
-    "mtime": 1798461551.7287548,
-    "seen": 1798461614.3591335,
-    "ast_hash": "cc20d8005d0802fb2e601b6c573b7dad",
+    "mtime": 1798461979.328137,
+    "seen": 1798462073.5118046,
+    "ast_hash": "b4922756525dcb669028e59cf9da6e8b",
     "semantic_hash": ""
   },
   "src/livetime.js": {
@@ -846,15 +846,15 @@
     "semantic_hash": ""
   },
   "src/playback.js": {
-    "mtime": 1798461551.7440426,
-    "seen": 1798461614.3591433,
-    "ast_hash": "452c10642354d3e63ec5560aa228be55",
+    "mtime": 1798461979.3286595,
+    "seen": 1798462073.5118136,
+    "ast_hash": "1d25988b4f3de2e89e1fab04b9279dc8",
     "semantic_hash": ""
   },
   "src/playerpanels.js": {
-    "mtime": 1798461551.744454,
-    "seen": 1798461614.3591456,
-    "ast_hash": "96cb70d2adf3b96c3310b1dcb34e8056",
+    "mtime": 1798461979.3288534,
+    "seen": 1798462073.5118153,
+    "ast_hash": "a24d56bcef85638c300ac03e5e221ed3",
     "semantic_hash": ""
   },
   "src/rows.js": {
@@ -906,9 +906,9 @@
     "semantic_hash": ""
   },
   "src/sync.js": {
-    "mtime": 1798461551.7302086,
-    "seen": 1798461614.3591652,
-    "ast_hash": "46d3ecfb67bd8f600dc621d7b0fac6bb",
+    "mtime": 1798461979.328369,
+    "seen": 1798462073.5118346,
+    "ast_hash": "52d966748df958ca3452cb5c4fe891f9",
     "semantic_hash": ""
   },
   "tests/sync.test.js": {
@@ -1056,9 +1056,9 @@
     "semantic_hash": ""
   },
   "tools/testbed/android.mjs": {
-    "mtime": 1798461570.485434,
-    "seen": 1798461614.3592062,
-    "ast_hash": "b69cb13eabf1f0e3270d256d2edc4da0",
+    "mtime": 1798462071.145541,
+    "seen": 1798462073.5118728,
+    "ast_hash": "ce2d025c1ac5811608f382fd585f1783",
     "semantic_hash": ""
   },
   ".github/workflows/linux.yml": {
@@ -1236,9 +1236,9 @@
     "semantic_hash": ""
   },
   "tests/features.test.js": {
-    "mtime": 1798461551.7557638,
-    "seen": 1798461614.3591871,
-    "ast_hash": "37a8ad19329ace4de1389f57f8a02f41",
+    "mtime": 1798462002.4622252,
+    "seen": 1798462073.5118544,
+    "ast_hash": "6b6fa99a7a532ff2b6f80e7ed76a49f9",
     "semantic_hash": ""
   },
   "src/profiles.js": {

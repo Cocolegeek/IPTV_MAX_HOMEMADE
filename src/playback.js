@@ -11,7 +11,7 @@ import { $, h } from './dom.js';
 import { TI } from './icons.js';
 import { lv } from './livetime.js';
 import { pushRecent, liveFlat, liveRecent } from './livetv.js';
-import { markEp, epPct, prog, keysOf } from './library.js';
+import { markEp, epPct, epResume, prog, keysOf } from './library.js';
 import { skGet, learnSkip } from './skip.js';
 import { loadMarks, pack } from './introdb.js';
 import { S } from './state.js';
@@ -171,6 +171,7 @@ async function playOnDevice(q, i, resume) {
       // Vignettes des épisodes (panneau « Épisodes » du lecteur Android) : celles du serveur, sinon TMDB / TVmaze (voir plus haut).
       stills: stillsOf,
       pcts: isLive ? '' : list.map((x) => (x.type === 'ep' ? epPct(x.parent, x.season, x.num) : 0)).join(','), // avancement (trait rouge des vignettes)
+      resumes: isLive ? '' : list.map((x) => (x.type === 'ep' ? epResume(x.parent, x.season, x.num) : 0)).join(','), // secondes où reprendre un épisode touché dans la liste
       plots: list.map((x) => (x.type === 'ep' && x.plot ? String(x.plot).slice(0, 220) : '')),
       // Télévision : nom de la série en haut à droite, « S1 : E1 « titre » » dessous.
       heads: list.map((x) => (x.type === 'ep' && x.parent ? titleOf(x.parent) : '')),
@@ -277,8 +278,8 @@ export function channelDigit(d) {
   if (typed.length >= String(q.length).length) typedT = setTimeout(end, 500); else typedT = setTimeout(end, 1600);
   return true;
 }
-export function goTo(i) {
-  S.qi = i; $('.nextup', S.pv).classList.add('hidden'); startItem();
+export function goTo(i, resume) {
+  S.qi = i; $('.nextup', S.pv).classList.add('hidden'); startItem(resume);
   // Chaîne atteinte en zappant : retenue dans « Regardées récemment » et sélectionnée au retour.
   const now = S.queue[S.qi];
   if (now.type === 'live') { pushRecent(now); if (S.retCard) S.retCard = { isConnected: false, _item: now }; }
