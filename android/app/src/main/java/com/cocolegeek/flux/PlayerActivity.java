@@ -1761,8 +1761,19 @@ public class PlayerActivity extends AppCompatActivity {
         }
         if (current != null) {
             current.requestFocus();
+            // Une ligne pas encore mesurée peut refuser la sélection (elle restait sur Lecture) : on la redonne une fois la liste posée.
             final View c = current;
-            panel.post(() -> panel.scrollTo(0, Math.max(0, c.getTop() - panel.getHeight() / 3)));
+            c.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                    c.removeOnLayoutChangeListener(this);
+                    panel.post(() -> {
+                        if (panel.getVisibility() != View.VISIBLE || !panelRows.contains(c)) return;
+                        View f = panel.findFocus();
+                        if (f == null || !panelRows.contains(f)) c.requestFocus();
+                        panel.scrollTo(0, Math.max(0, c.getTop() - panel.getHeight() / 3));
+                    });
+                }
+            });
         }
         if (pics) {
             panel.setOnScrollChangeListener((v, x, y, ox, oy) -> nearStills());
