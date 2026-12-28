@@ -1584,6 +1584,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     /** « Passer l'intro » : 5 premières minutes d'un épisode avec les commandes, et de lui-même 12 s là où la série l'a déjà passée (mêmes règles que src/skip.js). */
     private boolean introDue() {
+        if (true) return false; // « Passer l'intro » retiré (28/12/2026) : sans le moment exact de l'intro, le saut tombait mal ; code gardé, désactivé
         if (!seriesMode || locked || player == null || introDone == player.getCurrentMediaItemIndex()) return false;
         if (panel.getVisibility() == View.VISIBLE || langDlg.getVisibility() == View.VISIBLE || nextCard.getVisibility() == View.VISIBLE) return false;
         long dur = player.getDuration(), pos = player.getCurrentPosition();
@@ -1642,6 +1643,8 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     /** Affiche la carte « Épisode suivant » dès le générique de fin (appris par série, sinon 3 % de la durée entre 25 et 75 s) ; enchaînement automatique 8 s plus tard. */
+    private final Runnable nextTick = this::updateNext;
+
     private void updateNext() {
         if (live || player == null || nextCard == null) return;
         long dur = player.getDuration();
@@ -1659,6 +1662,8 @@ public class PlayerActivity extends AppCompatActivity {
         // Le remplissage monte jusqu'à la fin réelle de l'épisode ; sans enchaînement automatique ou après « Voir le générique », la pastille est pleine.
         float f = manual || !autoNextOn || lead <= 0 ? 1f : Math.max(0f, Math.min(1f, 1f - (dur - pos) / (float) lead));
         nextFill.setLevel(Math.round(f * 10000));
+        handler.removeCallbacks(nextTick);
+        if (!manual && autoNextOn && player.isPlaying()) handler.postDelayed(nextTick, 33); // remplissage continu entre deux mises à jour
         FrameLayout.LayoutParams ncl = (FrameLayout.LayoutParams) nextCard.getLayoutParams();
         // Au-dessus de la barre de commandes quand elle est affichée ; au-dessus des sous-titres quand il y en a (ils occupent le bas de l'image).
         boolean subs = false;

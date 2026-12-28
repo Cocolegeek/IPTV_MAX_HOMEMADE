@@ -19,4 +19,5 @@ export function learnSkip(it, o) {
 }
 // Quand proposer « Passer l'intro » (mêmes règles dans PlayerActivity.java et potimarron.lua) : pendant les 5 premières minutes d'un épisode,
 // avec les commandes ; et de lui-même pendant 12 s là où l'intro de la série a déjà été passée une fois.
-export const introDue = (t, duration, start, shown) => duration > 600 && t >= 3 && t <= 300 && (shown || (start != null && t >= start - 3 && t <= start + 12));
+export const INTRO_BUTTON = false; // « Passer l'intro » retiré (28/12/2026) : sans le moment exact de l'intro, le saut tombait mal ; le code reste, désactivé
+export const introDue = (t, duration, start, shown) => INTRO_BUTTON && duration > 600 && t >= 3 && t <= 300 && (shown || (start != null && t >= start - 3 && t <= start + 12));

@@ -151,7 +151,11 @@ function updateNextUp(v, it) {
   if (!due) { S.npAt = -1; if (!c.classList.contains('hidden')) c.classList.add('hidden'); return; }
   // Deux pastilles discrètes (comme Netflix) : « Épisode suivant » se remplit jusqu'à la vraie fin de l'épisode ; « Voir le générique » refuse l'enchaînement.
   const manual = S.npManual === S.qi;
-  c.style.setProperty('--f', manual || !S.st.autoNext ? '100%' : Math.round(Math.max(0, Math.min(1, 1 - left / lead)) * 100) + '%');
+  c.style.setProperty('--f', manual || !S.st.autoNext ? '100%' : (Math.max(0, Math.min(1, 1 - left / lead)) * 100).toFixed(2) + '%');
+  if (!manual && S.st.autoNext && !S.npRaf) { // remplissage continu, image par image (timeupdate ne tombe que 4 fois par seconde)
+    const step = () => { const d = !c.classList.contains('hidden') && S.npManual !== S.qi && !v.paused; if (!d) { S.npRaf = 0; return; } c.style.setProperty('--f', (Math.max(0, Math.min(1, 1 - (v.duration - v.currentTime) / lead)) * 100).toFixed(2) + '%'); S.npRaf = requestAnimationFrame(step); };
+    S.npRaf = requestAnimationFrame(step);
+  }
   $('.np-skip', c).style.display = manual ? 'none' : '';
   c.classList.toggle('lift', $('.osd', S.pv).classList.contains('on'));
   c.classList.toggle('subs', [...(v.textTracks || [])].some((t) => t.mode === 'showing')); // au-dessus des sous-titres

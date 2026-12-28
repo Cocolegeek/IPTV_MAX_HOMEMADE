@@ -1030,6 +1030,7 @@ end
 -- « Passer l'intro » : exact s'il y a un chapitre ; sinon pendant les 5 premières minutes avec les commandes,
 -- et de lui-même pendant 12 s là où l'intro de la série a déjà été passée (mêmes règles que src/skip.js).
 local function intro_due()
+  do return false end -- « Passer l'intro » retiré (28/12/2026) : sans le moment exact de l'intro, le saut tombait mal ; code gardé, désactivé
   local dur, pos = S.dur or 0, S.pos or 0
   if o.live or S.count <= 1 or not S.loaded or S.menu or S.intro_done == S.idx then return false end
   if intro_chapter(pos) then return true end
@@ -1110,7 +1111,7 @@ local function draw_next()
   fill(rrect(x1, y1, x2, y2, r), manual and WHITE or 'B8B8B8', 0.96)
   if not manual then
     local lead = next_lead()
-    local f = lead > 0 and clamp(1 - ((S.dur or 0) - (S.pos or 0)) / lead, 0, 1) or 0
+    local f = lead > 0 and clamp(1 - ((S.dur or 0) - (mp.get_property_number('time-pos') or S.pos or 0)) / lead, 0, 1) or 0
     if f > 0.02 then fill(rrect(x1, y1, x1 + math.max(h, f * (x2 - x1)), y2, r), WHITE, 1) end
   end
   if hv then stroke(rrect(x1, y1, x2, y2, r), '000000', 0.35, 2 * s) end
