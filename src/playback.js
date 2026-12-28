@@ -152,8 +152,8 @@ async function playOnDevice(q, i, resume) {
     }
   }
   let seen = q[i], ended = false, fail = null;
-  // Repères exacts d'intro et de générique pour les 4 premiers éléments (2 s au plus d'attente) ; les lecteurs natifs les reçoivent en une chaîne.
-  if (!isLive) await Promise.race([Promise.all(list.slice(Math.max(0, i - from), Math.max(0, i - from) + 4).map(loadMarks)), new Promise((ok) => setTimeout(ok, 2000))]);
+  // Repères exacts d'intro et de générique de toute la liste (30 demandes au plus, en parallèle ; 2,5 s d'attente au plus, le reste arrive au cache pour la fois suivante). Les lecteurs natifs les reçoivent en une chaîne.
+  if (!isLive) await Promise.race([Promise.all(list.slice(Math.max(0, i - from), Math.max(0, i - from) + 30).map(loadMarks)), new Promise((ok) => setTimeout(ok, 2500))]);
   try {
     const opts = {
       urls: list.map((x) => api.streamUrl(S.acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...S.st, liveFormat: 'm3u8' } : S.st)),
