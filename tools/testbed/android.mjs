@@ -178,7 +178,47 @@ async function screens(engine, tab, name, tag, panels) {
   await home();
 }
 
+// Panneau « Épisodes » du lecteur : ouvert par son bouton, capturé en haut de liste puis après défilement (EPISODES dans le journal).
+async function episodesShots() {
+  try {
+    await setup('exo');
+    await ev("document.querySelector('.tab[data-tab=\"series\"]').click()");
+    const card = "[...document.querySelectorAll('.card')].find((c) => c._item && c._item.name === 'Banc vignettes')";
+    await waitFor(`!!(${card})`);
+    await ev(`(${card}).click()`);
+    await waitFor("!!document.querySelector('.modal.detail .btn.primary')");
+    await sleep(2500);
+    shot('shots/episodes-1-fiche.png');
+    await ev("document.querySelector('.modal.detail .btn.primary').click()");
+    await sleep(10000);
+    key(127); // pause : les commandes restent affichées et l'écran ne bouge plus (uiautomator attend une image stable)
+    await sleep(1000);
+    let zone = null;
+    if (support === 'tv') { // icônes sans texte : au bout de la rangée du bas (réglages), deux crans à gauche = épisodes
+      for (const k of [19, 20, 22, 22, 22, 22, 22, 22, 21, 21, 23]) { key(k); await sleep(350); }
+    }
+    for (let i = 0; i < 4 && !zone && support !== 'tv'; i++) {
+      if (i) { showControls(); await sleep(700); }
+      try { adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml'); } catch { /* écran animé */ }
+      const xml = adb('shell', 'cat', '/sdcard/ui.xml').toString();
+      zone = /(?:text|content-desc)="Épisodes"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(xml);
+      if (!zone) console.log('bouton Épisodes introuvable :', [...xml.matchAll(/(?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]).join(' | ').slice(0, 300));
+    }
+    if (zone || support === 'tv') {
+      if (zone) adb('shell', 'input', 'tap', String((+zone[1] + +zone[3]) >> 1), String((+zone[2] + +zone[4]) >> 1));
+      await sleep(3500);
+      shot('shots/episodes-2-panneau.png');
+      for (let i = 0; i < 6; i++) { key(20); await sleep(300); }
+      await sleep(2500);
+      shot('shots/episodes-3-bas.png');
+    }
+  } catch (e) { console.log('panneau Épisodes : ' + e.message.slice(0, 120)); diag('épisodes'); }
+  await home();
+  sheet('EPISODES', /^episodes-.*\.png$/, 960, 540, '1x3', 5);
+}
+
 const FILMS = ['Banc MP4 standard', 'Banc MKV deux langues', 'Banc MKV dernière génération', 'Banc AVI ancien', 'Banc WMV ancien'];
+await episodesShots();
 for (const engine of ['exo', 'vlc']) {
   try { await setup(engine); } catch (e) { diag(`préparation ${engine} : ${e.message.slice(0, 80)}`); }
   const other = engine === 'exo' ? 'vlc' : 'exo';

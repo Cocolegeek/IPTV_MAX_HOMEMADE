@@ -45,6 +45,7 @@ function build() {
     m.a.forEach((c, i) => args.push(`-c:a:${i}`, c, `-metadata:s:a:${i}`, `language=${i ? 'eng' : 'fra'}`));
     ff([...args, out]);
   }
+  for (let i = 0; i < 12; i++) if (!existsSync(join(DIR, i + '.jpg'))) ff(['-f', 'lavfi', '-i', `gradients=size=400x225:c0=0x${['c0392b', '2980b9', '27ae60', '8e44ad', 'd35400', '16a085'][i % 6]}:c1=0xf1c40f:seed=${i + 1}`, '-frames:v', '1', join(DIR, i + '.jpg')]);
   const ts = join(DIR, 'live.ts');
   if (!existsSync(ts)) ff([...source(SECONDS, 1), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-g', '50', '-c:a', 'aac', '-f', 'mpegts', ts]);
   if (!existsSync(join(DIR, 'live.m3u8'))) ff(['-i', ts, '-c', 'copy', '-f', 'hls', '-hls_time', '4', '-hls_list_size', '0', '-hls_segment_filename', join(DIR, 'seg%03d.ts'), join(DIR, 'live.m3u8')]);
@@ -52,15 +53,18 @@ function build() {
 
 const now = () => Math.floor(Date.now() / 1000);
 const cat = (id, name) => ({ category_id: id, category_name: name });
-function api(q) {
+function api(q, host) {
   switch (q.get('action')) {
     case 'get_live_categories': return [cat('1', 'Essais')];
     case 'get_vod_categories': return [cat('2', 'Formats')];
     case 'get_series_categories': return [cat('3', 'Essais')];
     case 'get_live_streams': return [{ stream_id: 1, name: 'Chaîne d’essai', category_id: '1' }];
     case 'get_vod_streams': return MOVIES.map((m, i) => ({ stream_id: m.id, name: m.name, category_id: '2', container_extension: m.ext, added: String(now() - i * 60) }));
-    case 'get_series': return [{ series_id: 201, name: 'Banc série', category_id: '3', last_modified: String(now()) }, { series_id: 202, name: 'Banc série sous-titres', category_id: '3', last_modified: String(now()) }];
-    case 'get_series_info': { const sub = q.get('series_id') === '202'; return { info: {}, episodes: { 1: [1, 2].map((n) => ({ id: (sub ? 400 : 300) + n, title: `Épisode ${n}`, episode_num: n, container_extension: sub ? 'mkv' : 'mp4', info: {} })) } }; }
+    case 'get_series': return [{ series_id: 201, name: 'Banc série', category_id: '3', last_modified: String(now()) }, { series_id: 202, name: 'Banc série sous-titres', category_id: '3', last_modified: String(now()) }, { series_id: 203, name: 'Banc vignettes', category_id: '3', last_modified: String(now()) }];
+    case 'get_series_info': {
+      // Douze épisodes avec vignette et résumé (le 3 sans résumé, le 4 sans vignette) : panneau « Épisodes » du lecteur.
+      if (q.get('series_id') === '203') return { info: {}, episodes: { 1: Array.from({ length: 12 }, (_, i) => ({ id: 300 + i, title: ['Le départ', 'Une rencontre inattendue', '1893', 'Le cœur de la ville', 'Science et fiction', 'Un titre d’épisode vraiment très long pour voir la coupure'][i % 6], episode_num: i + 1, container_extension: 'mp4', info: { duration: '00:45:00', plot: i === 2 ? '' : 'Un résumé d’essai assez long pour occuper plus de deux lignes, afin de vérifier que le texte est bien coupé proprement à la fin.', movie_image: i === 3 ? '' : `http://${host}/vue/${i}.jpg` } })) } };
+      const sub = q.get('series_id') === '202'; return { info: {}, episodes: { 1: [1, 2].map((n) => ({ id: (sub ? 400 : 300) + n, title: `Épisode ${n}`, episode_num: n, container_extension: sub ? 'mkv' : 'mp4', info: {} })) } }; }
     case 'get_vod_info': return { info: {} };
     case 'get_short_epg': return { epg_listings: [] };
     default: return { user_info: { auth: 1, status: 'Active', username: 'demo' }, server_info: { timezone: 'Europe/Paris' } };
@@ -92,9 +96,10 @@ export function start() {
     res.on('finish', () => console.log(`[banc] ${res.statusCode} ${u.pathname}${u.searchParams.get('action') ? ' ' + u.searchParams.get('action') : ''}`));
     if (u.pathname === '/player_api.php') {
       res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
-      return res.end(JSON.stringify(api(u.searchParams)));
+      return res.end(JSON.stringify(api(u.searchParams, req.headers.host)));
     }
     const [, kind, , , name = ''] = u.pathname.split('/');
+    if (kind === 'vue') return send(req, res, join(DIR, basename(u.pathname)));
     if (kind === 'movie') return send(req, res, join(DIR, basename(name)));
     if (kind === 'series') return send(req, res, join(DIR, /\.mkv$/.test(name) ? '102.mkv' : '101.mp4'));
     if (kind === 'live') return send(req, res, join(DIR, name.endsWith('.ts') ? 'live.ts' : 'live.m3u8'));
