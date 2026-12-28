@@ -194,8 +194,8 @@ async function episodesShots() {
     key(127); // pause : les commandes restent affichées et l'écran ne bouge plus (uiautomator attend une image stable)
     await sleep(1000);
     let zone = null;
-    if (support === 'tv') { // icônes sans texte : au bout de la rangée du bas (réglages), deux crans à gauche = épisodes
-      for (const k of [19, 20, 22, 22, 22, 22, 22, 22, 21, 21, 23]) { key(k); await sleep(350); }
+    if (support === 'tv') { // icônes sans texte : une seule piste audio, la rangée du bas commence donc par « Épisodes »
+      for (const k of [19, 20, 20, 23]) { key(k); await sleep(500); }
     }
     for (let i = 0; i < 4 && !zone && support !== 'tv'; i++) {
       if (i) { showControls(); await sleep(700); }
@@ -219,6 +219,7 @@ async function episodesShots() {
 
 const FILMS = ['Banc MP4 standard', 'Banc MKV deux langues', 'Banc MKV dernière génération', 'Banc AVI ancien', 'Banc WMV ancien'];
 await episodesShots();
+if (process.env.SEUL === 'episodes') { ws.close(); server.kill(); process.exit(0); } // essai court : « [panneau] » dans le message du commit
 for (const engine of ['exo', 'vlc']) {
   try { await setup(engine); } catch (e) { diag(`préparation ${engine} : ${e.message.slice(0, 80)}`); }
   const other = engine === 'exo' ? 'vlc' : 'exo';
