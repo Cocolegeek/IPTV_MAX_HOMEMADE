@@ -208,7 +208,7 @@ async function holdTests() {
   const rec = (name, ok, got) => { holds.push({ name, ok, got }); console.log(`${ok ? 'OK   ' : 'ÉCART'} appui long : ${name} : ${got}`); };
   if (!dev) dev = [null, '/dev/input/event0'];
   // Sans droits administrateur sur l'émulateur : les évènements passent par la console de l'émulateur (la répétition de touche est fabriquée par Android).
-  const send = (code, v) => { try { adb('emu', 'event', 'send', `1:${code}:${v}`, '0:0:0'); } catch (e) { adb('shell', 'sendevent', dev[1], '1', String(code), String(v)); adb('shell', 'sendevent', dev[1], '0', '0', '0'); } };
+  const send = (code, v) => { try { const o = adb('emu', 'event', 'send', `1:${code}:${v}`, '0:0:0').toString().trim().replace(/\s+/g, ' '); if (!send.said) { send.said = true; console.log('console émulateur :', o.slice(0, 120)); } } catch (e) { adb('shell', 'sendevent', dev[1], '1', String(code), String(v)); adb('shell', 'sendevent', dev[1], '0', '0', '0'); } };
   const hold = async (code, ms) => { send(code, 1); await sleep(ms); send(code, 0); await sleep(2500); };
   const seeks = () => [...adb('logcat', '-d', '-s', 'FluxSeek:I').toString().matchAll(/valide (-?\d+) \/ (-?\d+)/g)].map((m) => [+m[1] / 1000, +m[2] / 1000]);
   const RIGHT = 106, LEFT = 105;
@@ -222,6 +222,9 @@ async function holdTests() {
     await sleep(800);
     await ev("document.querySelector('.modal.detail .btn.primary').click()");
     await sleep(12000);
+    adb('logcat', '-c');
+    key(22); await sleep(2500); // témoin : un appui normal doit être validé par le lecteur (sinon le journal FluxSeek est en cause)
+    console.log('témoin appui court :', JSON.stringify(seeks()));
     adb('logcat', '-c');
     await hold(LEFT, 3000); // au début : reste à 0, sans erreur
     let l = seeks().pop();

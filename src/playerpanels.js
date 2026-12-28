@@ -154,6 +154,7 @@ function updateNextUp(v, it) {
   c.style.setProperty('--f', manual || !S.st.autoNext ? '100%' : Math.round(Math.max(0, Math.min(1, 1 - left / lead)) * 100) + '%');
   $('.np-skip', c).style.display = manual ? 'none' : '';
   c.classList.toggle('lift', $('.osd', S.pv).classList.contains('on'));
+  c.classList.toggle('subs', [...(v.textTracks || [])].some((t) => t.mode === 'showing')); // au-dessus des sous-titres
   if (c.classList.contains('hidden')) { c.classList.remove('hidden'); }
 }
 // « Passer l'intro » : saute la durée connue de la série (85 s au départ). Les déplacements faits à la main juste après corrigent la durée apprise.

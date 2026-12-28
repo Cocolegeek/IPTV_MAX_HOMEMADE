@@ -137,6 +137,7 @@ public class PlayerActivity extends AppCompatActivity {
     private TextView nextCount;
     private int nextDismissed = -1;
     private TextView nextIgnore;
+    private TextView nextGo;
     private android.graphics.drawable.ClipDrawable nextFill;
     // Générique : durée de l'intro et début du générique de fin appris par série (valeurs reçues de l'application, renvoyées à la fermeture).
     /** Télévision : bouton où atterrit « bas » (Audio et sous-titres) quand on passe des touches de lecture aux boutons. */
@@ -689,7 +690,9 @@ public class PlayerActivity extends AppCompatActivity {
         LinearLayout.LayoutParams igp = new LinearLayout.LayoutParams(-2, -2);
         igp.rightMargin = dp(12);
         nextCard.addView(ignore, igp);
-        TextView go = text(15, Color.BLACK, true);
+        TextView go = nextGo = text(15, Color.BLACK, true);
+        go.setSingleLine(true);
+        ignore.setSingleLine(true);
         go.setText("▶  Épisode suivant");
         go.setGravity(Gravity.CENTER);
         go.setPadding(dp(20), dp(11), dp(20), dp(11));
@@ -1657,7 +1660,13 @@ public class PlayerActivity extends AppCompatActivity {
         float f = manual || !autoNextOn || lead <= 0 ? 1f : Math.max(0f, Math.min(1f, 1f - (dur - pos) / (float) lead));
         nextFill.setLevel(Math.round(f * 10000));
         FrameLayout.LayoutParams ncl = (FrameLayout.LayoutParams) nextCard.getLayoutParams();
-        int want = dp(controls ? (tvVod ? 190 : 112) : 28); // au-dessus de la barre de commandes quand elle est affichée
+        // Au-dessus de la barre de commandes quand elle est affichée ; au-dessus des sous-titres quand il y en a (ils occupent le bas de l'image).
+        boolean subs = false;
+        try { subs = player.getCurrentTracks().isTypeSelected(C.TRACK_TYPE_TEXT); } catch (Exception e) { /* pas de pistes */ }
+        int want = controls ? dp(tvVod ? 190 : 112) : (subs ? Math.max(dp(28), (int) (root.getHeight() * 0.27f)) : dp(28));
+        boolean narrow = root.getWidth() > 0 && root.getWidth() < dp(430);
+        nextIgnore.setText(narrow ? "Générique" : "Voir le générique");
+        if (nextGo != null) nextGo.setText(narrow ? "▶ Ép. suivant" : "▶  Épisode suivant");
         if (ncl.bottomMargin != want) { ncl.bottomMargin = want; nextCard.setLayoutParams(ncl); }
         if (nextIgnore != null) nextIgnore.setVisibility(manual ? View.GONE : View.VISIBLE);
         if (nextCard.getVisibility() != View.VISIBLE) nextCard.setVisibility(View.VISIBLE);
