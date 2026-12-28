@@ -1832,10 +1832,6 @@ public class PlayerActivity extends AppCompatActivity {
         np.leftMargin = dp(8);
         np.bottomMargin = dp(4);
         th.addView(n, np);
-        final ImageView play = new ImageView(this);
-        play.setImageDrawable(new PlayBadge());
-        play.setAlpha(0f);
-        th.addView(play, new FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER));
         final GradientDrawable ring = new GradientDrawable();
         ring.setColor(0x00000000);
         ring.setCornerRadius(rad);
@@ -1872,12 +1868,11 @@ public class PlayerActivity extends AppCompatActivity {
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1f);
         cp.leftMargin = dp(14);
         r.addView(col, cp);
-        // Sélection : la vignette s'agrandit, prend un contour rouge vif, des couleurs plus vives et montre l'icône lecture ; le texte reste blanc.
+        // Sélection : la vignette s'agrandit, prend un contour rouge vif et des couleurs plus vives ; le texte reste blanc.
         r.setOnFocusChangeListener((v, on) -> {
             th.setForeground(on ? ring : null);
             img.setColorFilter(on ? vivid : null);
             th.animate().scaleX(on ? 1.06f : 1f).scaleY(on ? 1.06f : 1f).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-            play.animate().alpha(on ? 1f : 0f).setDuration(180).start();
             tt.setTextColor(on ? Color.WHITE : 0xD6FFFFFF);
         });
         r.setFocusable(true);
@@ -1901,30 +1896,6 @@ public class PlayerActivity extends AppCompatActivity {
         d.setEnterFadeDuration(160);
         d.setExitFadeDuration(200);
         return d;
-    }
-
-    /** Icône lecture : disque rouge vif et triangle blanc. */
-    private static final class PlayBadge extends android.graphics.drawable.Drawable {
-        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Path tri = new android.graphics.Path();
-
-        @Override public void draw(android.graphics.Canvas c) {
-            android.graphics.Rect b = getBounds();
-            float r = b.width() / 2f, x = b.exactCenterX(), y = b.exactCenterY();
-            p.setColor(HOT);
-            c.drawCircle(x, y, r, p);
-            tri.rewind();
-            tri.moveTo(x - r * 0.26f, y - r * 0.42f);
-            tri.lineTo(x + r * 0.46f, y);
-            tri.lineTo(x - r * 0.26f, y + r * 0.42f);
-            tri.close();
-            p.setColor(Color.WHITE);
-            c.drawPath(tri, p);
-        }
-
-        @Override public void setAlpha(int a) { }
-        @Override public void setColorFilter(android.graphics.ColorFilter f) { }
-        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     /** Charge une vignette en arrière-plan puis l'affiche en fondu ; rien ne s'affiche si le réseau échoue (le fond sombre et le numéro restent). */

@@ -1424,7 +1424,7 @@ local function draw_eps()
     local sn, en, name = (S.epis[i] or ''):match('^S(%d+) : E(%d+)(.*)$')
     name = name and name:match('« (.+) »') or nil
     -- Sans vignette (ou en attendant) : fond sombre et numéro.
-    -- Épisode sélectionné : vignette un peu plus grande et plus vive, contour rouge vif, halo et icône lecture (déjà dans l'image).
+    -- Épisode sélectionné : vignette un peu plus grande et plus vive, contour rouge vif et halo.
     local gx, gy = on and math.floor(4 * s) or 0, on and math.floor(2.25 * s) or 0
     if on then
       -- Contours seulement : rien de plein sous l'image.
