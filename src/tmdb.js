@@ -322,6 +322,24 @@ export function person(id) {
   p.then((v) => { if (!v) personMem.delete(id); });
   return p;
 }
+// Les films d'une saga (collection TMDB), dans l'ordre de sortie.
+const collMem = new Map();
+export function collection(id) {
+  const key = tmdbKey.get();
+  if (!key || !id) return Promise.resolve([]);
+  if (collMem.has(id)) return collMem.get(id);
+  const p = (async () => {
+    await slot();
+    try {
+      const j = await tmdbGet(`collection/${encodeURIComponent(id)}`, key, 'fr-FR');
+      return ((j && j.parts) || []).slice().sort((a, b) => String(a.release_date || '9').localeCompare(String(b.release_date || '9')))
+        .map((m) => ({ title: m.title || m.name, original: m.original_title || m.original_name, year: String(m.release_date || '').slice(0, 4) }));
+    } catch { return null; } finally { free(); }
+  })();
+  collMem.set(id, p);
+  p.then((v) => { if (!v) collMem.delete(id); });
+  return p;
+}
 // La bande-annonce à proposer : officielle et en français d'abord, sinon en anglais.
 export function bestTrailer(list) {
   const rank = (v) => (v.type === 'Trailer' ? 4 : 0) + (v.iso_639_1 === 'fr' ? 2 : 0) + (v.official ? 1 : 0);
@@ -373,6 +391,7 @@ export async function details(item) {
         poster: img(j.poster_path, 'w500'), backdrop: img(j.backdrop_path, 'w1280'),
         makers: makers.slice(0, 2).map((c) => ({ id: c.id, name: c.name, photo: img(c.profile_path, 'w185') })),
         cast: ((j.credits && j.credits.cast) || []).slice(0, 12).map((c) => ({ id: c.id, name: c.name, role: c.character, photo: img(c.profile_path, 'w185') })),
+        collection: j.belongs_to_collection ? { id: j.belongs_to_collection.id, name: j.belongs_to_collection.name } : null,
         trailer: bestTrailer((j.videos && j.videos.results) || []),
         near: near.map((m) => ({ title: m.title || m.name, original: m.original_title || m.original_name, year: String(m.release_date || m.first_air_date || '').slice(0, 4) })),
       };

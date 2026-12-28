@@ -1,4 +1,5 @@
 // Client API Xtream Codes + données de démo.
+import { fillLogos } from './logos.js';
 import { account } from './store.js';
 import { isNative } from './native.js';
 import { readInfo, trouble, keepInfo } from './subscription.js';
@@ -118,6 +119,7 @@ export async function loadCatalog(a, onProgress = () => {}) {
   const series = (ss || []).map((x) => ({ type: 'series', id: x.series_id, name: x.name, poster: x.cover, backdrop: (x.backdrop_path || [])[0], plot: x.plot, cat: x.category_id, rating: +x.rating || 0, added: +x.last_modified || 0, ...tmdbOf(x) }));
   group(lc, live); group(vc, movies); group(sc, series);
   live.forEach((x) => (x.catName = liveCat(x.catName))); // « FR TV SD », « FR TV HD »… : une seule catégorie
+  await fillLogos(live);
   // Une chaîne en plusieurs qualités (HD, FHD, 4K…) n'occupe qu'une case ; le lecteur propose les qualités.
   // Un film ou une série en plusieurs versions (4K, Full HD, multi-pistes, VF…) n'occupe aussi qu'une affiche.
   return { live: groupLive(live), movies: groupMovies(movies), series: groupSeries(series), q: 5 };
@@ -232,6 +234,7 @@ async function loadM3u(src) {
     m3uUrls.set('live' + (i + 1), x.url);
     return { type: 'live', id: i + 1, name: x.name, icon: x.icon, cat: c, catName: g, epg: x.epg, arch: 0 };
   });
+  await fillLogos(live);
   const vod = demoVod(m3uUrls);
   return { live: groupLive(live), movies: groupMovies(vod.movies), series: groupSeries(vod.series), q: 5 };
 }

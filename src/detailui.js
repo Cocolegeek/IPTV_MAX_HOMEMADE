@@ -1,6 +1,6 @@
 // Fiche d’un film ou d’une série, acteurs, saisons, titres proches.
 import * as api from './api.js';
-import { details, person, cleanTitle, nice, episodeStills } from './tmdb.js';
+import { details, collection, person, cleanTitle, nice, episodeStills } from './tmdb.js';
 import { createIndex, norm } from './search.js';
 import { focus, current } from './nav.js';
 import { $, h, esc } from './dom.js';
@@ -317,6 +317,19 @@ async function fillDetails(m, it, infoP) {
       x.appendChild(row);
     }
     const near = nearInCatalog(it, d);
+    // Saga (films d'une même collection TMDB présents dans le catalogue), avant les « similaires ».
+    if (it.type === 'movie' && d && d.collection) collection(d.collection.id).then((parts) => {
+      if (!parts || !m.parentNode) return;
+      const map = titleMap(S.cat.movies), seen = new Set([it]), items = [];
+      parts.forEach((n) => { const l = [n.title, n.original].reduce((a, t) => a || (t && map.get(norm(t))), null); const f = l && l[0]; if (f && !seen.has(f)) { seen.add(f); items.push(f); } });
+      if (!items.length) return;
+      const nm = String(d.collection.name || '').replace(/\s*[-–]?\s*(saga|collection)\s*$/i, '').replace(/^(saga|collection)\s*/i, '').trim();
+      const row = rowEl({ title: nm ? 'Saga · ' + nm : 'Saga', items });
+      row.classList.add('near');
+      nearArrows(row);
+      row.addEventListener('click', (e) => { const c = e.target.closest ? e.target.closest('.card') : null; if (c && c._item) open(c._item); });
+      const first = $('.near', x); if (first) x.insertBefore(row, first); else x.appendChild(row);
+    });
     if (near.length) {
       const row = rowEl({ title: it.type === 'series' ? 'Séries similaires' : 'Films similaires', items: near });
       row.classList.add('near');
