@@ -82,6 +82,8 @@ async function call(a, action, extra = '') {
     // Les messages du proxy sont courts et en texte brut : on les affiche tels quels.
     // Seuls les messages connus du Worker sont repris : un autre texte pourrait contenir les identifiants.
     if (/^(URL invalide|Protocole refusé|ALLOWED_HOSTS non configuré|Serveur injoignable|Hôte non autorisé : [\w.\-\[\]:]+)$/.test(body)) throw new Error(body);
+    // Version web : le fournisseur refuse souvent les navigateurs et les adresses du proxy (403) alors que l'application passe.
+    if (r.status === 403 && !isNative && !desktop) throw new Error('Le fournisseur refuse la version web (HTTP 403), alors que ton abonnement est peut-être valide. Utilise l’application Android, Windows, Mac ou Linux (page Télécharger).');
     throw new Error(httpCause(r.status));
   }
   try { return await r.json(); } catch { throw new Error('Réponse inattendue : est-ce bien un serveur Xtream ?'); }

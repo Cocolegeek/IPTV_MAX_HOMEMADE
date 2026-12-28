@@ -1,7 +1,7 @@
 # Graph Report - IPTV_MAX_HOMEMADE  (2026-12-28)
 
 ## Corpus Check
-- 144 files · ~177,458 words
+- 144 files · ~177,512 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 33 file(s) not represented in the graph (top: .xml 9, .woff2 9, (none) 5)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `c8dd351b`
+- Built from commit: `d2bef611`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -147,10 +147,10 @@
   docs/HISTORIQUE.md → src/livetv.js
 - `Lot « Direct, séries, réglages » (3 déc.)` --references--> `swBuild()`  [INFERRED]
   docs/HISTORIQUE.md → vite.config.js
-- `Lot « Direct, séries, réglages » (3 déc.)` --references--> `applyMenu()`  [INFERRED]
-  docs/HISTORIQUE.md → src/app.js
-- `27 déc. 2026 : améliorations issues de l'audit par personas` --references--> `failView()`  [INFERRED]
-  docs/HISTORIQUE.md → src/app.js
+- `État du projet (au 5 décembre 2026)` --references--> `netCause()`  [INFERRED]
+  docs/HISTORIQUE.md → src/api.js
+- `27 déc. 2026 : améliorations issues de l'audit par personas` --references--> `httpCause()`  [INFERRED]
+  docs/HISTORIQUE.md → src/api.js
 
 ## Import Cycles
 - 2-file cycle: `src/app.js -> src/detailui.js -> src/app.js`
@@ -164,15 +164,15 @@
 - 2-file cycle: `src/app.js -> src/ui.js -> src/app.js`
 - 2-file cycle: `src/detailui.js -> src/rows.js -> src/detailui.js`
 - 2-file cycle: `src/detailui.js -> src/heroui.js -> src/detailui.js`
-- 2-file cycle: `src/discover.js -> src/rows.js -> src/discover.js`
+- 2-file cycle: `src/endscreen.js -> src/playback.js -> src/endscreen.js`
 - 2-file cycle: `src/guide.js -> src/rows.js -> src/guide.js`
 - 2-file cycle: `src/heroui.js -> src/rows.js -> src/heroui.js`
-- 2-file cycle: `src/homerow.js -> src/livetv.js -> src/homerow.js`
 - 2-file cycle: `src/livetv.js -> src/rows.js -> src/livetv.js`
 - 2-file cycle: `src/livetv.js -> src/playback.js -> src/livetv.js`
 - 2-file cycle: `src/playback.js -> src/preview.js -> src/playback.js`
 - 2-file cycle: `src/playback.js -> src/playerpanels.js -> src/playback.js`
 - 2-file cycle: `src/playback.js -> src/touchui.js -> src/playback.js`
+- 2-file cycle: `src/preview.js -> src/rows.js -> src/preview.js`
 
 ## Communities (122 total, 26 thin omitted)
 
@@ -567,16 +567,16 @@ Nodes (5): FILM, IPTV_PASS, IPTV_URL, IPTV_USER, env
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Lot « Direct, séries, réglages » (3 déc.)` connect `Lot « Direct, séries, réglages » (3 déc.)` to `potimarron.lua`, `app.js`, `livetv.js`, `PlayerActivity`, `api.js`, `tmdb.js`, `.buildUi`, `UpdatePlugin.java`, `rows.js`, `nav.js`, `playback.js`, `app.js`, `État du projet (au 5 décembre 2026)`, `searchui.js`, `État du projet (au 5 décembre 2026)`, `heroui.js`, `catalog.test.js`, `.refresh`, `MainActivity.java`, `settingsView`, `windows.mjs`, `.buildPanel`, `.finish`?**
-  _High betweenness centrality (0.175) - this node is a cross-community bridge._
+  _High betweenness centrality (0.172) - this node is a cross-community bridge._
 - **Are the 8 inferred relationships involving `PlayerActivity` (e.g. with `23 déc. 2026 : bascule des lecteurs Android, catalogue nettoyé` and `27 déc. 2026 : film absent de « Poursuivre la lecture » (signalé par Aurèle, Windows)`) actually correct?**
   _`PlayerActivity` has 8 INFERRED edges - model-reasoned connections that need verification._
 - **Should `potimarron.lua` be split into smaller, more focused modules?**
   _Cohesion score 0.054090450005611045 - nodes in this community are weakly interconnected._
-- **Why does `État du projet (au 5 décembre 2026)` connect `État du projet (au 5 décembre 2026)` to `potimarron.lua`, `app.js`, `livetv.js`, `PlayerActivity`, `api.js`, `tmdb.js`, `quality.js`, `UpdatePlugin.java`, `mpv.js`, `main.js`, `playback.js`, `app.js`, `searchui.js`, `État du projet (au 5 décembre 2026)`, `Lot « Direct, séries, réglages » (3 déc.)`, `catalog.test.js`, `.refresh`, `.dp`, `settingsView`, `.buildPanel`, `.finish`?**
-  _High betweenness centrality (0.146) - this node is a cross-community bridge._
+- **Why does `PlayerActivity` connect `PlayerActivity` to `PlayerActivity.java`, `.buildUi`, `Icon`, `État du projet (au 5 décembre 2026)`, `VlcPlayer.java`, `Lot « Direct, séries, réglages » (3 déc.)`, `catalog.test.js`, `VlcPlayer`, `.refresh`, `Pick`, `MainActivity.java`, `.dp`, `.buildTextRenderers`, `.buildPanel`, `.finish`, `android.view.ScaleGestureDetector`?**
+  _High betweenness centrality (0.166) - this node is a cross-community bridge._
 - **Are the 148 inferred relationships involving `Lot « Direct, séries, réglages » (3 déc.)` (e.g. with `.immersive()` and `NativePlayerPlugin`) actually correct?**
   _`Lot « Direct, séries, réglages » (3 déc.)` has 148 INFERRED edges - model-reasoned connections that need verification._
 - **Should `app.js` be split into smaller, more focused modules?**
   _Cohesion score 0.10714285714285714 - nodes in this community are weakly interconnected._
-- **Why does `PlayerActivity` connect `PlayerActivity` to `PlayerActivity.java`, `.buildUi`, `Icon`, `État du projet (au 5 décembre 2026)`, `VlcPlayer.java`, `Lot « Direct, séries, réglages » (3 déc.)`, `catalog.test.js`, `VlcPlayer`, `.refresh`, `Pick`, `MainActivity.java`, `.dp`, `.buildTextRenderers`, `.buildPanel`, `.finish`, `android.view.ScaleGestureDetector`?**
-  _High betweenness centrality (0.136) - this node is a cross-community bridge._
+- **Why does `État du projet (au 5 décembre 2026)` connect `État du projet (au 5 décembre 2026)` to `potimarron.lua`, `app.js`, `livetv.js`, `PlayerActivity`, `api.js`, `tmdb.js`, `quality.js`, `UpdatePlugin.java`, `mpv.js`, `main.js`, `playback.js`, `app.js`, `searchui.js`, `État du projet (au 5 décembre 2026)`, `Lot « Direct, séries, réglages » (3 déc.)`, `catalog.test.js`, `.refresh`, `.dp`, `settingsView`, `.buildPanel`, `.finish`?**
+  _High betweenness centrality (0.153) - this node is a cross-community bridge._
