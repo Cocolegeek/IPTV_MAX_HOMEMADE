@@ -186,7 +186,7 @@ ipcMain.handle('flux:play', async (event, options) => {
   const hideT = setTimeout(() => { if (playing && win && !win.isDestroyed()) win.setSkipTaskbar(true); }, 900);
   try {
     const bin = mpv.mpvBin(path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, 'vendor'), 'mpv'));
-    return await mpv.play(bin, { ...options, userAgent, onProgress: (p) => { if (win && !win.isDestroyed()) win.webContents.send('flux:progress', p); keepStorage(); }, ui: app.isPackaged ? path.join(process.resourcesPath, 'mpv-ui', 'potimarron.lua') : path.join(__dirname, 'mpv-ui', 'potimarron.lua') });
+    return await mpv.play(bin, { ...options, userAgent, still: require('./stills').still, onProgress: (p) => { if (win && !win.isDestroyed()) win.webContents.send('flux:progress', p); keepStorage(); }, ui: app.isPackaged ? path.join(process.resourcesPath, 'mpv-ui', 'potimarron.lua') : path.join(__dirname, 'mpv-ui', 'potimarron.lua') });
   } finally {
     playing = false;
     clearTimeout(hideT);

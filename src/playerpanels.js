@@ -72,8 +72,8 @@ export function episodesPanel() {
     b.onclick = () => { p.remove(); if (n !== S.qi || !live) goTo(n); };
     box.appendChild(b);
   });
+  if (S.queue[S.qi].type === 'ep') p.classList.add('eps');
   if (pics.length) {
-    p.classList.add('eps');
     const cur = S.queue[S.qi];
     episodeStills(cur.parent, cur.season).then((st) => { if (st) pics.forEach(([e, set]) => { if (e.season === cur.season && st[e.num]) set(st[e.num]); }); }).catch(() => {});
   }

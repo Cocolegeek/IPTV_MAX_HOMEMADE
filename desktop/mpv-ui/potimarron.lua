@@ -27,6 +27,7 @@ local S = {
   regions = {}, seek_sent = 0, click = nil, dbl = 0,
   titles = {}, next_manual = -1, np_at = -1, intro_done = -1, skip_last = nil, seeking = false,
   base = 0, total = 0, typed = '', -- direct : place de la liste reçue dans la liste complète, numéro en cours de saisie
+  plots = {}, pics = {}, -- résumé de chaque épisode, et s'il a une vignette
   heads = {}, epis = {}, -- nom de la série et « S1 : E2 « titre » » de chaque élément de la liste
   vlabels = nil, vcur = 0, -- qualités de la chaîne en cours (HD, Full HD, 4K…)
 }
@@ -472,6 +473,7 @@ local function open_episodes(parent)
     items[#items + 1] = { label = ep_title(i), check = i == S.idx, fn = function() close_menu(); if at ~= S.idx then goto_index(at) end end }
   end
   open_menu(o.live and 'Chaînes' or 'Épisodes', items, parent, S.idx + 1)
+  if not o.live and (S.epis[S.idx + 1] or '') ~= '' then S.menu.kind = 'eps' end -- série : grand panneau avec vignettes
 end
 -- Chaîne en plusieurs qualités : on change seulement de flux, la chaîne reste la même (l'application recharge l'adresse).
 local function has_qualities() return o.live and S.vlabels and #S.vlabels > 1 end
@@ -1319,6 +1321,110 @@ local function draw_langs()
   end
 end
 
+-- Vignettes (overlay-add de mpv) : pixels préparés par l'application (desktop/stills.js), toujours au-dessus du dessin ASS.
+-- `pics.want` = celles du dessin en cours ; seules les différences avec l'écran sont envoyées à mpv.
+local pics = { ready = {}, asked = {}, want = {}, on = {} }
+local function still(i, x, y, w, h)
+  if not S.pics[i] then return false end
+  local key = i .. ':' .. w .. 'x' .. h
+  if pics.ready[key] then pics.want[#pics.want + 1] = { key = key .. '@' .. x .. ',' .. y, file = pics.ready[key], x = x, y = y, w = w, h = h }; return true
+  elseif not pics.asked[key] then
+    pics.asked[key] = true
+    mp.commandv('script-message', 'flux-still', tostring(i - 1), tostring(w), tostring(h))
+  end
+  return false
+end
+local function show_pics()
+  for n = 1, math.max(#pics.want, #pics.on) do
+    local a, b = pics.want[n], pics.on[n]
+    if a and not (b and b.key == a.key) then
+      mp.commandv('overlay-add', tostring(n), tostring(a.x), tostring(a.y), a.file, '0', 'bgra', tostring(a.w), tostring(a.h), tostring(a.w * 4))
+    elseif b and not a then mp.commandv('overlay-remove', tostring(n)) end
+  end
+  pics.on, pics.want = pics.want, {}
+end
+mp.register_script_message('flux-still-ready', function(i, w, h, file)
+  pics.ready[(tonumber(i) + 1) .. ':' .. w .. 'x' .. h] = file
+  if S.menu and S.menu.kind == 'eps' then redraw() end
+end)
+
+-- Coupe un texte en `max` lignes au plus, d'après une largeur de lettre moyenne.
+local function wrap(str, size, width, max)
+  local lines, cur = {}, ''
+  for w in tostring(str):gmatch('%S+') do
+    local try = cur == '' and w or cur .. ' ' .. w
+    if cur ~= '' and text_w(try, size) > width then
+      if #lines == max - 1 then lines[max] = cur .. '…'; return lines end
+      lines[#lines + 1] = cur; cur = w
+    else cur = try end
+  end
+  if cur ~= '' then lines[#lines + 1] = cur end
+  return lines
+end
+
+-- Panneau « Épisodes » : à droite, pleine hauteur, fondu vers l'image ; vignette, titre, saison et court résumé.
+local function draw_eps()
+  local s, W, H = S.s, S.W, S.H
+  local m = S.menu
+  local pw = math.min(W, clamp(W * 0.44, 470 * s, 620 * s))
+  local x1, x2 = W - pw, W
+  region(0, 0, x1, H, close_menu, 'mclose')
+  x1 = math.floor(x1)
+  local steps = 24
+  local band = math.floor(150 * s / steps) -- bandes en pixels entiers : pas de trait visible entre elles
+  for k = 0, steps - 1 do
+    fill(rect(x1 - (steps - k) * band, 0, x1 - (steps - k - 1) * band, H), '0C0D12', 0.9 * ((k + 0.5) / steps) ^ 1.6)
+  end
+  fill(rect(x1, 0, x2, H), '0C0D12', 0.9)
+  region(x1, 0, x2, H, function() end, 'menu')
+  local pad = 22 * s
+  local hy = 46 * s
+  if over(x1 + pad - 6 * s, hy - 22 * s, x1 + pad + 38 * s, hy + 22 * s) then fill(circ(x1 + pad + 16 * s, hy, 21 * s), WHITE, 0.14) end
+  ICON.back(x1 + pad + 16 * s, hy, 24 * s, WHITE, 1)
+  region(x1 + pad - 6 * s, hy - 22 * s, x1 + pad + 38 * s, hy + 22 * s, menu_back, 'mback')
+  text(m.title, x1 + pad + 50 * s, hy, 23 * s, WHITE, 1, 4, true)
+  local tw = math.floor(168 * s)
+  local th = math.floor(tw * 9 / 16)
+  local top, rowh = 84 * s, th + 20 * s
+  local vis = math.max(1, math.min(#m.items, math.floor((H - top - 14 * s) / rowh)))
+  m.scroll = clamp(m.scroll or 0, 0, math.max(0, #m.items - vis))
+  if m.sel < m.scroll + 1 then m.scroll = m.sel - 1 elseif m.sel > m.scroll + vis then m.scroll = m.sel - vis end
+  m.vis = vis
+  for r = 1, vis do
+    local i = m.scroll + r
+    local it = m.items[i]
+    local ry1 = top + (r - 1) * rowh
+    local ry2 = ry1 + rowh
+    if over(x1, ry1, x2, ry2) then m.sel = i end
+    local bx1, bx2 = x1 + pad - 8 * s, x2 - pad + 4 * s
+    if m.sel == i then
+      fill(rrect(bx1, ry1 + 2 * s, bx2, ry2 - 2 * s, 12 * s), WHITE, 0.13)
+    end
+    local ix, iy = math.floor(x1 + pad), math.floor(ry1 + 10 * s)
+    local sn, en, name = (S.epis[i] or ''):match('^S(%d+) : E(%d+)(.*)$')
+    name = name and name:match('« (.+) »') or nil
+    -- Sans vignette (ou en attendant) : fond sombre et numéro.
+    if not still(i, ix, iy, tw, th) then
+      fill(rrect(ix, iy, ix + tw, iy + th, th * 0.09), '1F212C', 1)
+      text(en or tostring(i), ix + tw / 2, iy + th / 2, 26 * s, WHITE, 0.35, 5, true)
+    end
+    local lx, rx = ix + tw + 14 * s, x2 - pad - 6 * s
+    local clip = { lx, ry1, rx, ry2 }
+    local plot = wrap(S.plots[i] or '', 14 * s, (rx - lx) * 1.08, 2)
+    local y = (ry1 + ry2) / 2 - (42 + #plot * 18) * s / 2
+    text(name or (en and 'Épisode ' .. en) or it.label, lx, y, 18 * s, it.check and RED or WHITE, 1, 7, true, clip)
+    if sn then text('Saison ' .. sn .. ' · Épisode ' .. en, lx, y + 22 * s, 13.5 * s, 'B8BCC8', 1, 7, false, clip) end
+    for n, l in ipairs(plot) do text(l, lx, y + (26 + n * 18) * s, 14 * s, 'B8BCC8', 0.85, 7, false, clip) end
+    region(x1, ry1, x2, ry2, it.fn, 'item')
+  end
+  if #m.items > vis then
+    local track = vis * rowh - 8 * s
+    local bh = math.max(30 * s, track * vis / #m.items)
+    local sy = top + 4 * s + (track - bh) * m.scroll / (#m.items - vis)
+    fill(rrect(x2 - 9 * s, sy, x2 - 6 * s, sy + bh, 1.5 * s), WHITE, 0.35)
+  end
+end
+
 local function layout()
   local W, H = mp.get_osd_size()
   if not W or W <= 0 then W, H = 1280, 720 end
@@ -1330,14 +1436,15 @@ function redraw()
   out = {}
   S.regions = {}
   -- Panneau Audio et sous-titres ouvert : la vidéo seule derrière, sans barres (comme sur Netflix)
-  if S.visible and not (S.menu and S.menu.kind == 'langs') then
+  if S.visible and not (S.menu and S.menu.kind) then
     if o.live then draw_top(); draw_bottom() else draw_top_vod(); draw_bottom_vod() end
   end
   draw_center()
   draw_intro()
   draw_next()
   draw_number()
-  if S.menu then if S.menu.kind == 'langs' then draw_langs() else draw_menu() end end
+  if S.menu then if S.menu.kind == 'langs' then draw_langs() elseif S.menu.kind == 'eps' then draw_eps() else draw_menu() end end
+  show_pics()
   if #out == 0 then
     if S.shown then ov:remove(); S.shown = false end
   else
@@ -1434,6 +1541,10 @@ local function on_wheel(d)
   local m = S.menu
   if m and m.kind == 'langs' then
     m.top = clamp(m.top + d, 1, math.max(1, #m.rows)); redraw(); return
+  end
+  if m and m.kind == 'eps' then
+    m.scroll = clamp((m.scroll or 0) + d, 0, math.max(0, #m.items - (m.vis or 1)))
+    m.sel = clamp(m.sel, m.scroll + 1, m.scroll + (m.vis or 1)); redraw(); return
   end
   if m and over(S.W - 380 * S.s, 0, S.W, S.H) then
     m.scroll = clamp((m.scroll or 0) + d, 0, math.max(0, #m.items - 3)); redraw(); return
@@ -1579,7 +1690,7 @@ mp.register_script_message('flux-titles', function(json)
 end)
 mp.register_script_message('flux-heads', function(json)
   local t = utils.parse_json(json)
-  if type(t) == 'table' then S.heads, S.epis = t.heads or {}, t.epis or {} end
+  if type(t) == 'table' then S.heads, S.epis, S.plots, S.pics = t.heads or {}, t.epis or {}, t.plots or {}, t.pics or {}; redraw() end
 end)
 mp.register_script_message('flux-variants', function(json)
   local t = (json and json ~= '') and utils.parse_json(json) or nil

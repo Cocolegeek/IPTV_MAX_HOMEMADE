@@ -431,3 +431,9 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - `src/introdb.js` : `GET https://api.theintrodb.org/v4/media?tmdb_id=…[&season=&episode=]` (sans clé, CORS ouvert), champs `intro`, `recap`, `credits` en `start_ms`/`end_ms` (début nul = début du film, fin nulle pour le générique). Cache 30 jours (3 jours si rien), 400 entrées. Seul le numéro TMDB part.
 - `usable()` écarte les repères qui ne collent pas à la durée réelle (autre montage). Web : bouton + début de la pastille « Épisode suivant ». Natif : chaîne `marks` (`is:ie:rs:re:cs` par élément, `|` entre éléments) lue par `PlayerActivity` (intent `marks`) et `potimarron.lua` (`potimarron-marks`). 30 éléments à partir du courant préchargés en parallèle (2,5 s au plus ; le reste va au cache).
 - Couverture mesurée le 28/12 sur S1E3 de 20 séries connues et 30 films connus. Pistes non faites : « aperçu » (preview) du prochain épisode, repères pour les éléments au-delà du 4e dans un lecteur natif.
+
+## 28 déc. 2026 : vignettes des épisodes dans les lecteurs
+- `src/playback.js` envoie `stills` (serveur, sinon `episodeStills`, 1,5 s d'attente au plus) et `plots` aux lecteurs natifs.
+- Android : `episodeRow`, `nearStills` (charge les lignes proches de l'écran seulement, 3 à la fois, RGB_565).
+- PC : `draw_eps` dans `potimarron.lua` demande chaque vignette visible (`flux-still`), `desktop/stills.js` (nativeImage) la prépare en BGRA prémultiplié à la taille exacte, coins arrondis et bas assombri, `overlay-add` l'affiche. Sans image : numéro sur fond sombre. Fichiers temporaires effacés à la fin de la lecture.
+- Essai : mpv 0.37 réel sous Xvfb (800 × 500, 720p, 1080p) ; `ordinateur.mjs fin-episode` contrôle la couleur des vignettes dans l'AppImage.

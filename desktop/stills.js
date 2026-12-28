@@ -1,0 +1,48 @@
+// Vignettes d'épisodes pour le panneau « Épisodes » de mpv. mpv n'affiche que des pixels bruts (BGRA, alpha prémultiplié) à la taille exacte :
+// l'image est téléchargée ici, recadrée, arrondie, assombrie en bas, puis écrite dans un fichier temporaire que le lecteur pose à l'écran.
+const { nativeImage, net } = require('electron');
+
+const MAX = 4 * 1024 * 1024;
+const sources = new Map(); // adresse → image décodée (promesse), réutilisée quand la fenêtre change de taille
+
+async function load(url) {
+  const r = await net.fetch(url, { signal: AbortSignal.timeout(10000) });
+  if (!r.ok || Number(r.headers.get('content-length')) > MAX) throw new Error('image refusée');
+  const img = nativeImage.createFromBuffer(Buffer.from(await r.arrayBuffer()));
+  if (img.isEmpty()) throw new Error('image illisible');
+  return img;
+}
+
+// Coins arrondis (bord lissé) et fondu sombre sur le bas de l'image. Modifie `px` sur place.
+function finish(px, w, h, radius) {
+  const from = h * 0.55;
+  for (let y = 0; y < h; y++) {
+    const dark = y > from ? 1 - 0.55 * ((y - from) / (h - from)) : 1;
+    const dy = Math.max(radius - (y + 0.5), y + 0.5 - (h - radius), 0);
+    for (let x = 0; x < w; x++) {
+      const dx = Math.max(radius - (x + 0.5), x + 0.5 - (w - radius), 0);
+      const a = dx && dy ? Math.min(1, Math.max(0, radius - Math.sqrt(dx * dx + dy * dy) + 0.5)) : 1;
+      const i = (y * w + x) * 4, k = a * dark;
+      px[i] *= k; px[i + 1] *= k; px[i + 2] *= k; px[i + 3] = Math.round(255 * a);
+    }
+  }
+  return px;
+}
+
+async function still(url, w, h) {
+  if (!sources.has(url)) {
+    if (sources.size > 80) sources.delete(sources.keys().next().value);
+    const p = load(url);
+    sources.set(url, p);
+    p.catch(() => sources.delete(url));
+  }
+  const img = await sources.get(url);
+  const s = img.getSize(), k = Math.max(w / s.width, h / s.height);
+  const cw = Math.min(s.width, Math.round(w / k)), ch = Math.min(s.height, Math.round(h / k));
+  const out = img.crop({ x: Math.floor((s.width - cw) / 2), y: Math.floor((s.height - ch) / 2), width: cw, height: ch }).resize({ width: w, height: h, quality: 'good' });
+  const px = Buffer.from(out.toBitmap());
+  if (px.length !== w * h * 4) throw new Error('taille inattendue');
+  return finish(px, w, h, Math.round(h * 0.09));
+}
+
+module.exports = { still, finish };

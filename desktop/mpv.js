@@ -156,6 +156,19 @@ function playOnce(bin, o, launch) {
   const id = 'flux-' + crypto.randomBytes(12).toString('hex');
   const pipe = process.platform === 'win32' ? '\\\\.\\pipe\\' + id : path.join(require('os').tmpdir(), id + '.sock');
 
+  // Vignettes du panneau « Épisodes » : le lecteur demande celles qui sont à l'écran, à la taille voulue ; deux à la fois, fichiers effacés à la fin.
+  const stillUrl = (i) => { const u = Array.isArray(o.stills) ? o.stills[i] : ''; return o.still && !o.live && typeof u === 'string' && /^https?:\/\//i.test(u) ? u : ''; };
+  let stillDir = '';
+  const stillJobs = [];
+  let stillBusy = 0;
+  const nextStill = () => {
+    while (stillBusy < 2 && stillJobs.length) {
+      const job = stillJobs.pop(); // la dernière demandée d'abord : c'est elle qui est à l'écran
+      stillBusy++;
+      job().catch(() => { /* pas de vignette : le numéro reste affiché */ }).then(() => { stillBusy--; nextStill(); });
+    }
+  };
+
   return new Promise((resolve, reject) => {
     const proc = launch(bin, args(o, pipe), { stdio: 'ignore', ...(process.platform === 'linux' ? { env: linuxEnv() } : {}) });
     child = proc;
@@ -172,6 +185,8 @@ function playOnce(bin, o, launch) {
       clearTimeout(retry);
       clearTimeout(epgTimer);
       if (socket) socket.destroy();
+      stillJobs.length = 0;
+      if (stillDir) fs.rm(stillDir, { recursive: true, force: true }, () => {});
       if (child === proc) child = null;
       if (error) { proc.kill(); reject(error); } else resolve(state);
     };
@@ -194,7 +209,7 @@ function playOnce(bin, o, launch) {
         // Film / série : nom de la série et « S1 : E2 « titre » » de chaque élément (en-tête du lecteur).
         if (!o.live) {
           const clean = (a) => urls.map((_, i) => String((Array.isArray(a) && a[i]) || ''));
-          send('script-message-to', 'potimarron', 'flux-heads', JSON.stringify({ heads: clean(o.heads), epis: clean(o.epis) }));
+          send('script-message-to', 'potimarron', 'flux-heads', JSON.stringify({ heads: clean(o.heads), epis: clean(o.epis), plots: clean(o.plots), pics: urls.map((_, i) => !!stillUrl(i)) }));
         }
       };
       sendTitles();
@@ -277,6 +292,20 @@ function playOnce(bin, o, launch) {
             const T = Math.floor(Number(msg.args[1]));
             const u = arch[state.index] > 0 && Number.isFinite(T) && T > 0 ? replayUrl(unit(state.index).u, o.tz || 'UTC', T, Math.max(30, Math.ceil((Date.now() / 1000 - T) / 60) + 20)) : '';
             if (u) { clearTimeout(retry); replayT = T; loaded = false; send('script-message-to', 'potimarron', 'flux-replay', String(T)); send('set_property', 'pause', false); send('loadfile', u, 'replace'); }
+          }
+          else if (name === 'flux-still') {
+            const [i, w, h] = msg.args.slice(1, 4).map(Number), u = Number.isInteger(i) ? stillUrl(i) : '';
+            if (u && Number.isInteger(w) && Number.isInteger(h) && w > 15 && h > 15 && w <= 1200 && h <= 800) {
+              stillJobs.push(async () => {
+                const px = await o.still(u, w, h);
+                if (done) return;
+                if (!stillDir) stillDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'potimarron-'));
+                const file = path.join(stillDir, i + '-' + w + 'x' + h + '.bgra');
+                await fs.promises.writeFile(file, px);
+                if (!done) send('script-message-to', 'potimarron', 'flux-still-ready', String(i), String(w), String(h), file);
+              });
+              nextStill();
+            }
           }
           else if (name === 'flux-goto') { const i = Number(msg.args[1]); if (Number.isInteger(i) && i >= 0 && i < urls.length) open(i); }
         } else if (msg.event === 'file-loaded') {

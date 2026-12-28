@@ -146,7 +146,12 @@ async function finEpisode() {
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   const u = `http://127.0.0.1:${server.address().port}/ep.mp4`;
-  ev(`window.fluxDesktop.play({ urls: ['${u}', '${u}?2'], titles: ['Épisode 1', 'Épisode 2'], autoNext: true })`).catch(() => {});
+  // Vignettes : une image rouge et une bleue, servies à part.
+  const vues = ['red', 'blue'].map((c) => { execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=${c}:size=300x169`, '-frames:v', '1', `/tmp/appui/${c}.jpg`]); return readFileSync(`/tmp/appui/${c}.jpg`); });
+  const images = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'image/jpeg' }); r.end(vues[+q.url.slice(1)]); });
+  await new Promise((ok) => images.listen(0, '127.0.0.1', ok));
+  const v = `http://127.0.0.1:${images.address().port}/`;
+  ev(`window.fluxDesktop.play({ urls: ['${u}', '${u}?2'], titles: ['Épisode 1', 'Épisode 2'], epis: ['S1 : E1 « Le début »', 'S1 : E2 « La suite »'], plots: ['Un court résumé.', ''], stills: ['${v}0', '${v}1'], autoNext: true })`).catch(() => {});
   const essai = (f) => new Promise((ok) => { const k = net.connect(f); k.once('connect', () => ok(k)); k.once('error', () => ok(null)); });
   const c = await attendre('socket de mpv', 40, async () => {
     for (const f of readdirSync(os.tmpdir()).filter((f) => /^flux-.*\.sock$/.test(f)).map((f) => path.join(os.tmpdir(), f)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)) { const k = await essai(f); if (k) return k; }
@@ -157,6 +162,14 @@ async function finEpisode() {
   c.on('data', (d) => { tampon += d; let i; while ((i = tampon.indexOf('\n')) >= 0) { const l = tampon.slice(0, i); tampon = tampon.slice(i + 1); try { const m = JSON.parse(l); if (att.has(m.request_id)) { att.get(m.request_id)(m); att.delete(m.request_id); } } catch { /* évènement */ } } });
   const cmd = (...command) => new Promise((ok) => { const id = ++n; att.set(id, ok); c.write(JSON.stringify({ command, request_id: id }) + '\n'); });
   await attendre('lecture démarrée', 40, async () => ((await cmd('get_property', 'time-pos')).data || 0) > 1);
+  // Panneau « Épisodes » : clic sur le bouton liste, puis couleur au milieu de chaque vignette.
+  x('mousemove', '300', '200'); x('mousemove', '957', '668'); await sleep(500); x('click', '1'); await sleep(3000);
+  capture('fin-plein-0-episodes');
+  const point = (px, py) => [...execFileSync('ffmpeg', ['-loglevel', 'error', '-i', 'shots/linux-fin-plein-0-episodes.png', '-vf', `crop=2:2:${px}:${py}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])].slice(0, 3);
+  const p1 = point(780, 120), p2 = point(780, 234);
+  const vignettes = p1[0] > 180 && p1[2] < 70 && p2[2] > 180 && p2[0] < 70;
+  console.log('vignettes des épisodes :', vignettes ? 'conformes' : 'ABSENTES', p1.join(','), p2.join(','));
+  await cmd('keypress', 'ESC'); await sleep(500);
   // Sous-titres affichés pendant toute la fin d'épisode (une longue réplique toutes les 2 s).
   const at = (n) => `00:${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')},000`;
   writeFileSync('/tmp/appui/s.srt', Array.from({ length: 75 }, (_, i) => `${i + 1}\n${at(i * 2)} --> ${at(i * 2 + 2)}\nUne réplique assez longue pour tenir sur la largeur de l'écran,\net une seconde ligne de sous-titre\n`).join('\n'));
@@ -187,6 +200,8 @@ async function finEpisode() {
       readFileSync(`shots/c${i}.jpg`).toString('base64').match(/.{1,8000}/g).forEach((l) => console.log(`FINPC${i}:${name}:${l}`));
     });
   } catch (e) { console.log('images impossibles : ' + e.message.slice(0, 100)); }
+  images.close();
+  if (!vignettes) throw new Error('vignettes des épisodes absentes du lecteur');
   return 'captures de fin d’épisode prises (' + tailles.map((t) => t[0]).join(', ') + ')';
 }
 

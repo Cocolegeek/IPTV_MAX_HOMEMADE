@@ -158,6 +158,8 @@ public class PlayerActivity extends AppCompatActivity {
     private String[] stills;
     private String[] plots;
     private static final HashMap<String, Bitmap> STILLS = new HashMap<>(); // vignettes déjà chargées (panneau des épisodes)
+    private static final ExecutorService STILL_POOL = Executors.newFixedThreadPool(3);
+    private final ArrayList<Object[]> stillWait = new ArrayList<>(); // { ligne, adresse, image } : chargées seulement à l'approche de l'écran
     /** Panneau latéral : true = « Audio et sous-titres » (pistes seulement) ; false = réglages (qualité de l'image, sous-titres activés ou non…). */
     private boolean panelAv;
     // Télécommande : déplacement sur la barre de progression (position visée, validée au bout d'un instant ou par OK) + aperçu image.
@@ -1729,6 +1731,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void buildEpisodes() {
         layoutPanel(false);
         boolean pics = !live && stills != null;
+        stillWait.clear();
         if (pics) {
             // Vignettes : panneau plus large, fond translucide qui s'estompe vers l'image.
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
@@ -1760,6 +1763,22 @@ public class PlayerActivity extends AppCompatActivity {
             current.requestFocus();
             final View c = current;
             panel.post(() -> panel.scrollTo(0, Math.max(0, c.getTop() - panel.getHeight() / 3)));
+        }
+        if (pics) {
+            panel.setOnScrollChangeListener((v, x, y, ox, oy) -> nearStills());
+            panel.post(this::nearStills);
+        }
+    }
+
+    /** Charge les vignettes des lignes visibles et d'un écran de chaque côté : une longue série ne charge pas des centaines d'images d'un coup. */
+    private void nearStills() {
+        int h = panel.getHeight(), top = panel.getScrollY() - h, bottom = panel.getScrollY() + 2 * h;
+        for (java.util.Iterator<Object[]> it = stillWait.iterator(); it.hasNext();) {
+            Object[] w = it.next();
+            View r = (View) w[0];
+            if (r.getBottom() < top || r.getTop() > bottom) continue;
+            it.remove();
+            loadStill((String) w[1], (ImageView) w[2]);
         }
     }
 
@@ -1833,26 +1852,30 @@ public class PlayerActivity extends AppCompatActivity {
         target.addView(r);
         panelRows.add(r);
         String u = stills != null && i < stills.length ? stills[i] : "";
-        if (u != null && u.startsWith("http")) loadStill(u, img);
+        if (u != null && u.startsWith("http")) stillWait.add(new Object[] {r, u, img});
         return r;
     }
 
     /** Charge une vignette en arrière-plan puis l'affiche en fondu ; rien ne s'affiche si le réseau échoue (le fond sombre et le numéro restent). */
     private void loadStill(final String u, final ImageView into) {
-        Bitmap have = STILLS.get(u);
+        Bitmap have;
+        synchronized (STILLS) { have = STILLS.get(u); }
         if (have != null) { into.setImageBitmap(have); into.setAlpha(1f); return; }
-        new Thread(() -> {
+        STILL_POOL.execute(() -> {
             try {
                 java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
-                Bitmap b = android.graphics.BitmapFactory.decodeStream(c.getInputStream());
+                android.graphics.BitmapFactory.Options opt = new android.graphics.BitmapFactory.Options();
+                opt.inPreferredConfig = Bitmap.Config.RGB_565; // moitié moins de mémoire
+                if (c.getContentLength() > 400_000) opt.inSampleSize = 4; // grande image du serveur
+                Bitmap b = android.graphics.BitmapFactory.decodeStream(c.getInputStream(), null, opt);
                 c.disconnect();
                 if (b == null) return;
                 synchronized (STILLS) { if (STILLS.size() > 120) STILLS.clear(); STILLS.put(u, b); }
                 handler.post(() -> { into.setImageBitmap(b); into.animate().alpha(1f).setDuration(260).start(); });
             } catch (Exception e) { /* pas de vignette */ }
-        }).start();
+        });
     }
 
     /** VlcPlayerActivity : même interface, moteur VLC. */
