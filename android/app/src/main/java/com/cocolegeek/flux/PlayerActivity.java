@@ -85,6 +85,7 @@ import org.videolan.libvlc.util.VLCVideoLayout;
 @OptIn(markerClass = UnstableApi.class)
 public class PlayerActivity extends AppCompatActivity {
     static final int RED = 0xFFE5322D;
+    private static final int HOT = 0xFFFF2D3A; // rouge vif de la vignette sélectionnée
     private Player player;
     private PlayerView view; // image ExoPlayer (null avec VLC)
     private VLCVideoLayout vlcVideo; // image VLC (null avec ExoPlayer)
@@ -1838,7 +1839,10 @@ public class PlayerActivity extends AppCompatActivity {
         final GradientDrawable ring = new GradientDrawable();
         ring.setColor(0x00000000);
         ring.setCornerRadius(rad);
-        ring.setStroke(dp(2) + dp(1) / 2, Color.WHITE);
+        ring.setStroke(dp(3), HOT);
+        android.graphics.ColorMatrix vm = new android.graphics.ColorMatrix();
+        vm.setSaturation(1.35f);
+        final android.graphics.ColorMatrixColorFilter vivid = new android.graphics.ColorMatrixColorFilter(vm);
         r.addView(th, new LinearLayout.LayoutParams(w, hh));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -1868,9 +1872,10 @@ public class PlayerActivity extends AppCompatActivity {
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1f);
         cp.leftMargin = dp(14);
         r.addView(col, cp);
-        // Sélection : la vignette s'agrandit, prend un liseré blanc et montre l'icône lecture ; le texte reste blanc.
+        // Sélection : la vignette s'agrandit, prend un contour rouge vif, des couleurs plus vives et montre l'icône lecture ; le texte reste blanc.
         r.setOnFocusChangeListener((v, on) -> {
             th.setForeground(on ? ring : null);
+            img.setColorFilter(on ? vivid : null);
             th.animate().scaleX(on ? 1.06f : 1f).scaleY(on ? 1.06f : 1f).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
             play.animate().alpha(on ? 1f : 0f).setDuration(180).start();
             tt.setTextColor(on ? Color.WHITE : 0xD6FFFFFF);
@@ -1887,7 +1892,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     /** Fond d'un épisode : voile en dégradé qui apparaît et disparaît en fondu à la sélection (ou au toucher). */
     private StateListDrawable episodeVeil() {
-        GradientDrawable f = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0x38FFFFFF, 0x0AFFFFFF});
+        GradientDrawable f = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0x66FF2D3A, 0x0FFFFFFF});
         f.setCornerRadius(dp(13));
         StateListDrawable d = new StateListDrawable();
         d.addState(new int[] {android.R.attr.state_focused}, f);
@@ -1898,7 +1903,7 @@ public class PlayerActivity extends AppCompatActivity {
         return d;
     }
 
-    /** Icône lecture : disque sombre translucide et triangle blanc. */
+    /** Icône lecture : disque rouge vif et triangle blanc. */
     private static final class PlayBadge extends android.graphics.drawable.Drawable {
         private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.Path tri = new android.graphics.Path();
@@ -1906,7 +1911,7 @@ public class PlayerActivity extends AppCompatActivity {
         @Override public void draw(android.graphics.Canvas c) {
             android.graphics.Rect b = getBounds();
             float r = b.width() / 2f, x = b.exactCenterX(), y = b.exactCenterY();
-            p.setColor(0x9E0A0B10);
+            p.setColor(HOT);
             c.drawCircle(x, y, r, p);
             tri.rewind();
             tri.moveTo(x - r * 0.26f, y - r * 0.42f);

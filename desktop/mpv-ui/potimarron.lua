@@ -13,6 +13,7 @@ options.read_options(o, 'potimarron')
 
 local ov = mp.create_osd_overlay('ass-events')
 local RED, WHITE, DARK = 'EE1C25', 'FFFFFF', '12141B'
+local HOT = 'FF2D3A' -- rouge vif de la vignette sélectionnée
 local FONT = 'Segoe UI'
 
 local S = {
@@ -1368,7 +1369,7 @@ local function veil(x1, y1, x2, y2, r)
   x1, x2 = math.floor(x1), math.ceil(x2)
   for k = 0, n - 1 do
     local a, b = x1 + math.floor((x2 - x1) * k / n), x1 + math.floor((x2 - x1) * (k + 1) / n)
-    E(string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&HFFFFFF&\\1a&H%s&\\clip(%s)\\p1}%s', a2(0.21 - 0.17 * k / (n - 1)), path, rect(a, y1, b, y2)))
+    E(string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H%s&\\1a&H%s&\\clip(%s)\\p1}%s', c3(HOT), a2(0.36 - 0.31 * k / (n - 1)), path, rect(a, y1, b, y2)))
   end
 end
 
@@ -1423,11 +1424,13 @@ local function draw_eps()
     local sn, en, name = (S.epis[i] or ''):match('^S(%d+) : E(%d+)(.*)$')
     name = name and name:match('« (.+) »') or nil
     -- Sans vignette (ou en attendant) : fond sombre et numéro.
-    -- Épisode sélectionné : vignette un peu plus grande, liseré blanc et icône lecture (déjà dans l'image).
+    -- Épisode sélectionné : vignette un peu plus grande et plus vive, contour rouge vif, halo et icône lecture (déjà dans l'image).
     local gx, gy = on and math.floor(4 * s) or 0, on and math.floor(2.25 * s) or 0
     if on then
-      local b = 2.5 * s
-      fill(rrect(ix - gx - b, iy - gy - b, ix + tw + gx + b, iy + th + gy + b, (th + 2 * gy) * 0.09 + b), WHITE, 1)
+      -- Contours seulement : rien de plein sous l'image.
+      local edge = rrect(ix - gx, iy - gy, ix + tw + gx, iy + th + gy, (th + 2 * gy) * 0.09)
+      for g = 5, 1, -1 do stroke(edge, HOT, 0.11, (3 + g * 1.6) * s) end -- halo
+      stroke(edge, HOT, 1, 3 * s)
     end
     if not (on and still(i, ix - gx, iy - gy, tw + 2 * gx, th + 2 * gy, true)) and not still(i, ix, iy, tw, th) then
       if on then fill(rrect(ix - gx, iy - gy, ix + tw + gx, iy + th + gy, th * 0.09), '1F212C', 1) end

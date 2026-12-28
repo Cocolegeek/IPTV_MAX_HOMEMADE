@@ -29,17 +29,21 @@ function finish(px, w, h, radius) {
   return px;
 }
 
-// Vignette sélectionnée : disque sombre et triangle blanc au centre (mpv pose les images au-dessus de son dessin, l'icône doit donc être dans l'image).
+// Vignette sélectionnée : couleurs plus vives, disque rouge vif et triangle blanc au centre (mpv pose les images au-dessus de son dessin, l'icône doit donc être dans l'image).
 function playIcon(px, w, h) {
   const R = h * 0.2, r = R * 0.5, cx = w / 2, cy = h / 2;
-  const mix = (i, v, a) => { for (let c = 0; c < 3; c++) px[i + c] = Math.round(px[i + c] * (1 - a) + v * a); };
+  for (let i = 0; i < px.length; i += 4) { // saturation + 35 %, sans dépasser l'alpha (prémultiplié)
+    const g = px[i] * 0.07 + px[i + 1] * 0.72 + px[i + 2] * 0.21;
+    for (let c = 0; c < 3; c++) px[i + c] = Math.max(0, Math.min(px[i + 3], (g + (px[i + c] - g) * 1.35) * 1.06));
+  }
+  const mix = (i, bgr, a) => { for (let c = 0; c < 3; c++) px[i + c] = Math.round(px[i + c] * (1 - a) + bgr[c] * a); };
   const cover = (d) => Math.min(1, Math.max(0, d + 0.5)); // bord lissé
   for (let y = Math.max(0, Math.floor(cy - R - 1)); y < Math.min(h, cy + R + 1); y++) {
     for (let x = Math.max(0, Math.floor(cx - R - 1)); x < Math.min(w, cx + R + 1); x++) {
       const dx = x + 0.5 - cx, dy = y + 0.5 - cy, i = (y * w + x) * 4;
-      mix(i, 14, 0.62 * cover(R - Math.sqrt(dx * dx + dy * dy)));
+      mix(i, [58, 45, 255], cover(R - Math.sqrt(dx * dx + dy * dy)));
       const right = (r - dx - Math.abs(dy) * 1.6) / 1.89; // triangle : pointe à droite, base à gauche
-      mix(i, 255, cover(Math.min(right, dx + r * 0.62)));
+      mix(i, [255, 255, 255], cover(Math.min(right, dx + r * 0.62)));
     }
   }
   return px;

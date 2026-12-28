@@ -441,3 +441,4 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 ## 28 déc. 2026 : sélection des épisodes
 - Demande : plus de texte rouge à la sélection, il reste blanc. L'épisode en lecture est repéré par « En cours · » dans la sous-ligne.
 - Même effet partout : vignette agrandie, liseré blanc, icône lecture, voile en dégradé, autres titres légèrement adoucis. Web : `::before` et transitions (fin de `style.css`). Android : `episodeRow`, `episodeVeil`, `PlayBadge`. PC : `veil()` glisse d'une ligne à l'autre ; l'icône est peinte dans l'image par `playIcon` (`desktop/stills.js`), car mpv pose les images au-dessus du dessin.
+- Couleur (demande suivante) : vignette sélectionnée en rouge vif `#ff2d3a` (contour, halo, icône, voile teinté) et image saturée à 135 % ; texte toujours blanc. Essai mpv local : `--vo=gpu --gpu-context=x11egl --gpu-sw=yes` (avec `--vo=x11`, les couleurs des images superposées sont fausses).
