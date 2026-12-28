@@ -2,7 +2,7 @@
 // Les données du profil ouvert restent à leur place habituelle ; celles des autres attendent sous `data:<profil>`.
 import { kv } from './store.js';
 
-const OWN = ['prog', 'likes', 'liveRecent', 'liveQ', 'serVer', 'skips', 'syncDead', 'recentQ', 'discover', 'profile'];
+const OWN = ['prog', 'eps', 'likes', 'liveRecent', 'liveQ', 'serVer', 'skips', 'syncDead', 'recentQ', 'discover', 'profile'];
 const MAIN = 'm'; // profil d'origine : sa clé de synchronisation ne change jamais, même renommé
 const clean = (n) => String(n || '').trim().slice(0, 30);
 

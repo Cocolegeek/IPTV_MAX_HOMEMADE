@@ -7,6 +7,9 @@ import { usable } from '../src/introdb.js';
 import { profiles, currentProfile, addProfile, renameProfile, useProfile, dropProfile, nameError } from '../src/profiles.js';
 import { matchTrend } from '../src/trends.js';
 import { norm } from '../src/search.js';
+import { markEp, epPct } from '../src/library.js';
+import { mergeEps } from '../src/sync.js';
+import { kv } from '../src/store.js';
 
 const now = 1766000000;
 const reply = (u) => ({ user_info: { auth: 1, status: 'Active', ...u }, server_info: { timestamp_now: now } });
@@ -107,5 +110,22 @@ describe('profils', () => {
     addProfile('Léa');
     expect(nameError(' ')).toBeTruthy(); expect(nameError('léa')).toBeTruthy(); expect(nameError('Tom')).toBe('');
     expect(nameError('Moi', currentProfile())).toBe('');
+  });
+});
+
+describe('avancement des épisodes', () => {
+  beforeEach(() => localStorage.clear());
+  const parent = { type: 'series', id: 7, name: 'Série' }, ep = (num) => ({ type: 'ep', id: 70 + num, season: 1, num, parent });
+  it('retient un pourcentage par épisode, terminé à la fin', () => {
+    markEp(ep(1), 2950, 3000); markEp(ep(2), 900, 3000);
+    expect([1, 2, 3].map((n) => epPct(parent, 1, n))).toEqual([100, 30, 0]);
+    expect(epPct({ ...parent, id: 8, vars: [{ id: 7 }] }, '1', '2')).toBe(30); // autre version de la même série
+  });
+  it('épisode en cours enregistré avant ce suivi : repris de la progression', () => {
+    kv.set('prog', { series7: { t: 600, d: 1200, at: 1, ep: { season: 1, num: 4 } } });
+    expect(epPct(parent, 1, 4)).toBe(50); expect(epPct(parent, 1, 3)).toBe(0);
+  });
+  it('réunit deux appareils, le plus récent l’emporte', () => {
+    expect(mergeEps({ s: { at: 2, e: { '1:1': 40, '1:2': 10 } } }, { s: { at: 1, e: { '1:1': 90, '1:3': 5 } }, z: { at: 1, e: {} } })).toEqual({ s: { at: 2, e: { '1:1': 40, '1:2': 10, '1:3': 5 } }, z: { at: 1, e: {} } });
   });
 });

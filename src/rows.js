@@ -41,6 +41,8 @@ export const fresh = (it) => {
   if (!m) { m = S.lk.m[t] = new Map(); S.cat[t].forEach((x) => { m.set(x.type + x.id, x); if (x.vars) x.vars.forEach((v) => m.set(x.type + v.id, x)); }); }
   return m.get(it.type + it.id) || it;
 };
+// Avancement d'un épisode : trait rouge en bas de sa vignette (rien s'il n'a pas été commencé).
+export const epBar = (pct) => (pct > 0 ? `<i class="epb"><i style="width:${Math.max(3, Math.min(100, pct))}%"></i></i>` : '');
 // Retire un titre de « Poursuivre la lecture » : la position mémorisée est effacée, les rangées se mettent à jour, le focus reste à la même place.
 function removeProg(it, c, refocus) {
   const p = prog(), k = progKey(it);

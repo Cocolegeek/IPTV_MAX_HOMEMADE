@@ -38,6 +38,15 @@ export function mergeDead(a, b, now) {
   [a, b].forEach((m) => Object.keys(m || {}).forEach((k) => { if (now - m[k] < DEAD_TTL && !(out[k] > m[k])) out[k] = m[k]; }));
   return out;
 }
+// Avancement des épisodes : réunion des deux appareils ; pour un même épisode, la série regardée le plus récemment l'emporte.
+export function mergeEps(a, b) {
+  const out = {};
+  new Set([...Object.keys(a || {}), ...Object.keys(b || {})]).forEach((k) => {
+    const [old, last] = [(a || {})[k], (b || {})[k]].filter((x) => x && x.e).sort((x, y) => (x.at || 0) - (y.at || 0)).concat(null);
+    if (old) out[k] = last ? { at: last.at, e: { ...old.e, ...last.e } } : old;
+  });
+  return out;
+}
 const newest = (m) => {
   const e = Object.entries(m || {}).sort((p, q) => (q[1].at || 0) - (p[1].at || 0)).slice(0, KEEP);
   return e.reduce((o, [k, v]) => { o[k] = v; return o; }, {});
@@ -98,8 +107,10 @@ async function run() {
       if (!same(merged[k], mine)) { changed = true; applying = true; try { kv.set(k, merged[k]); } finally { applying = false; } }
     });
     kv.set('syncDead', dead);
-    const out = { v: 1, prog: merged.prog, likes: merged.likes, dead };
-    if (!same({ prog: remote.prog || {}, likes: remote.likes || {}, dead: remote.dead || {} }, { prog: out.prog, likes: out.likes, dead: out.dead })) {
+    const mineEps = kv.get('eps', {}), eps = newest(mergeEps(remote.eps, mineEps));
+    if (!same(eps, mineEps)) kv.set('eps', eps);
+    const out = { v: 1, prog: merged.prog, likes: merged.likes, eps, dead };
+    if (!same({ prog: remote.prog || {}, likes: remote.likes || {}, eps: remote.eps || {}, dead: remote.dead || {} }, { prog: out.prog, likes: out.likes, eps: out.eps, dead: out.dead })) {
       const w = await fetch(url, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(out), keepalive: JSON.stringify(out).length < 60000 });
       if (!w.ok) throw new Error('écriture ' + w.status);
     }

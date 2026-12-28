@@ -85,7 +85,6 @@ import org.videolan.libvlc.util.VLCVideoLayout;
 @OptIn(markerClass = UnstableApi.class)
 public class PlayerActivity extends AppCompatActivity {
     static final int RED = 0xFFE5322D;
-    private static final int HOT = 0xFFFF2D3A; // rouge vif de la vignette sélectionnée
     private Player player;
     private PlayerView view; // image ExoPlayer (null avec VLC)
     private VLCVideoLayout vlcVideo; // image VLC (null avec ExoPlayer)
@@ -158,6 +157,7 @@ public class PlayerActivity extends AppCompatActivity {
     private String[] epis;
     private String[] stills;
     private String[] plots;
+    private int[] pcts = new int[0]; // avancement de chaque épisode (0 à 100)
     private static final HashMap<String, Bitmap> STILLS = new HashMap<>(); // vignettes déjà chargées (panneau des épisodes)
     private static final ExecutorService STILL_POOL = Executors.newFixedThreadPool(3);
     private final ArrayList<Object[]> stillWait = new ArrayList<>(); // { ligne, adresse, image } : chargées seulement à l'approche de l'écran
@@ -349,6 +349,12 @@ public class PlayerActivity extends AppCompatActivity {
         epis = getIntent().getStringArrayExtra("epis");
         stills = getIntent().getStringArrayExtra("stills");
         plots = getIntent().getStringArrayExtra("plots");
+        String pc = getIntent().getStringExtra("pcts");
+        if (pc != null && !pc.isEmpty()) {
+            String[] a = pc.split(",");
+            pcts = new int[a.length];
+            for (int i = 0; i < a.length; i++) try { pcts[i] = Integer.parseInt(a[i]); } catch (NumberFormatException e) { /* 0 */ }
+        }
         // Haut : retour, titre, réglages
         FrameLayout t = new FrameLayout(this);
         t.setBackground(fade(true));
@@ -1732,6 +1738,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void buildEpisodes() {
         layoutPanel(false);
         boolean pics = !live && stills != null;
+        notePct();
         stillWait.clear();
         if (pics) {
             // Vignettes : panneau plus large, fond translucide qui s'estompe vers l'image.
@@ -1830,12 +1837,17 @@ public class PlayerActivity extends AppCompatActivity {
         n.setText(m.matches() ? m.group(2) : String.valueOf(i + 1));
         FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
         np.leftMargin = dp(8);
-        np.bottomMargin = dp(4);
+        int pct = i < pcts.length ? Math.min(100, pcts[i]) : 0;
+        np.bottomMargin = dp(pct > 0 ? 6 : 4);
         th.addView(n, np);
-        final GradientDrawable ring = new GradientDrawable();
-        ring.setColor(0x00000000);
-        ring.setCornerRadius(rad);
-        ring.setStroke(dp(3), HOT);
+        if (pct > 0) { // avancement : trait rouge au ras de la vignette
+            FrameLayout bar = new FrameLayout(this);
+            bar.setBackgroundColor(0x52FFFFFF);
+            View done = new View(this);
+            done.setBackgroundColor(0xFFEE1C25);
+            bar.addView(done, new FrameLayout.LayoutParams(w * Math.max(3, pct) / 100, -1));
+            th.addView(bar, new FrameLayout.LayoutParams(-1, dp(4), Gravity.BOTTOM));
+        }
         android.graphics.ColorMatrix vm = new android.graphics.ColorMatrix();
         vm.setSaturation(1.6f);
         android.graphics.ColorMatrix lm = new android.graphics.ColorMatrix();
@@ -1871,9 +1883,8 @@ public class PlayerActivity extends AppCompatActivity {
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1f);
         cp.leftMargin = dp(14);
         r.addView(col, cp);
-        // Sélection : la vignette s'agrandit, prend un contour rouge vif et des couleurs plus vives ; le texte reste blanc.
+        // Sélection : la vignette s'agrandit et prend des couleurs plus vives ; le texte reste blanc.
         r.setOnFocusChangeListener((v, on) -> {
-            th.setForeground(on ? ring : null);
             img.setColorFilter(on ? vivid : null);
             shade.setAlpha(on ? 0.45f : 1f);
             th.animate().scaleX(on ? 1.06f : 1f).scaleY(on ? 1.06f : 1f).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
@@ -1891,7 +1902,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     /** Fond d'un épisode : voile en dégradé qui apparaît et disparaît en fondu à la sélection (ou au toucher). */
     private StateListDrawable episodeVeil() {
-        GradientDrawable f = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0x66FF2D3A, 0x0FFFFFFF});
+        GradientDrawable f = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0x38FFFFFF, 0x0AFFFFFF});
         f.setCornerRadius(dp(13));
         StateListDrawable d = new StateListDrawable();
         d.addState(new int[] {android.R.attr.state_focused}, f);
@@ -3158,10 +3169,21 @@ public class PlayerActivity extends AppCompatActivity {
         }
     }
 
+    /** Avancement de l'épisode en cours, pour le trait rouge de sa vignette (90 dernières secondes : terminé). */
+    private void notePct() {
+        if (live || player == null) return;
+        int i = player.getCurrentMediaItemIndex();
+        long d = player.getDuration(), p = player.getCurrentPosition();
+        if (i < 0 || i >= pcts.length || d == C.TIME_UNSET || d <= 0 || p <= 5000) return;
+        int v = (int) Math.max(1, Math.round(p * 100.0 / d));
+        pcts[i] = d - p < 90_000 || v >= 95 ? 100 : v;
+    }
+
     /** Position transmise à l'application pendant la lecture (toutes les 10 s et à la mise en arrière-plan). */
     private void sendProgress() {
         if (live || player == null || player.getDuration() == C.TIME_UNSET) return;
         remember();
+        notePct();
         sentAt = System.currentTimeMillis();
         NativePlayerPlugin.progress(index, position, lastDuration);
     }

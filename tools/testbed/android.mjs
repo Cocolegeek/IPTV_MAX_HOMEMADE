@@ -185,6 +185,8 @@ async function episodesShots() {
     await ev("document.querySelector('.tab[data-tab=\"series\"]').click()");
     const card = "[...document.querySelectorAll('.card')].find((c) => c._item && c._item.name === 'Banc vignettes')";
     await waitFor(`!!(${card})`);
+    // Avancement d'essai : épisode 2 terminé, 3 à 45 %, 4 (sans vignette) à 20 %.
+    await ev("localStorage.setItem('eps', JSON.stringify({ series203: { at: Date.now(), e: { '1:2': 100, '1:3': 45, '1:4': 20 } } }))");
     await ev(`(${card}).click()`);
     await waitFor("!!document.querySelector('.modal.detail .btn.primary')");
     await sleep(2500);

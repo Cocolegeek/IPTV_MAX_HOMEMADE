@@ -444,3 +444,9 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - Couleur (demande suivante) : vignette sélectionnée en rouge vif `#ff2d3a` (contour, halo, icône, voile teinté) et image saturée à 135 % ; texte toujours blanc. Essai mpv local : `--vo=gpu --gpu-context=x11egl --gpu-sw=yes` (avec `--vo=x11`, les couleurs des images superposées sont fausses).
 - Icône lecture retirée de la vignette sélectionnée (demande suivante) : `PlayBadge` et `playIcon` n'existent plus, reste `vivid()` dans `desktop/stills.js`.
 - Vignette sélectionnée encore plus vive : saturation 160 %, lumière 115 %, bas moins assombri. Les autres gardent leurs couleurs d'origine (choix de l'utilisateur).
+- Contour, halo et voile rouges retirés (demande suivante) : la sélection = vignette agrandie, couleurs vives, voile blanc en dégradé, texte blanc.
+
+## 28 déc. 2026 : avancement des épisodes
+- Trait rouge au ras de chaque vignette (plein = vu, comme Netflix) : fiche, panneau web, Android, PC. Stockage `eps` (`markEp`, `epPct` dans `src/library.js`) : `{ série: { at, e: { 'saison:numéro': % } } }`, par profil, synchronisé (`mergeEps` dans `src/sync.js`, réunion des appareils). Vu = moins de 90 s restantes ou 95 %.
+- Lecteurs natifs : `pcts` (liste séparée par des virgules), mis à jour pendant la lecture (`notePct` Android, `S.pcts` Lua). PC : le trait est peint dans l'image (`finish`, `desktop/stills.js`), figé à l'ouverture du panneau.
+- Les épisodes vus avant cette version n'ont pas de trait (seul le dernier en cours était mémorisé).

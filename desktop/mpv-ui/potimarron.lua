@@ -13,7 +13,6 @@ options.read_options(o, 'potimarron')
 
 local ov = mp.create_osd_overlay('ass-events')
 local RED, WHITE, DARK = 'EE1C25', 'FFFFFF', '12141B'
-local HOT = 'FF2D3A' -- rouge vif de la vignette sélectionnée
 local FONT = 'Segoe UI'
 
 local S = {
@@ -28,7 +27,7 @@ local S = {
   regions = {}, seek_sent = 0, click = nil, dbl = 0,
   titles = {}, next_manual = -1, np_at = -1, intro_done = -1, skip_last = nil, seeking = false,
   base = 0, total = 0, typed = '', -- direct : place de la liste reçue dans la liste complète, numéro en cours de saisie
-  plots = {}, pics = {}, -- résumé de chaque épisode, et s'il a une vignette
+  plots = {}, pcts = {}, pics = {}, -- résumé de chaque épisode, et s'il a une vignette
   heads = {}, epis = {}, -- nom de la série et « S1 : E2 « titre » » de chaque élément de la liste
   vlabels = nil, vcur = 0, -- qualités de la chaîne en cours (HD, Full HD, 4K…)
 }
@@ -474,7 +473,11 @@ local function open_episodes(parent)
     items[#items + 1] = { label = ep_title(i), check = i == S.idx, fn = function() close_menu(); if at ~= S.idx then goto_index(at) end end }
   end
   open_menu(o.live and 'Chaînes' or 'Épisodes', items, parent, S.idx + 1)
-  if not o.live and (S.epis[S.idx + 1] or '') ~= '' then S.menu.kind = 'eps' end -- série : grand panneau avec vignettes
+  if not o.live and (S.epis[S.idx + 1] or '') ~= '' then
+    S.menu.kind = 'eps'
+    S.menu.pcts = {} -- figé à l'ouverture : la vignette en cours n'est pas refaite sans arrêt
+    for i = 1, S.count do S.menu.pcts[i] = S.pcts[i] or 0 end
+  end -- série : grand panneau avec vignettes
 end
 -- Chaîne en plusieurs qualités : on change seulement de flux, la chaîne reste la même (l'application recharge l'adresse).
 local function has_qualities() return o.live and S.vlabels and #S.vlabels > 1 end
@@ -1325,13 +1328,13 @@ end
 -- Vignettes (overlay-add de mpv) : pixels préparés par l'application (desktop/stills.js), toujours au-dessus du dessin ASS.
 -- `pics.want` = celles du dessin en cours ; seules les différences avec l'écran sont envoyées à mpv.
 local pics = { ready = {}, asked = {}, want = {}, on = {} }
-local function still(i, x, y, w, h, sel)
+local function still(i, x, y, w, h, sel, pct)
   if not S.pics[i] then return false end
-  local key = i .. ':' .. w .. 'x' .. h .. (sel and 's' or '')
+  local key = i .. ':' .. w .. 'x' .. h .. (sel and 's' or '') .. 'p' .. pct
   if pics.ready[key] then pics.want[#pics.want + 1] = { key = key .. '@' .. x .. ',' .. y, file = pics.ready[key], x = x, y = y, w = w, h = h }; return true
   elseif not pics.asked[key] then
     pics.asked[key] = true
-    mp.commandv('script-message', 'flux-still', tostring(i - 1), tostring(w), tostring(h), sel and '1' or '0')
+    mp.commandv('script-message', 'flux-still', tostring(i - 1), tostring(w), tostring(h), sel and '1' or '0', tostring(pct))
   end
   return false
 end
@@ -1344,8 +1347,8 @@ local function show_pics()
   end
   pics.on, pics.want = pics.want, {}
 end
-mp.register_script_message('flux-still-ready', function(i, w, h, sel, file)
-  pics.ready[(tonumber(i) + 1) .. ':' .. w .. 'x' .. h .. (sel == '1' and 's' or '')] = file
+mp.register_script_message('flux-still-ready', function(i, w, h, sel, pct, file)
+  pics.ready[(tonumber(i) + 1) .. ':' .. w .. 'x' .. h .. (sel == '1' and 's' or '') .. 'p' .. pct] = file
   if S.menu and S.menu.kind == 'eps' then redraw() end
 end)
 
@@ -1369,7 +1372,7 @@ local function veil(x1, y1, x2, y2, r)
   x1, x2 = math.floor(x1), math.ceil(x2)
   for k = 0, n - 1 do
     local a, b = x1 + math.floor((x2 - x1) * k / n), x1 + math.floor((x2 - x1) * (k + 1) / n)
-    E(string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H%s&\\1a&H%s&\\clip(%s)\\p1}%s', c3(HOT), a2(0.36 - 0.31 * k / (n - 1)), path, rect(a, y1, b, y2)))
+    E(string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H%s&\\1a&H%s&\\clip(%s)\\p1}%s', c3(WHITE), a2(0.21 - 0.17 * k / (n - 1)), path, rect(a, y1, b, y2)))
   end
 end
 
@@ -1423,19 +1426,23 @@ local function draw_eps()
     local ix, iy = math.floor(x1 + pad), math.floor(ry1 + 10 * s)
     local sn, en, name = (S.epis[i] or ''):match('^S(%d+) : E(%d+)(.*)$')
     name = name and name:match('« (.+) »') or nil
+    local pct = m.pcts and m.pcts[i] or 0 -- avancement : trait rouge en bas de la vignette
     -- Sans vignette (ou en attendant) : fond sombre et numéro.
-    -- Épisode sélectionné : vignette un peu plus grande et plus vive, contour rouge vif et halo.
+    -- Épisode sélectionné : vignette un peu plus grande et plus vive.
     local gx, gy = on and math.floor(4 * s) or 0, on and math.floor(2.25 * s) or 0
-    if on then
-      -- Contours seulement : rien de plein sous l'image.
-      local edge = rrect(ix - gx, iy - gy, ix + tw + gx, iy + th + gy, (th + 2 * gy) * 0.09)
-      for g = 5, 1, -1 do stroke(edge, HOT, 0.11, (3 + g * 1.6) * s) end -- halo
-      stroke(edge, HOT, 1, 3 * s)
-    end
-    if not (on and still(i, ix - gx, iy - gy, tw + 2 * gx, th + 2 * gy, true)) and not still(i, ix, iy, tw, th) then
+    if not (on and still(i, ix - gx, iy - gy, tw + 2 * gx, th + 2 * gy, true, pct)) and not still(i, ix, iy, tw, th, false, pct) then
       if on then fill(rrect(ix - gx, iy - gy, ix + tw + gx, iy + th + gy, th * 0.09), '1F212C', 1) end
       fill(rrect(ix, iy, ix + tw, iy + th, th * 0.09), '1F212C', 1)
       text(en or tostring(i), ix + tw / 2, iy + th / 2, 26 * s, WHITE, 0.35, 5, true)
+      if pct > 0 then
+        local by, bh = iy + th + gy, math.max(3, math.floor(th * 0.04 + 0.5))
+        local edge = rrect(ix - gx, iy - gy, ix + tw + gx, by, th * 0.09)
+        local function part(a, b, color, op)
+          E(string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H%s&\\1a&H%s&\\clip(%s)\\p1}%s', c3(color), a2(op), rect(a, by - bh, b, by), edge))
+        end
+        part(ix - gx, ix + tw + gx, WHITE, 0.32)
+        part(ix - gx, ix - gx + (tw + 2 * gx) * math.max(3, pct) / 100, RED, 1)
+      end
     end
     local lx, rx = ix + tw + 18 * s, x2 - pad - 6 * s
     local clip = { lx, ry1, rx, ry2 }
@@ -1487,6 +1494,11 @@ end
 local function tick()
   S.pos = mp.get_property_number('time-pos') or S.pos
   S.dur = mp.get_property_number('duration')
+  -- Avancement de l'épisode en cours (90 dernières secondes : terminé).
+  if not o.live and S.loaded and S.file_idx == S.idx and S.pos and S.pos > 5 and (S.dur or 0) > 0 then
+    local p = math.floor(S.pos / S.dur * 100 + 0.5)
+    S.pcts[S.idx + 1] = (S.dur - S.pos < 90 or p >= 95) and 100 or math.max(1, p)
+  end
   if next_due() then
     if S.np_at < 0 then S.np_at = S.pos or 0 end
   else S.np_at = -1 end
@@ -1702,7 +1714,7 @@ mp.observe_property('panscan', 'number', function(_, v) if v and v > 0 and S.asp
 
 mp.register_event('start-file', function() S.lag, S.lag_base = nil, nil; S.loading = true; S.loaded = false; activity(); redraw() end)
 mp.register_event('file-loaded', function()
-  S.loading = false; S.loaded = true; activity(); mp.set_property('keep-open', 'no')
+  S.loading = false; S.loaded = true; S.file_idx = S.idx; activity(); mp.set_property('keep-open', 'no')
   -- Film ou série avec sous-titres demandés : la meilleure piste française (sinon anglaise), pas la première venue.
   if not o.live and (mp.get_property('sid') or 'no') ~= 'no' then
     local t = best_sub(function(t) return is_fr(t.lang) end) or best_sub(function(t) return (t.lang or ''):lower():sub(1, 2) == 'en' end)
@@ -1718,7 +1730,7 @@ mp.register_script_message('flux-titles', function(json)
 end)
 mp.register_script_message('flux-heads', function(json)
   local t = utils.parse_json(json)
-  if type(t) == 'table' then S.heads, S.epis, S.plots, S.pics = t.heads or {}, t.epis or {}, t.plots or {}, t.pics or {}; redraw() end
+  if type(t) == 'table' then S.heads, S.epis, S.plots, S.pics = t.heads or {}, t.epis or {}, t.plots or {}, t.pics or {}; S.pcts = t.pcts or {}; redraw() end
 end)
 mp.register_script_message('flux-variants', function(json)
   local t = (json and json ~= '') and utils.parse_json(json) or nil

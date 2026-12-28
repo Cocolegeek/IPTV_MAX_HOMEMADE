@@ -19,6 +19,27 @@ export const progOf = (it) => { const p = prog(); return p[keyIn(p, it)]; };
 export const progKey = (it) => keyIn(prog(), it);
 export const progPct = (it) => { const p = progOf(it); return p && p.d ? Math.min(100, Math.round((p.t / p.d) * 100)) : 0; };
 export const progSub = (it) => { const p = it.type === 'series' ? progOf(it) : null; return p && p.ep && p.ep.season != null ? 'S' + p.ep.season + ' · E' + p.ep.num : ''; };
+// Avancement de chaque épisode : { clé de la série: { at, e: { 'saison:numéro': pourcentage } } } ; trait rouge en bas des vignettes.
+export function markEp(it, t, d) {
+  if (!it || it.type !== 'ep' || !it.parent || !(d > 0) || !(t > 0)) return;
+  const all = kv.get('eps', {}), k = keysOf(it.parent)[0], s = all[k] || { e: {} };
+  const pct = Math.min(100, Math.max(1, Math.round((t / d) * 100)));
+  s.e[it.season + ':' + it.num] = d - t < 90 || pct >= 95 ? 100 : pct; // le générique de fin ne compte pas
+  s.at = Date.now();
+  all[k] = s;
+  const keys = Object.keys(all);
+  if (keys.length > 200) keys.sort((a, b) => all[a].at - all[b].at).slice(0, keys.length - 200).forEach((x) => delete all[x]);
+  kv.set('eps', all);
+}
+export function epPct(base, season, num) {
+  if (!base) return 0;
+  const all = kv.get('eps', {}), n = season + ':' + num;
+  const s = keysOf(base).map((k) => all[k]).filter((x) => x && x.e[n] > 0).sort((a, b) => b.at - a.at)[0];
+  if (s) return s.e[n];
+  // Épisode en cours enregistré avant l'arrivée de ce suivi.
+  const p = progOf(base);
+  return p && p.ep && p.d && String(p.ep.season) === String(season) && String(p.ep.num) === String(num) ? Math.min(100, Math.round((p.t / p.d) * 100)) : 0;
+}
 // Série présente en plusieurs versions (Multi, 4K, VF…) : celle choisie sur sa fiche, sinon la préférée (la carte).
 export const verId = (it) => {
   if (!it || it.type !== 'series' || !it.vars) return it && it.id;

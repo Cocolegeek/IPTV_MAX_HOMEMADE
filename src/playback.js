@@ -11,7 +11,7 @@ import { $, h } from './dom.js';
 import { TI } from './icons.js';
 import { lv } from './livetime.js';
 import { pushRecent, liveFlat, liveRecent } from './livetv.js';
-import { prog, keysOf } from './library.js';
+import { markEp, epPct, prog, keysOf } from './library.js';
 import { skGet, learnSkip } from './skip.js';
 import { loadMarks, pack } from './introdb.js';
 import { S } from './state.js';
@@ -130,6 +130,7 @@ let progList = null;
 // Les 90 dernières secondes sont ignorées ici : seule la vraie sortie du lecteur décide qu'un film est terminé.
 onNativeProgress((p) => {
   const it = progList && progList[p.index];
+  if (S.playing && it && p.position > 5) markEp(it, p.position, p.duration);
   if (S.playing && it && it.type !== 'live' && p.position > 5 && p.duration - p.position >= 90) saveProgress(it, p.position, p.duration, null, true);
 });
 async function playOnDevice(q, i, resume) {
@@ -169,6 +170,7 @@ async function playOnDevice(q, i, resume) {
       titles: list.map((x, k) => (isLive ? channelTitle(q, from + k) : titleOf(x))),
       // Vignettes des épisodes (panneau « Épisodes » du lecteur Android) : celles du serveur, sinon TMDB / TVmaze (voir plus haut).
       stills: stillsOf,
+      pcts: isLive ? '' : list.map((x) => (x.type === 'ep' ? epPct(x.parent, x.season, x.num) : 0)).join(','), // avancement (trait rouge des vignettes)
       plots: list.map((x) => (x.type === 'ep' && x.plot ? String(x.plot).slice(0, 220) : '')),
       // Télévision : nom de la série en haut à droite, « S1 : E1 « titre » » dessous.
       heads: list.map((x) => (x.type === 'ep' && x.parent ? titleOf(x.parent) : '')),
@@ -216,6 +218,7 @@ async function playOnDevice(q, i, resume) {
 }
 // `during` : sauvegarde en cours de lecture (la synchronisation entre appareils est alors espacée).
 export function saveProgress(it, t, duration, next, during) {
+  markEp(it, t, duration);
   const p = prog(); const base = it.type === 'ep' ? it.parent : it;
   const [k, ...others] = keysOf(base);
   others.forEach((x) => delete p[x]); // une seule entrée par titre, même réuni à partir de plusieurs versions

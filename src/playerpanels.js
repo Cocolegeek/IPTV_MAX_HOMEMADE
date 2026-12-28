@@ -5,6 +5,8 @@ import { fmt } from './format.js';
 import { skGet, learnSkip, introDue, INTRO, exactDue } from './skip.js';
 import { marksOf, usable } from './introdb.js';
 import { S } from './state.js';
+import { epPct } from './library.js';
+import { epBar } from './rows.js';
 import { episodeStills } from './tmdb.js';
 import { touchUi, tchSync } from './touchui.js';
 import { titleOf, channelTitle, rememberQ, chosen, saveProgress, startItem, go, goTo } from './playback.js';
@@ -55,12 +57,12 @@ export function episodesPanel() {
   const p = h(`<div class="modal panel"><h2>${live ? 'Chaînes' : 'Épisodes'}</h2><div class="opts"></div></div>`);
   const box = $('.opts', p);
   // Chaînes : cent de chaque côté de celle qui est ouverte suffisent (une liste complète en compte des milliers).
-  const pics = [];
+  const pics = [], vid = $('video', S.pv);
   S.queue.forEach((e, n) => {
     if (live && Math.abs(n - S.qi) > 100) return;
     if (e.type === 'ep') {
       // Épisode : grande vignette (fondu à l'apparition), titre et résumé court.
-      const b = h(`<button data-f class="opt choice epr${n === S.qi ? ' on' : ''}" role="radio"><span class="eth2"><i class="shade"></i><em>${esc(e.num)}</em></span><span class="ept"><b>${esc(e.ept || 'Épisode ' + e.num)}</b><small>${n === S.qi ? 'En cours · ' : ''}Saison ${esc(e.season)} · Épisode ${esc(e.num)}</small>${e.plot ? `<span class="epp">${esc(String(e.plot).slice(0, 180))}</span>` : ''}</span><i class="tick"></i></button>`);
+      const b = h(`<button data-f class="opt choice epr${n === S.qi ? ' on' : ''}" role="radio"><span class="eth2"><i class="shade"></i><em>${esc(e.num)}</em>${epBar(n === S.qi && vid && vid.duration ? Math.round((vid.currentTime / vid.duration) * 100) : epPct(e.parent, e.season, e.num))}</span><span class="ept"><b>${esc(e.ept || 'Épisode ' + e.num)}</b><small>${n === S.qi ? 'En cours · ' : ''}Saison ${esc(e.season)} · Épisode ${esc(e.num)}</small>${e.plot ? `<span class="epp">${esc(String(e.plot).slice(0, 180))}</span>` : ''}</span><i class="tick"></i></button>`);
       const th = $('.eth2', b);
       const set = (u) => { const im = new Image(); im.onload = () => { th.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; th.classList.add('on'); }; im.src = u; };
       if (e.img) set(e.img); else pics.push([e, set]);
