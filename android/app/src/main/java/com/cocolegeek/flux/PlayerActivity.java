@@ -1640,6 +1640,9 @@ public class PlayerActivity extends AppCompatActivity {
         }
         // Enchaînement automatique refusé : la carte reste (bouton « Épisode suivant »), la lecture s'arrête à la fin de l'épisode.
         if (player instanceof ExoPlayer) ((ExoPlayer) player).setPauseAtEndOfMediaItems(true);
+        // La vidéo reste seule à l'écran : panneau fermé, commandes masquées.
+        if (panel.getVisibility() == View.VISIBLE) { panel.setVisibility(View.GONE); root.requestFocus(); }
+        showControls(false);
     }
 
     /** Affiche la carte « Épisode suivant » dès le générique de fin (appris par série, sinon 3 % de la durée entre 25 et 75 s) ; enchaînement automatique 8 s plus tard. */
@@ -2369,7 +2372,7 @@ public class PlayerActivity extends AppCompatActivity {
             // Télécommande : à chaque réapparition des commandes, la sélection revient sur lecture / pause (et non sur retour).
             if (!wasShown && !phone && !tvLive && playIcon != null && playIcon.isFocusable()) playIcon.requestFocus();
             refresh();
-            handler.postDelayed(autoHide, phone ? 3500 : 5500);
+            handler.postDelayed(autoHide, 3500);
         }
     }
 

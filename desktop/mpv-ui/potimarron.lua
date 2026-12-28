@@ -1074,7 +1074,7 @@ local function next_wait() return math.max(0, math.ceil(8 - ((S.pos or 0) - (S.n
 local function next_dismiss()
   if (S.dur or 0) > 0 then learn('cr', S.dur - (S.pos or 0)) end
   S.next_manual = S.idx -- l'enchaînement automatique est refusé : la carte reste, sans compte à rebours ; en fin d'épisode la lecture reste sur la dernière image
-  mp.set_property('keep-open', 'always'); redraw()
+  mp.set_property('keep-open', 'always'); S.menu = nil; S.visible = false; redraw() -- la vidéo reste seule à l'écran
 end
 local function next_play() S.next_manual = -1; mp.set_property('keep-open', 'no'); S.np_at = -1; goto_index(S.idx + 1) end
 -- Épisode suivant demandé avant la fin sans la carte : le reste est considéré comme le générique de fin.

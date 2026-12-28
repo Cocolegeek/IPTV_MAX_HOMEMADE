@@ -47,7 +47,7 @@ export function play(it, q, i, resume) {
     tchInit();
     barDrag();
     $('.np-go', S.pv).onclick = () => go(1);
-    $('.np-skip', S.pv).onclick = () => { const v = $('video', S.pv); if (v.duration) learnSkip(S.queue[S.qi], { cr: v.duration - v.currentTime }); S.npManual = S.qi; };
+    $('.np-skip', S.pv).onclick = () => { const v = $('video', S.pv); if (v.duration) learnSkip(S.queue[S.qi], { cr: v.duration - v.currentTime }); S.npManual = S.qi; { const o = $('.osd', S.pv), x = $('.p-close', S.pv), t = $('.tch', S.pv); clearTimeout(S.osdT); [o, x, t].forEach(e => e && e.classList.remove('on')); const n = $('.nextup', S.pv); if (n) n.classList.remove('lift'); S.pv.querySelectorAll('.modal.panel').forEach(e => e.remove()); } };
     $('.sk-intro', S.pv).onclick = skipIntro;
     $('video', S.pv).addEventListener('seeking', introSeeked);
     $('.p-eps', S.pv).onclick = episodesPanel;
