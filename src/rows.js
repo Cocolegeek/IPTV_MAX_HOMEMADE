@@ -161,7 +161,7 @@ export function cardEl(it, wide, resume, label) {
   art.style.backgroundImage = `linear-gradient(145deg, hsl(${hue}, 45%, 28%), hsl(${(hue + 40) % 360}, 55%, 14%))`;
   const cap = document.createElement('div');
   cap.className = 'cap';
-  cap.textContent = label != null ? capLive(it, label) : titleOf2(it);
+  cap.textContent = typeof label === 'function' ? label(it) : label != null ? capLive(it, label) : titleOf2(it);
   // Chaîne sans logo : son nom s'écrit sur la vignette (disparaît dès qu'une image arrive).
   if (it.type === 'live' && wide && !it.icon) { const ph = document.createElement('div'); ph.className = 'ph'; ph.textContent = cap.textContent; art.appendChild(ph); }
   c.appendChild(art); c.appendChild(cap);
@@ -178,7 +178,7 @@ export function cardEl(it, wide, resume, label) {
   if (it.type === 'live') { const lt = document.createElement('div'); lt.className = 'live-tag'; lt.textContent = 'DIRECT'; art.appendChild(lt); }
   c._item = it; c._art = art;
   c._hold = it.type === 'live'; // OK long : programme de la chaîne et ajout à « Mes chaînes »
-  c.setAttribute('role', 'button'); c.setAttribute('aria-label', cap.textContent);
+  c.setAttribute('role', 'button'); c.setAttribute('aria-label', typeof label === 'function' ? titleOf2(it) : cap.textContent);
   whenVisible(c, () => loadArt(art, it));
   return c;
 }

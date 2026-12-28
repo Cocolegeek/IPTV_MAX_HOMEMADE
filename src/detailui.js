@@ -71,16 +71,31 @@ export async function similarTo(it) {
   return { items: out, backdrop: d && d.backdrop };
 }
 export const episodesOf = (series, info, s) => info.seasons[s].map((x) => ({ type: 'ep', id: x.id, ext: x.ext, name: `${series.name} · S${s}E${x.num}`, key: 'ep' + x.id, parent: series, season: s, num: x.num, ept: epName(x.title, series.name, x.num), img: x.img || '', plot: x.plot || '' }));
-function nearInCatalog(it, d) {
+const sagaName = (n) => String(n || '').replace(/\s*[-–]?\s*[([]?(saga|collection)[)\]]?\s*$/i, '').replace(/^(saga|collection)\s*/i, '').trim();
+// « Le Seigneur des anneaux : Le Retour du roi » → « Le Retour du roi » sous l'affiche (le nom de la saga est déjà le titre de la rangée) ; « Shrek 2 » reste entier.
+export function sagaTitle(title, name) {
+  if (!name || title.toLowerCase().indexOf(name.toLowerCase()) !== 0) return title;
+  const m = /^\s*(?:\d+\s*)?[:,–-]\s*(.{3,})$/.exec(title.slice(name.length));
+  return m ? m[1].charAt(0).toUpperCase() + m[1].slice(1) : title;
+}
+// Films d'une même collection TMDB présents dans le catalogue, dans l'ordre de sortie.
+async function sagaInCatalog(it, coll) {
+  const map = titleMap(S.cat.movies), out = [];
+  ((await collection(coll.id)) || []).forEach((n) => {
+    const l = [n.title, n.original].reduce((a, t) => a || (t && map.get(norm(t))), null), f = l && l[0];
+    if (f && f !== it && out.indexOf(f) < 0) out.push(f);
+  });
+  return out;
+}
+function nearInCatalog(it, d, skip) {
   const list = it.type === 'series' ? S.cat.series : S.cat.movies;
   const map = titleMap(list);
-  const out = [], seen = new Set([it]);
-  ((d && d.near) || []).forEach((n) => [n.title, n.original].forEach((t) => {
-    const l = t && map.get(norm(t));
-    const x = l && l[0];
-    if (x && !seen.has(x)) { seen.add(x); out.push(x); }
-  }));
-  if (out.length < 8) (() => { const l = list.filter((x) => cleanCat(x.catName) === cleanCat(it.catName) && !seen.has(x)); return top(l, 14 - out.length, byRating); })().forEach((x) => out.push(x));
+  // Un titre n'apparaît qu'une fois : ni celui de la fiche, ni ceux de la saga (`skip`), ni une autre version du même.
+  const name = (x) => norm(titleOf2(x));
+  const out = [], seen = new Set([it].concat(skip || []).map(name));
+  const take = (x) => { const k = name(x); if (!seen.has(k)) { seen.add(k); out.push(x); } };
+  ((d && d.near) || []).forEach((n) => [n.title, n.original].forEach((t) => { const l = t && map.get(norm(t)); if (l && l[0]) take(l[0]); }));
+  if (out.length < 8) top(list.filter((x) => cleanCat(x.catName) === cleanCat(it.catName)), 40, byRating).some((x) => { take(x); return out.length >= 14; });
   return out.slice(0, 20);
 }
 // Défilement latéral (rangées d'affiches, puces de groupes, similaires) : fondu sur le bord qui cache la suite, et petite flèche pour avancer
@@ -316,27 +331,23 @@ async function fillDetails(m, it, infoP) {
       rowHints($('.row-scroll', row), row);
       x.appendChild(row);
     }
-    const near = nearInCatalog(it, d);
-    // Saga (films d'une même collection TMDB présents dans le catalogue), avant les « similaires ».
-    if (it.type === 'movie' && d && d.collection) collection(d.collection.id).then((parts) => {
-      if (!parts || !m.parentNode) return;
-      const map = titleMap(S.cat.movies), seen = new Set([it]), items = [];
-      parts.forEach((n) => { const l = [n.title, n.original].reduce((a, t) => a || (t && map.get(norm(t))), null); const f = l && l[0]; if (f && !seen.has(f)) { seen.add(f); items.push(f); } });
+    const add = (title, items, label) => {
       if (!items.length) return;
-      const nm = String(d.collection.name || '').replace(/\s*[-–]?\s*(saga|collection)\s*$/i, '').replace(/^(saga|collection)\s*/i, '').trim();
-      const row = rowEl({ title: nm ? 'Saga · ' + nm : 'Saga', items });
-      row.classList.add('near');
-      nearArrows(row);
-      row.addEventListener('click', (e) => { const c = e.target.closest ? e.target.closest('.card') : null; if (c && c._item) open(c._item); });
-      const first = $('.near', x); if (first) x.insertBefore(row, first); else x.appendChild(row);
-    });
-    if (near.length) {
-      const row = rowEl({ title: it.type === 'series' ? 'Séries similaires' : 'Films similaires', items: near });
+      const row = rowEl({ title, items, label });
       row.classList.add('near');
       nearArrows(row);
       row.addEventListener('click', (e) => { const c = e.target.closest ? e.target.closest('.card') : null; if (c && c._item) open(c._item); });
       x.appendChild(row);
-    }
+    };
+    // Saga d'abord, puis les similaires sans les films de la saga. Réponse attendue 2,5 s au plus : rien ne vient s'insérer ensuite au-dessus d'une rangée affichée.
+    const saga = it.type === 'movie' && d && d.collection ? Promise.race([sagaInCatalog(it, d.collection), new Promise((ok) => setTimeout(() => ok([]), 2500))]).catch(() => []) : null;
+    const rest = (films) => {
+      if (!m.parentNode) return;
+      const nm = films.length ? sagaName(d.collection.name) : '';
+      add(nm ? 'Saga · ' + nm : 'Saga', films, (f) => sagaTitle(titleOf2(f), nm));
+      add(it.type === 'series' ? 'Séries similaires' : 'Films similaires', nearInCatalog(it, d, films));
+    };
+    if (saga) saga.then(rest); else rest([]);
   };
   const wait = (m._enter || 0) - Date.now();
   if (wait > 0) setTimeout(heavy, wait); else heavy();
