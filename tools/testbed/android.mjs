@@ -226,7 +226,7 @@ async function episodesShots() {
 
 const FILMS = ['Banc MP4 standard', 'Banc MKV deux langues', 'Banc MKV dernière génération', 'Banc AVI ancien', 'Banc WMV ancien'];
 await episodesShots();
-if (process.env.SEUL === 'episodes') { ws.close(); server.kill(); process.exit(0); } // essai court : « [panneau] » dans le message du commit
+if (process.env.SEUL === 'episodes') { ws.close(); server.kill(); await new Promise((ok) => process.stdout.write('\n', ok)); await sleep(1500); process.exit(0); } // essai court : « [panneau] » dans le message du commit
 for (const engine of ['exo', 'vlc']) {
   try { await setup(engine); } catch (e) { diag(`préparation ${engine} : ${e.message.slice(0, 80)}`); }
   const other = engine === 'exo' ? 'vlc' : 'exo';
