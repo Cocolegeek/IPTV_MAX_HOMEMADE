@@ -166,6 +166,6 @@ try {
   await sleep(500); shot('shots/offline.png');
   spawnSync('ffmpeg', ['-y', '-i', 'shots/offline.png', '-vf', 'scale=360:-1', '-q:v', '8', 'shots/offline.jpg']);
   console.log('PAGE:' + readFileSync('shots/offline.jpg').toString('base64'));
-} catch (e) { check('essai', false, e.message.slice(0, 150)); diag('téléchargement'); }
+} catch (e) { check('essai', false, e.message.slice(0, 150) + ' | bouton : ' + (await label().catch(() => '?')) + ' | fichiers : ' + (() => { try { return adb('shell', 'run-as', PKG, 'ls', '-l', 'files/dl').toString().replace(/\s+/g, ' ').slice(0, 200); } catch { return '?'; } })()); diag('téléchargement'); }
 if (!dead) server.kill();
 process.exit(res.every(Boolean) ? 0 : 1);
