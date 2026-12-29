@@ -36,6 +36,10 @@ describe('matchs reliés aux chaînes', () => {
     const [m] = foot(ev('5', 'AS Monaco', 'Nice', '2027-01-02T20:00Z', 'French Ligue 1')), [e] = foot(ev('6', 'Real Madrid', 'Getafe', '2027-01-02T20:00Z', 'Spanish LALIGA'));
     expect(m.comp).toBe('Ligue 1'); expect(names(linkMatch(m, [m], ix, []))).toEqual(['|LIGUE 1+| MATCH 1 HD  (MULTI AUDIO StadiumFX)']); expect(linkMatch(e, [e], ix, [])[0].sure).toBe(false);
   });
+  it('Ligue des champions sans affiche au guide : Canal+ à confirmer, le match reste visible', () => {
+    const [m] = foot(ev('30', 'Lens', 'Manchester City', '2027-01-20T20:00Z', 'UEFA Champions League')), l = linkMatch(m, [m], ix, []);
+    expect(m.comp).toBe('Ligue des champions'); expect(names(l)).toContain('|FR| CANAL+ LIVE 2 HD'); expect(l[0].sure).toBe(false); expect(l[0].label).toBe('Canal+');
+  });
   it('distingue les clubs d’une même ville', () => {
     expect(teamKeys('Manchester City')).toContain('man city'); expect(teamKeys('Real Madrid')).not.toContain('real'); expect(nick('Portland Trail Blazers')).toBe('trail blazers');
     const [m] = foot(ev('7', 'Everton', 'Manchester City', '2026-12-29T19:30Z', 'English Premier League'));

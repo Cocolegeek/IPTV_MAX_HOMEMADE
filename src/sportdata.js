@@ -22,11 +22,11 @@ export const SPORTS = [
 // ---------- compétitions ----------
 // Ordre d'importance pour un public français, nom affiché, et chaînes du détenteur des droits (saison 2026-2027, relevé du 29/12/2026).
 // `own` ne sert que si le guide ne dit rien : ces chaînes d'événements n'ont pas de guide chez le fournisseur.
-const L1 = { label: 'Ligue 1+', re: /^(match \d+|ligue 1 (la chaine|\d+))$/ }, DZ_ES = { label: 'DAZN', re: /^dazn laliga \d+$/ }, DZ_IT = { label: 'DAZN', re: /^dazn \d+ serie a$/ };
+const L1 = { label: 'Ligue 1+', re: /^(match \d+|ligue 1 (la chaine|\d+))$/ }, DZ_ES = { label: 'DAZN', re: /^dazn laliga \d+$/ }, DZ_IT = { label: 'DAZN', re: /^dazn \d+ serie a$/ }, CP = { label: 'Canal+', re: /^canal( foot| sport| live \d+)?$/ };
 const COMPS = [
-  [/^(french )?ligue 1\b/, 'Ligue 1', 1, L1], [/uefa champions league(?!.*(women|qualif))/, 'Ligue des champions', 2], [/fifa world cup(?!.*qualif)/, 'Coupe du monde', 0], [/uefa european championship|^uefa euro\b/, 'Euro', 0],
-  [/^(english )?premier league/, 'Premier League', 3], [/coupe de france/, 'Coupe de France', 3], [/la ?liga(?! ?(2|hypermotion))|spanish primera(?! rfef)/, 'Liga', 4, DZ_ES], [/europa league/, 'Ligue Europa', 4], [/nations league/, 'Ligue des nations', 3],
-  [/italian serie a|^serie a$/, 'Serie A', 5, DZ_IT], [/^(german )?bundesliga$/, 'Bundesliga', 5], [/conference league/, 'Ligue Conférence', 6], [/ligue 2/, 'Ligue 2', 7], [/fa cup/, 'FA Cup', 7], [/(carabao|league) cup/, 'League Cup', 7],
+  [/^(french )?ligue 1\b/, 'Ligue 1', 1, L1], [/uefa champions league(?!.*(women|qualif))/, 'Ligue des champions', 2, CP], [/fifa world cup(?!.*qualif)/, 'Coupe du monde', 0], [/uefa european championship|^uefa euro\b/, 'Euro', 0],
+  [/^(english )?premier league/, 'Premier League', 3], [/coupe de france/, 'Coupe de France', 3], [/la ?liga(?! ?(2|hypermotion))|spanish primera(?! rfef)/, 'Liga', 4, DZ_ES], [/europa league/, 'Ligue Europa', 4, CP], [/nations league/, 'Ligue des nations', 3],
+  [/italian serie a|^serie a$/, 'Serie A', 5, DZ_IT], [/^(german )?bundesliga$/, 'Bundesliga', 5], [/conference league/, 'Ligue Conférence', 6, CP], [/ligue 2/, 'Ligue 2', 7], [/fa cup/, 'FA Cup', 7], [/(carabao|league) cup/, 'League Cup', 7],
   [/copa del rey/, 'Coupe du Roi', 8], [/coppa italia/, 'Coupe d’Italie', 8], [/dfb.pokal|german cup/, 'Coupe d’Allemagne', 8], [/scottish prem/, 'Championnat écossais', 11], [/^(english )?(efl |league )?championship$/, 'Championship', 12], [/africa cup of nations/, 'CAN', 3],
   [/portuguese (primeira|liga)|^primeira liga/, 'Championnat portugais', 10], [/super lig|turkish/, 'Süper Lig', 10], [/eredivisie/, 'Eredivisie', 10], [/friendly/, 'Match amical', 9], [/world cup qualif/, 'Qualifications Coupe du monde', 6],
 ];
