@@ -168,7 +168,7 @@ async function playOnDevice(q, i, resume) {
       urls: list.map((x) => dlLocal(x) || api.streamUrl(S.acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...S.st, liveFormat: 'm3u8' } : S.st)),
       alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(S.acct, src(x), { ...S.st, liveFormat: 'ts' }) : '')),
       // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
-      variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(S.acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...S.st, liveFormat: 'm3u8' } : S.st), a: x.type === 'live' && auto ? api.streamUrl(S.acct, { type: 'live', id: v.id }, { ...S.st, liveFormat: 'ts' }) : '' })) }) : '')),
+      variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars && !dlLocal(x) ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(S.acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...S.st, liveFormat: 'm3u8' } : S.st), a: x.type === 'live' && auto ? api.streamUrl(S.acct, { type: 'live', id: v.id }, { ...S.st, liveFormat: 'ts' }) : '' })) }) : '')),
       titles: list.map((x, k) => (isLive ? channelTitle(q, from + k) : titleOf(x))),
       // Vignettes des épisodes (panneau « Épisodes » du lecteur Android) : celles du serveur, sinon TMDB / TVmaze (voir plus haut).
       stills: stillsOf,
@@ -189,7 +189,7 @@ async function playOnDevice(q, i, resume) {
     };
     progList = list;
     closeAudio(); // aucun son de l'interface pendant un film
-    dls.suspend();
+    if (!list.every(dlLocal)) dls.suspend(); // tout est déjà sur l'appareil : la connexion reste libre
     let r = await playNative(opts);
     // Le moteur n'a pas su lire : l'autre (VLC ↔ ExoPlayer) reprend seul, à la même place.
     if (r && r.failed) r = await playNative({ ...opts, engine: opts.engine === 'vlc' ? 'exo' : 'vlc', fallback: true, index: r.index, position: r.position || opts.position });
@@ -309,6 +309,7 @@ export const goBack = () => {
   const u = $('.modal.update'); if (u) return u._close();
   const ab = $('.modal.about'); if (ab) return ab._close();
   const sn = $('.modal.seasons'); if (sn) return sn._close();
+  const ds = $('.modal.dl-series'); if (ds) return ds._close();
   const wn = $('.modal.whatsnew'); if (wn) return wn._close();
   const po = $('.modal.pickopt'); if (po) return po._close();
   const cp = $('.modal.catpick'); if (cp) return cp._close();
@@ -320,7 +321,7 @@ export const goBack = () => {
   // Téléphone : comme toute appli Android, Retour depuis un autre onglet ramène à l'accueil, puis depuis l'accueil quitte l'appli.
   if (!isTv && (matchMedia('(max-width:640px)').matches || (isPhone && !window.fluxDesktop))) { // téléphone, y compris en paysage
     if (!$('.topbar')) return 'exit';
-    if (S.tab !== 'home') { showTab('home'); const mn = $('#main'); if (mn) mn.scrollTop = 0; return; }
+    if (S.tab !== 'home' && !(S.tab === 'downloads' && document.documentElement.classList.contains('offline'))) { showTab('home'); const mn = $('#main'); if (mn) mn.scrollTop = 0; return; }
     return 'exit';
   }
   // Films, Séries : Retour sort d'abord de la catégorie choisie.

@@ -8,6 +8,7 @@ import { S } from './state.js';
 import { src, playerOpen } from './playback.js';
 import { setPic, getImage } from './rows.js';
 import { ckey } from './app.js';
+import { downloading } from './downloads.js';
 
 const MAX = 300; // images gardées (≈ 10 Ko chacune)
 let snaps = null, saveT = 0, cur = null, armT = 0;
@@ -71,7 +72,7 @@ export function stopPreview() {
   p.v.remove();
 }
 function start(c, it) {
-  if (!c.isConnected || playerOpen() || S.playing || document.hidden || document.querySelector('.modal')) return;
+  if (!c.isConnected || playerOpen() || S.playing || downloading() || document.hidden || document.querySelector('.modal')) return;
   const v = document.createElement('video');
   v.muted = true; v.defaultMuted = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.className = 'pvv';
   c._art.appendChild(v);

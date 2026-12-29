@@ -1,5 +1,5 @@
 // Fiche d’un film ou d’une série, acteurs, saisons, titres proches.
-import { dlButton } from './downloadsui.js';
+import { dlButton, seasonButton, downloadMany } from './downloadsui.js';
 import * as api from './api.js';
 import { details, collection, person, cleanTitle, nice, episodeStills } from './tmdb.js';
 import { createIndex, norm } from './search.js';
@@ -71,7 +71,7 @@ export async function similarTo(it) {
   }
   return { items: out, backdrop: d && d.backdrop };
 }
-export const episodesOf = (series, info, s) => info.seasons[s].map((x) => ({ type: 'ep', id: x.id, ext: x.ext, name: `${series.name} · S${s}E${x.num}`, key: 'ep' + x.id, parent: series, season: s, num: x.num, ept: epName(x.title, series.name, x.num), img: x.img || '', plot: x.plot || '' }));
+export const episodesOf = (series, info, s) => info.seasons[s].map((x) => ({ type: 'ep', id: x.id, ext: x.ext, name: `${series.name} · S${s}E${x.num}`, key: 'ep' + x.id, parent: series, season: s, num: x.num, ept: epName(x.title, series.name, x.num), img: x.img || '', plot: x.plot || '', dur: x.dur || '' }));
 const sagaName = (n) => String(n || '').replace(/\s*[-–]?\s*[([]?(saga|collection)[)\]]?\s*$/i, '').replace(/^(saga|collection)\s*/i, '').trim();
 // « Le Seigneur des anneaux : Le Retour du roi » → « Le Retour du roi » sous l'affiche (le nom de la saga est déjà le titre de la rangée) ; « Shrek 2 » reste entier.
 export function sagaTitle(title, name) {
@@ -399,7 +399,7 @@ export async function open(it, card) {
   const sec = h('<div class="d-sec"></div>'), like = likeButton(it);
   like.appendChild(h('<span class="lb">Favori</span>'));
   sec.appendChild(like);
-  if (it.type === 'movie') { const db = dlButton(it, false, it.tmdbPoster || it.poster); if (db) { db.classList.add('chip'); sec.appendChild(db); } }
+  if (it.type === 'movie') { const db = dlButton(it, false); if (db) { db.classList.add('chip'); sec.appendChild(db); } }
   if (narrow()) $('.d-main', m).appendChild(sec); else act.appendChild(sec);
   const mainBtn = (label, run) => {
     const old = $('.btn.primary', act), b = h(`<button data-f class="btn primary">${I_PLAY}<span>${esc(label)}</span></button>`);
@@ -437,12 +437,22 @@ export async function open(it, card) {
       const eps = $('#eps', m);
       if (info.info && info.info.plot && !it.plot) { $('.plot', m).textContent = info.info.plot; plotMore(m); }
       const queueOf = (s) => episodesOf(it, info, s);
+      let shown = seasons[0];
+      // Télécharger la saison affichée, ou toute la série : la feuille dit combien d'épisodes avant de lancer.
+      const nEp = (n) => n + ' épisode' + (n > 1 ? 's' : '');
+      const dlB = seasons.length ? seasonButton(() => (info.seasons[shown] ? queueOf(shown) : []), (from) => {
+        const every = seasons.reduce((n, x) => n + info.seasons[x].length, 0);
+        const opts = [['s', 'Saison ' + shown, nEp(info.seasons[shown].length)]];
+        if (seasons.length > 1) opts.push(['all', 'Toute la série', seasons.length + ' saisons, ' + nEp(every)]);
+        chooseSheet('Télécharger', opts, '', (v) => downloadMany(v === 'all' ? seasons.reduce((q, x) => q.concat(queueOf(x)), []) : queueOf(shown)), from);
+      }) : null;
       const showSeason = (s) => {
+        shown = s; if (dlB) dlB.paint();
         eps.innerHTML = '';
         const thumbs = [];
         info.seasons[s].forEach((e) => {
           const row = h(`<div data-f class="ep"><div class="eth"><div class="n">${esc(e.num)}</div>${epBar(epPct(it, s, e.num))}</div><div class="et"><b>${esc(epName(e.title, it.name, e.num))}</b><small>${esc(clock(e.dur))}</small><div class="pl">${esc(e.plot || '')}</div></div></div>`);
-          { const eo = queueOf(s)[info.seasons[s].indexOf(e)], db = dlButton(eo, true, e.img); if (db) $('.et', row).parentNode.appendChild(db); }
+          { const eo = queueOf(s)[info.seasons[s].indexOf(e)], db = dlButton(eo, true); if (db) $('.et', row).parentNode.appendChild(db); }
           row.onclick = () => { const q = queueOf(s), at = info.seasons[s].indexOf(e); const from = epResume(it, s, e.num); leaveFor(m, true); play(q[at], q, at, from); };
           row._ep = s + '/' + e.num;
           const th = $('.eth', row);
@@ -470,6 +480,7 @@ export async function open(it, card) {
       const side = document.documentElement.classList.contains('side');
       const head = h('<div class="ep-head"><h3>Épisodes</h3></div>');
       if (seasons.length && !(side && seasons.length > 1)) eps.parentNode.insertBefore(head, eps);
+      if (dlB) head.appendChild(dlB);
       if (side) {
         // Télévision : une rangée de pastilles « Saison N » entre les boutons et les épisodes. Gauche / droite change de saison (après une courte
         // pause, ou tout de suite avec OK), sans fenêtre à ouvrir ; bas mène aux épisodes de la saison affichée.
@@ -480,6 +491,7 @@ export async function open(it, card) {
           const go = (b) => { if (String(b._s) === String(curS)) return; curS = b._s; bar.querySelectorAll('.g').forEach((y) => y.classList.toggle('sel', y === b)); showSeason(curS); };
           bar.addEventListener('click', (e) => { const b = e.target.closest ? e.target.closest('.g') : null; if (b) { clearTimeout(dw); go(b); } });
           bar.addEventListener('focusitem', (e) => { const b = e.target.closest ? e.target.closest('.g') : null; if (!b) return; clearTimeout(dw); dw = setTimeout(() => { if (b.classList.contains('focus')) go(b); }, 220); });
+          if (dlB) bar.appendChild(dlB);
           eps.parentNode.insertBefore(bar, eps);
         }
       } else if (seasons.length > 1) {

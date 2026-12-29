@@ -1,5 +1,5 @@
 // Logiciel Windows : l'application web dans Electron, lecture vidéo par mpv, mises à jour automatiques.
-const { app, BrowserWindow, ipcMain, protocol, net, session, dialog, Menu, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, session, dialog, Menu, shell, Notification } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -25,7 +25,31 @@ app.setAppUserModelId('com.cocolegeek.flux');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'flux', privileges: { standard: true, secure: false, supportFetchAPI: true, corsEnabled: true } }]);
 
+// Téléchargements hors connexion, dans le dossier de données de l'application ; avancement repris sur l'icône de la barre des tâches.
+let dls = null;
+const downloads = () => dls || (dls = require('./downloads')(path.join(app.getPath('userData'), 'telechargements'), {
+  userAgent,
+  emit: (d) => {
+    if (!win || win.isDestroyed()) return;
+    win.webContents.send('flux:dl', d);
+    win.setProgressBar(d.state === 'run' && d.total ? Math.min(1, d.done / d.total) : -1);
+  },
+  finished: (title, ok) => {
+    if (!Notification.isSupported()) return;
+    const n = new Notification({ title, body: ok ? 'Prêt à regarder sans connexion' : 'Téléchargement interrompu, à reprendre dans l’app', icon: path.join(root, 'icon.png'), silent: playing });
+    n.on('click', () => { if (win && !win.isDestroyed() && !playing) { if (win.isMinimized()) win.restore(); win.focus(); } });
+    n.show();
+  },
+}));
+ipcMain.handle('flux:dl', async (event, name, arg) => {
+  if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
+  if (!['start', 'pause', 'pauseAll', 'remove', 'list'].includes(name)) throw new Error('Appel refusé');
+  return downloads().api[name](arg || {});
+});
+
 function serve(request) {
+  const poster = /^\/_dl\/([A-Za-z0-9_-]+\.img)$/.exec(new URL(request.url).pathname);
+  if (poster) return net.fetch(pathToFileURL(downloads().poster(poster[1])).toString()).catch(() => new Response('', { status: 404 }));
   const file = path.join(root, decodeURIComponent(new URL(request.url).pathname));
   const rel = path.relative(root, file);
   if (rel.startsWith('..') || path.isAbsolute(rel)) return new Response('Interdit', { status: 403 });
@@ -186,7 +210,7 @@ ipcMain.handle('flux:play', async (event, options) => {
   const hideT = setTimeout(() => { if (playing && win && !win.isDestroyed()) win.setSkipTaskbar(true); }, 900);
   try {
     const bin = mpv.mpvBin(path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, 'vendor'), 'mpv'));
-    return await mpv.play(bin, { ...options, userAgent, still: require('./stills').still, onProgress: (p) => { if (win && !win.isDestroyed()) win.webContents.send('flux:progress', p); keepStorage(); }, ui: app.isPackaged ? path.join(process.resourcesPath, 'mpv-ui', 'potimarron.lua') : path.join(__dirname, 'mpv-ui', 'potimarron.lua') });
+    return await mpv.play(bin, { ...options, userAgent, local: (f) => downloads().owns(f), still: require('./stills').still, onProgress: (p) => { if (win && !win.isDestroyed()) win.webContents.send('flux:progress', p); keepStorage(); }, ui: app.isPackaged ? path.join(process.resourcesPath, 'mpv-ui', 'potimarron.lua') : path.join(__dirname, 'mpv-ui', 'potimarron.lua') });
   } finally {
     playing = false;
     clearTimeout(hideT);

@@ -2,6 +2,7 @@
 //   node tests/e2e/ordinateur.mjs lecture <exécutable ou AppImage>                 ouverture, puis lecture d'une courte vidéo jusqu'au bout
 //   node tests/e2e/ordinateur.mjs appui-long <exécutable ou AppImage>             flèche droite/gauche maintenue (xdotool) sur une vidéo de 20 min : vitesse, début, fin
 //   node tests/e2e/ordinateur.mjs fin-episode <exécutable ou AppImage>            carte de fin d'épisode (deux épisodes de 150 s) en plein écran et en fenêtre réduite, commandes visibles ou masquées
+//   node tests/e2e/ordinateur.mjs telechargement <exécutable ou AppImage>       films du faux serveur (tools/testbed) : pause, file d'attente, coupure, fermeture, puis vraie lecture serveur arrêté
 //   node tests/e2e/ordinateur.mjs maj <ancienne version installée> <latest.yml>   mise à jour intégrée vers la dernière version publiée (Windows, Linux)
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -21,8 +22,9 @@ const attendre = async (quoi, s, f) => {
   throw new Error(quoi + ' : rien après ' + s + ' s');
 };
 mkdirSync('shots', { recursive: true });
-if (process.platform === 'linux') chmodSync(image, 0o755);
-const appli = spawn(image, ['--remote-debugging-port=' + PORT], { stdio: 'inherit', detached: true });
+if (process.platform === 'linux') { try { chmodSync(image, 0o755); } catch { /* déjà exécutable, à un autre utilisateur */ } }
+const lancer = () => spawn(image, ['--remote-debugging-port=' + PORT], { stdio: 'inherit', detached: true });
+let appli = lancer();
 const fermer = () => { try { if (process.platform === 'win32') execFileSync('taskkill', ['/PID', String(appli.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-appli.pid); } catch { /* déjà fermée */ } };
 const fin = (code, msg) => { console.log(msg); fermer(); process.exit(code); };
 
@@ -131,6 +133,109 @@ async function appuiLong() {
   return 'appui long conforme';
 }
 
+// Téléchargement hors connexion : tout passe par l'interface, puis le film est lu par mpv alors que le serveur est arrêté.
+async function telechargement() {
+  const res = [];
+  const noter = (nom, ok, got) => { res.push(!!ok); console.log(`${ok ? 'OK   ' : 'ÉCART'} ${nom}${got === undefined ? '' : ' : ' + got}`); };
+  let banc = null;
+  const servir = async () => {
+    banc = spawn(process.execPath, ['tools/testbed/server.mjs'], { stdio: 'ignore', env: { ...process.env, BANC_LENT: '1' } });
+    await attendre('faux serveur', 120, async () => { try { return (await fetch('http://127.0.0.1:8765/player_api.php')).ok; } catch { return false; } });
+  };
+  await servir();
+  let ev = await page();
+  const acct = JSON.stringify({ server: 'http://127.0.0.1:8765', user: 'demo', pass: 'demo' }), st = JSON.stringify({ intro: false, introSound: false, sync: false, autoNext: false });
+  await ev(`localStorage.setItem('acct', ${JSON.stringify(acct)}); localStorage.setItem('settings', ${JSON.stringify(st)}); setTimeout(() => location.reload(), 50); 1`);
+  await sleep(2500);
+  const vu = (quoi, s, x) => attendre(quoi, s, () => ev(x).catch(() => false));
+  const fiche = async (nom) => {
+    await ev("document.querySelectorAll('.modal').forEach((m) => m._close && m._close()); document.querySelector('.tab[data-tab=\"movies\"]').click(); 1");
+    const carte = `[...document.querySelectorAll('.card')].find((c) => c._item && c._item.name === '${nom}')`;
+    await vu('carte ' + nom, 30, `!!(${carte})`);
+    await ev(`(${carte}).click(); 1`);
+    await vu('bouton Télécharger', 15, "!!document.querySelector('.modal.detail .dl-b')");
+  };
+  const bouton = "((document.querySelector('.modal.detail .dl-b') || {}).textContent || '')", clic = () => ev("document.querySelector('.modal.detail .dl-b').click(); 1");
+  const rec = (k) => ev(`JSON.stringify((JSON.parse(localStorage.getItem('downloads') || '{}'))['${k}'] || {})`).then(JSON.parse);
+  await vu('accueil', 60, "!!document.querySelector('.tab')");
+  noter('aucune icône sans téléchargement', await ev("!document.documentElement.classList.contains('has-dl') && getComputedStyle(document.querySelector('.dl-tab')).display === 'none'"));
+  await fiche('Banc MP4 standard');
+  await sleep(600); capture('dl-fiche');
+  await clic();
+  await vu('progression', 20, `/[1-9]\\d* %/.test(${bouton})`);
+  await clic(); await vu('pause', 10, `/En pause/.test(${bouton})`);
+  const p1 = await ev(bouton); await sleep(2000);
+  noter('la pause tient', (await ev(bouton)) === p1, p1);
+  await clic(); await vu('reprise', 10, `/^\\d+ %/.test(${bouton})`);
+  // Un deuxième film attend son tour : une seule connexion à la fois.
+  await fiche('Banc MKV deux langues'); await clic();
+  await vu('attente', 10, `/En attente/.test(${bouton})`);
+  noter('le deuxième film attend son tour', true);
+  // Coupure du serveur en plein téléchargement : reprise seule, depuis l'endroit atteint.
+  banc.kill(); await sleep(1500);
+  const coupe = (await rec('m101')).done; await servir();
+  const mieux = await attendre('reprise après coupure', 40, async () => { const d = await rec('m101'); return d.done > coupe + 300000 && d; });
+  noter('reprise seule après une coupure', mieux.state === 'run', `${coupe} puis ${mieux.done}`);
+  // Application fermée puis rouverte : le téléchargement repart tout seul.
+  fermer(); await sleep(3000);
+  appli = lancer(); ev = await page();
+  await vu('accueil', 60, "!!document.querySelector('.tab')");
+  await attendre('les deux films terminés après réouverture', 90, async () => (await rec('m101')).state === 'done' && (await rec('m102')).state === 'done');
+  const a = await rec('m101'), b = await rec('m102');
+  for (const [d, f] of [[a, '101.mp4'], [b, '102.mkv']]) {
+    const bon = createHash('sha1').update(Buffer.from(await (await fetch('http://127.0.0.1:8765/movie/demo/demo/' + f)).arrayBuffer())).digest('hex');
+    noter(`${f} identique à l'original`, createHash('sha1').update(readFileSync(d.path)).digest('hex') === bon, `${statSync(d.path).size} octets`);
+  }
+  noter('icône près des réglages', await ev("getComputedStyle(document.querySelector('.dl-tab')).display !== 'none'"));
+  await ev("document.querySelector('.dl-tab').click(); 1");
+  await vu('page Téléchargements', 10, "document.querySelectorAll('.dl-art.done').length === 2");
+  await sleep(800); capture('dl-page');
+  // Vraie lecture par mpv, serveur arrêté.
+  banc.kill(); await sleep(1000);
+  const avant = new Set(readdirSync(os.tmpdir()).filter((f) => /^flux-.*\.sock$/.test(f)));
+  await ev("[...document.querySelectorAll('.dl-card')].find((c) => /MKV/.test(c.textContent)).querySelector('.dl-art').click(); 1");
+  const c = await attendre('socket de mpv', 40, async () => {
+    for (const f of readdirSync(os.tmpdir()).filter((f) => /^flux-.*\.sock$/.test(f) && !avant.has(f))) { const k = await new Promise((ok) => { const s = net.connect(path.join(os.tmpdir(), f)); s.once('connect', () => ok(s)); s.once('error', () => ok(null)); }); if (k) return k; }
+    return null;
+  });
+  c.on('error', () => {});
+  let tampon = '', n = 0; const att = new Map();
+  c.on('data', (d) => { tampon += d; let i; while ((i = tampon.indexOf('\n')) >= 0) { const l = tampon.slice(0, i); tampon = tampon.slice(i + 1); try { const m = JSON.parse(l); if (att.has(m.request_id)) { att.get(m.request_id)(m.data); att.delete(m.request_id); } } catch { /* ligne incomplète */ } } });
+  const cmd = (...command) => new Promise((ok) => { const id = ++n; att.set(id, ok); c.write(JSON.stringify({ command, request_id: id }) + '\n'); });
+  await attendre('lecture démarrée', 40, async () => (await cmd('get_property', 'time-pos')) > 3);
+  const pistes = await cmd('get_property', 'track-list'), chemin = await cmd('get_property', 'path');
+  noter('lecture hors connexion du fichier', chemin === b.path, `${(await cmd('get_property', 'time-pos')).toFixed(1)} s lues`);
+  noter('toutes les pistes gardées (2 sons, 1 sous-titre)', pistes.filter((t) => t.type === 'audio').length === 2 && pistes.filter((t) => t.type === 'sub').length === 1, pistes.map((t) => t.type + ' ' + (t.lang || '')).join(', '));
+  capture('dl-lecture');
+  c.write(JSON.stringify({ command: ['quit'] }) + '\n');
+  await sleep(4000);
+  noter('retour à la page après la lecture', await ev("!!document.querySelector('.dl-card')"));
+  await ev("document.querySelectorAll('.modal').forEach((m) => m._close && m._close()); [...document.querySelectorAll('.dl-card')].find((c) => /MKV/.test(c.textContent)).querySelector('.dl-more').click(); 1");
+  await sleep(500); capture('dl-suppression');
+  await ev("[...document.querySelectorAll('.modal button')].find((b) => /Supprimer/.test(b.textContent)).click(); 1");
+  await attendre('fichier effacé', 15, async () => { try { statSync(b.path); return false; } catch { return true; } });
+  noter('suppression : le fichier est effacé', !(await rec('m102')).key);
+  // Saison entière d'une série, depuis sa fiche : deux épisodes réunis sur une seule carte.
+  await servir();
+  await ev("document.querySelectorAll('.modal').forEach((m) => m._close && m._close()); document.querySelector('.tab[data-tab=\"series\"]').click(); 1");
+  const serie = "[...document.querySelectorAll('.card')].find((c) => c._item && c._item.name === 'Banc série sous-titres')";
+  await vu('carte de la série', 20, `!!(${serie})`);
+  await ev(`(${serie}).click(); 1`);
+  await vu('bouton de saison', 15, "!!document.querySelector('.modal.detail .dl-season')");
+  await ev("document.querySelector('.modal.detail .dl-season').click(); 1");
+  await vu('feuille', 5, "!!document.querySelector('.modal.seasons .sn-item')");
+  await ev("document.querySelector('.modal.seasons .sn-item').click(); 1");
+  await attendre('saison téléchargée', 60, async () => (await rec('e401')).state === 'done' && (await rec('e402')).state === 'done');
+  await ev("document.querySelectorAll('.modal').forEach((m) => m._close && m._close()); document.querySelector('.dl-tab').click(); 1");
+  await vu('carte de la série', 10, "[...document.querySelectorAll('.dl-card')].some((c) => /2 ép/.test(c.textContent))");
+  await ev("[...document.querySelectorAll('.dl-card')].find((c) => /2 ép/.test(c.textContent)).querySelector('.dl-art').click(); 1");
+  await sleep(600); capture('dl-serie');
+  noter('saison téléchargée, épisodes réunis', (await ev("document.querySelectorAll('.dl-series .ds-row').length")) === 2);
+  banc.kill();
+  if (res.includes(false)) throw new Error('téléchargement : résultats hors attente (voir ci-dessus)');
+  return 'téléchargement conforme';
+}
+
 // Fin d'épisode dans le vrai lecteur mpv : les pastilles ne doivent toucher ni la barre de lecture ni les commandes. Captures de l'écran virtuel (planche FINPC dans le journal).
 async function finEpisode() {
   const ev = await page();
@@ -231,4 +336,4 @@ async function maj() {
 }
 
 setTimeout(() => fin(1, 'ÉCHEC : trop long'), 330000);
-(mode === 'maj' ? maj() : mode === 'appui-long' ? appuiLong() : mode === 'fin-episode' ? finEpisode() : lecture()).then((m) => fin(0, 'OK : ' + m), (e) => { capture('echec'); fin(1, 'ÉCHEC : ' + e.message); });
+(mode === 'maj' ? maj() : mode === 'appui-long' ? appuiLong() : mode === 'fin-episode' ? finEpisode() : mode === 'telechargement' ? telechargement() : lecture()).then((m) => fin(0, 'OK : ' + m), (e) => { capture('echec'); fin(1, 'ÉCHEC : ' + e.message); });

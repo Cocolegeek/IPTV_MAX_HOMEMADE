@@ -376,6 +376,7 @@ function goHome() {
 }
 
 export function showTab(t, enter) {
+  if (offlineMode && t !== 'settings') t = 'downloads'; // sans réseau : rien d'autre à montrer
   if (S.pending) { S.cat = S.pending; S.pending = null; for (const k in panes) dropPane(k); setTimeout(prepareIndex, 3000); }
   // Un appui sur l'onglet TV (en venant d'ailleurs ou depuis la recherche) revient toujours au menu TV par défaut : recherche, groupe et catégorie effacés.
   if (t === 'live' && enter) { resetTv(); dropPane('live'); }

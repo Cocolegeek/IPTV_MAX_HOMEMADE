@@ -154,6 +154,22 @@ try {
   await sleep(600); shot('shots/page.png');
   spawnSync('ffmpeg', ['-y', '-i', 'shots/page.png', '-vf', 'scale=360:-1', '-q:v', '8', 'shots/page.jpg']);
   console.log('PAGE:' + readFileSync('shots/page.jpg').toString('base64'));
+  check('option Wi-Fi seulement, activée au départ', await ev("document.querySelector('.dl-wifi').getAttribute('aria-checked') === 'true'"));
+  // Saison entière d'une série : un épisode à la fois, réunis sur une carte.
+  await ev("document.querySelector('.tab[data-tab=\"series\"]').click()");
+  const serie = "[...document.querySelectorAll('.card')].find((c) => c._item && c._item.name === 'Banc série sous-titres')";
+  await waitFor(`!!(${serie})`);
+  await ev(`(${serie}).click()`);
+  await waitFor("!!document.querySelector('.modal.detail .dl-season')");
+  await ev("document.querySelector('.modal.detail .dl-season').click()"); await sleep(700);
+  await ev("document.querySelector('.modal.seasons .sn-item').click()");
+  await waitFor("['e401','e402'].every((k) => ((JSON.parse(localStorage.getItem('downloads') || '{}')[k]) || {}).state === 'done')", 90000);
+  await ev("document.querySelectorAll('.modal').forEach((m) => m._close && m._close()); document.querySelector('.ph-dl').click()");
+  await waitFor("[...document.querySelectorAll('.dl-card')].some((c) => /2 ép/.test(c.textContent))", 10000);
+  check('saison téléchargée, épisodes réunis', true);
+  await sleep(600); shot('shots/page2.png');
+  spawnSync('ffmpeg', ['-y', '-i', 'shots/page2.png', '-vf', 'scale=360:-1', '-q:v', '8', 'shots/page2.jpg']);
+  console.log('PAGE:' + readFileSync('shots/page2.jpg').toString('base64'));
   // Hors connexion : le serveur s'arrête, la lecture doit venir du fichier.
   server.kill(); dead = true; await sleep(1500);
   adb('logcat', '-c');

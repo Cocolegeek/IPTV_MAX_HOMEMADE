@@ -2049,13 +2049,15 @@ html .mp .opt .mt-logo{width:4.4rem;height:2.4rem;margin-right:1rem;padding:0;bo
 .dl-art.focus{box-shadow:0 0 0 3px #fff}
 .dl-play,.dl-ring{position:absolute;z-index:1;top:50%;left:50%;width:3.4rem;height:3.4rem;margin:-1.7rem 0 0 -1.7rem;border-radius:50%;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.85);display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;-webkit-box-pack:center;justify-content:center}
 .dl-ring{border:0}
-.dl-ring svg:first-child{position:absolute;top:0;left:0;width:100%;height:100%;-webkit-transform:rotate(-90deg);transform:rotate(-90deg);fill:none;stroke-width:2.4;stroke:rgba(255,255,255,.28)}
+.dl-ring>svg{position:absolute;top:0;left:0;width:100%;height:100%;-webkit-transform:rotate(-90deg);transform:rotate(-90deg);fill:none;stroke-width:2.4;stroke:rgba(255,255,255,.28)}
 .dl-ring .v{stroke:#ee1c25;stroke-linecap:round}
 .dl-ring em{display:block;width:1.4rem;height:1.4rem;font-style:normal}
 .dl-ring em svg,.dl-play svg{display:block;width:100%;height:100%}
 .dl-play svg{width:1.5rem;height:1.5rem}
 .dl-info{display:-webkit-box;display:flex;-webkit-box-align:start;align-items:flex-start;padding-top:.5rem}
-.dl-info>div{-webkit-box-flex:1;flex:1 1 auto;min-width:0}
+.dl-ttl{-webkit-box-flex:1;flex:1 1 auto;min-width:0;padding:0;border:0;border-radius:.4rem;background:none;color:#fff;text-align:left}
+.dl-ttl.focus{box-shadow:0 0 0 3px #fff}
+.touch .dl-ttl.focus{box-shadow:none}
 .dl-info b,.dl-info small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dl-info b{font-size:.92rem}
 .dl-info small{color:var(--mut);font-size:.78rem}
@@ -2073,7 +2075,7 @@ html .mp .opt .mt-logo{width:4.4rem;height:2.4rem;margin-right:1rem;padding:0;bo
   .has-dl .ph-dl{display:-webkit-box;display:flex;position:relative;pointer-events:auto;-webkit-box-align:center;align-items:center;-webkit-box-pack:center;justify-content:center;width:44px;height:44px;margin:0 .5rem 0 0;border-radius:50%;color:#fff;background:rgba(20,21,28,.55);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
   .ph-dl .ti{display:block;width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   .offline .topbar .tab{display:none}
-  .offline .topbar .tab[data-tab=settings],.offline .topbar .tab[data-tab=downloads]{display:block}
+  .offline .topbar .tab[data-tab=settings],.offline .topbar .tab[data-tab=downloads]{display:-webkit-box;display:flex;-webkit-box-orient:vertical;flex-direction:column;-webkit-box-align:center;align-items:center}
   .offline .ph-dl,.offline .ph-set{display:none}
 }
 @media (min-width:641px){
@@ -2083,3 +2085,64 @@ html .mp .opt .mt-logo{width:4.4rem;height:2.4rem;margin-right:1rem;padding:0;bo
   .offline .topbar .tab{display:none}
   .offline .topbar .tab[data-tab=settings],.offline .topbar .dl-tab{display:block}
 }
+/* Interrupteur « Wi-Fi seulement » */
+.dl-wifi{display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;-webkit-box-pack:justify;justify-content:space-between;width:100%;max-width:26rem;min-height:2.9rem;margin:0 0 1.3rem;padding:.55rem .9rem;border:0;border-radius:.9rem;background:rgba(255,255,255,.06);color:#fff;font-size:.92rem;text-align:left}
+.dl-wifi i{-webkit-box-flex:0;flex:0 0 auto;position:relative;width:2.5rem;height:1.45rem;margin-left:1rem;border-radius:1rem;background:rgba(255,255,255,.2);-webkit-transition:background .18s;transition:background .18s}
+.dl-wifi i:after{content:"";position:absolute;top:.17rem;left:.17rem;width:1.11rem;height:1.11rem;border-radius:50%;background:#fff;-webkit-transition:-webkit-transform .18s;transition:transform .18s}
+.dl-wifi.on i{background:#ee1c25}
+.dl-wifi.on i:after{-webkit-transform:translateX(1.05rem);transform:translateX(1.05rem)}
+.dl-wifi.focus{box-shadow:0 0 0 2px #fff}
+/* Saison à télécharger : bouton rond dans l'en-tête des épisodes */
+.ep-head .dl-season{margin:0 0 0 auto}
+.ep-head .dl-season + .season-pick{margin-left:.7rem}
+/* Cartes : série réunie, nombre d'épisodes */
+.dl-art{-webkit-transition:-webkit-transform .16s;transition:transform .16s}
+.dl-art:active{-webkit-transform:scale(.97);transform:scale(.97)}
+.dl-n{position:absolute;z-index:1;top:.5rem;right:.5rem;padding:.16rem .5rem;border-radius:.5rem;background:rgba(0,0,0,.66);font-size:.72rem;font-weight:600}
+.dl-ring .v{-webkit-transition:stroke-dasharray .6s linear;transition:stroke-dasharray .6s linear}
+.dl-ring em{width:auto;min-width:1.4rem;font-size:.78rem;font-weight:700;line-height:1.4rem;text-align:center}
+.dl-ring em svg{width:1.4rem;height:1.4rem}
+/* Épisodes téléchargés d'une série */
+.dl-series{z-index:30;display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;-webkit-box-pack:center;justify-content:center;background:rgba(0,0,0,.68);-webkit-animation:dsIn .2s ease both;animation:dsIn .2s ease both}
+@-webkit-keyframes dsIn{from{opacity:0}to{opacity:1}}
+@keyframes dsIn{from{opacity:0}to{opacity:1}}
+.ds-in{width:100%;max-width:46rem;max-height:86vh;padding:1.2rem 1.4rem 1.4rem;border-radius:1.3rem;background:#12141b;border:1px solid rgba(255,255,255,.08)}
+.ds-head{display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;margin-bottom:.8rem}
+.ds-head>div{-webkit-box-flex:1;flex:1 1 auto;min-width:0;margin:0 .8rem}
+.ds-head h2{margin:0;font-size:1.3rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ds-head small{color:var(--mut)}
+.ds-back{-webkit-box-flex:0;flex:0 0 auto;display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;-webkit-box-pack:center;justify-content:center;width:2.7rem;height:2.7rem;min-height:0;margin:0;padding:0;border-radius:50%}
+.ds-all{-webkit-box-flex:0;flex:0 0 auto;min-height:0;margin:0 .3rem 0 0;padding:.5rem 1rem;font-size:.9rem}
+.ds-list h3{margin:1.1rem 0 .3rem;font-size:1rem;color:var(--mut)}
+.ds-row{display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center}
+.ds-go{-webkit-box-flex:1;flex:1 1 auto;display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;min-width:0;padding:.5rem;margin-left:-.5rem;border:0;border-radius:.8rem;background:none;color:#fff;text-align:left}
+.ds-go.focus{background:rgba(255,255,255,.12);box-shadow:0 0 0 2px #fff}
+.ds-th{-webkit-box-flex:0;flex:0 0 auto;display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;-webkit-box-pack:center;justify-content:center;width:6.6rem;height:3.7rem;margin-right:.9rem;border-radius:.5rem;background:#1b1d27 center/cover no-repeat;color:rgba(255,255,255,.55);font-weight:700}
+.ds-th.on span{display:none}
+.ds-t{-webkit-box-flex:1;flex:1 1 auto;min-width:0}
+.ds-t b,.ds-t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ds-t b{font-size:.95rem;font-weight:600}
+.ds-t small{margin-top:.15rem;color:var(--mut);font-size:.8rem}
+.ds-t .dl-bar{display:block}
+.ds-t .dl-bar.hidden{display:none}
+.ds-ic{-webkit-box-flex:0;flex:0 0 auto;width:1.35rem;height:1.35rem;margin:0 .4rem 0 .8rem}
+.ds-ic svg{display:block;width:100%;height:100%}
+.ds-row .dl-more,.ds-head .dl-more{width:2.6rem;height:2.6rem;padding:.6rem}
+.dl-more svg{display:block;width:100%;height:100%}
+@media (max-width:640px){.dl-series{display:block;background:#0b0c11}.ds-in{height:100%;max-height:none;box-sizing:border-box;padding:calc(1rem + env(safe-area-inset-top,0px)) 4vw calc(1.4rem + env(safe-area-inset-bottom,0px));border:0;border-radius:0;background:none}}
+/* Au doigt : pas de liseré de sélection */
+.touch .dl-art.focus,.touch .dl-wifi.focus{box-shadow:none}
+.touch .ds-go.focus{background:none;box-shadow:none}
+.touch .dl-more.focus{background:none;color:var(--mut)}
+.ds-go:active{background:rgba(255,255,255,.07)}
+.ds-meta{margin:0 0 .4rem;color:#c9ccd8;font-size:.88rem}
+.ds-plot{margin:0 0 .9rem;color:var(--mut);font-size:.9rem;line-height:1.45}
+.ds-list+.ds-plot,.ds-in:not(.ds-film) .ds-plot{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.ds-meta:empty,.ds-plot:empty,.ds-t em:empty{display:none!important}
+.ds-t em{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:.2rem;color:var(--mut);font-size:.78rem;font-style:normal;line-height:1.35}
+.ds-body{display:-webkit-box;display:flex;-webkit-box-align:start;align-items:flex-start}
+.ds-poster{-webkit-box-flex:0;flex:0 0 auto;width:11rem;height:16.5rem;margin-right:1.4rem;border-radius:.8rem;background:#1b1d27 center/cover no-repeat}
+.ds-txt{-webkit-box-flex:1;flex:1 1 auto;min-width:0}
+.ds-acts{display:-webkit-box;display:flex;flex-wrap:wrap;margin-top:1.1rem}
+.ds-acts .btn{margin:0 .7rem .6rem 0}
+@media (max-width:640px){.ds-body{display:block}.ds-poster{width:12rem;height:18rem;margin:.4rem auto 1.3rem}.ds-acts .btn{width:100%;margin-right:0}}

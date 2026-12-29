@@ -138,8 +138,8 @@ function linuxEnv() {
 
 function playOnce(bin, o, launch) {
   const urls = Array.isArray(o.urls) ? o.urls : [];
-  // Uniquement des flux réseau : jamais de fichiers locaux ni de protocoles spéciaux de mpv.
-  if (!urls.length || !urls.every((u) => typeof u === 'string' && /^https?:\/\//i.test(u))) return Promise.reject(new Error('Rien à lire'));
+  // Uniquement des flux réseau et nos propres téléchargements (`local`) : jamais d'autres fichiers ni de protocoles spéciaux de mpv.
+  if (!urls.length || !urls.every((u) => typeof u === 'string' && (/^https?:\/\//i.test(u) || (o.local && o.local(u))))) return Promise.reject(new Error('Rien à lire'));
   const titles = Array.isArray(o.titles) ? o.titles : [];
   const alts = Array.isArray(o.alts) ? o.alts : [];
   const start = Math.min(Math.max(0, o.index | 0), urls.length - 1);

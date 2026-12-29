@@ -1,7 +1,7 @@
 // « Poursuivre la lecture » après une fermeture pendant un film : le vrai logiciel (Electron), le vrai mpv, un faux serveur Xtream local.
 //   node tests/e2e/reprise.mjs      (page copiée dans desktop/app, mpv dans desktop/vendor/mpv ; Linux : mpv installé, sous xvfb)
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -84,5 +84,25 @@ for (const [name, stop] of cases) {
     console.log(`${ok ? 'ok   ' : 'ÉCHEC'} ${name} : position ${Math.round(t)} s, rangée [${row.join(', ')}]`);
   } catch (e) { bad++; console.log(`ÉCHEC ${name} : ${e.message}`); if (running) running.kill('SIGKILL'); killMpv(); await sleep(2000); }
 }
+// Film téléchargé puis lu serveur éteint : le vrai mpv ouvre le fichier du disque (chemins de Windows compris).
+try {
+  const { app, page } = await open(), nom = FILMS[2], rec = () => page.evaluate(() => JSON.parse(localStorage.getItem('downloads') || '{}').m103 || {});
+  await page.evaluate(() => document.querySelector('.tab[data-tab="movies"]').click());
+  await until('affiche', () => page.evaluate((n) => { const c = [...document.querySelectorAll('.pane.p-movies .card')].find((x) => x._item && x._item.name === n); if (!c) return false; c.click(); return true; }, nom));
+  await until('bouton Télécharger', () => page.evaluate(() => { const b = document.querySelector('.modal.detail .dl-b'); if (!b) return false; b.click(); return true; }));
+  await until('téléchargement', async () => (await rec()).state === 'done');
+  const f = (await rec()).path, juste = readFileSync(f).equals(film);
+  server.closeAllConnections(); server.close();
+  await page.evaluate(() => { document.querySelectorAll('.modal').forEach((m) => m._close && m._close()); localStorage.removeItem('prog'); document.querySelector('.dl-tab').click(); });
+  await until('page Téléchargements', () => page.evaluate(() => { const b = document.querySelector('.dl-art.done'); if (!b) return false; b.click(); return true; }));
+  await sleep(20000);
+  killMpv();
+  const t = await until('position rendue', () => saved(page, nom), 15000).catch(() => 0);
+  await page.screenshot({ path: 'shots/telechargements.png' });
+  await app.close();
+  const ok = juste && t > 5;
+  if (!ok) bad++;
+  console.log(`${ok ? 'ok   ' : 'ÉCHEC'} téléchargé puis lu serveur éteint : fichier ${juste ? 'identique' : 'DIFFÉRENT'}, ${Math.round(t)} s lues`);
+} catch (e) { bad++; console.log(`ÉCHEC téléchargement : ${e.message}`); if (running) running.kill('SIGKILL'); killMpv(); }
 server.close();
 process.exit(bad ? 1 : 0);

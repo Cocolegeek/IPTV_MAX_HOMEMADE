@@ -48,6 +48,7 @@ jobs:
       - run: npm ci
         working-directory: desktop
       - run: npm i --no-save playwright@1.56.1
+      - run: npx vitest run tests/downloads.test.js
       - run: node tests/e2e/windows.mjs
       # Film interrompu (fenêtre fermée, arrêt brutal) : il doit rester dans « Poursuivre la lecture ». Même mpv que release.yml.
       - name: Reprise après une fermeture pendant un film

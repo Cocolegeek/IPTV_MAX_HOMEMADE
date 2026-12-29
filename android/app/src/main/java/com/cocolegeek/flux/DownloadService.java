@@ -8,6 +8,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.net.ConnectivityManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -17,10 +18,13 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Téléchargements de films et d'épisodes au premier plan : ils continuent application fermée, avec une notification de progression.
@@ -28,20 +32,27 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class DownloadService extends Service {
     static final class Job {
-        final String key, url, ua, ext, title;
+        final String key, url, ua, ext, title, poster;
         volatile long done, total;
-        volatile boolean stop;
-        Job(String key, String url, String ua, String ext, String title) { this.key = key; this.url = url; this.ua = ua; this.ext = ext; this.title = title; }
+        volatile boolean stop, active, again; // again : reprise demandée pendant que la pause s'achève
+        Job(String key, String url, String ua, String ext, String title, String poster) { this.poster = poster; this.key = key; this.url = url; this.ua = ua; this.ext = ext; this.title = title; }
     }
     interface Listener { void on(String key, String state, long done, long total, String path, String err); }
 
     static final ConcurrentHashMap<String, Job> JOBS = new ConcurrentHashMap<>();
     static volatile Listener listener;
+    /** Un seul téléchargement à la fois : chacun occupe une connexion de l'abonnement. Les autres attendent leur tour. */
+    private static final ExecutorService QUEUE = Executors.newSingleThreadExecutor();
+    private static final int TRIES = 6;
     private static final String CHANNEL = "telechargements", CHANNEL_DONE = "telechargements_finis", PAUSE = "pause";
     private static final int ID = 7301;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock wake;
     private long lastNote;
+    private int lastStart;
+    /** Réglage « Wi-Fi seulement » : sur une connexion mesurée (4G, partage), on attend le Wi-Fi. */
+    static volatile boolean wifiOnly = true;
+    private volatile boolean waitingWifi;
 
     static File dir(Context c) {
         File d = new File(c.getFilesDir(), "dl");
@@ -50,19 +61,31 @@ public class DownloadService extends Service {
     }
     static String safe(String k) { return k.replaceAll("[^A-Za-z0-9_-]", "_"); }
 
-    static void start(Context c, String key, String url, String ua, String ext, String title) {
-        Job j = new Job(key, url, ua, ext.replaceAll("[^A-Za-z0-9]", ""), title);
-        if (JOBS.putIfAbsent(key, j) != null) return;
+    static void start(Context c, String key, String url, String ua, String ext, String title, String poster) {
+        Job j = new Job(key, url, ua, ext.replaceAll("[^A-Za-z0-9]", ""), title, poster);
+        Job old = JOBS.putIfAbsent(key, j);
+        if (old != null) { if (old.stop) old.again = true; return; }
+        long have = new File(dir(c), safe(key) + ".part").length();
         try {
             Intent i = new Intent(c, DownloadService.class).putExtra("key", key);
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
         } catch (RuntimeException e) { // démarrage refusé (application en arrière-plan) : à reprendre d'un toucher
             JOBS.remove(key, j);
-            emit(key, "pause", new File(dir(c), safe(key) + ".part").length(), 0, null, null);
+            emit(key, "pause", have, 0, null, null);
+            return;
         }
+        if (JOBS.size() > 1) emit(key, "wait", have, 0, null, null);
     }
-    static void pause(String key) { Job j = JOBS.get(key); if (j != null) j.stop = true; }
-    static void pauseAll() { for (Job j : JOBS.values()) j.stop = true; }
+    static void pause(String key) {
+        Job j = JOBS.get(key);
+        if (j == null) return;
+        j.again = false;
+        j.stop = true;
+        // Encore en file d'attente : la pause est immédiate.
+        if (!j.active && JOBS.remove(key, j)) emit(key, "pause", j.done, j.total, null, null);
+    }
+    static void pauseAll() { for (String k : JOBS.keySet()) pause(k); }
+    static File posters(Context c) { File d = new File(dir(c), "p"); if (!d.exists()) d.mkdirs(); return d; }
 
     private static void emit(String key, String state, long done, long total, String path, String err) {
         Listener l = listener;
@@ -86,13 +109,14 @@ public class DownloadService extends Service {
 
     @Override
     public int onStartCommand(Intent i, int flags, int id) {
+        lastStart = id;
         // À appeler à chaque démarrage, sinon Android arrête l'application.
         int type = Build.VERSION.SDK_INT >= 29 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC : 0;
         try { ServiceCompat.startForeground(this, ID, note(), type); } catch (RuntimeException e) { pauseAll(); }
         if (i != null && PAUSE.equals(i.getAction())) pauseAll();
         String key = i == null ? null : i.getStringExtra("key");
         Job j = key == null ? null : JOBS.get(key);
-        if (j != null) { wake.acquire(6 * 3600 * 1000L); new Thread(() -> run(j), "dl-" + key).start(); }
+        if (j != null) { wake.acquire(6 * 3600 * 1000L); QUEUE.execute(() -> run(j)); }
         else ui.post(this::finishIfIdle);
         return START_NOT_STICKY;
     }
@@ -105,23 +129,80 @@ public class DownloadService extends Service {
     public void onDestroy() { pauseAll(); if (wake.isHeld()) wake.release(); super.onDestroy(); }
 
     private void run(Job j) {
+        j.active = true;
+        if (JOBS.get(j.key) != j) { ui.post(this::finishIfIdle); return; } // mis en pause ou retiré pendant l'attente
         File part = new File(dir(this), safe(j.key) + ".part"), fin = new File(dir(this), safe(j.key) + "." + j.ext);
-        HttpURLConnection c = null;
-        long have = part.exists() ? part.length() : 0;
         String state = "error", err = null, path = null;
+        j.done = part.length();
+        emit(j.key, "run", j.done, j.total, null, null);
+        savePoster(j);
+        // Coupure de réseau : nouvel essai, de plus en plus espacé, depuis l'endroit atteint. Fichier absent ou compte refusé : pas d'insistance.
+        for (int t = 0; t < TRIES && !j.stop; t++) {
+            long before = j.done;
+            awaitWifi(j);
+            if (j.stop) break;
+            try {
+                err = fetch(j, part, j.url, 0);
+                if (err != null || j.stop) break;
+                if (fin.exists()) fin.delete();
+                if (!part.renameTo(fin)) { err = "Écriture impossible"; break; }
+                state = "done"; path = fin.getAbsolutePath(); j.done = j.total = fin.length();
+                break;
+            } catch (Exception e) {
+                String m = e.getMessage();
+                err = m != null && m.startsWith("HTTP ") ? m : e.getClass().getSimpleName();
+                if (j.done > before) t = 0; // on avançait : le compteur d'essais repart
+                for (int w = 0; w < 5 * (t + 1) && !j.stop; w++) { try { Thread.sleep(1000); } catch (InterruptedException x) { j.stop = true; } }
+            }
+        }
+        if (j.stop && !"done".equals(state)) { state = "pause"; err = null; }
+        JOBS.remove(j.key, j);
+        emit(j.key, state, j.done, j.total, path, err);
+        if (!"pause".equals(state)) finished(j, "done".equals(state));
+        if (j.again && "pause".equals(state)) start(getApplicationContext(), j.key, j.url, j.ua, j.ext, j.title, j.poster);
+        ui.post(this::finishIfIdle);
+    }
+
+    private boolean metered() {
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        return cm != null && cm.getActiveNetworkInfo() != null && cm.isActiveNetworkMetered();
+    }
+    private void awaitWifi(Job j) {
+        if (!wifiOnly || !metered()) return;
+        waitingWifi = true;
+        emit(j.key, "wait", j.done, j.total, null, "wifi");
+        lastNote = 0;
+        notifyProgress();
+        while (!j.stop && wifiOnly && metered()) { try { Thread.sleep(2000); } catch (InterruptedException e) { j.stop = true; } }
+        waitingWifi = false;
+    }
+
+    /** Une connexion, depuis l'endroit atteint. Renvoie null (fini ou mis en pause) ou un refus définitif ; une coupure lève une exception. */
+    private String fetch(Job j, File part, String url, int hops) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
-            c = (HttpURLConnection) new URL(j.url).openConnection();
+            long have = part.length();
             c.setConnectTimeout(20000);
             c.setReadTimeout(30000);
             c.setRequestProperty("User-Agent", j.ua);
             if (have > 0) c.setRequestProperty("Range", "bytes=" + have + "-");
             int code = c.getResponseCode();
-            if (code != 200 && code != 206) { err = "HTTP " + code; return; }
+            // Java ne suit pas de lui-même une redirection de http vers https (ou l'inverse).
+            if (code >= 300 && code < 400 && hops < 6 && c.getHeaderField("Location") != null) return fetch(j, part, new URL(new URL(url), c.getHeaderField("Location")).toString(), hops + 1);
+            if (code == 416 && have > 0) { // fichier déjà complet, ou morceau inutilisable
+                String r = c.getHeaderField("Content-Range");
+                if (r != null && r.endsWith("/" + have)) { j.done = j.total = have; return null; }
+                part.delete();
+                return "HTTP 416";
+            }
+            if (code == 401 || code == 404 || code == 410) return "HTTP " + code;
+            if (code != 200 && code != 206) throw new IOException("HTTP " + code); // serveur occupé, connexion pas encore libérée : nouvel essai espacé
             if (code == 200) have = 0; // pas de reprise possible : on repart de zéro
             long len = c.getContentLengthLong();
             j.done = have; j.total = len > 0 ? len + have : 0;
+            if (len > 0 && len > getFilesDir().getUsableSpace() - 200_000_000L) return "Place insuffisante";
             emit(j.key, "run", have, j.total, null, null);
-            long last = System.currentTimeMillis();
+            long last = 0;
             try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(part, have > 0)) {
                 byte[] buf = new byte[64 * 1024];
                 int n;
@@ -129,30 +210,38 @@ public class DownloadService extends Service {
                     out.write(buf, 0, n);
                     have += n; j.done = have;
                     long now = System.currentTimeMillis();
-                    if (now - last > 700) { last = now; emit(j.key, "run", have, j.total, null, null); notifyProgress(); }
+                    if (now - last > 700) { last = now; emit(j.key, "run", have, j.total, null, null); notifyProgress(); if (wifiOnly && metered()) throw new IOException("wifi"); }
                 }
             }
-            if (j.stop) { state = "pause"; return; }
-            if (j.total > 0 && have < j.total) { err = "Coupé"; return; }
-            if (fin.exists()) fin.delete();
-            if (!part.renameTo(fin)) { err = "Écriture impossible"; return; }
-            state = "done"; path = fin.getAbsolutePath(); have = fin.length(); j.total = have;
-        } catch (Exception e) {
-            if (j.stop) state = "pause"; else err = e.getClass().getSimpleName();
-        } finally {
-            if (c != null) c.disconnect();
-            JOBS.remove(j.key, j);
-            emit(j.key, state, have, j.total, path, err);
-            if (!j.stop && !"pause".equals(state)) finished(j, "done".equals(state));
-            ui.post(this::finishIfIdle);
-        }
+            if (!j.stop && j.total > 0 && have < j.total) throw new IOException("coupé");
+            return null;
+        } finally { c.disconnect(); }
+    }
+
+    /** Affiche gardée avec le film : la page reste belle sans réseau. Un échec est sans conséquence. */
+    private void savePoster(Job j) {
+        File f = new File(posters(this), safe(j.key) + ".img");
+        if (f.exists() || j.poster == null || !j.poster.startsWith("http")) return;
+        File tmp = new File(posters(this), safe(j.key) + ".tmp");
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(j.poster).openConnection();
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(5000);
+            c.setRequestProperty("User-Agent", j.ua);
+            try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
+                byte[] b = new byte[16 * 1024];
+                int n;
+                while ((n = in.read(b)) > 0) out.write(b, 0, n);
+            } finally { c.disconnect(); }
+            tmp.renameTo(f);
+        } catch (Exception e) { tmp.delete(); }
     }
 
     private void finishIfIdle() {
         if (!JOBS.isEmpty()) { notifyProgress(); return; }
         if (wake.isHeld()) wake.release();
-        stopForeground(STOP_FOREGROUND_REMOVE);
-        stopSelf();
+        // Un nouveau téléchargement vient d'être demandé : son démarrage arrive, le service reste.
+        if (stopSelfResult(lastStart)) stopForeground(STOP_FOREGROUND_REMOVE);
     }
 
     private PendingIntent openApp() {
@@ -162,17 +251,17 @@ public class DownloadService extends Service {
 
     private Notification note() {
         long done = 0, total = 0;
-        boolean known = true;
-        String name = "";
-        int n = 0;
-        for (Job j : JOBS.values()) { n++; name = j.title; done += j.done; total += j.total; if (j.total <= 0) known = false; }
-        int pct = known && total > 0 ? (int) (done * 100 / total) : 0;
+        int waiting = 0;
+        String name = "Téléchargement";
+        for (Job j : JOBS.values()) if (j.active) { name = j.title; done = j.done; total = j.total; } else waiting++;
+        int pct = total > 0 ? (int) (done * 100 / total) : 0;
+        String text = waitingWifi ? "En attente du Wi-Fi" : (total > 0 ? pct + " %" : "En cours") + (waiting > 0 ? " · " + waiting + " en attente" : "");
         PendingIntent pause = PendingIntent.getService(this, 1, new Intent(this, DownloadService.class).setAction(PAUSE), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(n > 1 ? n + " téléchargements" : n == 1 ? name : "Téléchargement")
-            .setContentText(known && total > 0 ? pct + " %" : "En cours")
-            .setProgress(100, pct, !known || total <= 0)
+            .setContentTitle(name)
+            .setContentText(text)
+            .setProgress(100, pct, total <= 0)
             .setOnlyAlertOnce(true).setOngoing(true).setSilent(true)
             .setContentIntent(openApp())
             .addAction(0, "Pause", pause)

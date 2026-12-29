@@ -92,6 +92,10 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb ffmpeg > /dev/null
           xvfb-run -a -s "-screen 0 1280x720x24" node tests/e2e/ordinateur.mjs lecture desktop/dist/PotimarronTV-linux.AppImage
+      - name: Essai du téléchargement hors connexion
+        continue-on-error: true
+        timeout-minutes: 6
+        run: xvfb-run -a -s "-screen 0 1280x720x24" node tests/e2e/ordinateur.mjs telechargement desktop/dist/PotimarronTV-linux.AppImage
       # Appui long sur les flèches (touche vraiment maintenue) : mesures dans le journal. Informatif tant que le scénario n'est pas rodé : n'empêche pas la publication.
       - name: Essai d'appui long (flèches maintenues)
         continue-on-error: true

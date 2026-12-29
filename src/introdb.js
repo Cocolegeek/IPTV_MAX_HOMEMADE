@@ -22,7 +22,7 @@ const parse = (j) => {
   return o;
 };
 const mem = new Map();
-export const marksOf = (it) => { const k = keyOf(it); return k ? (mem.get(k) || (kv.get('marks', {})[k] || {}).m || null) : null; };
+export const marksOf = (it) => { const k = keyOf(it); return k ? (mem.get(k) || (kv.get('marks', {})[k] || {}).m || it.marks || null) : null; }; // `it.marks` : gardés avec un téléchargement
 export async function loadMarks(it) {
   const k = keyOf(it); if (!k) return null;
   const all = kv.get('marks', {}), c = all[k];
