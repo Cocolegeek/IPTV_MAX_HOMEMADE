@@ -24,34 +24,62 @@ import { currentProfile } from './profiles.js';
 import { profilesView } from './profilesui.js';
 
 // ---------- réglages ----------
+// Icônes de ligne : traits fins, une seule couleur (celle du texte), dans une pastille.
+const svgI = (d) => '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+const IC = {
+  lang: svgI('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.4 5.2 3.4 8.5s-1 6.1-3.4 8.5c-2.4-2.4-3.4-5.2-3.4-8.5s1-6.1 3.4-8.5z"/>'),
+  hd: svgI('<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M7.5 9.5v5M7.5 12h3M10.5 9.5v5M13.8 9.5v5h1.4a2.5 2.5 0 0 0 0-5z"/>'),
+  next: svgI('<path d="M6 5.5v13l9-6.5z"/><path d="M18.5 5.5v13"/>'),
+  text: svgI('<path d="M4.5 18.5 9 6l4.5 12.5M6 14.5h6.5M15.5 18.5l2.8-7.5 2.7 7.5M16.4 16.5h3.8"/>'),
+  play: svgI('<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="m10.5 9.5 4 2.5-4 2.5z"/>'),
+  menu: svgI('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/>'),
+  motion: svgI('<path d="M13 3.5 5.5 13.5H12l-1 7 7.5-10H12z"/>'),
+  user: svgI('<circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.6-3.6 3.5-5.6 7-5.6s6.4 2 7 5.6"/>'),
+  card: svgI('<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/>'),
+  sync: svgI('<path d="M19.5 8A8 8 0 0 0 5 7.5M4.5 4v4h4M4.5 16A8 8 0 0 0 19 16.5M19.5 20v-4h-4"/>'),
+  refresh: svgI('<path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v4.5h-4.5"/>'),
+  spark: svgI('<path d="M12 3.5l1.9 5 5.1 1.9-5.1 1.9-1.9 5-1.9-5L5 10.4l5.1-1.9zM18.5 16l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'),
+  info: svgI('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.2M12 7.6v.2"/>'),
+  down: svgI('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>'),
+  tune: svgI('<path d="M4 7h8M17 7h3M4 17h3M12 17h8M4 12h3M12 12h8"/><circle cx="14.5" cy="7" r="2.2"/><circle cx="9.5" cy="17" r="2.2"/><circle cx="9.5" cy="12" r="2.2"/>'),
+  cache: svgI('<path d="M5.5 7.5h13M10 4.5h4M7 7.5l.8 11.2a1.5 1.5 0 0 0 1.5 1.3h5.4a1.5 1.5 0 0 0 1.5-1.3l.8-11.2"/>'),
+  out: svgI('<path d="M14 4.5h3.5A2 2 0 0 1 19.5 6.5v11a2 2 0 0 1-2 2H14M10 16l4-4-4-4M14 12H4.5"/>'),
+  buf: svgI('<rect x="3.5" y="8" width="17" height="8" rx="2"/><path d="M7 11.5v1M10.5 11.5v1"/>'),
+  live: svgI('<circle cx="12" cy="12" r="1.7"/><path d="M8 8.2a5.4 5.4 0 0 0 0 7.6M16 8.2a5.4 5.4 0 0 1 0 7.6M5 5.2a9.6 9.6 0 0 0 0 13.6M19 5.2a9.6 9.6 0 0 1 0 13.6"/>'),
+  img: svgI('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/>'),
+  eng: svgI('<circle cx="12" cy="12" r="3"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/>'),
+  eye: svgI('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+};
+const CHEV = '<svg viewBox="0 0 10 16" width="9" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l6 6-6 6"/></svg>';
+const ric = (k) => (k && IC[k] ? '<i class="ric">' + IC[k] + '</i>' : '');
 // Chaque réglage : libellé, explication courte, valeurs possibles (cliquer fait défiler), affichage.
 const yesNo = (v) => (v ? 'Oui' : 'Non');
 const OPT = {
   // kind : 'switch' = oui/non (interrupteur) ; 'seg' = quelques valeurs courtes côte à côte ; 'pick' = liste de choix longs.
-  audioMode: { kind: 'pick', label: 'Langue et sous-titres', hint: 'Choisie automatiquement pour chaque film', vals: ['auto', 'vf', 'vo', 'vostfr'], fmt: (v) => ({ auto: 'Auto', vf: 'Toujours en français', vo: 'Version originale', vostfr: 'VO + sous-titres français' }[v]), sub: (v) => ({ auto: 'La VO est sous-titrée en français si la langue d’origine n’est pas le français', vf: 'Audio français quand il existe', vo: 'Audio d’origine, sans sous-titres', vostfr: 'Audio d’origine avec sous-titres français' }[v]) },
+  audioMode: { kind: 'pick', ic: 'lang', label: 'Langue et sous-titres', vals: ['auto', 'vf', 'vo', 'vostfr'], fmt: (v) => ({ auto: 'Auto', vf: 'Toujours en français', vo: 'Version originale', vostfr: 'VO + sous-titres français' }[v]), sub: (v) => ({ auto: 'La VO est sous-titrée en français si la langue d’origine n’est pas le français', vf: 'Audio français quand il existe', vo: 'Audio d’origine, sans sous-titres', vostfr: 'Audio d’origine avec sous-titres français' }[v]) },
   subSize: { kind: 'seg', label: 'Taille', vals: ['s', 'm', 'l', 'xl'], fmt: (v) => ({ s: 'Petite', m: 'Normale', l: 'Grande', xl: 'Très grande' }[v]), seg: (v) => ({ s: 'Petite', m: 'Normale', l: 'Grande', xl: 'Géante' }[v]) },
   subColor: { kind: 'seg', label: 'Couleur', vals: ['white', 'yellow', 'cyan', 'green'], fmt: (v) => ({ white: 'Blanc', yellow: 'Jaune', cyan: 'Cyan', green: 'Vert' }[v]) },
   subFont: { kind: 'seg', label: 'Police', vals: ['sans', 'serif', 'mono'], fmt: (v) => ({ sans: 'Moderne', serif: 'Classique', mono: 'Machine' }[v]) },
   subBg: { kind: 'seg', label: 'Fond', vals: ['outline', 'shadow', 'box'], fmt: (v) => ({ outline: 'Contour', shadow: 'Ombre', box: 'Bandeau' }[v]) },
   subBold: { kind: 'seg', label: 'Épaisseur', vals: [false, true], fmt: (v) => (v ? 'Grasse' : 'Normale') },
   subPos: { kind: 'seg', label: 'Position', vals: ['low', 'mid', 'high'], fmt: (v) => ({ low: 'Basse', mid: 'Normale', high: 'Haute' }[v]) },
-  autoNext: { kind: 'switch', label: 'Épisode suivant automatique', hint: 'Enchaîne sans rien toucher à la fin d’un épisode' },
-  maxQuality: { kind: 'seg', label: 'Qualité maximale', hint: 'Auto : Full HD au maximum', vals: [0, 480, 720, 1080, 2160], fmt: (v) => (v ? v + 'p' : 'Auto'), seg: (v) => (v === 2160 ? '4K' : v ? v + 'p' : 'Auto') },
+  autoNext: { kind: 'switch', ic: 'next', label: 'Épisode suivant automatique', hint: 'Lance la suite à la fin d’un épisode' },
+  maxQuality: { kind: 'seg', ic: 'hd', label: 'Qualité maximale', vals: [0, 480, 720, 1080, 2160], fmt: (v) => (v ? v + 'p' : 'Auto'), seg: (v) => (v === 2160 ? '4K' : v ? v + 'p' : 'Auto') },
   // Une seule option pour l'animation de démarrage et son son.
   intro: {
-    kind: 'seg', label: 'Animation de démarrage', vals: ['sound', 'silent', 'off'], fmt: (v) => ({ sound: 'Avec le son', silent: 'Sans le son', off: 'Désactivée' }[v]), seg: (v) => ({ sound: 'Avec le son', silent: 'Sans le son', off: 'Aucune' }[v]),
+    kind: 'seg', ic: 'play', label: 'Animation de démarrage', vals: ['sound', 'silent', 'off'], fmt: (v) => ({ sound: 'Avec le son', silent: 'Sans le son', off: 'Aucune' }[v]), seg: (v) => ({ sound: 'Avec son', silent: 'Muette', off: 'Aucune' }[v]),
     get: () => (S.st.intro === false ? 'off' : S.st.introSound === false ? 'silent' : 'sound'),
     set: (v) => { S.st.intro = v !== 'off'; S.st.introSound = v === 'sound'; },
   },
-  uiSize: { kind: 'seg', label: 'Taille du texte', vals: ['m', 'l', 'xl'], fmt: (v) => ({ m: 'Normale', l: 'Grande', xl: 'Très grande' }[v]) },
-  menu: { kind: 'seg', label: 'Menu', hint: 'Auto : barre latérale sur télévision', vals: ['auto', 'top', 'side'], fmt: (v) => ({ auto: 'Auto', top: 'Barre du haut', side: 'Barre latérale' }[v]), seg: (v) => ({ auto: 'Auto', top: 'En haut', side: 'Sur le côté' }[v]) },
-  lowPower: { kind: 'switch', label: 'Animations réduites', hint: 'Pour les anciennes TV et appareils lents' },
-  buffer: { kind: 'seg', label: 'Mémoire tampon', hint: 'Plus elle est grande, moins la vidéo saccade (démarrage plus lent)', vals: [0, 10, 20, 30, 60, 90], fmt: (v) => (v ? v + ' s' : 'Auto') },
-  liveFormat: { kind: 'seg', label: 'Format du direct', hint: 'Auto : HLS, puis MPEG-TS en cas de problème', vals: ['auto', 'm3u8', 'ts'], fmt: (v) => ({ auto: 'Auto', ts: 'MPEG-TS', m3u8: 'HLS' }[v]) },
-  livePreview: { kind: 'switch', label: 'Aperçu des chaînes', hint: 'La chaîne sélectionnée passe en miniature après une seconde, et sa dernière image reste affichée. Ouvre une brève 2ᵉ connexion au serveur : à couper si ton abonnement n’en permet qu’une' },
-  thumbs: { kind: 'switch', label: 'Aperçus d’images', hint: 'Image du film pendant l’avance. Ouvre une brève 2ᵉ connexion au serveur : à activer seulement si ton abonnement le permet' },
-  engine: { kind: 'seg', label: 'Moteur vidéo', hint: 'ExoPlayer par défaut ; VLC lit certains flux difficiles (réservé à Android)', vals: ['exo', 'vlc'], fmt: (v) => ({ exo: 'ExoPlayer', vlc: 'VLC' }[v]) },
-  sync: { kind: 'switch', label: 'Synchroniser entre mes appareils', hint: 'Reprise des films et favoris identiques partout, sans rien partager de tes identifiants' },
+  uiSize: { kind: 'seg', ic: 'text', label: 'Taille du texte', vals: ['m', 'l', 'xl'], fmt: (v) => ({ m: 'Normale', l: 'Grande', xl: 'Très grande' }[v]) },
+  menu: { kind: 'seg', ic: 'menu', label: 'Menu', vals: ['auto', 'top', 'side'], fmt: (v) => ({ auto: 'Auto', top: 'Barre du haut', side: 'Barre latérale' }[v]), seg: (v) => ({ auto: 'Auto', top: 'En haut', side: 'Sur le côté' }[v]) },
+  lowPower: { kind: 'switch', ic: 'motion', label: 'Animations réduites', hint: 'Pour les appareils lents' },
+  buffer: { kind: 'seg', ic: 'buf', label: 'Mémoire tampon', vals: [0, 10, 20, 30, 60, 90], fmt: (v) => (v ? v + ' s' : 'Auto') },
+  liveFormat: { kind: 'seg', ic: 'live', label: 'Format du direct', vals: ['auto', 'm3u8', 'ts'], fmt: (v) => ({ auto: 'Auto', ts: 'MPEG-TS', m3u8: 'HLS' }[v]) },
+  livePreview: { kind: 'switch', ic: 'eye', label: 'Aperçu des chaînes', hint: 'Utilise une 2ᵉ connexion : à couper si ton abonnement n’en permet qu’une' },
+  thumbs: { kind: 'switch', ic: 'img', label: 'Aperçus pendant l’avance', hint: 'Utilise une 2ᵉ connexion : à activer si ton abonnement le permet' },
+  engine: { kind: 'seg', ic: 'eng', label: 'Moteur vidéo', hint: 'VLC lit certains flux que ExoPlayer refuse', vals: ['exo', 'vlc'], fmt: (v) => ({ exo: 'ExoPlayer', vlc: 'VLC' }[v]) },
+  sync: { kind: 'switch', ic: 'sync', label: 'Synchroniser mes appareils', hint: 'Reprise et favoris identiques partout. Tes identifiants ne sont pas partagés' },
   aspect: { kind: 'seg', label: 'Format de l’image', vals: ['contain', 'cover', 'fill'], fmt: (v) => ({ contain: 'Ajusté', cover: 'Remplir', fill: 'Étiré' }[v]) },
 };
 // Enregistre une valeur de réglage et prévient l'appelant.
@@ -69,16 +97,16 @@ function applyOpt(key, val, onChange) {
 function optButton(key, onChange) {
   const o = OPT[key];
   const get = o.get || (() => S.st[key]);
-  const label = `<span>${o.label}${o.hint ? '<small>' + o.hint + '</small>' : ''}</span>`;
+  const label = `${ric(o.ic)}<span>${o.label}${o.hint ? '<small>' + o.hint + '</small>' : ''}</span>`;
   if (o.kind === 'switch') {
-    const b = h(`<button data-f class="opt sw" role="switch">${label}<i class="knob"></i></button>`);
+    const b = h(`<button data-f class="opt sw${o.ic ? ' hasic' : ''}" role="switch">${label}<i class="knob"></i></button>`);
     const draw = () => { const on = !!get(); b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); };
     draw();
     b.onclick = () => { applyOpt(key, !get(), onChange); draw(); };
     return b;
   }
   if (o.kind === 'seg') {
-    const row = h(`<div class="opt ctl">${label}<div class="seg" role="radiogroup"></div></div>`);
+    const row = h(`<div class="opt ctl${o.ic ? ' hasic' : ''}">${label}<div class="seg" role="radiogroup"></div></div>`);
     const seg = $('.seg', row), btns = [];
     const draw = () => btns.forEach((x) => { const on = x._v === get(); x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); });
     o.vals.forEach((v) => {
@@ -92,7 +120,7 @@ function optButton(key, onChange) {
     row._draw = draw;
     return row;
   }
-  const b = h(`<button data-f class="opt pick">${label}<b></b><em class="chev">›</em></button>`);
+  const b = h(`<button data-f class="opt pick${o.ic ? ' hasic' : ''}">${label}<b></b><em class="chev">${CHEV}</em></button>`);
   const draw = () => ($('b', b).textContent = o.fmt(get()));
   draw();
   b.onclick = () => chooseOpt(key, () => { draw(); onChange && onChange(key); }, b);
@@ -116,8 +144,9 @@ function chooseOpt(key, done, from) {
   focus($('.choice.on', m) || $('.choice', m));
 }
 // Ligne d'action (ouvre un écran ou lance une opération) : même allure que les réglages.
-function actionRow(label, value, fn, cls) {
-  const b = h(`<button data-f class="opt ${cls || ''}"><span>${label}</span><b>${value || ''}</b></button>`);
+function actionRow(label, value, fn, cls, ic) {
+  const v = value === '›' ? '<em class="chev">' + CHEV + '</em>' : value || '';
+  const b = h(`<button data-f class="opt ${cls || ''}${ic ? ' hasic' : ''}">${ric(ic)}<span>${label}</span><b>${v}</b></button>`);
   b.onclick = () => fn(b);
   return b;
 }
@@ -157,18 +186,43 @@ async function copyText(t) {
   a.remove();
   return ok;
 }
+// « À propos » : identité, licence, crédits des données, composants, puis le diagnostic. Les mentions obligatoires sont toutes ici (détail : NOTICE.md).
+const CREDITS = [
+  ['TMDB', 'Affiches, visuels, synopsis, distributions, avis'],
+  ['TVmaze', 'Séries, épisodes et images · CC BY-SA 4.0'],
+  ['TheIntroDB', 'Repères d’intro, de résumé et de générique'],
+  ['TheSportsDB', 'Prochains matchs'],
+  ['iptv-org', 'Logos de chaînes, propriété de leurs titulaires'],
+  ['YouTube', 'Lecture des bandes-annonces'],
+];
+const PARTS = [
+  ['ExoPlayer / Media3', 'Apache-2.0'],
+  ['FFmpeg (audio Android)', 'GPL-3.0'],
+  ['libVLC', 'LGPL-2.1+'],
+  ['mpv et FFmpeg (ordinateur)', 'GPL-2.0+'],
+  ['Capacitor, Electron', 'MIT'],
+  ['AndroidX, Guava, hls.js, mpegts.js', 'Apache-2.0'],
+  ['Plus Jakarta Sans, Audiowide', 'SIL OFL 1.1'],
+];
+const platform = () => (isTv ? 'Android TV' : window.fluxDesktop ? 'Ordinateur' : isNative ? 'Android' : 'Web');
+const abList = (rows) => '<div class="ab-card">' + rows.map((r) => '<div class="ab-row"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join('') + '</div>';
 function aboutView() {
-  const m = h(`<div class="modal about pop"><div class="ab-in"><div class="cp-head"><h1 class="wm">${wordmark()}</h1><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="ab-body scroll-y" data-rd>
-    <p>Potimarron TV est un lecteur. Il ne fournit, n’héberge et ne recommande aucun contenu : tu dois disposer des droits sur les flux que tu lis.</p>
-    <p>Version ${versionLabel()}. Logiciel libre sous licence GPL-3.0, code source sur GitHub (Cocolegeek/IPTV_MAX_HOMEMADE).</p>
-    <h3>Données</h3>
-    <p>Ce produit utilise l’API de TMDB mais n’est ni approuvé ni certifié par TMDB. Affiches, visuels, synopsis, distributions et avis : The Movie Database (themoviedb.org).</p>
-    <p>Vignettes d’épisodes et de programmes : TVmaze (tvmaze.com, licence CC BY-SA).</p>
-    <h3>Diagnostic</h3>
-    <pre class="diag" style="white-space:pre-wrap;font-size:.8em;opacity:.8">${esc(logText())}</pre>
-    ${isTv ? '' : '<button data-f class="btn diag-copy">Copier le diagnostic</button>'}
+  const diag = logText().split('\n').slice(-6).join('\n');
+  const m = h(`<div class="modal about pop"><div class="ab-in"><div class="cp-head"><span></span><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="ab-body scroll-y" data-rd>
+    <header class="ab-hero">${logoMark()}<h1 class="wm">${wordmark()}</h1><span class="ab-ver">Version ${esc(versionLabel())} · ${platform()}</span></header>
+    <p class="ab-lead">Potimarron TV lit tes flux. Il ne fournit, n’héberge et ne recommande aucun contenu : tu dois avoir les droits sur ce que tu regardes.</p>
+    <h3>Licence</h3>
+    ${abList([['Licence', 'GNU GPL v3'], ['Code source', 'github.com/Cocolegeek/IPTV_MAX_HOMEMADE']])}
+    <p class="ab-note">Logiciel libre, fourni sans garantie.</p>
+    <h3>Données et crédits</h3>
+    ${abList(CREDITS)}
+    <p class="ab-note">Ce produit utilise l’API de TMDB mais n’est ni approuvé ni certifié par TMDB.</p>
     <h3>Composants</h3>
-    <p>ExoPlayer / Media3 (Apache-2.0), FFmpeg (GPL-3.0), VLC / libVLC (LGPL-2.1+), mpv (GPL-2.0+), Capacitor et Electron (MIT), hls.js et mpegts.js (Apache-2.0), polices Plus Jakarta Sans et Audiowide (SIL OFL 1.1). Détail dans NOTICE.md du dépôt.</p>
+    ${abList(PARTS)}
+    <p class="ab-note">Les sources de mpv et de FFmpeg sont chez leurs projets d’origine. Versions et détail : NOTICE.md dans le dépôt.</p>
+    <h3>Diagnostic</h3>
+    <pre class="diag">${esc(diag)}</pre>
+    ${isTv ? '' : '<button data-f class="btn diag-copy">Copier le diagnostic</button>'}
     </div><i class="rd-fade"></i></div></div>`);
   app.appendChild(m);
   readMore(m);
@@ -228,13 +282,13 @@ async function checkAccount(b) {
   val.textContent = infoLine();
 }
 export function settingsView(main) {
-  // Écran épuré : seulement ce qui relève d'un choix personnel. Le reste a une bonne valeur par défaut (épisode suivant
-  // automatique, menu selon l'appareil, tampon, format du direct…) et se règle, si besoin, dans « Avancé ».
+  // Une carte par sujet. Ne figure ici que ce qui relève d'un choix personnel ; le reste a une bonne valeur par défaut et se range sous « Avancé ».
+  const demo = !!(S.acct && S.acct.demo);
   const v = h('<section class="settings"><h1>Réglages</h1></section>');
   v.appendChild(updateCard());
   const section = (title) => { const d = h(`<div class="sec-box"><h2 class="sec">${title}</h2></div>`); v.appendChild(d); return d; };
   const lect = section('Lecture');
-  ['audioMode', 'maxQuality'].forEach((k) => lect.appendChild(optButton(k)));
+  ['audioMode', 'maxQuality', 'autoNext'].forEach((k) => lect.appendChild(optButton(k)));
   // Sous-titres : seulement là où l'application les affiche elle-même (Android et Windows).
   if (isNative || window.fluxDesktop) {
     const sb = section('Sous-titres');
@@ -243,35 +297,52 @@ export function settingsView(main) {
     const size = sb.appendChild(optButton('subSize', pv.draw));
     sb.appendChild(actionRow('Plus de détails', '›', (b) => subDlg(b, () => { size._draw(); pv.draw(); })));
   }
-  const app_ = section('Application et compte');
-  app_.appendChild(optButton('uiSize'));
-  app_.appendChild(optButton('intro'));
-  app_.appendChild(actionRow('Nouveautés', justUpdated() ? '<i class="new-dot">Nouveau</i>' : '›', whatsNewView));
-  app_.appendChild(actionRow('À propos et licences', '›', aboutView));
-  if (syncAvailable() && !(S.acct && S.acct.demo)) {
-    const sy = section('Synchronisation');
-    sy.appendChild(optButton('sync'));
+  const aff = section('Affichage');
+  ['uiSize', 'intro'].concat(isPhone ? [] : ['menu']).concat(['lowPower']).forEach((k) => aff.appendChild(optButton(k)));
+  if (S.acct && !demo) {
+    const acc = section('Compte');
+    {
+      acc.appendChild(actionRow('Profils', esc(currentProfile().name), profilesView, '', 'user'));
+      acc.appendChild(actionRow('Abonnement', esc(infoLine()), checkAccount, '', 'card'));
+      if (syncAvailable()) acc.appendChild(optButton('sync'));
+      acc.appendChild(actionRow('Actualiser le catalogue', '', (b) => {
+        const m = kv.get('catAt', {}); delete m[ckey()]; kv.set('catAt', m);
+        b.querySelector('b').textContent = 'En cours…';
+        refreshCatalog().then(() => { b.querySelector('b').textContent = S.pending ? 'Prêt au prochain onglet' : 'Déjà à jour'; });
+      }, '', 'refresh'));
+    }
   }
-  if (S.acct && !S.acct.demo) {
-    app_.appendChild(actionRow('Profils', esc(currentProfile().name), profilesView));
-    app_.appendChild(actionRow('Mon abonnement', esc(infoLine()), checkAccount));
+  // Version, mises à jour, nouveautés, licences.
+  const ab = section('Application');
+  if (isNative || window.fluxDesktop) {
+    const up = actionRow('Mises à jour', '', () => (updPhase() === 'idle' ? checkNow() : startUpdate()), 'upd-row', 'down');
+    ab.appendChild(up);
+    S.upRow = up;
+  } else {
+    S.upRow = null;
+    ab.appendChild(h(`<div class="opt ctl hasic info-row">${ric('down')}<span>Version</span><b>${esc(versionLabel())} · mise à jour automatique</b></div>`));
   }
-  const host = S.acct && S.acct.server ? String(S.acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
-  app_.appendChild(actionRow('Se déconnecter', esc(S.acct && S.acct.demo ? 'Mode démonstration' : host), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { idbSet(ckey(), null); account.clear(); kv.set('acctInfo', null); S.acct = null; loginView(); }), 'danger'));
+  ab.appendChild(actionRow('Nouveautés', justUpdated() ? '<i class="new-dot">Nouveau</i>' : '›', whatsNewView, '', 'spark'));
+  ab.appendChild(actionRow('À propos et licences', '›', aboutView, '', 'info'));
+  S.upCard && S.upCard.paint();
   // Réglages techniques : repliés par défaut pour garder l'écran net.
   const adv = section('');
   const advBody = h('<div class="adv hidden"></div>');
-  (isPhone ? [] : ['menu']).concat(['lowPower', 'livePreview', 'buffer', 'liveFormat']).concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
-  // Le catalogue se met à jour seul au plus toutes les 3 h ; ce bouton force la vérification (visible à l'onglet suivant ouvert).
-  if (!(S.acct && S.acct.demo)) advBody.appendChild(actionRow('Actualiser le catalogue', 'Nouveautés du serveur', (b) => {
-    const m = kv.get('catAt', {}); delete m[ckey()]; kv.set('catAt', m);
-    b.querySelector('b').textContent = 'En cours…';
-    refreshCatalog().then(() => { b.querySelector('b').textContent = S.pending ? 'Prêt : s’applique au prochain onglet' : 'Déjà à jour'; });
-  }));
-  advBody.appendChild(actionRow('Vider le cache', 'Catalogue et affiches', (b) => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); b.querySelector('b').textContent = 'Cache vidé'; }));
-  const toggle = actionRow('Avancé', '▾', (b) => { const open = advBody.classList.toggle('hidden') === false; b.querySelector('b').textContent = open ? '▴' : '▾'; if (open) focus($('.segb.on', advBody) || $('[data-f]', advBody), true); }, 'adv-toggle');
+  ['buffer', 'liveFormat', 'livePreview'].concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
+  advBody.appendChild(actionRow('Vider le cache', 'Catalogue et affiches', (b) => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); b.querySelector('b').textContent = 'Cache vidé'; }, '', 'cache'));
+  const toggle = actionRow('Avancé', '<em class="chev">' + CHEV + '</em>', (b) => {
+    const open = advBody.classList.toggle('hidden') === false;
+    b.classList.toggle('open', open); b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) focus($('.segb.on', advBody) || $('[data-f]', advBody), true);
+  }, 'adv-toggle', 'tune');
+  toggle.setAttribute('aria-expanded', 'false');
   adv.appendChild(toggle);
   adv.appendChild(advBody);
+  // Sortie : seule, en bas, séparée du reste.
+  const host = S.acct && S.acct.server ? String(S.acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
+  const out = section('');
+  out.appendChild(actionRow('Se déconnecter', esc(demo ? 'Mode démonstration' : host), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { idbSet(ckey(), null); account.clear(); kv.set('acctInfo', null); S.acct = null; loginView(); }), 'danger', 'out'));
+  v.appendChild(h('<p class="set-foot">Potimarron TV · ' + esc(versionLabel()) + '</p>'));
   main.appendChild(v);
   focus($('.upc-go:not(.hidden)', v) || $('[data-f]:not(.hidden)', v), false);
 }
@@ -373,6 +444,8 @@ function updateCard() {
       // Pendant la recherche la carte garde exactement le même contenu (titre, ligne d'infos, boutons) : seule la ligne d'état et le bouton changent, la case ne bouge pas.
       chkL = isNative ? (ph === 'checking' ? 'Recherche…' : S.updCheckFail ? 'Réessayer' : 'Rechercher une mise à jour') : '';
     }
+    const row = S.upRow && S.upRow.isConnected ? S.upRow : null;
+    if (row) put($('b', row), ph === 'checking' ? 'Recherche…' : ph === 'available' ? 'Version ' + tgt + ' disponible' : ph === 'downloading' ? 'Téléchargement…' : ph === 'ready' ? 'Prête à installer' : ph === 'perm' || ph === 'error' ? 'À reprendre' : S.updCheckFail ? 'Vérification impossible' : 'À jour' + (S.updAt ? ' · ' + ago(S.updAt) : ''));
     put(t, title); put(sub, s); put(info, i); info.classList.toggle('hidden', !i);
     go.classList.toggle('hidden', !goL); put(go, goL); go.classList.toggle('dis', ph === 'downloading');
     chk.classList.toggle('hidden', !chkL); put(chk, chkL); chk.classList.toggle('dis', ph === 'checking');
