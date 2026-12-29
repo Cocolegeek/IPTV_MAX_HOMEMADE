@@ -1,8 +1,7 @@
 // Guide des programmes d'une chaîne : le programme en cours et les suivants.
 // Ouvert par clic droit, appui long (téléphone) ou touche Menu / Info de la télécommande sur une chaîne ; OK et toucher gardent leur effet (lire la chaîne).
-import * as api from './api.js';
+import * as epg from './epg.js';
 import { $, h, esc } from './dom.js';
-import { S } from './state.js';
 import { focus, current } from './nav.js';
 import { hm } from './format.js';
 import { outsideClose } from './ui.js';
@@ -10,19 +9,14 @@ import { open } from './detailui.js';
 import { likeButton, titleOf2 } from './rows.js';
 import { epgAlts } from './livetv.js';
 
-const mem = new Map(); // chaîne -> { at, list } : 10 minutes, comme le programme en cours
 const minutes = (a, b) => { const m = Math.round((b - a) / 60); return m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : '') : m + ' min'; };
 
 export async function guideList(it) {
-  const hit = mem.get(it.id);
-  if (hit && Date.now() - hit.at < 600000) return hit.list;
-  let list = await api.epgList(S.acct, it.id, 8);
+  let list = await epg.get(it.id, 4);
   // Pas de guide pour cette version (4K, HDR…) : celui d'une autre version de la même chaîne.
-  if (!list.length) for (const id of epgAlts(it)) { list = await api.epgList(S.acct, id, 8); if (list.length) break; }
-  if (list.length) mem.set(it.id, { at: Date.now(), list });
-  return list;
+  if (!list || !list.length) for (const id of epgAlts(it)) { list = await epg.get(id, 4); if (list && list.length) break; }
+  return (list || []).slice(0, 8);
 }
-
 export function guideMenu(c) {
   const it = c._item;
   const m = h(`<div class="modal pickopt pop guide"><div class="cp-in"><div class="cp-head"><h2>${esc(titleOf2(it))}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"><div class="sk-list" aria-label="Chargement du programme"><div class="sk-row"><i class="sk"></i><i class="sk"></i></div><div class="sk-row"><i class="sk"></i><i class="sk"></i></div><div class="sk-row"><i class="sk"></i><i class="sk"></i></div></div></div></div></div>`);

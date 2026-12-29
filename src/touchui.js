@@ -1,5 +1,6 @@
 // Lecteur sur téléphone : gestes, barre de progression, direct différé et replay.
 import * as api from './api.js';
+import { epgNow } from './livetv.js';
 import { replayUrl } from './catchup.js';
 import { $, h } from './dom.js';
 import { TI } from './icons.js';
@@ -32,7 +33,7 @@ export function tchSync() {
 function lvEpg(it) {
   if (lv.epgAt && nowSec() - lv.epgAt < 30) return;
   lv.epgAt = nowSec();
-  api.shortEpg(S.acct, it.id).then((e) => { if (S.queue[S.qi] === it && e) lv.win = { start: e.start, end: e.end, title: e.title }; });
+  epgNow(it).then((e) => { if (S.queue[S.qi] === it && e) lv.win = { start: e.start, end: e.end, title: e.title }; });
 }
 function lvSync(t, v) {
   const it = S.queue[S.qi], now = nowSec();

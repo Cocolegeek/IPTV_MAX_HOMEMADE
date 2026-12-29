@@ -1,4 +1,5 @@
 // Direct : groupes de chaînes, chaînes récentes, recherche par programme, guide du moment.
+import * as epg from './epg.js';
 import * as api from './api.js';
 import { kv } from './store.js';
 import { programArt } from './tmdb.js';
@@ -35,7 +36,7 @@ export function liveFlat() {
   return list;
 }
 const liveById = () => (S.lbi && S.lbi.cat === S.cat ? S.lbi.m : (S.lbi = { cat: S.cat, m: new Map(S.cat.live.map((x) => [x.id, x])) }).m);
-function liveCand() {
+export function liveCand(max = 220) {
   const out = [], seen = new Set();
   const push = (x) => { if (x && !seen.has(x)) { seen.add(x); out.push(x); } };
   liveRecent().forEach(push);
@@ -43,17 +44,18 @@ function liveCand() {
     const l = [];
     liveFlat().slice(0, 60).forEach((x) => l.push(x));
     liveGroups().forEach((g) => g.cats.forEach(([, v]) => v.forEach((x) => l.push(x))));
-    liveFlat().slice(0, 400).forEach((x) => l.push(x));
+    liveFlat().slice(0, 600).forEach((x) => l.push(x));
     S.lcd = { cat: S.cat, list: l };
   }
   S.lcd.list.forEach(push);
-  return out.slice(0, 220);
+  return out.slice(0, max);
 }
 function progHits(q, any) {
   const n = ' ' + norm(q), byId = liveById(), out = [];
-  epgMem.forEach((e, id) => {
+  const now = Date.now() / 1000;
+  epgMem.forEach((v, id) => {
     const it = byId.get(id);
-    if (it && e.v && e.v.title && (' ' + norm(e.v.title)).indexOf(n) >= 0 && (any || !catSel.live || cleanCat(it.catName) === catSel.live)) out.push(it);
+    if (it && v.end > now && v.title && (' ' + norm(v.title)).indexOf(n) >= 0 && (any || !catSel.live || cleanCat(it.catName) === catSel.live)) out.push(it);
   });
   return out;
 }
@@ -61,7 +63,7 @@ function startScan(q, refresh, any, alive) {
   const id = ++S.scanId;
   S.scanning = false;
   if (q.length < 3) return;
-  const list = liveCand().filter((x) => { const e = epgMem.get(x.id); return !(e && Date.now() - e.at < 600000); });
+  const list = liveCand().filter((x) => epgPeek(x) === undefined);
   if (!list.length) return;
   S.scanning = true;
   let i = 0, done = 0, last = progHits(q, any).length;
@@ -119,20 +121,32 @@ export function epgAlts(it) {
 }
 const epgWait = [];
 const epgLive = new Map();
+let epgOf = null; // compte des programmes en mémoire
+// Programme en cours déjà connu (mémoire ou disque), sans appel ; undefined s'il faut demander. Pas de programme pour cette version
+// (TF1 4K, M6 HDR…) : celui d'une autre version de la même chaîne.
+export function epgPeek(it) {
+  if (epgOf !== S.acct) { epgOf = S.acct; epgMem.clear(); epgLive.clear(); }
+  let l = epg.peek(it.id);
+  if (l && !l.length) for (const id of epgAlts(it)) { l = epg.peek(id); if (l === undefined || l.length) break; }
+  if (l === undefined) return undefined;
+  const v = epg.current(l);
+  if (v) epgMem.set(it.id, v); else epgMem.delete(it.id);
+  return v;
+}
 export function epgNow(it) {
-  const hit = epgMem.get(it.id);
-  if (hit && Date.now() - hit.at < 600000) return Promise.resolve(hit.v);
+  const hit = epgPeek(it);
+  if (hit !== undefined) return Promise.resolve(hit);
   if (epgLive.has(it.id)) return epgLive.get(it.id); // déjà demandé (écran de chargement, puis préparation d'arrière-plan) : jamais deux appels pour la même chaîne
   const p = new Promise((resolve) => {
     const go = async () => {
       S.epgBusy++;
       let v = null;
       try {
-      v = await api.shortEpg(S.acct, it.id);
-      // Pas de programme pour cette version (TF1 4K, M6 HDR…) : celui d'une autre version de la même chaîne.
-      if (!v) { const alt = epgAlts(it); for (let k = 0; k < alt.length && !v; k++) v = await api.shortEpg(S.acct, alt[k]); }
-      epgMem.set(it.id, { v, at: Date.now() });
-      } finally { S.epgBusy--; resolve(v); const n = epgWait.shift(); if (n) n(); }
+        let l = await epg.get(it.id);
+        if (l && !l.length) for (const id of epgAlts(it)) { l = await epg.get(id); if (!l || l.length) break; }
+        v = epg.current(l);
+        if (v) epgMem.set(it.id, v);
+      } finally { S.epgBusy--; resolve(v); const n = epgWait.pop(); if (n) n(); } // le dernier demandé d'abord : ce qui est à l'écran
     };
     if (S.epgBusy < 2) go(); else epgWait.push(go);
   });

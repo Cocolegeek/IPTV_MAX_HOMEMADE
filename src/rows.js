@@ -216,14 +216,15 @@ export const seen = window.IntersectionObserver && new IntersectionObserver((ent
   if (!e.isIntersecting) return;
   fire(e.target);
   let n = e.target.nextElementSibling;
-  for (let k = 0; k < 8 && n; k++, n = n.nextElementSibling) fire(n);
-}), { rootMargin: '300px 900px' });
+  for (let k = 0; k < 12 && n; k++, n = n.nextElementSibling) fire(n);
+}), { rootMargin: '700px 1600px' });
 function whenVisible(el, load) { if (!seen) return load(); el._load = load; seen.observe(el); }
 // File de chargement des images : 6 à la fois, décodées avant affichage (pas de saccade), abandon au bout de 15 s.
 export const imgQ = [];
 export const imgBad = new Set(), imgOk = new Set();
 export function getImage(src, ok, fail, first) {
   if (imgBad.has(src)) { if (fail) fail(); return; }
+  if (imgOk.has(src)) { ok(src); return; } // déjà reçue (affichée ou préchargée) : posée tout de suite, sans repasser par la file
   const job = { src, ok, fail };
   if (first) imgQ.unshift(job); else imgQ.push(job);
   pumpImages();
@@ -244,6 +245,16 @@ function pumpImages() {
     i.onerror = () => end(false);
     i.src = j.src;
   }
+}
+// Image demandée d'avance, pour le cache du navigateur seulement (ni décodée ni affichée) ; un échec n'est pas retenu, la carte réessaiera.
+export function preImage(src, done) {
+  const i = new Image();
+  let over = false;
+  const end = (good) => { if (over) return; over = true; clearTimeout(t); i.onload = i.onerror = null; if (good) imgOk.add(src); else i.src = ''; done(good); };
+  const t = setTimeout(() => end(false), 12000);
+  i.onload = () => end(true);
+  i.onerror = () => end(false);
+  i.src = src;
 }
 // L'affiche apparaît en fondu par-dessus le dégradé de couleur.
 export function setPic(art, src) {

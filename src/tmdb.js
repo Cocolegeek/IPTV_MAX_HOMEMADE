@@ -4,7 +4,7 @@ import { tmdbKey, kv } from './store.js';
 const cache = kv.get('tmdbCache', {});
 // Sauvegarde différée (une écriture groupée au lieu d'une toutes les 10 réponses), aussi à la fermeture.
 let saveT = 0;
-const flush = () => { clearTimeout(saveT); saveT = 0; const keys = Object.keys(cache); if (keys.length > 1500) keys.slice(0, 300).forEach((k) => delete cache[k]); kv.set('tmdbCache', cache); };
+const flush = () => { clearTimeout(saveT); saveT = 0; const keys = Object.keys(cache); if (keys.length > 2500) keys.slice(0, 500).forEach((k) => delete cache[k]); kv.set('tmdbCache', cache); };
 const save = () => { if (!saveT) saveT = setTimeout(flush, 3000); };
 addEventListener('pagehide', () => saveT && flush());
 document.addEventListener('visibilitychange', () => document.hidden && saveT && flush());

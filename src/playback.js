@@ -10,7 +10,7 @@ import { focus, toMenu, current } from './nav.js';
 import { $, h } from './dom.js';
 import { TI } from './icons.js';
 import { lv } from './livetime.js';
-import { pushRecent, liveFlat, liveRecent } from './livetv.js';
+import { pushRecent, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { markEp, epPct, epResume, prog, keysOf } from './library.js';
 import { skGet, learnSkip } from './skip.js';
 import { loadMarks, pack } from './introdb.js';
@@ -244,7 +244,7 @@ export async function startItem(resume) {
   // Rien ne doit rester du film précédent : barre et temps remis à zéro, et pas de barre sur un direct.
   $('.bar-fill', S.pv).style.width = '0'; $('.osd-time', S.pv).textContent = '';
   $('.bar', S.pv).classList.toggle('hidden', it.type === 'live');
-  if (it.type === 'live') api.shortEpg(S.acct, it.id).then((e) => { if (e && S.queue[S.qi] === it) $('.osd-sub', S.pv).textContent = e.title; });
+  if (it.type === 'live') epgNow(it).then((e) => { if (e && S.queue[S.qi] === it) $('.osd-sub', S.pv).textContent = e.title; });
   showOsd();
   tchTools();
   introReset(); $('.sk-intro', S.pv).classList.add('hidden');

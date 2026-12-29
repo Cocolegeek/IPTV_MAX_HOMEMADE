@@ -478,3 +478,10 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - `PlayerActivity.java` : OK pendant le générique agit sur le bouton sélectionné, les commandes ne reviennent plus sous un panneau ouvert, panneau ouvert sur la ligne cochée et refermé sur le bouton d'origine, barre hors du parcours pour film et série, une chaîne au plus toutes les 0,4 s touche maintenue. Compilé par Actions seulement.
 - Sport : Tennis remplace Hockey, Foot US retiré. ESPN pour ATP et WTA (simples), rencontres par pays de la United Cup lues dans le guide (`tennisTies`), émissions de tennis des chaînes françaises (`tennisShows`).
 - Laissé au choix de l'utilisateur : une seule apparence de sélection partout (blanc plein dans le menu, le clavier et les réglages ; voile blanc ailleurs).
+
+## 29 décembre : préchargement (programmes, matchs, vignettes)
+- `src/epg.js` : un appel `get_short_epg&limit=12` par chaîne, gardé dans IndexedDB ; remplace l'ancien cache mémoire de 10 min (`limit=2`) et celui du guide.
+- `src/sportdata.js` : réponses ESPN gardées (`spfeeds`), affichées à l'ouverture puis rafraîchies ; un direct de plus de 90 s perd son score, au-delà de 10 min il n'est plus montré.
+- `src/prefetch.js` : ~450 chaînes (200 en mode économie), matchs sur 5 jours, écussons, guide sport, affiches des rangées (1400 au plus ; 150 en données mobiles). Rien pendant une lecture ou une navigation ; arrêt si le serveur échoue 4 fois de suite.
+- `getImage` pose immédiatement une image déjà reçue.
+- Mesure (faux serveur, 800 chaînes, 1000 films, TV 1280×720, 0,25 s après ouverture) : onglet TV après défilement, programmes 0/16 avant, 16/16 après ; vignettes 12/16 avant, 16/16 après ; Films 0/7 avant, 7/7 après.

@@ -28,6 +28,7 @@ import { homeRowInit } from './homerow.js';
 import { tvHero, sportRows } from './tvpage.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { liveSearchBar } from './livesearch.js';
+import { prefetch } from './prefetch.js';
 import { refreshDiscover } from './discover.js';
 import { mustChoose, whoView } from './profilesui.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
@@ -162,6 +163,7 @@ function warmUp() {
   [...first].slice(0, 10).forEach((c) => enrich(c._item));
   ['movies', 'series', 'live'].forEach((t) => later(() => prebuild(t)));
   setTimeout(prepareIndex, 4000);
+  prefetch();
   setTimeout(() => { const c = S.cat; if (c) warmTitles(c.movies, () => { if (S.cat === c) warmTitles(c.series); }); }, 9000);
   // Pendant l'animation de démarrage : tout ce qui rend la suite instantanée est préparé en arrière-plan, par petites touches.
   // 1) Moteurs de lecture du navigateur (version web) : le premier clic sur Lecture n'attend plus leur téléchargement.

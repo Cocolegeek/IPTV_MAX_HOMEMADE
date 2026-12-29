@@ -168,7 +168,8 @@ export async function serverTz(a) {
 
 const decEpg = (s) => { try { return decodeURIComponent(escape(atob(s))); } catch { return s; } };
 // Programme d'une chaîne : le programme en cours et les suivants (un seul appel au serveur, `limit` programmes).
-export async function epgList(a, id, limit = 8) {
+// `strict` : null (et non une liste vide) quand le serveur ne répond pas, pour ne pas retenir un échec.
+export async function epgList(a, id, limit = 8, strict) {
   const now = Math.floor(Date.now() / 1000);
   if (a.demo) {
     const T = ['Journal de 20h', 'Le grand match', 'Film du soir', 'Magazine de la santé', 'Concert en direct', 'Documentaire nature', 'Série du soir', 'Météo et infos'];
@@ -178,7 +179,7 @@ export async function epgList(a, id, limit = 8) {
   try {
     const j = await quiet(() => call(a, 'get_short_epg', `&stream_id=${id}&limit=${limit}`));
     return (j.epg_listings || []).map((e) => ({ title: decEpg(e.title), desc: decEpg(e.description || ''), start: +e.start_timestamp, end: +e.stop_timestamp })).filter((e) => e.end > now && e.end > e.start);
-  } catch { return []; }
+  } catch { return strict ? null : []; }
 }
 
 // Guide complet d'une chaîne, sur plusieurs jours (utilisé pour relier les matchs aux chaînes). null si le serveur ne répond pas.
@@ -187,23 +188,6 @@ export async function epgDays(a, id) {
   try {
     const j = await quiet(() => call(a, 'get_simple_data_table', `&stream_id=${id}`)), now = Date.now() / 1000;
     return (j.epg_listings || []).filter((e) => +e.stop_timestamp > now - 3600).map((e) => ({ title: decEpg(e.title || ''), desc: decEpg(e.description || ''), start: +e.start_timestamp, end: +e.stop_timestamp })).filter((e) => e.end > e.start);
-  } catch { return null; }
-}
-
-export async function shortEpg(a, id) {
-  if (!a) return null; // déconnecté entre-temps
-  if (a.demo) {
-    // Démonstration : un programme fictif, pour voir l'affichage (titre, horaires, avancement).
-    const T = ['Journal de 20h', 'Le grand match', 'Film du soir', 'Magazine de la santé', 'Concert en direct', 'Documentaire nature'];
-    const now = Math.floor(Date.now() / 1000), len = 3600 + (id % 4) * 900, off = 600 + (id * 377) % (len - 900);
-    return { title: T[id % T.length], start: now - off, end: now - off + len };
-  }
-  try {
-    const j = await quiet(() => call(a, 'get_short_epg', `&stream_id=${id}&limit=2`));
-    const e = (j.epg_listings || [])[0];
-    if (!e) return null;
-    const dec = decEpg;
-    return { title: dec(e.title), start: +e.start_timestamp, end: +e.stop_timestamp };
   } catch { return null; }
 }
 

@@ -13,7 +13,7 @@ import { hash } from './heroui.js';
 import { open, rowHints } from './detailui.js';
 import { play, playerOpen } from './playback.js';
 import { outsideClose, toast } from './ui.js';
-import { SPORTS, matches, scanGuide, guideState, linkMatch, otherLives, tennisTies, tennisShows, isLive, isSoon, nick, nickName, US } from './sportdata.js';
+import { SPORTS, matches, peekMatches, loadKept, scanGuide, guideState, linkMatch, otherLives, tennisTies, tennisShows, isLive, isSoon, nick, nickName, US } from './sportdata.js';
 
 const two = (n) => ('0' + n).slice(-2);
 // Une rencontre annoncée par le guide seul n'a pas de score ; au tennis, on compte les sets.
@@ -35,12 +35,14 @@ const deep = (c, k) => { const v = parseInt(c.slice(1), 16), f = (x) => Math.rou
 const url = (u) => `url("${String(u).replace(/"/g, '%22')}")`;
 const busyPlaying = () => playerOpen() || S.playing || document.hidden;
 // Écusson d'équipe : version pour fond sombre, sinon la normale, sinon les initiales. `px` : petite taille demandée au serveur d'images.
+const sized = (u, px) => (px && u.indexOf('https://a.espncdn.com/i/') === 0 ? u.replace('https://a.espncdn.com/i/', 'https://a.espncdn.com/combiner/i?img=/i/') + '&w=' + px + '&h=' + px : u);
+// Adresses des écussons d'un match, aux tailles des cartes (pour les demander d'avance).
+export const crestUrls = (m) => [].concat(...[m.home, m.away].map((x) => (x.logo ? [100, 260].map((px) => sized(x.logo.replace('/500/', '/500-dark/'), px)) : [])));
 function crest(el, x, px) {
   const ini = () => { el.classList.add('ini'); el.textContent = String(x.s || x.n).split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(); };
   if (!x.logo) return ini();
-  const size = (u) => (px && u.indexOf('https://a.espncdn.com/i/') === 0 ? u.replace('https://a.espncdn.com/i/', 'https://a.espncdn.com/combiner/i?img=/i/') + '&w=' + px + '&h=' + px : u);
   const ok = (u) => { el.style.backgroundImage = url(u); }, dark = x.logo.replace('/500/', '/500-dark/');
-  getImage(size(dark), ok, () => (dark === x.logo ? ini() : getImage(size(x.logo), ok, ini)));
+  getImage(sized(dark, px), ok, () => (dark === x.logo ? ini() : getImage(sized(x.logo, px), ok, ini)));
 }
 const inMin = (m) => { const n = Math.round((m.t - Date.now()) / 60e3); return n > 0 ? 'Dans ' + n + ' min' : 'Imminent'; };
 
@@ -303,6 +305,8 @@ export function sportRows(host, hero, { full, find, onTab }) {
   let dt = 0; const soonDraw = () => { if (!dt) dt = setTimeout(() => { dt = 0; draw(); }, 900); };
   async function load() {
     const my = tab;
+    // Les derniers matchs connus tout de suite, la mise à jour ensuite.
+    if (!list) { await loadKept(); if (my !== tab || !alive()) return; if (!list && my !== 'autres') { list = peekMatches(my, my ? 5 : 2); if (list) draw(); } }
     try { const l = await matches(my === 'autres' ? '' : my, my && my !== 'autres' ? 5 : 2); if (my !== tab || !alive()) return; list = l; failed = false; } catch { if (my !== tab || !alive()) return; if (my === 'autres') list = list || []; else failed = !list; }
     draw();
     scanGuide(soonDraw, busyPlaying).then(() => { if (alive()) { draw(); if (hero.m || full) first = false; } });

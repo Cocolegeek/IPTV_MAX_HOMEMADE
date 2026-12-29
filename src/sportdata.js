@@ -4,6 +4,7 @@
 // Seuls les cas 1 à 3 sont « sûrs » (`sure`) : eux seuls ouvrent une chaîne sans demander.
 import * as api from './api.js';
 import { kv } from './store.js';
+import { idbGet, idbSet } from './cache.js';
 import { norm } from './search.js';
 import { S } from './state.js';
 
@@ -113,30 +114,52 @@ export function parseEvents(sport, src, json) {
 // Journée ESPN : date américaine (un match de 1 h du matin à Paris appartient à la veille).
 const usDay = (t) => new Date(t - 5 * H).toISOString().slice(0, 10).replace(/-/g, '');
 const mem = new Map(); // adresse → { at, v, p }
+// Matchs gardés sur l'appareil : la page s'ouvre aussitôt avec les derniers reçus, puis se met à jour.
+const KEPT = 'spfeeds';
+let ready = null, saveT = 0;
+const restore = () => ready || (ready = idbGet(KEPT).then((l) => { (l || []).forEach(([u, e]) => { if (!mem.has(u)) mem.set(u, e); }); }));
+const save = () => { if (!saveT) saveT = setTimeout(() => { saveT = 0; const min = Date.now() - DAY; idbSet(KEPT, [...mem].filter(([, e]) => !e.p && e.at > min).map(([u, e]) => [u, { at: e.at, v: e.v }])); }, 4000); };
+// Un direct gardé trop longtemps n'est pas montré comme tel : sans score après 90 s, retiré après 10 minutes.
+const aged = (e) => { const age = Date.now() - e.at; if (age < 90e3) return e.v; return e.v.filter((m) => m.state !== 'in' || age < 10 * 60e3).map((m) => (m.state === 'in' ? { ...m, clock: '', home: { ...m.home, score: '' }, away: { ...m.away, score: '' } } : m)); };
+const urlOf = (src, day) => ESPN + src.p + '/scoreboard' + (day ? '?dates=' + day : '');
 async function feed(sport, src, day) {
-  const u = ESPN + src.p + '/scoreboard' + (day ? '?dates=' + day : ''), hit = mem.get(u);
+  await restore();
+  const u = urlOf(src, day), hit = mem.get(u);
   if (hit && hit.p) return hit.p;
   if (hit && Date.now() - hit.at < (hit.v.some((m) => m.state === 'in' || (m.state === 'pre' && m.t < Date.now() + 5 * 60e3)) ? 40e3 : 10 * 60e3)) return hit.v;
   const p = (async () => {
     try {
       const get = fetch(u).then((r) => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
       const v = parseEvents(sport, src, await Promise.race([get, new Promise((_, no) => setTimeout(() => no(new Error('délai')), 9000))]));
-      mem.set(u, { at: Date.now(), v }); return v;
-    } catch (e) { if (hit) { mem.set(u, { at: Date.now() - 9 * 60e3, v: hit.v }); return hit.v; } mem.delete(u); throw e; }
+      mem.set(u, { at: Date.now(), v }); save(); return v;
+    } catch (e) { if (hit) { const old = aged(hit); mem.set(u, { at: Date.now() - 9 * 60e3, v: old }); return old; } mem.delete(u); throw e; }
   })();
   mem.set(u, { at: hit ? hit.at : 0, v: hit ? hit.v : [], p });
   return p;
 }
-// Matchs d'un sport (ou de tous) sur `days` jours. Échoue seulement si aucune adresse ne répond.
-export async function matches(id, days) {
+// Adresses à lire pour un sport (ou tous) sur `days` jours.
+function jobsOf(id, days) {
   const now = Date.now(), jobs = [], ds = [usDay(now - 8 * H)]; // au petit matin, les matchs américains en cours datent encore de la veille
   for (let i = 0; i < days; i++) { const d = usDay(now + i * DAY); if (ds.indexOf(d) < 0) ds.push(d); }
-  SPORTS.filter((s) => !id || s.id === id).forEach((s) => s.src.forEach((x) => { if (!x.day) jobs.push(feed(s.id, x)); else ds.forEach((d) => jobs.push(feed(s.id, x, d))); }));
-  const res = await Promise.all(jobs.map((p) => p.catch(() => null)));
-  if (res.every((r) => !r)) throw new Error('matchs');
-  const seen = new Set();
-  return [].concat(...res.filter(Boolean)).filter((m) => !seen.has(m.id) && seen.add(m.id) && m.t < now + (days + 0.5) * DAY && (m.state === 'in' || m.t > now - 8 * H)).sort((a, b) => a.t - b.t || a.rank - b.rank);
+  SPORTS.filter((s) => !id || s.id === id).forEach((s) => s.src.forEach((x) => { if (!x.day) jobs.push([s.id, x]); else ds.forEach((d) => jobs.push([s.id, x, d])); }));
+  return jobs;
 }
+function sorted(lists, days) {
+  const now = Date.now(), seen = new Set();
+  return [].concat(...lists).filter((m) => !seen.has(m.id) && seen.add(m.id) && m.t < now + (days + 0.5) * DAY && (m.state === 'in' || m.t > now - 8 * H)).sort((a, b) => a.t - b.t || a.rank - b.rank);
+}
+// Matchs déjà en mémoire, sans attendre ; null si rien.
+export function peekMatches(id, days) {
+  const l = sorted(jobsOf(id, days).map(([, x, d]) => mem.get(urlOf(x, d))).filter((e) => e && e.at).map(aged), days);
+  return l.length ? l : null;
+}
+// Matchs d'un sport (ou de tous) sur `days` jours. Échoue seulement si aucune adresse ne répond.
+export async function matches(id, days) {
+  const res = await Promise.all(jobsOf(id, days).map(([s, x, d]) => feed(s, x, d).catch(() => null)));
+  if (res.every((r) => !r)) throw new Error('matchs');
+  return sorted(res.filter(Boolean), days);
+}
+export const loadKept = restore;
 
 // ---------- chaînes du compte ----------
 // Chaque version (HD, FHD…) est rangée par pays et par nom : une même chaîne regroupée peut contenir des versions de plusieurs pays.
