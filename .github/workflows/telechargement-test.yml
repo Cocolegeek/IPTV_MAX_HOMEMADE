@@ -1,0 +1,39 @@
+name: Essai de téléchargement (compte réel)
+# Vérifie, avec l'identifiant VLC exigé par le fournisseur, qu'un film se télécharge par morceaux et se reprend (en-tête Range).
+# Secrets : IPTV_URL, IPTV_USER, IPTV_PASS. Seuls des codes HTTP et des tailles sont écrits. Ne publie rien.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/telechargement-test.yml']
+permissions:
+  contents: read
+concurrency: film-test
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      IPTV_URL: ${{ secrets.IPTV_URL }}
+      IPTV_USER: ${{ secrets.IPTV_USER }}
+      IPTV_PASS: ${{ secrets.IPTV_PASS }}
+    steps:
+      - run: |
+          echo "::add-mask::$IPTV_USER"; echo "::add-mask::$IPTV_PASS"; BASE="${IPTV_URL%/}"; echo "::add-mask::$BASE"
+          UA="VLC/3.0.20 LibVLC/3.0.20"
+          curl -s -m 60 -A "$UA" -o vod.json "$BASE/player_api.php?username=$IPTV_USER&password=$IPTV_PASS&action=get_vod_streams"
+          python3 - <<'P' > pick.txt
+          import json,random
+          d=json.load(open('vod.json')); random.seed(5)
+          for x in random.sample(d,min(6,len(d))): print(x['stream_id'], x.get('container_extension') or 'mp4')
+          P
+          while read ID EXT; do
+            U="$BASE/movie/$IPTV_USER/$IPTV_PASS/$ID.$EXT"
+            hc=$(curl -s -m 30 -A "$UA" -o p1.bin -r 0-2097151 -w '%{http_code}' "$U")
+            echo "film : HTTP $hc, $(stat -c %s p1.bin) octets"
+            if [ "$hc" = 206 ] || [ "$hc" = 200 ]; then
+              hc2=$(curl -s -m 30 -A "$UA" -o p2.bin -r 2097152-3145727 -w '%{http_code}' "$U")
+              echo "reprise : HTTP $hc2, $(stat -c %s p2.bin) octets"
+              break
+            fi
+          done < pick.txt

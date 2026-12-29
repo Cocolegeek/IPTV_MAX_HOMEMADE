@@ -1,4 +1,5 @@
 // Fiche d’un film ou d’une série, acteurs, saisons, titres proches.
+import { dlButton } from './downloadsui.js';
 import * as api from './api.js';
 import { details, collection, person, cleanTitle, nice, episodeStills } from './tmdb.js';
 import { createIndex, norm } from './search.js';
@@ -398,6 +399,7 @@ export async function open(it, card) {
   const sec = h('<div class="d-sec"></div>'), like = likeButton(it);
   like.appendChild(h('<span class="lb">Favori</span>'));
   sec.appendChild(like);
+  if (it.type === 'movie') { const db = dlButton(it, false, it.tmdbPoster || it.poster); if (db) { db.classList.add('chip'); sec.appendChild(db); } }
   if (narrow()) $('.d-main', m).appendChild(sec); else act.appendChild(sec);
   const mainBtn = (label, run) => {
     const old = $('.btn.primary', act), b = h(`<button data-f class="btn primary">${I_PLAY}<span>${esc(label)}</span></button>`);
@@ -440,6 +442,7 @@ export async function open(it, card) {
         const thumbs = [];
         info.seasons[s].forEach((e) => {
           const row = h(`<div data-f class="ep"><div class="eth"><div class="n">${esc(e.num)}</div>${epBar(epPct(it, s, e.num))}</div><div class="et"><b>${esc(epName(e.title, it.name, e.num))}</b><small>${esc(clock(e.dur))}</small><div class="pl">${esc(e.plot || '')}</div></div></div>`);
+          { const eo = queueOf(s)[info.seasons[s].indexOf(e)], db = dlButton(eo, true, e.img); if (db) $('.et', row).parentNode.appendChild(db); }
           row.onclick = () => { const q = queueOf(s), at = info.seasons[s].indexOf(e); const from = epResume(it, s, e.num); leaveFor(m, true); play(q[at], q, at, from); };
           row._ep = s + '/' + e.num;
           const th = $('.eth', row);

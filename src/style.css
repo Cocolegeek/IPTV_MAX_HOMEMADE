@@ -2021,3 +2021,18 @@ html .mp .opt .mt-logo{width:4.4rem;height:2.4rem;margin-right:1rem;padding:0;bo
   .sptabs.txt .spt{height:2.75rem;margin:0;padding:0 .75rem;font-size:.94rem}
   .sptabs.txt .spt:after{left:.75rem;right:.75rem}
 }
+/* Téléchargements */
+.dl-b{display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;min-height:0}
+.dl-b svg{margin-right:.5rem}
+.dl-b.compact{width:2.6rem;height:2.6rem;padding:0;border-radius:50%;justify-content:center;-webkit-box-pack:center;position:relative;background:rgba(255,255,255,.08)}
+.dl-b.compact svg{margin:0}
+.dl-b.compact i{position:absolute;bottom:-.1rem;right:-.1rem;font-size:.6rem;font-style:normal;background:#000;border-radius:.5rem;padding:0 .25rem}
+.dl-b.on{color:#7ee0a0}
+.ep .dl-b.compact{-webkit-box-flex:0;flex:0 0 auto;margin-left:.6rem;align-self:center}
+.dl-row{display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;padding:.7rem 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.dl-t{-webkit-box-flex:1;flex:1 1 auto;min-width:0}
+.dl-t b,.dl-t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dl-t small{color:var(--mut)}
+.dl-bar{height:.25rem;margin-top:.4rem;background:rgba(255,255,255,.12);border-radius:.2rem;overflow:hidden}
+.dl-bar i{display:block;height:100%;background:#ee1c25}
+.dl-go,.dl-rm{-webkit-box-flex:0;flex:0 0 auto;margin-left:.6rem;min-height:0;padding:.5rem .9rem}

@@ -22,6 +22,8 @@ import { afterPlayback } from './endscreen.js';
 import { app, panes, showTab, setCat, catSel } from './app.js';
 import { trouble, busyLine } from './subscription.js';
 import { confirmPop } from './ui.js';
+import * as dls from './downloads.js';
+const dlLocal = (x) => { if (x.type === 'live') return ''; const f = dls.localUrl(x.type === 'ep' ? x : src(x)); return f; };
 import { log } from './log.js';
 import { stopPreview } from './preview.js';
 import { closeAudio } from './screens.js';
@@ -163,7 +165,7 @@ async function playOnDevice(q, i, resume) {
   }
   try {
     const opts = {
-      urls: list.map((x) => api.streamUrl(S.acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...S.st, liveFormat: 'm3u8' } : S.st)),
+      urls: list.map((x) => dlLocal(x) || api.streamUrl(S.acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...S.st, liveFormat: 'm3u8' } : S.st)),
       alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(S.acct, src(x), { ...S.st, liveFormat: 'ts' }) : '')),
       // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
       variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(S.acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...S.st, liveFormat: 'm3u8' } : S.st), a: x.type === 'live' && auto ? api.streamUrl(S.acct, { type: 'live', id: v.id }, { ...S.st, liveFormat: 'ts' }) : '' })) }) : '')),
@@ -187,6 +189,7 @@ async function playOnDevice(q, i, resume) {
     };
     progList = list;
     closeAudio(); // aucun son de l'interface pendant un film
+    dls.suspend();
     let r = await playNative(opts);
     // Le moteur n'a pas su lire : l'autre (VLC ↔ ExoPlayer) reprend seul, à la même place.
     if (r && r.failed) r = await playNative({ ...opts, engine: opts.engine === 'vlc' ? 'exo' : 'vlc', fallback: true, index: r.index, position: r.position || opts.position });
@@ -208,6 +211,7 @@ async function playOnDevice(q, i, resume) {
     log('lecture', e);
   }
   hideLoading();
+  dls.unsuspend();
   S.playing = false;
   if (S.tab === 'home' && panes.home && panes.home.el._pin) panes.home.el._pin(); // accueil affiché : seule la rangée de reprise est refaite, on reste à sa place
   else { delete panes.home; if (S.tab === 'home' && $('#main') && !$('.modal')) showTab('home'); }

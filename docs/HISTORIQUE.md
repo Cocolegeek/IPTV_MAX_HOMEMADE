@@ -526,3 +526,6 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - Grand écran : détail à droite (`sidePanel`) avec image, aperçu du direct, résumé et programmes suivants. L'image est neuve à chaque chaîne, pour que l'aperçu de la précédente ne s'y dessine pas.
 - Retirés : bannière de l'onglet TV (`tvHero`), fond coloré, neuf puces, branches « live » de `buildCatalogPane`, `buildRows` et `pinRows`. État : `S.tvView`, `S.tvTheme`, `catSel.live`.
 - Programmes : `quiet` (api.js) sert d'abord les programmes affichés, puis le guide sport ; `epgNow` (livetv.js) sert la dernière page affichée, dans l'ordre de l'écran (avant, le haut de la liste arrivait en dernier). À froid, sur serveur simulé, 3 lignes remplies sur 23 au bout de 9 s, contre 17 ou 18 après.
+
+## 30 déc. 2026 : téléchargements hors connexion (Android téléphone et tablette)
+- `DownloadPlugin.java` (fichier `.part` repris par Range, dans `filesDir/dl`), `src/downloads.js` (registre `kv downloads`, pause pendant une lecture), `src/downloadsui.js` (bouton Télécharger sur les fiches film et lignes d'épisode, page Téléchargements via Réglages). Lecture : `file://` à la place du flux. Pas de TV, ni web ; PC à faire. Compression : écartée (déjà H.264/H.265).
