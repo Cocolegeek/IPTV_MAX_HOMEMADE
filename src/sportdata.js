@@ -310,14 +310,18 @@ export function tennisShows(ties, progs = guideState().list, now = Date.now()) {
     p.name = c[1]; seen.push(p); return true;
   });
 }
+// Les mêmes petites compétitions, quand seul le guide les annonce.
+const MINOR = /\befl\b|sky bet|^(football )?championship\b|ligue 2|league (one|two)\b|national league|carabao|fa cup|pro d2|challenge cup|premiership/;
 /** Autres directs du guide (fléchettes, biathlon, tennis…) : annoncés « LIVE » par une chaîne et sans match correspondant. */
 export function otherLives(all, progs = guideState().list, now = Date.now()) {
   const seen = new Set();
-  return progs.filter((p) => LIVE_RE.test(p.title) && p.e > now && p.s < now + 2 * DAY && !TALK.test(title(p)) && !KIND.nfl.test(title(p)) && !/\bjt\b|journal|avant.course|apr[eè]s.course|conf[ée]rence/i.test(p.title)).sort((a, b) => a.s - b.s || (CC_RANK[a.ch.cc] || 0) - (CC_RANK[b.ch.cc] || 0)).filter((p) => {
+  return progs.filter((p) => LIVE_RE.test(p.title) && p.e > now && p.s < now + 2 * DAY && !TALK.test(title(p)) && !MINOR.test(title(p)) && !KIND.nfl.test(title(p)) && !/\bjt\b|journal|avant.course|apr[eè]s.course|conf[ée]rence/i.test(p.title)).sort((a, b) => a.s - b.s || (CC_RANK[a.ch.cc] || 0) - (CC_RANK[b.ch.cc] || 0)).filter((p) => {
     if (all.some((m) => covers(p, m) && names(p, m))) return false;
     const name = p.title.replace(LIVE_RE, '').trim(), k = norm(name).slice(0, 26) + '|' + Math.round(p.s / (30 * 60e3));
     if (seen.has(k)) return false; seen.add(k); p.name = name; return true;
   });
 }
 export const isLive = (m) => m.state === 'in';
+// Seuls les grands rendez-vous sont montrés : ni Championship, ni Ligue 2, ni coupes secondaires, amicaux ou petits championnats.
+export const isBig = (m) => m.rank <= 6;
 export const isSoon = (m, now = Date.now()) => m.state === 'pre' && !m.off && m.t - now < 30 * 60e3;

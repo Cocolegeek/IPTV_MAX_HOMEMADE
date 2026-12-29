@@ -13,7 +13,7 @@ import { hash } from './heroui.js';
 import { open, rowHints } from './detailui.js';
 import { play, playerOpen } from './playback.js';
 import { outsideClose, toast } from './ui.js';
-import { SPORTS, matches, peekMatches, loadKept, scanGuide, guideState, linkMatch, otherLives, tennisTies, tennisShows, isLive, isSoon, nick, nickName, US } from './sportdata.js';
+import { SPORTS, matches, peekMatches, loadKept, scanGuide, guideState, linkMatch, otherLives, tennisTies, tennisShows, isLive, isSoon, isBig, nick, nickName, US } from './sportdata.js';
 
 const two = (n) => ('0' + n).slice(-2);
 // Une rencontre annoncée par le guide seul n'a pas de score ; au tennis, on compte les sets.
@@ -273,8 +273,8 @@ export function sportRows(host, hero, { full, find, onTab }) {
     const ties = !tab || tab === 'tennis' ? tennisTies() : [], all = (list || []).concat(ties);
     all.forEach((m) => { m.links = m.state === 'post' ? [] : linkMatch(m, all); });
     // Seulement ce que le compte peut montrer ; sur « À la une », les petites compétitions doivent être annoncées par le guide.
-    const ok = all.filter((m) => m.state !== 'post' && m.links.length && (tab || m.links[0].sure || m.rank <= 6)), on = ok.filter(isLive).sort((a, b) => a.rank - b.rank || b.links[0].sure - a.links[0].sure || a.t - b.t), next = ok.filter((m) => !isLive(m));
-    if (!full) { const l = on.concat(next.slice().sort((a, b) => (isSoon(b) - isSoon(a)) || tvDay(a.t) - tvDay(b.t) || (a.rank > 9) - (b.rank > 9) || a.t - b.t)).slice(0, 16); lead = l[0]; if (l.length) { const r = row('une', 'Matchs en direct et à venir'); fill(r, l.map((m) => card(m, ''))); want.push(r); } }
+    const ok = all.filter((m) => m.state !== 'post' && isBig(m) && m.links.length), on = ok.filter(isLive).sort((a, b) => a.rank - b.rank || b.links[0].sure - a.links[0].sure || a.t - b.t), next = ok.filter((m) => !isLive(m));
+    if (!full) { const l = on.concat(next.slice().sort((a, b) => (isSoon(b) - isSoon(a)) || tvDay(a.t) - tvDay(b.t) || a.t - b.t)).slice(0, 16); lead = l[0]; if (l.length) { const r = row('une', 'Matchs en direct et à venir'); fill(r, l.map((m) => card(m, ''))); want.push(r); } }
     else if (tab !== 'autres') {
       // Match du moment : gardé tant qu'il est valable, pour ne pas changer sous les doigts.
       const keep = !first && ok.find((m) => m.id === bigId), top = keep || starOf(on, next); bigId = top ? top.id : null;
@@ -283,7 +283,7 @@ export function sportRows(host, hero, { full, find, onTab }) {
       if (rest(on).length) want.push(part('live', 'En direct', rest(on), max, comp));
       const days = []; rest(next).forEach((m) => { const k = tvDay(m.t) + (night(m.t) ? 1 : 0); let d = days.find((x) => x.k === k); if (!d) days.push(d = { k, t: m.t, l: [] }); d.l.push(m); });
       days.sort((a, b) => a.k - b.k).slice(0, tab ? 10 : 4).forEach((d) => want.push(part('d' + d.k, partOf(d.t), d.l.sort((a, b) => a.t - b.t || a.rank - b.rank), max, comp)));
-      const past = tab ? all.filter((m) => m.state === 'post' && m.rank < 10).sort((a, b) => b.t - a.t || a.rank - b.rank).slice(0, 12) : [];
+      const past = tab ? all.filter((m) => m.state === 'post' && isBig(m)).sort((a, b) => b.t - a.t || a.rank - b.rank).slice(0, 12) : [];
       if (past.length) { const r = row('post', 'Résultats'); fill(r, past.map(line(comp))); want.push(r); }
     }
     if (full && (!tab || tab === 'autres')) { const o = otherLives(all).slice(0, tab ? 40 : 6); if (o.length) { const r = row('autres', 'Autres sports'); fill(r, o.map((p) => other(p))); want.push(r); } }
