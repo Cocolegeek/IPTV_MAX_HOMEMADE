@@ -185,6 +185,11 @@ function bigHtml(m) {
     + `<div class="mb-vs">${t(m.home)}<div class="mb-m"><b>${on && scored(m) ? `${esc(total(m.home, m.away))} – ${esc(total(m.away, m.home))}` : clock(m.t)}</b><span>${on ? '<i class="dot"></i>Direct' + (m.clock ? ' · ' + esc(m.clock) : '') : isSoon(m) ? inMin(m) : day}</span></div>${t(m.away)}</div>`
     + `<div class="mb-c">${l.sure ? '<i class="mt-logo"></i>' : ''}<span>${d ? '▶ Regarder sur ' : l.sure ? 'Sur ' : ''}${esc(place1(l))}${l.sure ? '' : ' <small>à confirmer</small>'}</span>${langTag(l.cc)}</div>`;
 }
+// Teinte d'une tuile : la couleur de chaque équipe (celle de son écusson) part de son bord et s'éteint vers le centre. Un simple dégradé fixe, sans image ni calcul ;
+// aucune teinte sans couleur connue (joueurs de tennis), et plus discrète une fois le match fini.
+// Une couleur claire (argent, jaune) est assombrie davantage, pour ne pas ressembler à une tuile sélectionnée.
+const light = (c) => { const v = parseInt(c.slice(1), 16); return (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255; };
+const tint = (m) => { const k = m.state === 'post' ? 0.5 : 1, side = (deg, t, a) => { if (t.c === '#3a4152') return ''; const c = deep(t.c, Math.min(0.7, 0.26 / light(t.c))); return `linear-gradient(${deg}deg,${rgba(c, a * k)},${rgba(c, 0)} 52%)`; }; return [side(100, m.home, 0.42), side(260, m.away, 0.34)].filter(Boolean).join(','); };
 const label = (m) => `${m.comp}, ${m.home.n} contre ${m.away.n}, ${isLive(m) ? 'en direct' + (scored(m) ? ' ' + m.home.score + ' à ' + m.away.score : '') : m.state === 'post' ? 'terminé' : whenOf(m) + ' à ' + clock(m.t)}${m.links && m.links[0] ? ', sur ' + chanName(m.links[0]) : ''}`;
 
 const touch = () => document.documentElement.classList.contains('touch');
@@ -218,7 +223,7 @@ export function sportRows(host, hero, { full, find, onTab }) {
     if (!c) { c = h(`<div class="${base}" data-f role="button"></div>`); c._hold = true; c._long = () => openMatch(c._m, true, find); c.addEventListener('contextmenu', (e) => { e.preventDefault(); c._lp = Date.now(); c._long(); }); cards.set(id, c); }
     c._m = m; const html = kind === 'mb' ? bigHtml(m) : kind ? lineHtml(m, comp) : cardHtml(m, true);
     if (c._html !== html) {
-      c._html = html; c.className = base + (isLive(m) ? ' on' : '') + (m.state === 'post' ? ' post' : '') + (c === current() && c.classList.contains('focus') ? ' focus' : ''); c.innerHTML = html; c.setAttribute('aria-label', label(m));
+      c._html = html; c.className = base + (isLive(m) ? ' on' : '') + (m.state === 'post' ? ' post' : '') + (c === current() && c.classList.contains('focus') ? ' focus' : ''); c.innerHTML = html; c.setAttribute('aria-label', label(m)); if (kind !== 'mb') c.style.backgroundImage = tint(m);
       const lo = c.querySelectorAll('.mt-tl'), px = kind === 'mb' ? 260 : 100; crest(lo[0], m.home, px); crest(lo[1], m.away, px);
       if (m.links && m.links[0]) logo($('.mt-logo', c), m.links[0].item);
     }
