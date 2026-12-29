@@ -3,7 +3,7 @@
 Résumé court, à lire en premier. Le journal détaillé de toutes les sessions est dans `docs/HISTORIQUE.md` (≈150 Ko : ne pas le lire en entier ; `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`). Le graphe du code est dans `graphify-out/` (voir CLAUDE.md). À la fin d'un lot de travail : ajouter le détail dans `docs/HISTORIQUE.md` et ne mettre ici que le résumé.
 
 ## Où on en est
-- 29 déc. (23 h 30) : tuiles aux couleurs des équipes, équipes favorites (`src/teams.js`, profil + synchro), fenêtre de match en verre avec infos (`src/matchinfo.js`).
+- 29 déc. (23 h 30) : tuiles de match neutres en face à face (`tileHtml`, sans couleur d'équipe, demande de Corentin), équipes favorites (`src/teams.js`, profil + synchro), fenêtre de match en verre avec infos (`src/matchinfo.js`).
 - 29 déc. (20 h 40) : grands rendez-vous français ajoutés (`src/bigevents.js`, `COMPS`, `loadRuns`) : Euro, Trophée des champions, Mondial de rugby, F1, MotoGP, Tour de France, biathlon, handball… ; un direct doit être prouvé (`sureLive`). Non vus en vrai hors saison : F1, MotoGP, cyclisme.
 - 29 déc. (19 h) : aiguillage sport audité. Guide libre XML TV Fr (extrait `public/sport-tv.json`, `tools/sportepg`, refait toutes les 6 h par `pages.yml` ; `src/tvguide.js`) : Canal+ Live, Ligue 1+. Langue de la chaîne affichée (VF, EN). Reste « à confirmer » : DAZN Liga / Serie A, Match 1-10 de Ligue 1+.
 - 29 déc. (suite) : Sport = gros matchs seulement (`isBig`) ; listes d'épisodes et vignettes gardées et préparées (`src/episodes.js`, séries en cours d'abord) ; ouverture prolongée au plus à 4,5 s pour charger (≈ +2 s sur faux serveur).

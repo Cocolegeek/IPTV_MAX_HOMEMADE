@@ -510,3 +510,8 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - `src/teams.js` : équipes favorites (`kv teams`), par profil (`profiles.js`) et synchronisées (`sync.js`, `KINDS`) ; onglet « Mes équipes », cœur sur les tuiles, priorité dans « Tous » et « À la une » ; visibles même en petite compétition.
 - Fenêtre de match refaite (`.mp`) : flou sur téléphone et ordinateur, fond plein sur TV et en mode économie. L'animation doit rester sur `.cp-in` : sur `.modal`, elle annule le flou.
 - `src/matchinfo.js` : une requête ESPN `summary` à l'ouverture (3 à 45 Ko compressés), rien d'avance.
+
+## 29 décembre (minuit) : tuiles de match neutres, face à face
+- Demande : retirer les couleurs (`tint` supprimé), tuile plus épurée, référence Sofascore ; audit par deux sous-agents (téléphone, TV).
+- `tileHtml` remplace `cardHtml`, `lineHtml` et `bigHtml` : équipe, écusson, heure ou score au centre, écusson, équipe ; chaîne et langue dessous en texte. Logos de chaîne, chevrons, pastilles et ronds retirés des tuiles (les logos restent dans la fenêtre du match).
+- Téléphone : un panneau par partie, filets fins, grand match seulement s'il est en direct ou commence bientôt. TV : anneau de 3 px, sans agrandissement.

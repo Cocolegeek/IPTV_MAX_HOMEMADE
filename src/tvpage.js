@@ -74,8 +74,8 @@ export function openMatch(m, ask, find) {
   const under = on ? '<i class="dot"></i>' + esc(m.clock || 'En direct') : post ? 'Terminé' : isSoon(m) ? inMin(m) : whenOf(m);
   const box = h(`<div class="modal pickopt pop mtpick mp"><div class="cp-in" role="dialog" aria-label="${esc(label(m))}"><button data-f class="btn d-close" aria-label="Fermer">✕</button>
     <p class="mp-c">${esc(m.comp)}</p><div class="mp-vs">${club(m.home)}<div class="mp-m"><b>${mid}</b><span>${under}</span></div>${club(m.away)}</div><div class="cp-list scroll-y"></div></div></div>`);
-  const pan = $('.cp-in', box), list = $('.cp-list', box), tl = box.querySelectorAll('.mt-tl');
-  pan.style.backgroundImage = tint(m); crest(tl[0], m.home, 260); crest(tl[1], m.away, 260);
+  const list = $('.cp-list', box), tl = box.querySelectorAll('.mt-tl');
+  crest(tl[0], m.home, 260); crest(tl[1], m.away, 260);
   box.querySelectorAll('.mp-h').forEach((b, i) => {
     const x = i ? m.away : m.home, draw = () => { const f = isTeam(m.sport, x); b.classList.toggle('on', f); b.setAttribute('aria-pressed', f ? 'true' : 'false'); b.setAttribute('aria-label', (f ? 'Ne plus suivre ' : 'Suivre ') + x.n); };
     draw(); b.onclick = () => { toast(toggleTeam(m.sport, x) ? x.s + ' : ajouté à tes équipes' : x.s + ' : retiré de tes équipes'); draw(); };
@@ -219,36 +219,22 @@ export function pickTeams() {
 }
 
 // ---------- cartes de match ----------
-function cardHtml(m, mixed) {
-  const l = m.links && m.links[0], d = direct(m), on = isLive(m), post = m.state === 'post', sc = (on || post) && scored(m);
-  const st = m.off ? '<b>Reporté</b>' : on ? `<b class="mt-on"><i class="dot"></i>${esc(m.clock || 'Direct')}</b>` : post ? '<b>Terminé</b>' : isSoon(m) ? `<b class="mt-sn">${inMin(m)}</b>` : `<b>${mixed && tvDay(m.t) !== tvDay(Date.now()) ? '<small>' + (night(m.t) ? 'Nuit ' : '') + shortDay(m.t) + '</small> ' : ''}${night(m.t) && !(mixed && tvDay(m.t) !== tvDay(Date.now())) ? '<small>Cette nuit</small> ' : ''}${clock(m.t)}</b>`;
-  const lose = (a, b) => (post && (b.win || +a.score < +b.score) ? ' lo' : '');
-  const t = (x, o) => `<div class="mt-t${lose(x, o)}"><i class="mt-tl"></i>${heartOf(m, x)}<span>${esc(x.s)}</span>${sc ? `<em>${esc(x.score || '0')}</em>` : ''}</div>`;
-  return `<div class="mt-h"><span>${esc(m.comp)}</span>${st}</div>${t(m.home, m.away)}${t(m.away, m.home)}`
-    + (post ? '' : `<div class="mt-c">${l ? `<i class="mt-logo"></i><span>${esc(l.why === 'droits' ? l.label : chanName(l))}${l.sure || l.why === 'droits' ? '' : ' ?'}</span>${langTag(l.cc)}${d ? '<b class="mt-pl">▶</b>' : ''}` : '<span class="no">Chaîne non trouvée</span>'}</div>`);
-}
-// Espace Sport : une ligne par match, toujours dans le même ordre (quand, qui, où). Le logo ne s'affiche que si la chaîne est sûre.
-const whereHtml = (name, sure, go, cc) => `<div class="ml-c${sure ? '' : ' un'}">${sure ? '<i class="mt-logo"></i>' : ''}<div class="ml-n"><span>${esc(name)}</span><small>${langTag(cc)}${sure ? '' : 'à confirmer'}</small></div></div><b class="ml-go${go ? ' on' : ''}">${go ? '▶' : '›'}</b>`;
+// Une seule composition partout, face à face : équipe, écusson, heure ou score au centre, écusson, équipe ; la chaîne dessous. Aucune couleur d'équipe.
 const place1 = (l) => (l.why === 'droits' ? l.label : /league pass/i.test(l.item.name || '') ? 'League Pass' : chanName(l));
-function lineHtml(m, comp) {
-  const l = m.links && m.links[0], on = isLive(m), post = m.state === 'post', sc = (on || post) && scored(m), ck = String(m.clock || '').split(' · ');
-  const when = m.off ? '<small>Reporté</small>' : on ? `<b>${esc(ck.pop() || 'Direct')}</b><small><i class="dot"></i>${esc(ck[0] || 'Direct')}</small>` : post ? `<b>Fini</b><small>${shortDay(m.t)}</small>` : `<b>${clock(m.t)}</b>${isSoon(m) ? `<small>${inMin(m)}</small>` : ''}`;
-  const t = (x, o) => `<div class="mt-t${post && (o.win || +x.score < +o.score) ? ' lo' : ''}"><i class="mt-tl"></i>${heartOf(m, x)}<span>${esc(x.s)}</span>${sc ? `<em>${esc(x.score || '0')}</em>` : ''}</div>`;
-  return `<div class="ml-w">${when}</div><div class="ml-t">${comp ? `<p>${esc(m.comp)}</p>` : ''}${t(m.home, m.away)}${t(m.away, m.home)}</div>${l ? whereHtml(place1(l), l.sure, direct(m), l.cc) : ''}`;
+const foot = (name, sure, cc) => `<p class="ml-f${sure ? '' : ' un'}">${esc(name)}${sure ? '' : ' · à confirmer'} <i>${esc(langOf(cc))}</i></p>`;
+// Un mot très long (« Mönchengladbach ») passe en plus petit plutôt que d'être coupé.
+const long = (n) => (n.split(/[\s-]/).some((w) => w.length > 11) ? ' class="lg"' : '');
+/** `comp` : montrer la compétition ; `day` : montrer aussi le jour (parties qui mêlent plusieurs jours). */
+function tileHtml(m, comp, day) {
+  const l = m.links && m.links[0], on = isLive(m), post = m.state === 'post', sc = (on || post) && scored(m);
+  const lose = (a, b) => (post && (b.win || +a.score < +b.score) ? ' lo' : '');
+  const mid = m.off ? '<b class="off">Reporté</b>' : sc ? `<b>${esc(total(m.home, m.away))} – ${esc(total(m.away, m.home))}</b>` : on ? '<b class="off">Direct</b>' : `<b>${clock(m.t)}</b>`;
+  const under = m.off ? '' : on ? (sc || m.clock ? `<i class="dot"></i>${esc(m.clock || 'Direct')}` : '') : post ? (day ? shortDay(m.t) : 'Terminé') : isSoon(m) ? inMin(m) : day ? (night(m.t) && tvDay(m.t) === tvDay(Date.now()) ? 'Cette nuit' : shortDay(m.t)) : '';
+  const name = (x) => `<span${long(x.s)}>${esc(x.s)}</span>`, logo1 = (x) => `<div class="ml-l"><i class="mt-tl"></i>${heartOf(m, x)}</div>`;
+  return (comp ? `<p class="ml-k">${esc(m.comp)}</p>` : '')
+    + `<div class="ml-v"><div class="ml-s${lose(m.home, m.away)}">${name(m.home)}${logo1(m.home)}</div><div class="ml-m">${mid}<small>${under}</small></div><div class="ml-s${lose(m.away, m.home)}">${logo1(m.away)}${name(m.away)}</div></div>`
+    + (post ? '' : l ? foot((direct(m) ? '▶ ' : '') + place1(l), l.sure || l.why === 'droits', l.cc) : '<p class="ml-f un">Chaîne non trouvée</p>');
 }
-// Match du moment, en grand, en tête de la liste.
-function bigHtml(m) {
-  const l = m.links[0], on = isLive(m), d = direct(m), n = whenOf(m), day = n === 'Aujourd’hui' && new Date(m.t).getHours() >= 18 ? 'Ce soir' : n;
-  const t = (x) => `<div class="mb-t"><i class="mt-tl"></i><b>${heartOf(m, x)}${esc(x.s)}</b></div>`;
-  return `<i class="mt-g" style="background:linear-gradient(100deg,${rgba(deep(m.home.c, 0.45), 0.6)},${rgba(deep(m.home.c, 0.45), 0)} 42%),linear-gradient(260deg,${rgba(deep(m.away.c, 0.45), 0.6)},${rgba(deep(m.away.c, 0.45), 0)} 42%)"></i><p>${esc(m.comp)}</p>`
-    + `<div class="mb-vs">${t(m.home)}<div class="mb-m"><b>${on && scored(m) ? `${esc(total(m.home, m.away))} – ${esc(total(m.away, m.home))}` : clock(m.t)}</b><span>${on ? '<i class="dot"></i>Direct' + (m.clock ? ' · ' + esc(m.clock) : '') : isSoon(m) ? inMin(m) : day}</span></div>${t(m.away)}</div>`
-    + `<div class="mb-c">${l.sure ? '<i class="mt-logo"></i>' : ''}<span>${d ? '▶ Regarder sur ' : l.sure ? 'Sur ' : ''}${esc(place1(l))}${l.sure ? '' : ' <small>à confirmer</small>'}</span>${langTag(l.cc)}</div>`;
-}
-// Teinte d'une tuile : la couleur de chaque équipe (celle de son écusson) part de son bord et s'éteint vers le centre. Un simple dégradé fixe, sans image ni calcul ;
-// aucune teinte sans couleur connue (joueurs de tennis), et plus discrète une fois le match fini.
-// Une couleur claire (argent, jaune) est assombrie davantage, pour ne pas ressembler à une tuile sélectionnée.
-const light = (c) => { const v = parseInt(c.slice(1), 16); return (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255; };
-const tint = (m) => { const k = m.state === 'post' ? 0.5 : 1, side = (deg, t, a) => { if (t.c === '#3a4152') return ''; const v = parseInt(t.c.slice(1), 16), c = deep(t.c, Math.min(0.7, 0.26 / light(t.c), 135 / Math.max(v >> 16, (v >> 8) & 255, v & 255))); return `linear-gradient(${deg}deg,${rgba(c, a * k)},${rgba(c, 0)} 52%)`; }; return [side(100, m.home, 0.42), side(260, m.away, 0.34)].filter(Boolean).join(','); };
 const label = (m) => `${m.comp}, ${m.home.n} contre ${m.away.n}, ${isLive(m) ? 'en direct' + (scored(m) ? ' ' + m.home.score + ' à ' + m.away.score : '') : m.state === 'post' ? 'terminé' : whenOf(m) + ' à ' + clock(m.t)}${m.links && m.links[0] ? ', sur ' + chanName(m.links[0]) : ''}`;
 
 const touch = () => document.documentElement.classList.contains('touch');
@@ -280,11 +266,10 @@ export function sportRows(host, hero, { full, find, onTab }) {
   const card = (m, kind, comp) => {
     const id = kind + m.id, base = 'mt' + (kind ? ' ' + kind : ''); let c = cards.get(id);
     if (!c) { c = h(`<div class="${base}" data-f role="button"></div>`); c._hold = true; c._long = () => openMatch(c._m, true, find); c.addEventListener('contextmenu', (e) => { e.preventDefault(); c._lp = Date.now(); c._long(); }); cards.set(id, c); }
-    c._m = m; const html = kind === 'mb' ? bigHtml(m) : kind ? lineHtml(m, comp) : cardHtml(m, true);
+    c._m = m; const html = tileHtml(m, kind !== 'ml' || comp, kind !== 'ml' || comp === 'day');
     if (c._html !== html) {
-      c._html = html; c.className = base + (isLive(m) ? ' on' : '') + (m.state === 'post' ? ' post' : '') + (c === current() && c.classList.contains('focus') ? ' focus' : ''); c.innerHTML = html; c.setAttribute('aria-label', label(m)); if (kind !== 'mb') c.style.backgroundImage = tint(m);
+      c._html = html; c.className = base + (isLive(m) ? ' on' : '') + (m.state === 'post' ? ' post' : '') + (c === current() && c.classList.contains('focus') ? ' focus' : ''); c.innerHTML = html; c.setAttribute('aria-label', label(m));
       const lo = c.querySelectorAll('.mt-tl'), px = kind === 'mb' ? 260 : 100; crest(lo[0], m.home, px); crest(lo[1], m.away, px);
-      if (m.links && m.links[0]) logo($('.mt-logo', c), m.links[0].item);
     }
     return c;
   };
@@ -301,8 +286,9 @@ export function sportRows(host, hero, { full, find, onTab }) {
     const on = p.s <= Date.now(), k = p.ch.k + p.s + on; let c = others.get(k);
     if (!c) {
       const l = { item: p.ch.item, cc: p.ch.cc };
-      c = h(`<div class="mt ml ot${on ? ' on' : ''}" data-f role="button" aria-label="${esc(p.name + ', sur ' + chanName(l))}"><div class="ml-w">${on ? '<b>Direct</b><small><i class="dot"></i>En cours</small>' : `<b>${clock(p.s)}</b><small>${dated === true || tvDay(p.s) === tvDay(Date.now()) ? '' : shortDay(p.s)}</small>`}</div><div class="ml-t"><div class="mt-n">${esc(p.name)}</div></div>${whereHtml(chanName(l), true, on, l.cc)}</div>`);
-      logo($('.mt-logo', c), l.item); c._o = p; others.set(k, c);
+      const when = on ? '<i class="dot"></i>En direct' : (dated === true || tvDay(p.s) === tvDay(Date.now()) ? '' : shortDay(p.s) + ' ') + clock(p.s);
+      c = h(`<div class="mt ml ot" data-f role="button" aria-label="${esc(p.name + ', sur ' + chanName(l))}"><div class="ml-e">${esc(p.name)}</div><p class="ml-f"><b>${when}</b> · ${esc(chanName(l))} <i>${esc(langOf(l.cc))}</i></p></div>`);
+      c._o = p; others.set(k, c);
     }
     return c;
   };
@@ -349,12 +335,12 @@ export function sportRows(host, hero, { full, find, onTab }) {
     if (!full) { const l = on.concat(next.slice().sort((a, b) => (isSoon(b) - isSoon(a)) || tvDay(a.t) - tvDay(b.t) || fav(b) - fav(a) || a.t - b.t)).slice(0, 16); lead = l[0]; if (l.length) { const r = row('une', 'Matchs en direct et à venir'); fill(r, l.map((m) => card(m, ''))); want.push(r); } }
     else if (tab !== 'autres') {
       // Match du moment : gardé tant qu'il est valable, pour ne pas changer sous les doigts.
-      const keep = !first && ok.find((m) => m.id === bigId), top = keep || starOf(on.filter((m) => m.links.length), next); bigId = top ? top.id : null;
+      const keep = !first && ok.find((m) => m.id === bigId), top0 = keep || starOf(on.filter((m) => m.links.length), next), top = top0 && (innerWidth > 640 || isLive(top0) || isSoon(top0)) ? top0 : null; bigId = top ? top.id : null;
       const rest = (l) => l.filter((m) => m !== top), comp = !tab || ok.some((m) => m.comp !== ok[0].comp), max = tab ? 12 : 6;
       if (top) { const r = row('big', ''); r.classList.add('bigrow'); fill(r, [card(top, 'mb')]); want.push(r); }
       // « Tous » : les autres matchs de tes équipes juste après, en une seule partie.
       const mine = tab ? [] : rest(on.concat(next)).filter(fav).slice(0, 6), others1 = (l) => rest(l).filter((m) => mine.indexOf(m) < 0);
-      if (mine.length) { const r = row('mine', 'Mes équipes'); fill(r, mine.map((m) => card(m, 'ml', true))); want.push(r); }
+      if (mine.length) { const r = row('mine', 'Mes équipes'); fill(r, mine.map((m) => card(m, 'ml', 'day'))); want.push(r); }
       if (others1(on).length) want.push(part('live', 'En direct', others1(on), max, comp));
       const days = []; others1(next).forEach((m) => { const k = tvDay(m.t) + (night(m.t) ? 1 : 0); let d = days.find((x) => x.k === k); if (!d) days.push(d = { k, t: m.t, l: [] }); d.l.push(m); });
       days.sort((a, b) => a.k - b.k).slice(0, tab ? 10 : 4).forEach((d) => want.push(part('d' + d.k, partOf(d.t), d.l.sort((a, b) => a.t - b.t || a.rank - b.rank), max, comp)));
