@@ -1,0 +1,62 @@
+name: Sonde du guide sport (chiffrée)
+# Ponctuel, supprimé ensuite : noms et guide des chaînes de sport du compte, chiffrés pour une clé gardée hors du dépôt. Rien n'est lisible dans le journal.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/sonde-sport.yml']
+permissions:
+  contents: read
+concurrency: nba-chaines
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      IPTV_URL: ${{ secrets.IPTV_URL }}
+      IPTV_USER: ${{ secrets.IPTV_USER }}
+      IPTV_PASS: ${{ secrets.IPTV_PASS }}
+    steps:
+      - name: Lire et chiffrer
+        run: |
+          cat > pub.pem <<'K'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAxkNkQoowx0re7zqWuT4x
+          UawiSavP4UZuC3Oi8aNA44ewc5+osjQPfJONFuZ0SXUt8+IpqDDlE+oztZbVn/h0
+          ycs1T9xOJzcpwwkIWZZXHgukLKzpZjo/S3/8me5DHJyQ6mX2xtRLyoJNqZfs6qYm
+          DdBQrCRNGPcyE43RS7Jk297y5jp6NGpN9ZW2rzbwxZEMZWFLJmZnBpcCuCPp+/yg
+          EY+h3xF6C8+7o0nUs7l/4/Yo1dhGnUSvoTaZCREJ3mwLNTY/dTrn6kq216FoIvX+
+          FH7xyKFuvL6DTNkUNQoHw2yGRj3ROXLmRCRGmsApQdgV4h/3Hzbet6/CyMW4yzvP
+          1corhzaAPjJQJ3PGbvyAZmKP55/v31uC8s4R7u0axQUoCBoUYbsW4BHOkTA3+pkm
+          eI5nw62fMl6Z5dTNzA4b5bW0SQvEpNMxBla0Qpo9hL7CjBMxnee1iUKqEiZTOif1
+          +7nEm1cBZyv1uaoQlLxVIvDII4IUBXvj4MONcF1Gck83AgMBAAE=
+          -----END PUBLIC KEY-----
+          K
+          python3 - > /dev/null 2>&1 <<'P' || echo "échec de la lecture"
+          import json,re,os,subprocess,base64,time
+          B=os.environ['IPTV_URL'].rstrip('/')+'/player_api.php?username='+os.environ['IPTV_USER']+'&password='+os.environ['IPTV_PASS']
+          def get(q):
+              r=subprocess.run(['curl','-s','-m','60','-A','VLC/3.0.20 LibVLC/3.0.20',B+q],capture_output=True).stdout
+              try: return json.loads(r)
+              except Exception: return None
+          d=get('&action=get_live_streams') or []; cats={str(c.get('category_id')):c.get('category_name') for c in (get('&action=get_live_categories') or [])}
+          rx=re.compile(r'sport|foot|bein|dazn|nba|nfl|nhl|ligue|canal|rmc|euro ?sport|rugby|premier league|liga|espn|sky|tnt|equipe|nbc|abc|peacock|prime|match|event|ppv',re.I)
+          chans=[{'id':x['stream_id'],'n':x.get('name'),'c':cats.get(str(x.get('category_id'))),'e':x.get('epg_channel_id')} for x in d if rx.search(str(x.get('name'))+' '+str(cats.get(str(x.get('category_id')))))]
+          rx2=re.compile(r"^\W*(?:FR|LIGUE ?1\+?)[^|]*\|\s*(?:CANAL\+ (?:SPORT|SPORT 360|FOOT|LIVE \d+|PREMIER LEAGUE|LIGUE 1) F?HD|CANAL\+ F?HD|BEIN SPORTS \d F?HD|BEIN SPORTS MAX \d+ F?HD|LA CHAINE L.EQUIPE F?HD|L.EQUIPE LIVE \d F?HD|LIGUE 1\+ LA CHAINE F?HD|MATCH \d F?HD|RMC SPORT \d F?HD|EURO ?SPORT \d F?HD|DAZN \w+ \d F?HD|(?:TF1|FRANCE [2345]|M6|W9|TMC) F?HD)",re.I)
+          rx3=re.compile(r"^\W*(?:USA?|UK)\|\s*(?:ESPN 2|ESPN|TNT|NBA TV|NFL NETWORK|NHL NETWORK|NFL RED ?ZONE|SKY SPORTS (?:MAIN EVENTS?|FOOTBALL|PREMIER LEAGUE|ACTION|ARENA|NFL|F1|TENNIS|MIX|\+)|TNT SPORTS \d) F?HD",re.I)
+          epg={}; seen=set()
+          allc=[{'id':x['stream_id'],'n':x.get('name'),'c':cats.get(str(x.get('category_id'))),'e':x.get('epg_channel_id')} for x in d]
+          lo=time.time()-3600
+          for x in [c for c in allc if (rx2.match(str(c['n'])) or rx3.match(str(c['n']))) and c['e']]:
+              if x['e'] in seen or len(seen)>=130: continue
+              seen.add(x['e'])
+              j=get('&action=get_simple_data_table&stream_id='+str(x['id'])) or {}
+              l=j.get('epg_listings') or []
+              epg[str(x['id'])]={'n':x['n'],'k':len(l),'l':[[int(e.get('start_timestamp') or 0),int(e.get('stop_timestamp') or 0),base64.b64decode(e.get('title') or '').decode('utf8','ignore'),base64.b64decode(e.get('description') or '').decode('utf8','ignore')[:160]] for e in l if int(e.get('stop_timestamp') or 0)>lo]}
+              time.sleep(.25)
+          chans=[c for c in allc if re.search(r'euro ?sport|rmc sport|ligue|match|tf1|france [2345]|m6|w9|tmc|equipe|dazn|bein',str(c['n']),re.I)]
+          json.dump({'total':len(d),'live':[[x['id'],x['n'],x['c'],x['e']] for x in allc],'epg':epg},open('o.json','w'))
+          P
+          gzip -9 o.json; openssl rand -hex 32 > s.key
+          openssl enc -aes-256-cbc -pbkdf2 -pass file:s.key -in o.json.gz -out o.enc
+          echo "CLE:$(openssl pkeyutl -encrypt -pubin -inkey pub.pem -pkeyopt rsa_padding_mode:oaep -in s.key | base64 -w0)"
+          base64 -w 4000 o.enc | sed 's/^/DON:/'
