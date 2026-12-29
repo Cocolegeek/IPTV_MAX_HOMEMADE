@@ -1623,3 +1623,23 @@ html.touch .ep:active .eth{-webkit-transform:scale(.97);transform:scale(.97)}
 .sec-box>.adv-toggle:not(.open){border-bottom:0}
 .opt.danger>span{white-space:nowrap}
 .opt.danger b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== Style partagé : fond 4K et panneaux translucides (29 déc.) =====
+   Fond : ajouter la classe .bgpage à l'écran (couche fixe, sans flou : le flou coûte cher sur Android TV).
+   Panneau : .glass, ou les variables --glass / --glass-line. Pas de backdrop-filter : la transparence reste nette et la lecture ne dépend pas du fond. */
+:root{--glass:rgba(17,19,28,.58);--glass-hi:rgba(17,19,28,.72);--glass-line:rgba(255,255,255,.1)}
+.bgpage{position:relative}
+.bgpage::before{content:"";position:fixed;left:0;top:0;right:0;bottom:0;z-index:-1;pointer-events:none;background:#0b0c11 url(./img/bg4k-s.webp) center/cover no-repeat;-webkit-transform:translateZ(0);transform:translateZ(0)}
+@media (min-width:1400px){.bgpage::before{background-image:url(./img/bg4k.webp)}}
+.glass{background:var(--glass);border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.settings .sec-box>.opt,.settings .adv>.opt,.settings .sec-box>.adv-toggle,.settings .sec-box>.subpv+.opt,.settings .upc,.settings .opt.info-row{background:var(--glass)}
+.settings .sec-box>.opt{border-bottom-color:rgba(255,255,255,.08)}
+.settings .sec-box>.opt.focus,.settings .adv>.opt.focus{background:#fff}
+.settings .sec-box>.opt.ctl.focus,.settings .sec-box>.opt.ctl:hover,.settings .adv>.opt.ctl.focus{background:var(--glass-hi)}
+.settings .sec-box>.opt.danger.focus{background:#ff5a52}
+.settings .seg{background:rgba(0,0,0,.38)}
+.settings .sec{color:rgba(255,255,255,.62);text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.settings h1{text-shadow:0 2px 14px rgba(0,0,0,.5)}
+.set-foot{color:rgba(255,255,255,.4)}
+.pop .cp-in,.pop .ab-in{background:rgba(16,18,26,.97)}
+.about .ab-card{background:rgba(255,255,255,.06)}

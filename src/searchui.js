@@ -82,7 +82,7 @@ const keepQ = (q) => { const t = q.trim(); if (t.length < 2) return; kv.set('rec
 export function searchView(main) {
   prepareIndex();
   if (document.documentElement.classList.contains('side')) return searchViewTv(main);
-  const v = h(`<section class="search"><h2 class="s-title">Rechercher</h2><div class="sfield">${ICO_SEARCH}<input class="sf-in" data-f type="search" placeholder="Films, séries, acteurs" value="${esc(S.lastQuery)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="search"><button data-f class="sf-clear" aria-label="Effacer" type="button">${ICO_CLEAR}</button></div>
+  const v = h(`<section class="search bgpage"><h2 class="s-title">Rechercher</h2><div class="sfield">${ICO_SEARCH}<input class="sf-in" data-f type="search" placeholder="Films, séries, acteurs" value="${esc(S.lastQuery)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="search"><button data-f class="sf-clear" aria-label="Effacer" type="button">${ICO_CLEAR}</button></div>
     <div class="s-chips"></div><div class="s-recent"></div><h3 class="s-sub"></h3><div class="s-none"></div><div class="grid"></div></section>`);
   main.appendChild(v);
   const input = $('input', v), info = $('.s-none', v), grid = $('.grid', v), clr = $('.sf-clear', v), chipBox = $('.s-chips', v), recent = $('.s-recent', v), field = $('.sfield', v);

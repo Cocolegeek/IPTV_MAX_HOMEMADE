@@ -284,7 +284,7 @@ async function checkAccount(b) {
 export function settingsView(main) {
   // Une carte par sujet. Ne figure ici que ce qui relève d'un choix personnel ; le reste a une bonne valeur par défaut et se range sous « Avancé ».
   const demo = !!(S.acct && S.acct.demo);
-  const v = h('<section class="settings"><h1>Réglages</h1></section>');
+  const v = h('<section class="settings bgpage"><h1>Réglages</h1></section>');
   v.appendChild(updateCard());
   const section = (title) => { const d = h(`<div class="sec-box"><h2 class="sec">${title}</h2></div>`); v.appendChild(d); return d; };
   const lect = section('Lecture');
