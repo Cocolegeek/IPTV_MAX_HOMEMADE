@@ -24,6 +24,7 @@ export const SPORTS = [
 // Ordre d'importance pour un public français, nom affiché, et chaînes du détenteur des droits (saison 2026-2027, relevé du 29/12/2026).
 // `own` ne sert que si le guide ne dit rien : ces chaînes d'événements n'ont pas de guide chez le fournisseur.
 const L1 = { label: 'Ligue 1+', re: /^(match \d+|ligue 1 (la chaine|\d+))$/ }, DZ_ES = { label: 'DAZN', re: /^dazn laliga \d+$/ }, DZ_IT = { label: 'DAZN', re: /^dazn \d+ serie a$/ }, CP = { label: 'Canal+', re: /^canal( foot| sport| live \d+)?$/ };
+const EDF = { label: 'TF1 / M6', re: /^(tf1|m6)$/ };
 const COMPS = [
   [/^(french )?ligue 1\b/, 'Ligue 1', 1, L1], [/uefa champions league(?!.*(women|qualif))/, 'Ligue des champions', 2, CP], [/fifa world cup(?!.*qualif)/, 'Coupe du monde', 0], [/uefa european championship|^uefa euro\b/, 'Euro', 0],
   [/^(english )?premier league/, 'Premier League', 3, CP], [/coupe de france/, 'Coupe de France', 3], [/la ?liga(?! ?(2|hypermotion))|spanish primera(?! rfef)/, 'Liga', 4, DZ_ES], [/europa league/, 'Ligue Europa', 4, CP], [/nations league/, 'Ligue des nations', 3],
@@ -105,9 +106,11 @@ export function parseEvents(sport, src, json) {
     const home = side(c.competitors.find((x) => x.homeAway === 'home') || c.competitors[0]), away = side(c.competitors.find((x) => x.homeAway === 'away') || c.competitors[1]);
     const comp = compOf(sport, src.comp || c.altGameNote || ''), t = Date.parse(e.date);
     if (!t || !home.n || !away.n) return;
+    // Équipe de France : toujours montrée, amicaux et qualifications compris, et en tête.
+    const bleus = [home.en, away.en].some((n) => /^france( women| w)?$/i.test(n));
     // ESPN confond parfois un club et un pays (Vannes, affiché avec le drapeau du Vanuatu) : pas de drapeau pour un club.
     if (sport === 'rugby' && src.comp !== 'Six Nations') [home, away].forEach((x) => { if (/\/countries\//.test(x.logo)) x.logo = ''; });
-    out.push({ id: sport + e.id, sport, t, home, away, comp: comp.name, rank: comp.rank, own: comp.own, off: /POSTPONED|DELAYED|SUSPENDED/.test(ty.name || ''), state: ty.state === 'in' ? 'in' : ty.state === 'post' ? 'post' : 'pre', clock: ty.state === 'in' ? clockOf(sport, st) : '',
+    out.push({ id: sport + e.id, sport, t, home, away, comp: comp.name, rank: bleus ? Math.min(comp.rank, 1) : comp.rank, own: comp.own || (bleus && sport === 'foot' ? EDF : null), off: /POSTPONED|DELAYED|SUSPENDED/.test(ty.name || ''), state: ty.state === 'in' ? 'in' : ty.state === 'post' ? 'post' : 'pre', clock: ty.state === 'in' ? clockOf(sport, st) : '',
       us: [].concat(...(c.geoBroadcasts || []).filter((g) => g.market && g.market.type === 'National').map((g) => (g.media && g.media.shortName) || '')).filter(Boolean) });
   });
   return out;
@@ -255,7 +258,7 @@ export function scanGuide(step, hold = () => false) {
 const US_NET = { 'NBA TV': /^nba tv$/, ESPN: /^espn$/, ESPN2: /^espn 2$/, ESPNU: /^espn u$/, TNT: /^tnt$/, ABC: /^abc( hd)?$/, NBC: /^nbc( \d.*)?$/, FOX: /^fox( hd)?$/, FS1: /^(fs1|fox sports 1)$/, CBS: /^cbs$/, TBS: /^tbs$/, 'NFL Net': /^nfl network$/, 'NFL Network': /^nfl network$/, 'NHL Net': /^nhl network$/, 'NHL Network': /^nhl network$/ };
 const CC_RANK = { FR: 0, UK: 1, US: 2 };
 // Chaînes qui peuvent être reliées sans le guide : tri fait une fois par catalogue.
-const linkable = (e) => /^nba league pass \d+ /.test(e.base) || (e.cc === 'US' && Object.keys(US_NET).some((k) => US_NET[k].test(e.base))) || (e.cc === 'FR' && [L1, DZ_ES, DZ_IT].some((o) => o.re.test(e.base)));
+const linkable = (e) => /^nba league pass \d+ /.test(e.base) || (e.cc === 'US' && Object.keys(US_NET).some((k) => US_NET[k].test(e.base))) || (e.cc === 'FR' && [L1, DZ_ES, DZ_IT, CP, EDF].some((o) => o.re.test(e.base)));
 // Le programme couvre-t-il ce coup d'envoi ? L'antenne ouvre avant (jusqu'à 95 min pour un direct annoncé), une rediffusion tombe à une autre heure.
 const covers = (p, m) => p.s <= m.t + 20 * 60e3 && p.s >= m.t - (LIVE_RE.test(p.title) ? 95 : 65) * 60e3 && p.e >= m.t + 40 * 60e3;
 const title = (p) => (p.x == null ? (p.x = norm(p.title)) : p.x), full = (p) => (p.y == null ? (p.y = norm(p.title + ' ' + (p.desc || ''))) : p.y);

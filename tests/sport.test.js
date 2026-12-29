@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { parseEvents, channelIndex, linkMatch, teamKeys, otherLives, nick, tennisTies } from '../src/sportdata.js';
+import { parseEvents, channelIndex, linkMatch, teamKeys, otherLives, nick, tennisTies, isBig } from '../src/sportdata.js';
 import { extract } from '../tools/sportepg/build.mjs';
 import { tvProgs } from '../src/tvguide.js';
 
@@ -50,6 +50,10 @@ describe('matchs reliés aux chaînes', () => {
   it('traduit les pays, donne la minute de jeu et écarte les matchs annulés', () => {
     const l = foot(ev('8', 'Germany', 'Ivory Coast', '2026-12-29T19:30Z', 'FIFA World Cup, Groupe E', { status: { displayClock: "45'+2'", type: { state: 'in', name: 'STATUS_FIRST_HALF' } } }), ev('9', 'A', 'B', '2026-12-29T19:30Z', 'x', { status: { type: { state: 'post', name: 'STATUS_CANCELED' } } }));
     expect(l.length).toBe(1); expect(l[0].home.n).toBe('Allemagne'); expect(l[0].clock).toBe('45+2’'); expect(l[0].comp).toBe('Coupe du monde');
+  });
+  it('montre tout match de la France, même amical, avec TF1 ou M6 à confirmer', () => {
+    const [m] = foot(ev('40', 'France', 'Iceland', '2027-03-26T20:45Z', 'International Friendly'));
+    expect(isBig(m)).toBe(true); expect(m.own.label).toBe('TF1 / M6');
   });
   it('ne confond ni les sports, ni les équipes féminines ou jeunes, ni les émissions', () => {
     const [psg] = foot(ev('20', 'Paris Saint-Germain', 'Toulouse', '2026-12-29T19:30Z', 'French Ligue 1')), [ars] = foot(ev('21', 'Arsenal', 'Chelsea', '2026-12-29T19:30Z', 'English Premier League')), [knk] = nba(ev('22', 'New York Knicks', 'Boston Celtics', '2026-12-29T19:30Z')), [wre] = foot(ev('23', 'Wrexham', 'Blackburn Rovers', '2026-12-29T19:30Z', 'English Championship'));
