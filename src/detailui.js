@@ -502,6 +502,15 @@ export async function open(it, card) {
         head.appendChild(sb);
       }
       if (seasons.length) showSeason(startS);
+      // Série déjà commencée : la fiche défile jusqu'à l'épisode en cours (le bouton principal garde le focus).
+      if (!changed && at >= 0 && seasons.length) {
+        const scrollToEp = () => {
+          const row = Array.prototype.find.call(eps.children, (r) => r._ep === pr.ep.season + '/' + pr.ep.num), box = $('.d-card', m);
+          if (!row || !box || !m.parentNode) return;
+          box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
+        };
+        scrollToEp(); setTimeout(scrollToEp, 450); // 2e passage : après l'animation d'entrée et le chargement des vignettes
+      }
       if (!changed && (warm || !m.contains(current()))) { if (m.parentNode) focus($('.btn.primary', act) || like, false, onTouch()); else m._fe = $('.btn.primary', act) || like; }
     };
     render(false);
