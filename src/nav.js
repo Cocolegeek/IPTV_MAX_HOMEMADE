@@ -9,7 +9,36 @@ export const onMenu = (f) => (handlers.menu = f);
 export const onKey = (f) => (handlers.key = f);
 
 const smoothOK = 'scrollBehavior' in document.documentElement.style;
+// Télévision : défilement animé par nos soins (200 ms). L'animation du navigateur repart de zéro à chaque appui et prend du retard ; ici, un nouvel
+// appui repart de la position courante vers la nouvelle cible, donc une touche maintenue glisse sans à-coups.
+const glides = [];
+const calm = window.matchMedia ? matchMedia('(prefers-reduced-motion:reduce)') : { matches: false };
+const isSide = () => document.documentElement.classList.contains('side');
+const noAnim = () => calm.matches || document.documentElement.classList.contains('low');
+const glideOf = (box, axis) => glides.find((g) => g.box === box && g.axis === axis);
+// Distance qui reste à parcourir : les calculs de position partent de la cible, pas de l'endroit où l'animation est rendue.
+const ahead = (box, axis) => { const g = glideOf(box, axis); return g ? g.to - box[g.prop] : 0; };
+const endGlide = (g) => { const i = glides.indexOf(g); if (i >= 0) glides.splice(i, 1); cancelAnimationFrame(g.id); };
+function glide(box, axis, v) {
+  const old = glideOf(box, axis); if (old) endGlide(old);
+  const prop = axis === 'x' ? 'scrollLeft' : 'scrollTop', max = axis === 'x' ? box.scrollWidth - box.clientWidth : box.scrollHeight - box.clientHeight;
+  const from = box[prop], g = { box, axis, prop, to: Math.max(0, Math.min(max, Math.round(v))), at: from, id: 0 };
+  if (Math.abs(g.to - from) < 2) { box[prop] = g.to; return; }
+  let t0 = 0;
+  const step = (t) => {
+    // Quelqu'un d'autre a déplacé la page (changement d'onglet, molette) : on lui laisse la main.
+    if (!box.isConnected || Math.abs(box[prop] - g.at) > 3) return endGlide(g);
+    if (!t0) t0 = t - 16;
+    const q = Math.min(1, (t - t0) / 200);
+    box[prop] = q === 1 ? g.to : from + (g.to - from) * (1 - Math.pow(1 - q, 3));
+    g.at = box[prop];
+    if (q === 1) endGlide(g); else g.id = requestAnimationFrame(step);
+  };
+  glides.push(g); g.id = requestAnimationFrame(step);
+}
 function scrollAxis(box, axis, v, smooth) {
+  if (smooth && noAnim()) smooth = false;
+  if (isSide()) { if (smooth) return glide(box, axis, v); const g = glideOf(box, axis); if (g) endGlide(g); }
   if (smooth && smoothOK && box.scrollTo) box.scrollTo(axis === 'x' ? { left: v, behavior: 'smooth' } : { top: v, behavior: 'smooth' });
   else if (axis === 'x') box.scrollLeft = v; else box.scrollTop = v;
 }
@@ -21,7 +50,7 @@ let lastMove = 0;
 export function focus(el, smooth = true, still = false) {
   if (!el) return;
   // Appuis rapprochés (touche maintenue ou clics rapides) : défilement immédiat, sinon chaque animation douce repart de zéro et la page a du retard.
-  if (!still) { const now = Date.now(); if (now - lastMove < 320) smooth = false; lastMove = now; }
+  if (!still) { const now = Date.now(); if (now - lastMove < 320 && !isSide()) smooth = false; lastMove = now; }
   const prev = cur;
   if (cur) cur.classList.remove('focus');
   cur = el; el.classList.add('focus');
@@ -39,32 +68,36 @@ export function focus(el, smooth = true, still = false) {
   if (bar) {
     // Pastilles de catégories : la barre défile pour garder la sélectionnée visible.
     const br = bar.getBoundingClientRect(), er = el.getBoundingClientRect(), m = Math.max(16, innerWidth * 0.04);
-    if (er.left - m < br.left) scrollAxis(bar, 'x', Math.max(0, bar.scrollLeft + er.left - br.left - m), smooth);
-    else if (er.right + m > br.right) scrollAxis(bar, 'x', bar.scrollLeft + er.right - br.right + m, smooth);
+    const d = ahead(bar, 'x');
+    if (er.left - d - m < br.left) scrollAxis(bar, 'x', Math.max(0, bar.scrollLeft + er.left - br.left - m), smooth);
+    else if (er.right - d + m > br.right) scrollAxis(bar, 'x', bar.scrollLeft + er.right - br.right + m, smooth);
   }
   if (row) {
-    const m = Math.max(16, innerWidth * 0.04), l = el.offsetLeft, r = l + el.offsetWidth, vl = row.scrollLeft, vr = vl + row.clientWidth;
+    const m = Math.max(16, innerWidth * 0.04), l = el.offsetLeft, r = l + el.offsetWidth, vl = row.scrollLeft + ahead(row, 'x'), vr = vl + row.clientWidth;
     if (l - m < vl) scrollAxis(row, 'x', Math.max(0, l - m), smooth);
     else if (r + m > vr) scrollAxis(row, 'x', r + m - row.clientWidth, smooth);
   }
   const box = el.closest('.scroll-y');
   if (box && (box.closest('.subdlg') || (box.classList.contains('d-card') && getComputedStyle(box).position === 'relative'))) {
     // Aperçu PC (fenêtre centrée) : on fait défiler la fenêtre elle-même pour garder l'élément sélectionné visible.
-    const br = box.getBoundingClientRect(), r = el.getBoundingClientRect();
-    if (r.top < br.top + 24 || r.bottom > br.bottom - 24) scrollAxis(box, 'y', Math.max(0, box.scrollTop + r.top - br.top - box.clientHeight * 0.35), smooth);
+    const br = box.getBoundingClientRect(), r = el.getBoundingClientRect(), d = ahead(box, 'y');
+    if (r.top - d < br.top + 24 || r.bottom - d > br.bottom - 24) scrollAxis(box, 'y', Math.max(0, box.scrollTop + r.top - br.top - box.clientHeight * 0.35), smooth);
   } else if (box) {
-    const r = el.getBoundingClientRect(), H = innerHeight;
+    const r0 = el.getBoundingClientRect(), H = innerHeight, d = ahead(box, 'y'), top = box.scrollTop + d, r = { top: r0.top - d, bottom: r0.bottom - d };
     const firstRow = box.querySelector('.rows .row');
     const inFirst = !!firstRow && firstRow.contains(el) && !(firstRow.classList.contains('grid'));
-    if (inFirst && keyNav && box.scrollTop > 0 && !(prev && prev.isConnected && firstRow.contains(prev))) {
+    if (el.id === 'hplay') { if (top > 0) scrollAxis(box, 'y', 0, smooth); } // bouton de la bannière : la bannière est montrée en entier
+    else if (inFirst && keyNav && top > 0 && !(prev && prev.isConnected && firstRow.contains(prev))) {
       // On remonte sur la première rangée : retour tout en haut, bannière visible.
       scrollAxis(box, 'y', 0, smooth);
     } else if (inFirst && keyNav && r.bottom > H - 24 && r.top < H - 20) {
       // Télécommande : la vignette sélectionnée de la première rangée est toujours visible en entier (descend juste ce qu'il faut).
-      scrollAxis(box, 'y', box.scrollTop + r.bottom - (H - 24), smooth);
+      scrollAxis(box, 'y', top + r.bottom - (H - 24), smooth);
     } else if (inFirst && r.bottom > 130 && r.top < H - 20) {
       // Première rangée visible (même en partie) : la page reste en haut, ni flèches ni clic ne la font descendre.
-    } else if (r.top < 130 || r.bottom > H - 50) scrollAxis(box, 'y', box.scrollTop + r.top - H * 0.5, smooth);
+    } else if (box.classList.contains('d-card') && top > 0 && r.bottom + top < H - 50) {
+      scrollAxis(box, 'y', 0, smooth);
+    } else if (r.top < 130 || r.bottom > H - 50) scrollAxis(box, 'y', top + r.top - H * 0.5, smooth);
   }
   el.dispatchEvent(new CustomEvent('focusitem', { bubbles: true }));
 }
@@ -102,7 +135,7 @@ const closestX = (list, x) => {
 };
 
 // Vers une barre de choix (groupes, sports) : toujours la puce active, pas la plus proche.
-const selIn = (el) => { const b = el.closest && el.closest('.gbar, .sptabs'); if (!b || b.contains(cur)) return el; const s = b.querySelector('.sel[data-f]'); return s && s.offsetParent ? s : el; };
+const selIn = (el) => { const b = el.closest && el.closest('.gbar, .sptabs, .tvs-filters'); if (!b || b.contains(cur)) return el; const s = b.querySelector('.sel[data-f]'); return s && s.offsetParent ? s : el; };
 
 // Onglet TV, au-dessus de la première rangée : le bouton de la bannière (PC), sinon la puce active ; toujours le même chemin, quelle que soit la colonne.
 const seenEl = (e) => (e && e.offsetParent ? e : null);
@@ -115,6 +148,11 @@ function liveMove(dir) {
   return null;
 }
 
+// Touche maintenue : on s'arrête au bord gauche de la page, le menu ne s'ouvre que sur un nouvel appui.
+let held = false;
+// Recherche TV : deux colonnes (clavier et suggestions à gauche, filtres et résultats à droite) ; haut et bas restent dans la leur.
+const tvsCol = (e) => (e && e.closest && e.closest('.tvs-left, .tvs-right')) || null;
+let lastKeyEl = null;
 // Déplacement dans une rangée d'affiches : sans mesurer toute la page.
 function rowMove(dir) {
   const row = cur.parentElement;
@@ -122,12 +160,12 @@ function rowMove(dir) {
   const grid = row.parentElement && row.parentElement.classList.contains('grid');
   if (dir === 'left' || dir === 'right') {
     // Grille (liste de chaînes) : à gauche d'une ligne, on retrouve le menu au lieu de remonter à la fin de la ligne du dessus.
-    if (grid && dir === 'left' && railTab() && cur.offsetLeft <= row.firstElementChild.offsetLeft + 2) { toRail(); return true; }
+    if (grid && dir === 'left' && railTab() && cur.offsetLeft <= row.firstElementChild.offsetLeft + 2) { if (!held) toRail(); return true; }
     const n = sibling(cur, dir);
     // Grille : à droite d'une ligne on reste là (pas de saut au début de la ligne suivante, ce qui rend gauche / droite symétriques).
     if (grid && n && n.offsetTop > cur.offsetTop + 4 && dir === 'right') return true;
     if (n && n.hasAttribute('data-f')) focus(n);
-    else if (dir === 'left' && railTab()) toRail();
+    else if (dir === 'left' && !held && railTab()) toRail();
     return true;
   }
   if (grid) {
@@ -152,7 +190,10 @@ function rowMove(dir) {
   while (o && !(o.querySelector && o.querySelector(sel)) && !(o.hasAttribute && o.hasAttribute('data-f'))) o = sibling(o, dir);
   if (!o) { const t = dir === 'up' && liveTop(row); if (t) { focus(t); return true; } return false; }
   if (o.hasAttribute('data-f')) { focus(o); return true; }
-  const best = closestX(o.querySelectorAll(sel), centerX(cur));
+  let near = [...o.querySelectorAll(sel)];
+  // En remontant vers une liste de plusieurs lignes, on arrive sur sa dernière ligne ; en quittant une liste de matchs vers le bas, sur le premier élément.
+  if (dir === 'up' && near.length > 1) { const tops = near.map((e) => e.getBoundingClientRect().top), low = Math.max.apply(null, tops); near = near.filter((e, i) => tops[i] > low - 4); }
+  const best = dir === 'down' && cur.closest('.sp .mrow') ? near[0] : closestX(near, centerX(cur));
   if (best) focus(selIn(best));
   return true;
 }
@@ -171,10 +212,10 @@ const railTab = () => (document.documentElement.classList.contains('side') && !d
 function railMove(dir) {
   const tabs = [...document.querySelectorAll('.topbar .tab')];
   const i = tabs.indexOf(cur);
-  const logo = document.querySelector('.topbar .logo');
-  if (dir === 'down' || dir === 'up') { const n = tabs[i + (dir === 'down' ? 1 : -1)] || (dir === 'up' && i === 0 ? logo : null); if (n) focus(n); return; }
+  if (dir === 'down' || dir === 'up') { const n = tabs[i + (dir === 'down' ? 1 : -1)]; if (n) focus(n); return; }
   if (dir === 'right') {
-    if (railPair && railPair.t === cur && railPair.p.isConnected && railPair.p.offsetParent !== null) return focus(railPair.p);
+    // Même après avoir parcouru le menu sans rien choisir : on revient à l'élément quitté.
+    if (railPair && railPair.p.isConnected && railPair.p.offsetParent !== null) return focus(railPair.p);
     const t = pageEntry();
     if (t) { railPair = { p: t, t: cur }; focus(t); }
   }
@@ -227,10 +268,11 @@ function move(dir) {
   }
   const open = document.querySelectorAll('.modal:not(.hidden)'); // fenêtres superposées (fiche, acteur…) : celle du dessus, la dernière, répond
   const scope = open.length ? open[open.length - 1] : document;
+  if (scope !== document && cur && !scope.contains(cur) && !inRail(cur)) { const f = [...scope.querySelectorAll(sel)].find((e) => e.offsetParent !== null); if (f) focus(f, false); return; }
   if (cur && cur.isConnected && cur.offsetParent !== null && !scope.querySelector('.modal') && rowMove(dir)) return;
   if (scope === document) { const lm = liveMove(dir); if (lm) return focus(lm); }
   // Réglages : haut / bas passent à la ligne voisine, sur le choix déjà coché (sinon les choix alignés à droite étaient sautés).
-  const form = cur && cur.isConnected && (dir === 'up' || dir === 'down') && cur.closest && cur.closest('.settings, .panel');
+  const form = cur && cur.isConnected && (dir === 'up' || dir === 'down') && cur.closest && cur.closest('.settings, .panel, .subdlg');
   if (form) {
     const lineOf = (e) => e.closest('.opt') || e;
     const items = [...form.querySelectorAll(sel)].filter((e) => e.offsetParent !== null);
@@ -256,6 +298,16 @@ function move(dir) {
       if (line) { const inLine = items.filter((e) => lineOf(e) === line); return focus(inLine.find((e) => e.classList.contains('sel')) || inLine[0]); }
     }
   }
+  const row1 = cur && scope !== document && scope.classList.contains('detail') && scope.querySelector('.d-extra .row');
+  if (row1) {
+    const eps = [...scope.querySelectorAll('#eps .ep')], last = eps[eps.length - 1];
+    if (dir === 'down' && (last ? cur === last : cur.closest('.d-main'))) return focus(row1.querySelector(sel));
+    if (dir === 'up' && row1.contains(cur)) {
+      const l = [...scope.querySelectorAll('.d-main [data-f]')].filter((e) => e.offsetParent !== null), z = l[l.length - 1];
+      const t = last || (z && (z.closest('.actions, .credit') || z.parentElement).contains(z) ? l.find((e) => (e.closest('.actions, .credit') || e) === (z.closest('.actions, .credit') || z)) : z);
+      if (t) return focus(t);
+    }
+  }
   // Fiche d'une personne : ligne à ligne dans la liste des titres absents du catalogue, entre la dernière rangée d'affiches et « Tout afficher ».
   const rest = cur && (dir === 'down' || dir === 'up') && scope !== document && scope.querySelector('.a-rest');
   if (rest) {
@@ -271,12 +323,14 @@ function move(dir) {
   }
   // Cas général : seules les affiches de la première rangée comptent (les autres sont inaccessibles directement).
   const firstRow = scope.querySelector('.row');
-  const side = document.documentElement.classList.contains('side');
+  const side = isSide(), col = scope === document ? tvsCol(cur) : null;
+  if (col && cur.classList.contains('key')) lastKeyEl = cur;
   // Fiche ouverte (menu du haut resté visible) : les onglets du menu sont atteignables avec « haut ».
   const extra = scope !== document && scope.classList.contains('detail') && !side ? [...document.querySelectorAll('.topbar [data-f]')] : [];
   const list = [...scope.querySelectorAll(sel), ...extra].filter((e) => {
     // Menu latéral : on y entre seulement par « gauche » (jamais par « haut » ou « bas » depuis la page).
     if (side && scope === document && e.closest('.topbar')) return false;
+    if (col && (dir === 'up' || dir === 'down') && tvsCol(e) !== col) return false;
     if ((e.classList.contains('d-close') || e.classList.contains('d-back')) && cur !== e && !(cur && cur.classList && (cur.classList.contains('d-close') || cur.classList.contains('d-back'))) && scope.classList && scope.classList.contains('detail') && !(cur && cur.closest && (cur.closest('.d-head, .a-head, .sn-bar') || (cur.classList.contains('ep') && cur === scope.querySelector('#eps .ep'))))) return false;
     const p = e.parentElement;
     if (p && p.classList.contains('row-scroll') && p.closest('.row') !== firstRow) return false;
@@ -303,8 +357,10 @@ function move(dir) {
     const s = primary + side * 3;
     if (s < bs) { bs = s; best = e; }
   }
+  // Des résultats vers le clavier : la touche d'où l'on venait.
+  if (best && col && dir === 'left' && tvsCol(best) !== col && lastKeyEl && lastKeyEl.isConnected) best = lastKeyEl;
   if (best) focus(dir === 'up' || dir === 'down' ? selIn(best) : best);
-  else if (dir === 'left' && railTab()) toRail();
+  else if (dir === 'left' && !held && railTab()) toRail();
   else if (dir === 'up' || dir === 'down') readScroll(scope, dir);
 }
 // Fenêtre de lecture (Nouveautés, À propos…) : le texte n'a rien à sélectionner, donc « haut » / « bas » le font défiler, par tiers de hauteur.
@@ -358,13 +414,14 @@ addEventListener('keydown', (e) => {
       lpT = setTimeout(() => { lpT = 0; if (lpCur && lpCur.isConnected) handlers.long(lpCur); lpCur = null; }, 600);
       return;
     }
-    if (cur && cur.isConnected) cur.click();
+    const o = document.querySelectorAll('.modal:not(.hidden)'), t = o[o.length - 1];
+    if (cur && cur.isConnected && (!t || t.contains(cur) || inRail(cur))) cur.click();
   }
   else if (['left', 'right', 'up', 'down'].includes(k)) {
-    keyNav = true;
+    keyNav = true; held = !!e.repeat;
     const before = cur;
     let undone = false;
-    try { undone = goBackTrail(k) || pairBack(k); if (!undone) move(k); } finally { keyNav = false; }
+    try { undone = goBackTrail(k) || pairBack(k); if (!undone) move(k); } finally { keyNav = false; held = false; }
     if (!undone && cur && before && cur !== before && !document.documentElement.classList.contains('side') && inRail(cur) !== inRail(before)) railPair = inRail(cur) ? { p: before, t: cur } : { p: cur, t: before };
     if (!undone && cur && before && cur !== before) {
       if (inRail(cur) || inRail(before)) trail = [];

@@ -108,6 +108,7 @@ export function rowHints(sc, host) {
   const fl = h('<div class="rh-fade l"></div>'), fr = h('<div class="rh-fade r"></div>');
   [fl, fr, L, R].forEach((e) => host.appendChild(e));
   const upd = () => {
+    if (document.documentElement.classList.contains('istv')) return; // flèches et fondus réservés à la souris
     if (!sc.isConnected || !sc.clientWidth) return;
     host.classList.toggle('can-l', sc.scrollLeft > 8);
     host.classList.toggle('can-r', sc.scrollLeft < sc.scrollWidth - sc.clientWidth - 8);
@@ -160,21 +161,25 @@ function creditLookup(c) {
 }
 // Fiches film / acteur : une seule à la fois. Ouvrir un film depuis un acteur (ou un acteur depuis un film…) remplace la fiche affichée au lieu de
 // s'empiler ; fermer revient là où l'on était avant la toute première fiche (même affiche, même défilement). Renvoie l'élément où rendre le focus.
+// Hauteur d'une affiche à l'écran, sans compter son agrandissement (l'animation de sélection fausserait la mesure).
+const topOf = (e) => (e && e.isConnected && e.parentElement ? e.parentElement.getBoundingClientRect().top + e.offsetTop : null);
 function takeOver(m) {
   const old = [...document.querySelectorAll('.modal.detail')];
   const origin = old.length ? old[0]._origin : current();
   const mn = document.querySelector('#main');
   m.addEventListener('mousedown', (e) => { if (e.target === m && m._close) m._close(); }); // aperçu PC : un clic à côté de la fenêtre la ferme (en pleine page la fiche couvre tout, donc jamais déclenché)
   m._sy = old.length ? old[0]._sy : (mn ? mn.scrollTop : 0); // position de la page au moment d'ouvrir la fiche (celle de dessous si une fiche en remplace une autre)
+  m._cy = old.length ? old[0]._cy : topOf(origin); // hauteur de l'affiche à l'écran
   // Fiche remplacée par une autre (film → acteur → film…) : la précédente est gardée de côté, une flèche en haut à gauche y revient (m._back).
   const prev = old.length ? old[old.length - 1] : null;
   if (prev) {
     prev._st = (prev.querySelector('.d-card') || {}).scrollTop || 0; prev._fe = current();
-    m._prev = prev;
+    m._prev = prev; m.classList.add('over');
     const b = h('<button data-f class="btn d-back" aria-label="Retour à la fiche précédente"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>');
     const x = m.querySelector('.d-close'); if (x) x.insertAdjacentElement('afterend', b); else m.appendChild(b);
     m._back = () => {
       m.remove();
+      prev.classList.add('back');
       app.appendChild(prev);
       const c = prev.querySelector('.d-card'); if (c) c.scrollTop = prev._st;
       if (prev._fe && prev._fe.isConnected) focus(prev._fe, false);
@@ -193,10 +198,12 @@ function sameCard(c) {
   if (!c) return null;
   if (c.isConnected) return c;
   const it = c._item; if (!it) return null;
-  return [...document.querySelectorAll('#main .card')].filter((x) => x._item && x._item.id === it.id && x._item.type === it.type)[0] || null;
+  // La même affiche peut être dans plusieurs rangées (« Regardées récemment ») : de préférence celle du même genre de rangée.
+  const l = [...document.querySelectorAll('#main .card')].filter((x) => x._item && x._item.id === it.id && x._item.type === it.type);
+  return l.filter((x) => !!x._resume === !!c._resume)[0] || l[0] || null;
 }
 // Lecture lancée depuis une fiche : on la quitte en la retenant, pour y revenir à la fermeture du lecteur (voir endscreen.js).
-export function leaveFor(m) { S.retCard = m._origin || null; S.retFiche = { it: m._item, prev: m._prev, sy: m._sy }; m.remove(); }
+export function leaveFor(m, ep) { S.retCard = m._origin || null; S.retFiche = { it: m._item, prev: m._prev, sy: m._sy, cy: m._cy, ep }; m.remove(); }
 export function backToCard() {
   // Match : la carte est restée en place, même si une autre chaîne a été vue entre-temps.
   const c = (S.retMt && S.retMt.isConnected && S.retMt) || sameCard(S.retCard); S.retCard = null; S.retMt = null;
@@ -205,9 +212,13 @@ export function backToCard() {
 function closeDetail(m, last) {
   const mn = document.querySelector('#main');
   m.remove();
+  // Télévision : court fondu entre la fiche et la page (une seule couche, qui ne reçoit aucune touche).
+  if (document.documentElement.classList.contains('side')) { const v = h('<div class="veil" aria-hidden="true"></div>'); app.appendChild(v); setTimeout(() => v.remove(), 200); }
   const lc = sameCard(last) || sameCard(m._origin);
   if (lc) focus(lc, false);
   if (mn && m._sy != null) mn.scrollTop = m._sy;
+  // L'affiche revient à la même hauteur, même si une rangée a été ajoutée ou retirée au-dessus.
+  if (mn && lc && m._cy != null) { const d = topOf(lc) - m._cy; if (Math.abs(d) > 4) mn.scrollTop += d; }
   // Une rangée ajoutée entre-temps (favoris, reprise) a pu pousser l'affiche hors de l'écran.
   if (lc && lc.getBoundingClientRect) { const r = lc.getBoundingClientRect(); if (r.bottom > innerHeight - 8 || r.top < 70) lc.scrollIntoView({ block: 'center', inline: 'nearest' }); }
 }
@@ -223,7 +234,7 @@ export async function actorView(a) {
   $('.d-close', m).onclick = m._close;
   const ph = $('.a-ph', m);
   if (a.photo) getImage(a.photo, (u) => { ph.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; ph.classList.add('on'); }); else ph.classList.add('none');
-  focus($('.d-close', m), false);
+  if (!document.documentElement.classList.contains('istv')) focus($('.d-close', m), false);
   const p = await person(a.id);
   if (!m.parentNode) return;
   const box = $('.a-list', m);
@@ -401,8 +412,9 @@ export async function open(it, card) {
     // Plusieurs versions du film : celle qui va démarrer est écrite, et se change ici (le lecteur retient le même choix).
     verField(m, it.vars, () => chosen(it).id, (id) => rememberQ(it, id));
   } else {
+    const wait0 = warm ? null : mainBtn('Lecture', () => {});
+    if (wait0) focus(wait0, false, onTouch());
     let info = await infoP;
-    if (!m.parentNode) return; // fiche fermée pendant le chargement
     let turn = 0;
     const switchVer = async (id) => {
       setVer(it, id);
@@ -428,7 +440,8 @@ export async function open(it, card) {
         const thumbs = [];
         info.seasons[s].forEach((e) => {
           const row = h(`<div data-f class="ep"><div class="eth"><div class="n">${esc(e.num)}</div>${epBar(epPct(it, s, e.num))}</div><div class="et"><b>${esc(epName(e.title, it.name, e.num))}</b><small>${esc(clock(e.dur))}</small><div class="pl">${esc(e.plot || '')}</div></div></div>`);
-          row.onclick = () => { const q = queueOf(s), at = info.seasons[s].indexOf(e); const from = epResume(it, s, e.num); leaveFor(m); play(q[at], q, at, from); };
+          row.onclick = () => { const q = queueOf(s), at = info.seasons[s].indexOf(e); const from = epResume(it, s, e.num); leaveFor(m, true); play(q[at], q, at, from); };
+          row._ep = s + '/' + e.num;
           const th = $('.eth', row);
           const setTh = (u) => { th.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; th.classList.add('on'); };
           if (e.img) getImage(e.img, setTh, () => thumbs.push([e, th, setTh]));
@@ -474,7 +487,7 @@ export async function open(it, card) {
         head.appendChild(sb);
       }
       if (seasons.length) showSeason(startS);
-      if (!changed) focus($('.btn.primary', act) || like, false, onTouch());
+      if (!changed && (warm || !m.contains(current()))) { if (m.parentNode) focus($('.btn.primary', act) || like, false, onTouch()); else m._fe = $('.btn.primary', act) || like; }
     };
     render(false);
   }

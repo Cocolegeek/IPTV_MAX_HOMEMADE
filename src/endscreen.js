@@ -43,9 +43,10 @@ export async function afterPlayback(it, ended) {
   const shown = open(back.it);
   const all = document.querySelectorAll('.modal.detail'), fiche = all[all.length - 1];
   fiche.classList.add('back'); // déjà vue : pas d’animation d’entrée
-  fiche._sy = back.sy; fiche._enter = 0;
+  fiche._sy = back.sy; fiche._cy = back.cy; fiche._enter = 0;
   if (prev) { prev._st = st; prev._fe = fe; }
   await shown;
+  if (back.ep && it.type === 'ep' && fiche.isConnected && document.documentElement.classList.contains('side')) { const r = [...fiche.querySelectorAll('#eps .ep')].filter((e) => e._ep === it.season + '/' + it.num)[0]; if (r) focus(r, false); }
   if (ended && fiche.isConnected && !S.playing) endScreen(it, fiche, next);
 }
 

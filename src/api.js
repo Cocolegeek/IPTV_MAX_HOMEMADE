@@ -191,6 +191,7 @@ export async function epgDays(a, id) {
 }
 
 export async function shortEpg(a, id) {
+  if (!a) return null; // déconnecté entre-temps
   if (a.demo) {
     // Démonstration : un programme fictif, pour voir l'affichage (titre, horaires, avancement).
     const T = ['Journal de 20h', 'Le grand match', 'Film du soir', 'Magazine de la santé', 'Concert en direct', 'Documentaire nature'];

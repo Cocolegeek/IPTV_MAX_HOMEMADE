@@ -99,6 +99,8 @@ function holdBadge(sum) {
   b.textContent = (sum < 0 ? '◀◀  −' : '▶▶  +') + span(sum);
   b.classList.add('on'); clearTimeout(hk.tm); hk.tm = setTimeout(() => b.classList.remove('on'), 700);
 }
+// Touche relâchée : l'appui suivant repart à 10 s, même s'il vient tout de suite après.
+addEventListener('keyup', (e) => { if ([37, 39, 412, 417].indexOf(e.keyCode) >= 0) hk.seen = 0; });
 export function holdSeek(v, dir) {
   const t = performance.now();
   if (t - hk.seen > 600) { hk.t0 = hk.last = hk.seen = t; hk.sum = 10 * dir; v.currentTime = Math.max(0, v.currentTime + 10 * dir); return; }

@@ -32,6 +32,8 @@ export async function featureHero(t, pane) {
   hero._list = found.concat(recent.filter((x) => !found.includes(x) && (x.poster || x.backdrop))).slice(0, 6);
   hero._i = 0;
   heroDots(hero);
+  // Télévision : la bannière montre déjà l'affiche sélectionnée, elle ne change pas une seconde fois.
+  if (hero._fi && document.documentElement.classList.contains('side')) return;
   const live = pane.parentNode; // visible seulement si l'onglet est affiché
   if (live) S.heroItem = pick;
   updateHero(pick, hero);
@@ -166,7 +168,11 @@ export function hover(c, it) {
   clearTimeout(S.heroT); clearTimeout(S.warmT);
   S.warmT = setTimeout(() => { if (S.heroItem === it && !$('.modal') && !playerOpen()) warmInfo(it); }, 700);
   S.heroT = setTimeout(async () => {
-    S.heroItem = it; updateHero(it);
+    S.heroItem = it;
+    // Bannière sortie de l'écran (rangées du bas) : rien à redessiner. Elle est remise à jour en remontant.
+    const he = $('#hero'), mm = $('#main');
+    if (he && mm && mm.scrollTop >= he.offsetHeight - 60) return;
+    updateHero(it);
     const e = await fullInfo(it);
     // L'affiche de la carte ne change pas au survol : seule la bannière se met à jour.
     if (e && S.heroItem === it) { it.tmdbPoster = it.tmdbPoster || e.poster; it.tmdb = e; updateHero(it); }
@@ -216,7 +222,8 @@ export function updateHero(it, root) {
   hero._fi = it;
   const e = it.tmdb || {};
   // Visuel en haute définition (TMDB « original ») sauf en mode économie.
-  const hd = (u) => (u && !S.st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
+  const big = Math.max(innerWidth, innerHeight) * (window.devicePixelRatio || 1) > 2000; // au-dessous, « original » (4K) n'apporte rien et coûte cher à décoder
+  const hd = (u) => (u && big && !S.st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
   const bg = hd(e.backdrop) || it.backdrop;
   $('.hero-bgs', hero).classList.remove('soft');
   const pic = $('.hero-pic', hero);

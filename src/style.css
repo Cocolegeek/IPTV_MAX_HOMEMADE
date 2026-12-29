@@ -312,7 +312,6 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 /* Favoris et reprise */
 .card .pbar{position:absolute;left:0;right:0;bottom:0;z-index:2;height:.28rem;background:rgba(255,255,255,.28)}
 .card .pbar i{display:block;height:100%;background:#ee1c25}
-.row.resume h2{letter-spacing:.06em}
 .toast{position:fixed;left:50%;bottom:2.2rem;z-index:300;padding:.7rem 1.3rem;border-radius:2rem;background:rgba(20,22,30,.94);color:#fff;font-size:.95rem;box-shadow:0 8px 30px rgba(0,0,0,.6);opacity:0;-webkit-transform:translate(-50%,12px);transform:translate(-50%,12px);transition:opacity .2s,transform .2s;pointer-events:none}
 .toast.on{opacity:1;-webkit-transform:translate(-50%,0);transform:translate(-50%,0)}
 @media (max-width:640px){.toast{bottom:5rem}}
@@ -1859,3 +1858,58 @@ html .mtpick .opt.focus small,html .mtpick .opt:hover small{color:rgba(255,255,2
   html:not(.side) .mb-m b{font-size:1.9rem}
   html:not(.side) .mb-c{height:2rem}
 }
+
+/* ===== Télévision (menu latéral) : audit de décembre 2026 ===== */
+/* Entrées courtes : un seul fondu par page, un seul mouvement par fiche. */
+html.side #main>.pane{-webkit-animation:paneIn .2s ease-out both;animation:paneIn .2s ease-out both}
+@-webkit-keyframes paneIn{from{opacity:.4}to{opacity:1}}
+@keyframes paneIn{from{opacity:.4}to{opacity:1}}
+html.side #main>.pane>.hero,html.side #main .rows>.row:nth-child(-n+3),html.side .settings,html.side .search{-webkit-animation:none;animation:none}
+html.side .modal.detail::before{-webkit-animation-duration:.12s;animation-duration:.12s}
+html.side .modal.detail .d-main>*,html.side .modal.detail #eps,html.side .modal.actor .a-head>*,html.side .modal.actor .a-list{-webkit-animation-duration:.26s;animation-duration:.26s;-webkit-animation-delay:.06s;animation-delay:.06s}
+html.side .modal.detail .d-extra{-webkit-animation:none;animation:none}
+html.side .modal.detail .d-extra>*{-webkit-animation:fadeIn .25s ease-out both;animation:fadeIn .25s ease-out both}
+html.side .modal.detail .d-bg,html.side .modal.detail .d-fade{-webkit-transition-duration:.3s;transition-duration:.3s}
+.modal.detail.over::before,.modal.detail.back.actor .a-head>*,.modal.detail.back.actor .a-list,html.side .modal.detail.back .d-extra>*{-webkit-animation:none !important;animation:none !important}
+.veil{position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:#0b0c11;opacity:0;pointer-events:none;-webkit-animation:veilOut .16s ease-out;animation:veilOut .16s ease-out}
+@-webkit-keyframes veilOut{from{opacity:.7}to{opacity:0}}
+@keyframes veilOut{from{opacity:.7}to{opacity:0}}
+html.low .veil{display:none}
+html.low #main>.pane,html.low .modal.detail::before,html.low .modal.detail .d-main>*,html.low .modal.detail #eps,html.low .modal.detail .d-extra>*,html.low .modal.actor .a-head>*,html.low .modal.actor .a-list,html.low .hero-txt,html.low .hero-txt.swap{-webkit-animation:none !important;animation:none !important}
+html.low .modal.detail .d-bg,html.low .modal.detail .d-fade,html.low .topbar,html.low .key,html.low .mt,html.low .spt,html.low .tamb-l,html.low .g{-webkit-transition:none !important;transition:none !important}
+@media (prefers-reduced-motion:reduce){html.side #main>.pane,.veil{-webkit-animation:none;animation:none}}
+/* Bannière : le bas de l'image se fond dans la page au lieu de s'arrêter sur un bandeau. */
+@media (min-width:641px){
+  html.side .hero{height:calc(100vh - 23.6rem)}
+  html.side .hero-bgs,html.side .hero-fade{-webkit-mask-image:linear-gradient(to top,transparent 0,#000 45%);mask-image:linear-gradient(to top,transparent 0,#000 45%)}
+  html.side .hero-fade{background:linear-gradient(90deg,rgba(11,12,17,.92) 5%,rgba(11,12,17,0) 65%)}
+}
+/* Rangées : la place de la carte agrandie est prévue, son contour n'est plus rogné en haut. */
+html.side .rows .row:not(.mrow):not(.sptabs)>.row-scroll{padding-top:1.35rem}
+html.side .rows .row:not(.mrow):not(.sptabs)>h2{margin-bottom:-.2rem}
+html.side .modal.detail .near .row-scroll{padding-top:1.5rem;margin-top:-.6rem}
+/* Sélection : voile blanc et contour blanc, jamais de rouge. */
+html.side .btn.primary.focus,html.side .hero-actions .btn.primary.focus,html.side .modal.detail .d-main .actions .btn.primary.focus{background:rgba(255,255,255,.42);color:#fff;border-color:#fff;box-shadow:0 0 0 .12rem #fff !important}
+html.side .opt.danger.focus,html.side .sec-box>.opt.danger.focus,html.side .settings .sec-box>.opt.danger.focus{background:#fff;color:#b3261e}
+html.side .cast .c.focus .ph{box-shadow:0 0 0 3px #fff,0 8px 18px rgba(0,0,0,.55)}
+html.side .tvs .key.focus{background:#fff;color:#0b0c11}
+html.side .opt.choice.focus small,html.side .cp-item.focus small{color:#4a4d5a}
+html.side .cp-list .cp-item.focus{-webkit-transform:none;transform:none}
+html.side .catpick .cp-item.primary.focus{background:#fff;color:#0b0c11;border-color:#fff;box-shadow:none !important}
+html.side .guide .cp-head .like{border:2px solid transparent}
+html.side .guide .cp-head .like.focus{border-color:#fff;background:rgba(255,255,255,.22);color:#fff}
+html.side .guide .cp-list{min-height:16rem}
+.subdlg .opt.ctl{-webkit-flex-wrap:nowrap;flex-wrap:nowrap}
+html.side .pop .cp-in,html.side .pop .ab-in,html.side .subdlg .cp-in{background:#10121a}
+/* Lisibilité à trois mètres. */
+html.istv .toast{padding:.95rem 1.8rem;font-size:1.2rem}
+html.istv .card .cap{font-size:.92rem}
+html.istv .meta{font-size:1.02rem}
+html.side .gbar .catchip{max-width:10rem}
+.mt.sk:after{display:none}
+.tvs-q{-webkit-flex:0 1 auto;flex:0 1 auto}
+/* À la télécommande, Retour ferme : pas de croix à atteindre. */
+html.istv .modal.detail .d-close,html.istv .modal.detail .d-back,html.istv .pickopt .d-close,html.istv .catpick .d-close,html.istv .p-close,html.istv .p-eps{display:none}
+/* Téléviseur dont la page fait 960 x 540 : bannière plus basse, noms d'équipes en entier. */
+@media (max-height:620px){html.side .p-live .lh{height:14.6rem}html.side .p-live .lh-in{padding-bottom:.8rem}html.side .p-live .lh-a{margin-top:.5rem}}
+@media (min-width:900px) and (max-width:1279px){html.side .ml-w{width:5rem}html.side .ml-t{padding-left:.7rem}html.side .ml-c{width:6.6rem;margin-left:.4rem;font-size:.85rem}html.side .ml-go{width:1.7rem;height:1.7rem;line-height:1.7rem;margin-left:.2rem}html.side .mt.ml{padding-right:.5rem}}

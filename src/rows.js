@@ -109,7 +109,7 @@ export function buildRows(t) {
   if (catSel[t]) {
     // Une seule catégorie : toutes ses entrées, en rangées successives.
     const found = byCat(S.cat[t]).find(([k]) => k === catSel[t]);
-    const items = found ? found[1].slice(0, 360) : [];
+    const items = found ? found[1] : [];
     for (let i = 0; i < items.length; i += 12) rows.push({ title: i ? '' : catSel[t], items: items.slice(i, i + 12), wide: t === 'live' });
     return rows;
   }

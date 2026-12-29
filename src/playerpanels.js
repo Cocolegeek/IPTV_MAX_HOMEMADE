@@ -220,7 +220,7 @@ export function showOsd() {
   { const n = $('.nextup', S.pv); if (n) n.classList.add('lift'); }
   tchSync();
   clearTimeout(S.osdT);
-  S.osdT = setTimeout(() => { const v = $('video', S.pv); if (touchUi() && v && v.paused && !t.classList.contains('locked')) return; o.classList.remove('on'); x.classList.remove('on'); t.classList.remove('on'); const n = $('.nextup', S.pv); if (n) n.classList.remove('lift'); }, 4000);
+  S.osdT = setTimeout(() => { const v = $('video', S.pv); if (v && v.paused && !v.ended && !t.classList.contains('locked')) return; /* en pause : les commandes restent */ o.classList.remove('on'); x.classList.remove('on'); t.classList.remove('on'); const n = $('.nextup', S.pv); if (n) n.classList.remove('lift'); }, 4000);
 }
 export function onTime() {
   const v = $('video', S.pv), it = S.queue[S.qi];

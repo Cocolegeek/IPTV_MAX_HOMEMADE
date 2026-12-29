@@ -8,6 +8,7 @@ import { hm } from './format.js';
 import { outsideClose } from './ui.js';
 import { open } from './detailui.js';
 import { likeButton, titleOf2 } from './rows.js';
+import { epgAlts } from './livetv.js';
 
 const mem = new Map(); // chaîne -> { at, list } : 10 minutes, comme le programme en cours
 const minutes = (a, b) => { const m = Math.round((b - a) / 60); return m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : '') : m + ' min'; };
@@ -15,7 +16,9 @@ const minutes = (a, b) => { const m = Math.round((b - a) / 60); return m >= 60 ?
 export async function guideList(it) {
   const hit = mem.get(it.id);
   if (hit && Date.now() - hit.at < 600000) return hit.list;
-  const list = await api.epgList(S.acct, it.id, 8);
+  let list = await api.epgList(S.acct, it.id, 8);
+  // Pas de guide pour cette version (4K, HDR…) : celui d'une autre version de la même chaîne.
+  if (!list.length) for (const id of epgAlts(it)) { list = await api.epgList(S.acct, id, 8); if (list.length) break; }
   if (list.length) mem.set(it.id, { at: Date.now(), list });
   return list;
 }

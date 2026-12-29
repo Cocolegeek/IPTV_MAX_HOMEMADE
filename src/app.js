@@ -48,6 +48,7 @@ document.documentElement.classList.toggle('low', S.st.lowPower);
 // Taille du texte : tout est en rem, la page entière suit.
 export const applyText = () => document.documentElement.style.setProperty('--ui', { l: 1.12, xl: 1.25 }[S.st.uiSize] || 1);
 applyText();
+document.documentElement.classList.toggle('istv', !!isTv);
 export const applyMenu = () => document.documentElement.classList.toggle('side', !isPhone && (S.st.menu === 'side' || ((S.st.menu || 'auto') === 'auto' && isTv)));
 applyMenu();
 if (window.matchMedia && matchMedia('(pointer:coarse)').matches && !isTv) {
@@ -328,7 +329,7 @@ function shell() {
   const main = app.querySelector('#main'), bar = app.querySelector('.topbar'), phbar = app.querySelector('.phbar'), amb = app.querySelector('.amb');
   let ticking = false;
   main.addEventListener('scroll', () => {
-    if (ticking) return;
+    if (ticking || document.documentElement.classList.contains('side')) return; // menu latéral : ni barre du haut ni voile à ajuster
     ticking = true;
     requestAnimationFrame(() => { ticking = false; bar.classList.toggle('solid', main.scrollTop > 40); phbar.classList.toggle('solid', main.scrollTop > 30); amb.style.opacity = Math.max(0, 1 - main.scrollTop / 420); });
   }, { passive: true });
@@ -370,7 +371,7 @@ export function showTab(t, enter) {
     p.el.querySelectorAll('.row-scroll').forEach((r) => { r.scrollLeft = 0; });
     p.focusEl = null; p.scroll = 0;
     const f = p.el.querySelector('.mrow [data-f], .card');
-    if (f) { fcs(f, false); const fi = p.el._feat || f._item; if (fi) { S.heroItem = fi; updateHero(fi); } }
+    if (f) { fcs(f, false); const fi = (!document.documentElement.classList.contains('side') && p.el._feat) || f._item; if (fi) { S.heroItem = fi; updateHero(fi); } }
     return;
   }
   p = { el: h(`<div class="pane p-${t}"></div>`), scroll: 0, rows: null, focusEl: null };
@@ -380,7 +381,7 @@ export function showTab(t, enter) {
   if (t === 'search') return searchView(p.el);
   panes[t] = p;
   const first = buildCatalogPane(t, p.el);
-  if (first) { fcs(first, false); if (t === 'live') return; if (!p.el._feat) updateHero(first._item); else { S.heroItem = p.el._feat; updateHero(p.el._feat); } }
+  if (first) { fcs(first, false); if (t === 'live') return; if (!p.el._feat || document.documentElement.classList.contains('side')) { S.heroItem = first._item; updateHero(first._item); } else { S.heroItem = p.el._feat; updateHero(p.el._feat); } }
 }
 function buildCatalogPane(t, pane) {
   if ((t === 'movies' || t === 'series') && !S.cat[t].length) {
@@ -401,7 +402,7 @@ function buildCatalogPane(t, pane) {
   const live = t === 'live', hero = live ? tvHero(pane) : null;
   const find = (q) => { const i = $('.lsfield input', pane); if (i) { i.value = q; i.dispatchEvent(new Event('input', { bubbles: true })); const mn = $('#main'); if (mn) mn.scrollTop = 0; focus(i); } };
   // Sport choisi : les chaînes qui le diffusent passent devant, sous les matchs.
-  const BY = { foot: /ligue 1|canal|bein|dazn|rmc/i, nba: /nba|bein/i, rugby: /canal|bein|eurosport/i, nfl: /bein|quipe|dazn/i, nhl: /canal|quipe|eurosport/i, autres: /eurosport|quipe|canal|rmc|bein/i };
+  const BY = { foot: /ligue 1|canal|bein|dazn|rmc/i, nba: /nba|bein/i, rugby: /canal|bein|eurosport/i, tennis: /eurosport|bein|tennis/i, autres: /eurosport|quipe|canal|rmc|bein/i };
   const sortFor = (id) => {
     [...host.children].forEach((e) => { if (e.classList.contains('row') && !e.classList.contains('mrow') && !e.classList.contains('sptabs') && pinned.indexOf(e) < 0) e.remove(); });
     const all = buildRows(t), re = BY[id]; rows = re ? all.filter((r) => re.test(r.title || '')).concat(all.filter((r) => !re.test(r.title || ''))) : all;
@@ -509,7 +510,7 @@ function catBar(t) {
   const x = $('.cat-clear', b); if (x) x.onclick = () => setCat(t, null);
   return b;
 }
-function setCat(t, name) { catSel[t] = name; if (t === 'live') S.liveGroup = null; dropPane(t); showTab(t); }
+export function setCat(t, name) { catSel[t] = name; if (t === 'live') S.liveGroup = null; dropPane(t); showTab(t); }
 
 
 function pickCat(t) {
@@ -535,7 +536,7 @@ function pickCat(t) {
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
   $('.d-close', m).onclick = m._close;
   outsideClose(m);
-  focus($('.cp-item', m));
+  focus($('.cp-item.primary', m) || $('.cp-item', m));
 }
 
 
@@ -718,7 +719,10 @@ S.npHidden = -1;
 
 
 onLongOk((c) => { if (!c || playerOpen() || $('.modal')) return; if (c._long) c._long(); else if (c._resume) resumeMenu(c); else if (c._item.type === 'live') guideMenu(c); });
-onKey((k) => {
+// Chaîne suivante ou précédente : touche maintenue, une chaîne au plus toutes les 0,4 s.
+let zapAt = 0;
+const zap = (d, e) => { const n = performance.now(); if (e && e.repeat && n - zapAt < 400) return; zapAt = n; go(d); };
+onKey((k, e) => {
   const anim = document.querySelector('.intro:not(.upd):not(.out)');
   if (anim) { if (k === 'ok' || k === 'back') anim.click(); return true; }
   // Touche Menu ou Info sur une affiche de « Poursuivre la lecture » : menu pour la retirer.
@@ -743,8 +747,8 @@ onKey((k) => {
   if (k === 'right' || k === 'ff') { if (!live) holdSeek(v, 1); return true; }
   // Série : haut va d'abord sur « Passer l'intro » s'il est là, puis ouvre les épisodes.
   if (k === 'up' && !live && !touchUi()) { const b = $('.sk-intro', S.pv); if (!b.classList.contains('hidden') && !b.classList.contains('focus')) { b.classList.add('focus'); return true; } }
-  if (k === 'up') { if (live) go(-1); else if (it.type === 'ep' && S.queue.length > 1 && !touchUi()) episodesPanel(); return true; } // série : haut = épisodes
-  if (k === 'down') { if (live) go(1); else if (!touchUi()) avPanel(); return true; } // film ou série : bas = audio et sous-titres (comme sur l'app Android TV)
+  if (k === 'up') { if (live) zap(-1, e); else if (it.type === 'ep' && S.queue.length > 1 && !touchUi()) episodesPanel(); return true; } // série : haut = épisodes
+  if (k === 'down') { if (live) zap(1, e); else if (!touchUi()) avPanel(); return true; } // film ou série : bas = audio et sous-titres (comme sur l'app Android TV)
   return false;
 });
 onMenu(() => { if (playerOpen() && !$('.modal.panel')) panel(); });

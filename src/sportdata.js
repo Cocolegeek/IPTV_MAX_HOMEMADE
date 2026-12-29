@@ -15,8 +15,7 @@ export const SPORTS = [
   { id: 'foot', name: 'Football', src: [{ p: 'soccer/all', day: 1 }] },
   { id: 'nba', name: 'Basket', src: [{ p: 'basketball/nba', day: 1, comp: 'NBA' }] },
   { id: 'rugby', name: 'Rugby', src: [{ p: 'rugby/270559', comp: 'Top 14' }, { p: 'rugby/271937', comp: 'Champions Cup' }, { p: 'rugby/272073', comp: 'Challenge Cup' }, { p: 'rugby/180659', comp: 'Six Nations' }, { p: 'rugby/267979', comp: 'Premiership' }] },
-  { id: 'nfl', name: 'Foot US', src: [{ p: 'football/nfl', comp: 'NFL' }] },
-  { id: 'nhl', name: 'Hockey', src: [{ p: 'hockey/nhl', day: 1, comp: 'NHL' }] },
+  { id: 'tennis', name: 'Tennis', src: [{ p: 'tennis/atp' }, { p: 'tennis/wta' }] },
 ];
 
 // ---------- compétitions ----------
@@ -38,7 +37,8 @@ export function compOf(sport, note) {
 // Programmes sans affiche (« Basket-ball : NBA », « Football : Ligue 2 ») : la compétition qu'ils annoncent.
 const GENERIC = [[/\bnba\b/, 'NBA'], [/\bnfl\b|football americain/, 'NFL'], [/\bnhl\b|hockey sur glace/, 'NHL'], [/top 14/, 'Top 14'], [/champions cup/, 'Champions Cup'], [/challenge cup/, 'Challenge Cup'], [/six nations/, 'Six Nations'],
   [/ligue 2/, 'Ligue 2'], [/ligue 1/, 'Ligue 1'], [/coupe de france/, 'Coupe de France'], [/bundesliga(?! 2)/, 'Bundesliga'], [/super lig/, 'Süper Lig'], [/championnat du portugal|liga portugal/, 'Championnat portugais'], [/ligue des champions/, 'Ligue des champions'],
-  [/coupe de la ligue anglaise/, 'League Cup'], [/fa cup/, 'FA Cup'], [/championship/, 'Championship'], [/coupe d allemagne/, 'Coupe d’Allemagne']];
+  [/coupe de la ligue anglaise/, 'League Cup'], [/fa cup/, 'FA Cup'], [/championship/, 'Championship'], [/coupe d allemagne/, 'Coupe d’Allemagne'],
+  [/united cup/, 'United Cup'], [/open d australie|australian open/, 'Open d’Australie'], [/roland garros|french open/, 'Roland-Garros'], [/wimbledon/, 'Wimbledon'], [/\bus open\b/, 'US Open'], [/coupe davis|davis cup/, 'Coupe Davis'], [/(atp|wta) finals|masters (atp|wta)/, 'Finales ATP et WTA']];
 
 // ---------- équipes ----------
 // Pays : ESPN les donne en anglais, le guide et l'écran les veulent en français.
@@ -70,6 +70,20 @@ const lum = (c) => { const v = parseInt(c, 16); return (0.299 * (v >> 16) + 0.58
 // Couleur d'équipe exploitable en fond : ni blanche ni presque noire.
 const teamColor = (t) => { const ok = (c) => /^[0-9a-f]{6}$/i.test(c || '') && lum(c) > 0.07 && lum(c) < 0.8; return ok(t.color) ? '#' + t.color : ok(t.alternateColor) ? '#' + t.alternateColor : '#3a4152'; };
 const side = (c) => { const t = c.team || {}; return { n: frName(t.displayName || t.name || ''), en: t.displayName || t.name || '', s: frName(t.shortDisplayName || t.displayName || ''), logo: t.logo || '', c: teamColor(t), score: c.score == null ? '' : String(c.score) }; };
+// Tennis : un joueur (drapeau, jeux de chaque set) ; seuls les simples dont les deux joueurs sont connus sont gardés.
+const player = (c) => { const a = c.athlete || {}, n = a.displayName || ''; return { n, en: n, s: a.shortName || n, logo: (a.flag && a.flag.href) || '', c: '#3a4152', score: (c.linescores || []).map((x) => +x.value || 0).join(' '), win: c.winner === true }; };
+const tennisComp = (n) => { const g = GENERIC.find(([re]) => re.test(norm(n))); return g ? g[1] : String(n || 'Tennis').replace(/ presented by.*$/i, ''); };
+function tennisEvents(json) {
+  const out = [];
+  ((json && json.events) || []).forEach((e) => (e.groupings || []).forEach((g) => { if (/singles/i.test((g.grouping && g.grouping.displayName) || '')) (g.competitions || []).forEach((c) => {
+    const ty = (c.status && c.status.type) || {}, t = Date.parse(c.date), p = c.competitors || []; if (!t || p.length !== 2 || /CANCELED|ABANDONED|WALKOVER/.test(ty.name || '')) return;
+    const home = player(p.find((x) => x.homeAway === 'home') || p[0]), away = player(p.find((x) => x.homeAway === 'away') || p[1]), comp = tennisComp(e.name);
+    if (!home.n || !away.n || home.n === 'TBD' || away.n === 'TBD') return;
+    const slam = /Open d’Australie|Roland|Wimbledon|US Open/.test(comp);
+    out.push({ id: 'tennis' + c.id, sport: 'tennis', t, home, away, comp, rank: slam ? 3 : 6, own: null, off: /POSTPONED|SUSPENDED|DELAYED/.test(ty.name || ''), state: ty.state === 'in' ? 'in' : ty.state === 'post' ? 'post' : 'pre', clock: ty.state === 'in' && c.status.period ? 'Set ' + c.status.period : '', us: [] });
+  }); }));
+  return out;
+}
 function clockOf(sport, st) {
   const k = (st.type && st.type.name) || '', p = +st.period || 0;
   if (/HALF_?TIME/.test(k)) return 'Mi-temps';
@@ -80,6 +94,7 @@ function clockOf(sport, st) {
   return p ? name + (st.displayClock && st.displayClock !== '0.0' ? ' · ' + st.displayClock : '') : '';
 }
 export function parseEvents(sport, src, json) {
+  if (sport === 'tennis') return tennisEvents(json);
   const out = [];
   ((json && json.events) || []).forEach((e) => {
     const c = (e.competitions || [])[0], st = (c && c.status) || e.status || {}, ty = st.type || {};
@@ -216,7 +231,8 @@ const named = (z, m) => keysOf(m.home, m.sport).some((k) => has(z, k)) && keysOf
 const names = (p, m) => named(title(p), m);
 // Sport annoncé par le titre : un programme d'un autre sport ne montre jamais ce match (Paris et Toulouse jouent aussi au rugby).
 const KIND = { foot: /\bfootball\b(?! americain)|soccer|ligue [12]\b|premier league|\bpl\b|\befl\b|la ?liga|serie a\b|bundesliga|fa cup|carabao|uefa|europa league|coupe de france|\bmls\b/, nba: /\bnba\b|basket/, nfl: /\bnfl\b|football americain|super bowl/, nhl: /\bnhl\b|hockey/, rugby: /rugby|top 14|champions cup|challenge cup|six nations|pro d2/,
-  autre: /\bdarts?\b|flechettes|handball|\bufc\b|\bmma\b|one championship|boxing|\bboxe\b|tennis|snooker|cricket|iihf|cyclisme|biathlon|volley|euroleague|euroligue|\bncaa\b|college|golf|moto ?gp|formul[ae]|futsal|beach/ };
+  tennis: /tennis|\batp\b|\bwta\b|united cup|roland garros|wimbledon/,
+  autre: /\bdarts?\b|flechettes|handball|\bufc\b|\bmma\b|one championship|boxing|\bboxe\b|snooker|cricket|iihf|cyclisme|biathlon|volley|euroleague|euroligue|\bncaa\b|college|golf|moto ?gp|formul[ae]|futsal|beach/ };
 const kinds = (p) => p.kd || (p.kd = Object.keys(KIND).filter((k) => KIND[k].test(title(p))));
 // Autre catégorie d'âge ou de sexe que le match, et émissions qui parlent d'un match sans le montrer.
 const TEAM2 = /\b(women|womens|feminine?s?|ladies|wsl|girls|u ?(16|17|18|19|20|21|23)|pl2|youth|juniors?|espoirs|reserves?)\b/, TALK = /\b(g league|summer league|playback|shot clock|hlts|hls|magazine|special|preview|review|countdown|goals show|total access|on the fly|show|legends?|retro|best of|news)\b/;
@@ -225,6 +241,7 @@ const shows = (p, m) => { const k = kinds(p), z = title(p); return (!k.length ||
 const bare = (z, re) => { const x = z.replace(re, ' ').replace(/\b(live|en|direct|football|basket|ball|basketball|rugby|hockey|sur|glace|americain|efl|sky|bet|match|saison|reguliere|regular|season|journee|\d+(e|eme|re)?|j\d+|a|determiner)\b/g, ' ').replace(/\s+/g, ' ').trim(); return !x ? '' : /^(multiplex|multi|le multiplex)$/.test(x) ? 'multiplex' : null; };
 /** Chaînes d'un match, la meilleure d'abord : { item, cc, sure, why, at } */
 export function linkMatch(m, all, ix = ctx().near, progs = guideState().list) {
+  if (m.fix) return m.fix;
   const out = [], put = (e, o) => { if (!out.some((x) => x.k === e.k)) out.push({ k: e.k, item: e.item, cc: e.cc, ...o }); };
   const near = progs.filter((p) => covers(p, m) && shows(p, m)), rank = (a, b) => (CC_RANK[a.ch.cc] || 0) - (CC_RANK[b.ch.cc] || 0);
   // L'affiche est dans le titre : c'est ce match, sauf si le même programme en nomme plusieurs.
@@ -245,10 +262,35 @@ export function linkMatch(m, all, ix = ctx().near, progs = guideState().list) {
   // Le sûr d'abord ; à égalité, l'ordre d'ajout (guide français, puis étranger, puis équipe, puis diffuseur américain).
   return out.map((x, i) => [x, i]).sort((a, b) => (b[0].sure - a[0].sure) || a[1] - b[1]).map((x) => x[0]);
 }
+// Rencontres par pays annoncées en direct par le guide (« LIVE: United Cup Tennis: FRA v GBR ») : l'API des matchs ne les a pas.
+const IOC = { cro: 'Croatie', kaz: 'Kazakhstan', sui: 'Suisse', pol: 'Pologne', gbr: 'Grande-Bretagne', fra: 'France', ger: 'Allemagne', usa: 'États-Unis', ned: 'Pays-Bas', cze: 'Tchéquie', gre: 'Grèce', den: 'Danemark', aus: 'Australie', arg: 'Argentine', bel: 'Belgique', can: 'Canada', ita: 'Italie', esp: 'Espagne', nor: 'Norvège', jpn: 'Japon', chn: 'Chine', bra: 'Brésil', chi: 'Chili', bul: 'Bulgarie', srb: 'Serbie', aut: 'Autriche', swe: 'Suède', fin: 'Finlande', ukr: 'Ukraine', rou: 'Roumanie', por: 'Portugal', svk: 'Slovaquie', slo: 'Slovénie', hun: 'Hongrie', tur: 'Turquie', kor: 'Corée du Sud', ind: 'Inde', col: 'Colombie', per: 'Pérou', ecu: 'Équateur', tun: 'Tunisie', irl: 'Irlande', isr: 'Israël', mon: 'Monaco' };
+export function tennisTies(progs = guideState().list, now = Date.now()) {
+  const out = [], land = (c) => ({ n: IOC[c], en: c, k: [c], s: IOC[c], logo: 'https://a.espncdn.com/i/teamlogos/countries/500/' + c + '.png', c: '#3a4152', score: '' });
+  progs.filter((p) => LIVE_RE.test(p.title) && p.e > now && p.s < now + 5 * DAY && KIND.tennis.test(title(p))).sort((a, b) => a.s - b.s).forEach((p) => {
+    const r = /\b([a-z]{3}) v (?:s )?([a-z]{3})\b/.exec(title(p)), c = GENERIC.find(([re]) => re.test(title(p))); if (!r || !c || !IOC[r[1]] || !IOC[r[2]]) return;
+    // Même rencontre coupée en deux par le guide, ou reprise par une autre chaîne.
+    const k = r[1] + r[2], o = out.find((x) => x.k === k && p.s < x.e + 90 * 60e3), l = { k: p.ch.k, item: p.ch.item, cc: p.ch.cc, sure: true, why: 'guide', at: p.s };
+    if (o) { o.e = Math.max(o.e, p.e); if (!o.fix.some((x) => x.k === l.k)) o.fix.push(l); return; }
+    out.push({ id: 'tie' + k + Math.round(p.s / DAY), k, sport: 'tennis', t: p.s, e: p.e, home: land(r[1]), away: land(r[2]), comp: c[1], rank: 4, own: null, off: false, state: p.s <= now ? 'in' : 'pre', clock: '', us: [], fix: [l] });
+  });
+  // Chaîne française qui montre la compétition au même moment, sans dire quelle rencontre : proposée, à confirmer.
+  out.forEach((m) => progs.forEach((p) => { if (p.ch.cc !== 'FR' || p.s > m.t + 45 * 60e3 || p.e < m.t + 60 * 60e3) return; const c = GENERIC.find(([re]) => re.test(title(p))); if (c && c[1] === m.comp && !m.fix.some((x) => x.k === p.ch.k)) m.fix.push({ k: p.ch.k, item: p.ch.item, cc: 'FR', sure: false, why: 'compet', at: p.s }); }));
+  return out;
+}
+// Tennis annoncé par une chaîne française sans dire qui joue (« Tennis : United Cup ») ; ni rediffusion d'une édition passée, ni programme déjà couvert par une rencontre.
+export function tennisShows(ties, progs = guideState().list, now = Date.now()) {
+  const seen = [];
+  return progs.filter((p) => p.ch.cc === 'FR' && p.e > now && p.s < now + 5 * DAY && KIND.tennis.test(title(p)) && !TALK.test(title(p))).sort((a, b) => a.s - b.s).filter((p) => {
+    const c = GENERIC.find(([re]) => re.test(title(p))), y = /\b(20\d\d)\b/.exec(p.title); if (!c || (y && !LIVE_RE.test(p.title) && +y[1] < new Date(p.s).getFullYear())) return false;
+    if (ties.some((m) => m.comp === c[1] && m.fix.some((x) => x.k === p.ch.k) && p.s <= m.t + 45 * 60e3 && p.e >= m.t + 60 * 60e3)) return false;
+    if (seen.some((o) => o.name === c[1] && p.s < o.e - 30 * 60e3)) return false;
+    p.name = c[1]; seen.push(p); return true;
+  });
+}
 /** Autres directs du guide (fléchettes, biathlon, tennis…) : annoncés « LIVE » par une chaîne et sans match correspondant. */
 export function otherLives(all, progs = guideState().list, now = Date.now()) {
   const seen = new Set();
-  return progs.filter((p) => LIVE_RE.test(p.title) && p.e > now && p.s < now + 2 * DAY && !TALK.test(title(p)) && !/\bjt\b|journal|avant.course|apr[eè]s.course|conf[ée]rence/i.test(p.title)).sort((a, b) => a.s - b.s || (CC_RANK[a.ch.cc] || 0) - (CC_RANK[b.ch.cc] || 0)).filter((p) => {
+  return progs.filter((p) => LIVE_RE.test(p.title) && p.e > now && p.s < now + 2 * DAY && !TALK.test(title(p)) && !KIND.nfl.test(title(p)) && !/\bjt\b|journal|avant.course|apr[eè]s.course|conf[ée]rence/i.test(p.title)).sort((a, b) => a.s - b.s || (CC_RANK[a.ch.cc] || 0) - (CC_RANK[b.ch.cc] || 0)).filter((p) => {
     if (all.some((m) => covers(p, m) && names(p, m))) return false;
     const name = p.title.replace(LIVE_RE, '').trim(), k = norm(name).slice(0, 26) + '|' + Math.round(p.s / (30 * 60e3));
     if (seen.has(k)) return false; seen.add(k); p.name = name; return true;

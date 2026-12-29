@@ -163,6 +163,8 @@ public class PlayerActivity extends AppCompatActivity {
     private static final ExecutorService STILL_POOL = Executors.newFixedThreadPool(3);
     private final ArrayList<Object[]> stillWait = new ArrayList<>(); // { ligne, adresse, image } : chargées seulement à l'approche de l'écran
     /** Panneau latéral : true = « Audio et sous-titres » (pistes seulement) ; false = réglages (qualité de l'image, sous-titres activés ou non…). */
+    private View panelSel; // première ligne cochée du panneau : c'est elle qui reçoit la sélection à l'ouverture
+    private View panelFrom; // bouton d'où le panneau a été ouvert (télévision) : la sélection y revient à la fermeture
     private boolean panelAv;
     // Télécommande : déplacement sur la barre de progression (position visée, validée au bout d'un instant ou par OK) + aperçu image.
     private boolean tvScrub;
@@ -522,7 +524,7 @@ public class PlayerActivity extends AppCompatActivity {
         bar = new Bar(this);
         if (!phone) {
             // Télécommande : la barre de progression se sélectionne comme un bouton (gauche / droite avancent, OK met en pause).
-            bar.setFocusable(true);
+            bar.setFocusable(!tvVod); // film ou série : les flèches avancent depuis lecture / pause, la barre n'est pas une étape de plus
             bar.setOnFocusChangeListener((v, f) -> {
                 bar.big = f;
                 bar.invalidate();
@@ -1177,6 +1179,7 @@ public class PlayerActivity extends AppCompatActivity {
         panelList.setPadding(cols ? dp(48) : dp(8), cols ? dp(56) : dp(20), cols ? dp(48) : dp(8), dp(20));
         panelList.removeAllViews();
         panelRows.clear();
+        panelSel = null;
         target = panelList;
     }
 
@@ -1225,6 +1228,7 @@ public class PlayerActivity extends AppCompatActivity {
         r.setOnClickListener(v -> action.run());
         target.addView(r);
         panelRows.add(r);
+        if (selected && panelSel == null) panelSel = r;
         return r;
     }
 
@@ -1448,6 +1452,7 @@ public class PlayerActivity extends AppCompatActivity {
             }
             View keepAv = keep >= 0 && keep < panelRows.size() ? panelRows.get(keep) : null;
             if (keepAv != null && keepAv.isFocusable()) keepAv.requestFocus();
+            else if (panelSel != null) panelSel.requestFocus();
             else if (first != null) first.requestFocus();
             return;
         }
@@ -1516,6 +1521,7 @@ public class PlayerActivity extends AppCompatActivity {
         // Après un choix, la sélection reste sur la même ligne (au lieu de repartir tout en haut de la liste).
         View keepView = keep >= 0 && keep < panelRows.size() ? panelRows.get(keep) : null;
         if (keepView != null && keepView.isFocusable()) keepView.requestFocus();
+        else if (panelSel != null) panelSel.requestFocus();
         else if (first != null) first.requestFocus();
     }
 
@@ -1724,10 +1730,19 @@ public class PlayerActivity extends AppCompatActivity {
         if (nextCard.getVisibility() != View.VISIBLE) nextCard.setVisibility(View.VISIBLE);
     }
 
+    /** Bouton sélectionné au moment d'ouvrir le panneau (rien si le panneau est déjà ouvert ou si aucune commande n'est sélectionnée). */
+    private void notePanelFrom() {
+        if (panel.getVisibility() == View.VISIBLE) return;
+        View f = root.findFocus();
+        panelFrom = f != null && f != root && isCtl(f) ? f : null;
+    }
+
     private void openEpisodes() {
         if (player == null) return;
+        notePanelFrom();
         showControls(false);
         episodesView = true;
+        panelAv = false;
         panel.setVisibility(View.VISIBLE);
         buildPanel();
     }
@@ -1964,12 +1979,13 @@ public class PlayerActivity extends AppCompatActivity {
     /** av = true : « Audio et sous-titres » ; false : réglages (roue crantée). */
     private void openPanel(boolean av) {
         if (player == null) return;
+        notePanelFrom();
         panelAv = av;
         episodesView = false;
         showControls(false);
         panel.setVisibility(View.VISIBLE); // visible avant la construction : une vue masquée ne prend pas le focus
         buildPanel();
-        panel.scrollTo(0, 0);
+        if (panelSel == null) panel.scrollTo(0, 0);
         panel.post(() -> {
             if (panel.getVisibility() == View.VISIBLE && panel.findFocus() == null && !panelRows.isEmpty()) {
                 for (View r : panelRows) if (r.isFocusable()) { r.requestFocus(); break; }
@@ -1982,8 +1998,13 @@ public class PlayerActivity extends AppCompatActivity {
         boolean wasAv = panelAv;
         panel.setVisibility(View.GONE);
         root.requestFocus();
-        // Télévision : on revient sur « Autres… » (d'où l'on vient), pas sur le bouton Retour.
-        if (tvVod && wasAv && otherPill != null && otherPill.isFocusable()) {
+        // Télévision : on revient sur le bouton d'où l'on vient (« Épisodes », « Autres… »), pas sur le bouton Retour.
+        View from = panelFrom;
+        panelFrom = null;
+        if (tvVod && from != null && from.isAttachedToWindow() && from.isFocusable()) {
+            showControls(true);
+            from.requestFocus();
+        } else if (tvVod && wasAv && otherPill != null && otherPill.isFocusable()) {
             showControls(true);
             otherPill.requestFocus();
         }
@@ -2369,6 +2390,9 @@ public class PlayerActivity extends AppCompatActivity {
             step = rate * Math.max(20, Math.min(150, nowMs - holdLast));
         }
         holdLast = nowMs;
+        // La sélection est sur lecture / pause pendant le déplacement : OK valide, gauche et droite continuent.
+        View f0 = root.findFocus();
+        if (tvVod && playIcon != null && playIcon.isFocusable() && (f0 == null || !isCtl(f0))) playIcon.post(() -> { if (tvScrub) playIcon.requestFocus(); });
         scrubPos = Math.max(0, Math.min(Math.max(0, dur - 1000), scrubPos + dir * step));
         controls = true;
         top.setVisibility(View.VISIBLE);
@@ -2576,7 +2600,8 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void showControls(boolean show) {
-        if (show && locked) return;
+        // Verrouillé, ou panneau ouvert par-dessus : les commandes ne reviennent pas d'elles-mêmes prendre la sélection.
+        if (show && (locked || panel.getVisibility() == View.VISIBLE)) return;
         boolean wasShown = controls;
         controls = show;
         int v = show ? View.VISIBLE : View.GONE;
@@ -2918,7 +2943,14 @@ public class PlayerActivity extends AppCompatActivity {
         }, 12000);
     }
 
+    private long zapAt;
+    private int keyRep; // répétitions de la touche en cours (0 : appui neuf)
+
     private boolean channel(boolean previous, boolean down) {
+        // Touche maintenue : une chaîne au plus toutes les 0,4 s.
+        long nowMs = android.os.SystemClock.uptimeMillis();
+        if (down && keyRep > 0 && nowMs - zapAt < 400) return true;
+        if (down) zapAt = nowMs;
         if (down) goChannel((base + player.getCurrentMediaItemIndex() + (previous ? total - 1 : 1)) % total);
         return true;
     }
@@ -2979,6 +3011,7 @@ public class PlayerActivity extends AppCompatActivity {
     public boolean dispatchKeyEvent(KeyEvent event) {
         int code = event.getKeyCode();
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        keyRep = event.getRepeatCount();
         if (player == null) return super.dispatchKeyEvent(event);
         if (locked && code == KeyEvent.KEYCODE_BACK) {
             // Écran verrouillé : Retour ne quitte pas, il affiche « Déverrouiller »
@@ -3014,13 +3047,16 @@ public class PlayerActivity extends AppCompatActivity {
             return true;
         }
         if (!live && nextCard.getVisibility() == View.VISIBLE) {
-            if (tvScrub) endScrub(true);
+            boolean okKey = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+            if (tvScrub && (okKey || code == KeyEvent.KEYCODE_BACK)) endScrub(true);
             // Carte « Épisode suivant » affichée : OK enchaîne, Retour l'ignore.
             if (code == KeyEvent.KEYCODE_BACK && nextDismissed != player.getCurrentMediaItemIndex()) {
                 if (!down) dismissNext();
                 return true;
             }
-            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
+            // Commandes affichées et bouton sélectionné : OK agit sur ce bouton, pas sur la carte.
+            View sel = root.findFocus();
+            if (okKey && !(controls && sel != null && sel != root && isCtl(sel))) {
                 if (down && event.getRepeatCount() == 0) playNextNow();
                 return true;
             }

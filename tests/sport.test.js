@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { parseEvents, channelIndex, linkMatch, teamKeys, otherLives, nick } from '../src/sportdata.js';
+import { parseEvents, channelIndex, linkMatch, teamKeys, otherLives, nick, tennisTies } from '../src/sportdata.js';
 
 const T = Date.parse('2026-12-29T19:30Z');
 const team = (n, homeAway, score) => ({ homeAway, score, team: { displayName: n, shortDisplayName: n, color: '0606fa' } });
@@ -66,5 +66,15 @@ describe('matchs reliés aux chaînes', () => {
   it('garde les autres directs du guide, sans doublon ni match déjà affiché', () => {
     const l = otherLives([spurs], [prog('canal live 2', 'LIVE: Championnats du monde de fléchettes 2027', 0), prog('bein sports 1', 'LIVE: Championnats du monde de fléchettes 2027', 0), prog('sky sports main event', 'LIVE: PL: Spurs v Brighton', -30, 150), prog('canal live 2', 'LIVE: Le JT', 0)], T);
     expect(l.map((x) => x.name)).toEqual(['Championnats du monde de fléchettes 2027']);
+  });
+  it('tennis : rencontre annoncée par le guide, chaîne sûre, chaîne française à confirmer', () => {
+    const l = tennisTies([prog('sky sports main event', 'LIVE: United Cup Tennis: FRA v GBR', 0, 180), prog('sky sports main event', 'LIVE: United Cup Tennis: FRA v GBR', 190, 60), prog('bein sports 1', 'Tennis : United Cup', 0, 300)], T);
+    expect(l.length).toBe(1); expect(l[0].home.n).toBe('France'); expect(l[0].comp).toBe('United Cup'); expect(l[0].state).toBe('in');
+    expect(linkMatch(l[0], l, ix, []).map((x) => x.sure)).toEqual([true, false]);
+  });
+  it('tennis : simples dont les joueurs sont connus, score par set', () => {
+    const c = (a, b, n) => ({ id: n, date: '2026-12-29T19:30Z', status: { period: 2, type: { state: 'in', name: 'STATUS_IN_PROGRESS' } }, competitors: [{ homeAway: 'home', linescores: [{ value: 6 }, { value: 2 }], athlete: { displayName: a, shortName: a } }, { homeAway: 'away', linescores: [{ value: 4 }, { value: 3 }], athlete: { displayName: b, shortName: b } }] });
+    const l = parseEvents('tennis', {}, { events: [{ name: 'Australian Open', groupings: [{ grouping: { displayName: "Men's Singles" }, competitions: [c('A. Fils', 'J. Sinner', '1'), c('TBD', 'TBD', '2')] }, { grouping: { displayName: "Men's Doubles" }, competitions: [c('X', 'Y', '3')] }] }] });
+    expect(l.length).toBe(1); expect(l[0].comp).toBe('Open d’Australie'); expect(l[0].home.score).toBe('6 2'); expect(l[0].clock).toBe('Set 2');
   });
 });

@@ -2,7 +2,7 @@
 import { tmdbKey, kv } from './store.js';
 import { cleanTitle, altTitles, searchPeople } from './tmdb.js';
 import { createIndex, indexBuilder, norm } from './search.js';
-import { focus, onKey } from './nav.js';
+import { focus, onKey, current } from './nav.js';
 import { $, h, esc } from './dom.js';
 import { S } from './state.js';
 import { fresh, titleOf2, cardEl, wireCards } from './rows.js';
@@ -179,7 +179,8 @@ function searchViewTv(main) {
     b.onclick = () => { kind = k; draw(base, true); };
     chips[k] = b; fl.appendChild(b);
   });
-  const paint = () => { field.textContent = q || 'Film ou série'; field.classList.toggle('ph', !q); };
+  const paint = () => { field.textContent = q || 'Films, séries, acteurs'; field.classList.toggle('ph', !q); };
+  let hasPeople = false; // des personnes trouvées : pas de « Aucun résultat » au-dessus
   grid.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.card')) keepQ(q); });
   // Sans recherche : les derniers ajouts du catalogue, pour que la page ne soit jamais vide.
   const fresh = () => top([].concat(S.cat.movies, S.cat.series).filter((x) => x.added), 24, byAdded);
@@ -193,33 +194,37 @@ function searchViewTv(main) {
     if (kind !== 'all' && !cnt[kind]) kind = 'all';
     Object.keys(chips).forEach((k) => {
       const b = chips[k], n = k === 'all' ? every.length : cnt[k];
-      b.classList.toggle('hidden', idle || (k !== 'all' && !n) || (k === 'all' && Object.keys(cnt).filter((x) => cnt[x]).length < 2));
+      b.classList.toggle('hidden', idle || Object.keys(cnt).filter((x) => cnt[x]).length < 2); // un seul genre trouvé : rien à filtrer
       b.classList.toggle('sel', k === kind);
       const t = k === 'all' ? b._l : b._l + ' ' + n;
       if (b.textContent !== t) b.textContent = t;
     });
     const items = kind === 'all' ? every : every.filter((x) => x.type === kind);
     if (items.length !== shown.length || items.some((it, i) => it !== shown[i])) {
+      // La sélection reste sur la même affiche quand la liste est complétée (résultats TMDB).
+      const c0 = current(), was = c0 && grid.contains(c0) ? c0._item : null;
       shown = items; grid.innerHTML = '';
       const f = document.createDocumentFragment();
       items.forEach((it) => { const c = cardEl(it); if (!idle) mark(c.querySelector('.cap'), q); const sub = subOf(it); if (sub) c.appendChild(sub); f.appendChild(c); });
       grid.appendChild(f);
+      if (was) focus([...grid.children].find((c) => c._item === was) || grid.firstChild || keysBox.firstChild, false);
     }
-    info.innerHTML = idle || items.length ? '' : done ? `<div class="s-empty">${ICO_SEARCH}<b>Aucun résultat</b><span>Essaie un autre titre ou vérifie l'orthographe.</span></div>` : '<span class="s-wait">Recherche…</span>';
+    info.innerHTML = idle || items.length || hasPeople ? '' : done ? `<div class="s-empty">${ICO_SEARCH}<b>Aucun résultat</b><span>Essaie un autre titre ou vérifie l'orthographe.</span></div>` : '<span class="s-wait">Recherche…</span>';
   };
   const suggest = (items) => {
     const idle = q.trim().length < 2;
     const names = idle ? recentQ() : [];
     if (!idle) items.forEach((it) => { const n = titleOf2(it); if (n && names.indexOf(n) < 0 && names.length < 6) names.push(n); });
     sugg.innerHTML = names.length ? `<h3>${idle ? 'Recherches récentes' : 'Suggestions'}</h3>` : '';
-    names.forEach((n) => { const b = h(`<button data-f class="sg">${ICO_SEARCH}<span>${esc(n)}</span></button>`); b.onclick = () => { q = n; paint(); run(); }; sugg.appendChild(b); });
+    names.forEach((n) => { const b = h(`<button data-f class="sg">${ICO_SEARCH}<span>${esc(n)}</span></button>`); b.onclick = () => { q = n; paint(); run(); focus($('.card', grid) || keysBox.firstChild); }; sugg.appendChild(b); });
   };
   const run = () => {
     clearTimeout(remote); if (ctrl) ctrl.abort();
     S.lastQuery = q.trim();
-    if (S.lastQuery.length < 2) { peopleSection($('.tvs-res', v), null); draw([]); return suggest([]); }
+    if (S.lastQuery.length < 2) { hasPeople = false; peopleSection($('.tvs-res', v), null); draw([]); return suggest([]); }
     const search = index();
     const local = search(S.lastQuery);
+    hasPeople = !!$('.people', v);
     const online = !!tmdbKey.get() && S.lastQuery.length >= 3;
     draw(local.map((r) => r.item), !online);
     suggest(local.map((r) => r.item));
@@ -229,7 +234,7 @@ function searchViewTv(main) {
       ctrl = window.AbortController ? new AbortController() : null;
       const [alts, people] = await Promise.all([altTitles(mine, ctrl && ctrl.signal), searchPeople(mine, ctrl && ctrl.signal)]);
       if (mine !== S.lastQuery || !v.isConnected) return;
-      peopleSection($('.tvs-res', v), people);
+      peopleSection($('.tvs-res', v), people); hasPeople = !!(people && people.length);
       const found = local.map((r) => r.item);
       alts.forEach((alt) => search(alt.title, 10).forEach(({ item }) => {
         if (item.type === alt.type && norm(cleanTitle(item.name).title) === norm(alt.title) && found.indexOf(item) < 0) found.push(item);

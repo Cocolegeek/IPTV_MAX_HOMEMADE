@@ -19,7 +19,7 @@ import { index } from './searchui.js';
 import { touchUi, barDrag, holdFast, tchTap, tchTools, tchInit } from './touchui.js';
 import { episodesPanel, qualityPanel, showOsd, onTime, skipIntro, introSeeked, introReset } from './playerpanels.js';
 import { afterPlayback } from './endscreen.js';
-import { app, panes, showTab } from './app.js';
+import { app, panes, showTab, setCat, catSel } from './app.js';
 import { trouble, busyLine } from './subscription.js';
 import { confirmPop } from './ui.js';
 import { log } from './log.js';
@@ -199,7 +199,7 @@ async function playOnDevice(q, i, resume) {
     // Numéro hors de la fenêtre transmise : le lecteur se referme et rouvre aussitôt sur cette chaîne.
     if (isLive && r.jump >= 0 && q[r.jump]) { pushRecent(it); S.playing = false; return playOnDevice(q, r.jump); }
     ended = !!r.ended && r.duration > 0 && r.position >= r.duration * 0.9;
-    if (it && it.type === 'live') { pushRecent(it); if (S.retCard) S.retCard = { isConnected: false, _item: it }; }
+    if (it && it.type === 'live') { pushRecent(it); if (S.retCard) S.retCard = { isConnected: false, _item: it, _resume: S.retCard._resume }; }
     // Durées apprises dans le lecteur (intro, générique de fin), retenues pour la série.
     if (it) learnSkip(it, { il: r.skipIl > 0 ? r.skipIl : null, is: r.skipIs >= 0 ? r.skipIs : null, cr: r.skipCr > 0 ? r.skipCr : null });
     if (it && it.type !== 'live' && r.duration && r.position > 5) saveProgress(it, r.position, r.duration, list[r.index + 1]);
@@ -209,8 +209,8 @@ async function playOnDevice(q, i, resume) {
   }
   hideLoading();
   S.playing = false;
-  delete panes.home;
-  if (S.tab === 'home' && $('#main') && !$('.modal')) showTab('home');
+  if (S.tab === 'home' && panes.home && panes.home.el._pin) panes.home.el._pin(); // accueil affiché : seule la rangée de reprise est refaite, on reste à sa place
+  else { delete panes.home; if (S.tab === 'home' && $('#main') && !$('.modal')) showTab('home'); }
   await afterPlayback(seen, ended);
   if (!fail) return;
   const why = await whyNot();
@@ -282,7 +282,7 @@ export function goTo(i, resume) {
   S.qi = i; $('.nextup', S.pv).classList.add('hidden'); startItem(resume);
   // Chaîne atteinte en zappant : retenue dans « Regardées récemment » et sélectionnée au retour.
   const now = S.queue[S.qi];
-  if (now.type === 'live') { pushRecent(now); if (S.retCard) S.retCard = { isConnected: false, _item: now }; }
+  if (now.type === 'live') { pushRecent(now); if (S.retCard) S.retCard = { isConnected: false, _item: now, _resume: S.retCard._resume }; }
 }
 export const strip = (i) => { const { tmdb, _t, ...r } = i; return r; };
 export function closePlayer(done) {
@@ -291,8 +291,9 @@ export function closePlayer(done) {
   // Position exacte retenue en sortant (la sauvegarde pendant la lecture n'a lieu que toutes les 10 s).
   if (it && it.type !== 'live' && video.duration && (ended || video.currentTime > 5)) saveProgress(it, ended ? video.duration : video.currentTime, video.duration, S.queue[S.qi + 1]);
   const pan = $('.modal.panel', S.pv); if (pan) pan.remove();
-  S.P.stop(); S.pv.remove(); delete panes.home;
-  const v = $('#main'); if (S.tab === 'home' && v) showTab('home');
+  S.P.stop(); S.pv.remove();
+  if (S.tab === 'home' && panes.home && panes.home.el._pin) panes.home.el._pin();
+  else { delete panes.home; const v = $('#main'); if (S.tab === 'home' && v) showTab('home'); }
   afterPlayback(it, ended);
 }
 export function playerOpen() { return S.pv && S.pv.isConnected; }
@@ -311,13 +312,18 @@ export const goBack = () => {
   const dm = document.querySelectorAll('.modal.detail'), m = dm[dm.length - 1]; if (m) return m._back ? m._back() : m._close(); // la fiche ou l'acteur du dessus : Retour revient à la précédente s'il y en a une
   // Recherche de chaînes remplie : Retour l'efface avant de quitter l'onglet.
   const ls = $('#main .lsbar input');
-  if (ls && ls.value) { ls.value = ''; ls.dispatchEvent(new Event('input')); if (!document.documentElement.classList.contains('touch')) focus(ls); else ls.blur(); return; }
+  if (ls && ls.value) { ls.value = ''; ls.dispatchEvent(new Event('input')); const fr = S.findRet; S.findRet = null; if (fr && fr.isConnected) { ls.closest('.p-live').classList.remove('ls-on'); ls.blur(); if (fr.offsetParent) return focus(fr, false); } if (!document.documentElement.classList.contains('touch')) focus(ls); else ls.blur(); return; }
   // Téléphone : comme toute appli Android, Retour depuis un autre onglet ramène à l'accueil, puis depuis l'accueil quitte l'appli.
   if (!isTv && (matchMedia('(max-width:640px)').matches || (isPhone && !window.fluxDesktop))) { // téléphone, y compris en paysage
     if (!$('.topbar')) return 'exit';
     if (S.tab !== 'home') { showTab('home'); const mn = $('#main'); if (mn) mn.scrollTop = 0; return; }
     return 'exit';
   }
+  // Films, Séries : Retour sort d'abord de la catégorie choisie.
+  if ((S.tab === 'movies' || S.tab === 'series') && catSel[S.tab] && !$('.tab.focus')) return setCat(S.tab, null);
+  // Espace Sport : un premier Retour remonte aux sports, le suivant va au menu.
+  const st = $('#main .p-live.sp .sptabs .spt.sel'), sc = current();
+  if (st && sc && sc.closest('.p-live .rows') && !sc.closest('.sptabs')) { $('#main').scrollTop = 0; focus(st, false); return; }
   // Loin dans l'onglet TV : un premier Retour remonte aux groupes, le suivant va au menu.
   const mnl = $('#main'), cl = current(), gs = $('#main .p-live .gbar .sel');
   if (gs && mnl && cl && cl.closest('.p-live .rows') && mnl.scrollTop > innerHeight * 0.8) { mnl.scrollTop = 0; focus(gs, false); return; }
