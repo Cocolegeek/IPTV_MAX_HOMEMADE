@@ -515,3 +515,4 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - Demande : retirer les couleurs (`tint` supprimé), tuile plus épurée, référence Sofascore ; audit par deux sous-agents (téléphone, TV).
 - `tileHtml` remplace `cardHtml`, `lineHtml` et `bigHtml` : équipe, écusson, heure ou score au centre, écusson, équipe ; chaîne et langue dessous en texte. Logos de chaîne, chevrons, pastilles et ronds retirés des tuiles (les logos restent dans la fenêtre du match).
 - Téléphone : un panneau par partie, filets fins, grand match seulement s'il est en direct ou commence bientôt. TV : anneau de 3 px, sans agrandissement.
+- Fenêtre de match : flou porté par le voile plein écran (`.modal.mp`), car sur `.cp-in` seul le texte restait net près des bords.
