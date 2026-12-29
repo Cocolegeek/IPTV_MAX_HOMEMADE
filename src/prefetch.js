@@ -9,6 +9,7 @@ import { buildRows, pinRows, fresh, preImage, imgQ, imgOk, imgBad } from './rows
 import { matches, scanGuide } from './sportdata.js';
 import { crestUrls } from './tvpage.js';
 import { playerOpen } from './playback.js';
+import { episodeThumbs, seriesToWarm } from './episodes.js';
 
 let run = 0, lastInput = 0;
 ['keydown', 'pointerdown', 'wheel', 'touchstart', 'touchmove'].forEach((e) => addEventListener(e, () => (lastInput = Date.now()), { capture: true, passive: true }));
@@ -45,7 +46,7 @@ export function prefetch() {
     if (!S.cat.live.length || !liveGroups().some((g) => g.name === 'Sport') || !(await calm(1500))) return;
     try {
       const l = await matches('', 5);
-      l.filter((m) => m.state !== 'post').slice(0, slow() ? 30 : 80).forEach((m) => crestUrls(m).forEach(images));
+      l.filter((m) => m.state !== 'post').slice(0, slow() ? 30 : 80).forEach((m) => crestUrls(m).forEach((u) => images(u)));
     } catch { /* prochain passage */ }
     if (await calm(1500)) await scanGuide(null, playing);
   };
@@ -73,6 +74,15 @@ export function prefetch() {
     }
   };
 
+  // Épisodes des séries en cours et favorites : liste et vignettes, avant les affiches.
+  const episodes = async () => {
+    for (const it of seriesToWarm(slow() ? 8 : 20)) {
+      if (!(await calm(1200))) return;
+      try { (await episodeThumbs(it)).forEach((u) => images(u, true)); } catch { /* serveur occupé : au prochain passage */ }
+    }
+  };
+
+  wait(2000).then(() => alive() && episodes());
   wait(5000).then(() => alive() && sport());
   wait(7000).then(() => alive() && posters());
   wait(8000).then(() => alive() && programmes());
@@ -80,7 +90,7 @@ export function prefetch() {
   const again = async () => {
     await wait(15 * 60e3);
     if (!alive()) return;
-    await sport(); await programmes();
+    await episodes(); await sport(); await programmes();
     again();
   };
   again();
@@ -101,9 +111,9 @@ function imageQueue(calm) {
     }
     workers--;
   };
-  return (u) => {
+  return (u, first) => {
     if (!u || seen.size >= max || seen.has(u)) return;
-    seen.add(u); q.push(u);
+    seen.add(u); if (first) q.unshift(u); else q.push(u);
     while (workers < (slow() ? 1 : 2)) { workers++; work(); }
   };
 }

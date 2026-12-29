@@ -10,6 +10,7 @@ import { logoMark, wordmark, fillNotes } from './screens.js';
 import { focus, current } from './nav.js';
 import { idbSet } from './cache.js';
 import * as epg from './epg.js';
+import * as api from './api.js';
 import { $, h, esc } from './dom.js';
 import { fmt } from './format.js';
 import { S } from './state.js';
@@ -330,7 +331,7 @@ export function settingsView(main) {
   const adv = section('');
   const advBody = h('<div class="adv hidden"></div>');
   ['buffer', 'liveFormat', 'livePreview'].concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
-  advBody.appendChild(actionRow('Vider le cache', 'Catalogue et affiches', (b) => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); idbSet('spfeeds', null); epg.clear(); b.querySelector('b').textContent = 'Cache vidé'; }, '', 'cache'));
+  advBody.appendChild(actionRow('Vider le cache', 'Catalogue et affiches', (b) => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); idbSet('spfeeds', null); epg.clear(); api.clearSeries(); b.querySelector('b').textContent = 'Cache vidé'; }, '', 'cache'));
   const toggle = actionRow('Avancé', '<em class="chev">' + CHEV + '</em>', (b) => {
     const open = advBody.classList.toggle('hidden') === false;
     b.classList.toggle('open', open); b.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -342,7 +343,7 @@ export function settingsView(main) {
   // Sortie : seule, en bas, séparée du reste.
   const host = S.acct && S.acct.server ? String(S.acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
   const out = section('');
-  out.appendChild(actionRow('Se déconnecter', esc(demo ? 'Mode démonstration' : host), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { epg.clear(); idbSet(ckey(), null); account.clear(); kv.set('acctInfo', null); S.acct = null; loginView(); }), 'danger', 'out'));
+  out.appendChild(actionRow('Se déconnecter', esc(demo ? 'Mode démonstration' : host), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { epg.clear(); api.clearSeries(); idbSet(ckey(), null); account.clear(); kv.set('acctInfo', null); S.acct = null; loginView(); }), 'danger', 'out'));
   v.appendChild(h('<p class="set-foot">Potimarron TV · ' + esc(versionLabel()) + '</p>'));
   main.appendChild(v);
   focus($('.upc-go:not(.hidden)', v) || $('[data-f]:not(.hidden)', v), false);

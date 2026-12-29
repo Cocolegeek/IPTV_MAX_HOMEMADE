@@ -218,6 +218,9 @@ const stillMem = new Map();
 export function episodeStills(item, season) {
   const mk = item.type + item.id + ':' + season;
   if (stillMem.has(mk)) return stillMem.get(mk);
+  // Gardées deux jours sur l'appareil (une saison en cours gagne des épisodes).
+  const ck = 'still:' + (+item.tid || cleanTitle(item.name).title) + ':' + season, kept = cache[ck];
+  if (kept && Date.now() - kept.at < 2 * 864e5) return Promise.resolve(kept.v);
   const p = (async () => {
     const out = {};
     const key = tmdbKey.get();
@@ -244,6 +247,7 @@ export function episodeStills(item, season) {
         (eps || []).forEach((x) => { if (x.image && x.number != null) out[x.number] = x.image.original || x.image.medium; });
       }
     }
+    if (Object.keys(out).length) { cache[ck] = { at: Date.now(), v: out }; save(); }
     return out;
   })();
   stillMem.set(mk, p);

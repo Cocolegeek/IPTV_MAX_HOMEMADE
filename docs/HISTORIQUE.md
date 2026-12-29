@@ -485,3 +485,9 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - `src/prefetch.js` : ~450 chaînes (200 en mode économie), matchs sur 5 jours, écussons, guide sport, affiches des rangées (1400 au plus ; 150 en données mobiles). Rien pendant une lecture ou une navigation ; arrêt si le serveur échoue 4 fois de suite.
 - `getImage` pose immédiatement une image déjà reçue.
 - Mesure (faux serveur, 800 chaînes, 1000 films, TV 1280×720, 0,25 s après ouverture) : onglet TV après défilement, programmes 0/16 avant, 16/16 après ; vignettes 12/16 avant, 16/16 après ; Films 0/7 avant, 7/7 après.
+
+## 29 décembre (suite) : gros matchs, épisodes, démarrage
+- Sport : `isBig` (rang ≤ 6) ; Championship, Ligue 2, coupes secondaires, amicaux masqués, aussi dans « Autres sports ».
+- `api.seriesInfo` gardé 3 h sur l'appareil (150 séries), repli sur la dernière liste ; vignettes TMDB/TVmaze gardées 2 jours ; `src/episodes.js` prépare les séries en cours et favorites, et la fiche survolée.
+- Ouverture : plafond 2,5 → 4,5 s (lancement habituel), 3 → 6 s à la première installation ; fin dès que tout est prêt, un toucher passe.
+- Mesure (faux serveur, Chromium) : lancement habituel 1,7 → 3,7 s ; première fois 3,2 → 6,3 s ; fiche d'une série en cours à 0,3 s : 0 → 12 vignettes sur 12.
