@@ -3,6 +3,7 @@
 import { kv } from './store.js';
 import { h, esc } from './dom.js';
 import { nextMatches } from './sport.js';
+import { findChannels } from './livesearch.js';
 
 const DAYAPI = 'https://www.thesportsdb.com/api/v1/json/123/eventsday.php?l=';
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
@@ -46,7 +47,9 @@ const done = (m) => m.hs !== null && m.as !== null && /^(FT|AOT|AET|PEN|Match Fi
 const over = (m) => done(m) || Date.now() - m.t > 4 * 3600e3; // terminé, avec ou sans score (l'API gratuite ne le donne pas toujours)
 
 // Mot cherché dans le guide des programmes des chaînes : le surnom de l'équipe (« Clippers », « Pacers ») figure dans les titres de diffusion, le nom de ville moins souvent.
-const query = (sp, m) => { if (sp.next) return m.home; const w = m.home.split(/\s+/); return w[w.length - 1]; };
+const nick = (n) => { const w = n.split(/\s+/); return w[w.length - 1]; };
+// Les chaînes « NBA League Pass » du fournisseur portent le nom d'une équipe : on cherche d'abord l'équipe à domicile, puis l'équipe adverse si aucune chaîne n'a son nom.
+const query = (sp, m) => { const c = sp.next ? [m.home, m.away] : [nick(m.home), nick(m.away)]; return c.find((q) => findChannels(q).length) || c[0]; };
 // onPick(texte) : lance la recherche de chaînes (ex. « NBA ») ; toucher un match ou la bannière y mène.
 export function matchsView(onPick) {
   const el = h('<section class="mv"></section>');
