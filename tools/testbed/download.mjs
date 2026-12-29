@@ -137,16 +137,35 @@ try {
   const size = +(/\s(\d{6,})\s/.exec(ls) || [])[1];
   const orig = +(await (await fetch('http://localhost:8765/movie/demo/demo/101.mp4', { method: 'HEAD' })).headers.get('content-length'));
   check('fichier complet et identique en taille', size === orig && !/\.part/.test(ls), `${size} / ${orig}`);
+  // Icône près des réglages, puis page Téléchargements.
+  check('icône Téléchargements visible', await ev("document.documentElement.classList.contains('has-dl') && getComputedStyle(document.querySelector('.ph-dl')).display !== 'none'"));
+  await ev("document.querySelector('.modal.detail .d-close').click()"); await sleep(800);
+  await ev("document.querySelector('.ph-dl').click()");
+  await waitFor("!!document.querySelector('.dl-card .dl-art.done')", 10000);
+  check('page Téléchargements : le film est là', true, await ev("document.querySelector('.dl-info b').textContent + ' · ' + document.querySelector('.dl-info small').textContent"));
+  await sleep(600); shot('shots/page.png');
+  spawnSync('ffmpeg', ['-y', '-i', 'shots/page.png', '-vf', 'scale=360:-1', '-q:v', '8', 'shots/page.jpg']);
+  console.log('PAGE:' + readFileSync('shots/page.jpg').toString('base64'));
   // Hors connexion : le serveur s'arrête, la lecture doit venir du fichier.
   server.kill(); dead = true; await sleep(1500);
   adb('logcat', '-c');
-  await ev("document.querySelector('.modal.detail .btn.primary').click()");
+  await ev("document.querySelector('.dl-art.done').click()");
   let seq = [];
   for (let i = 0; i < 25 && !seq.length; i++) { await sleep(1000); seq = started(); }
   await sleep(6000); shot('shots/hors-a.png'); await sleep(3000); shot('shots/hors-b.png');
   const a = alive('shots/hors-a.png', 'shots/hors-b.png');
   check('lecture hors connexion (serveur coupé)', seq.length > 0 && a.ok, `${seq.join(' puis ')}, image ${a.ok ? 'bouge' : 'immobile'}`);
   await home();
+  // Réseau coupé, application relancée : seuls Téléchargements et Réglages restent.
+  adb('shell', 'svc', 'wifi', 'disable'); adb('shell', 'svc', 'data', 'disable');
+  await sleep(3000);
+  await ev('location.reload()'); await sleep(3000);
+  await waitFor("!!document.querySelector('.dl-card')", 60000);
+  const vis = await ev("[...document.querySelectorAll('.topbar .tab')].filter((t) => getComputedStyle(t).display !== 'none').map((t) => t.dataset.tab).join(',')");
+  check('sans réseau : Téléchargements et Réglages seulement', (await ev("document.documentElement.classList.contains('offline') && !navigator.onLine")) && vis.split(',').sort().join() === 'downloads,settings', vis);
+  await sleep(500); shot('shots/offline.png');
+  spawnSync('ffmpeg', ['-y', '-i', 'shots/offline.png', '-vf', 'scale=360:-1', '-q:v', '8', 'shots/offline.jpg']);
+  console.log('PAGE:' + readFileSync('shots/offline.jpg').toString('base64'));
 } catch (e) { check('essai', false, e.message.slice(0, 150)); diag('téléchargement'); }
 if (!dead) server.kill();
 process.exit(res.every(Boolean) ? 0 : 1);

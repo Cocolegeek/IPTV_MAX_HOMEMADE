@@ -3,7 +3,6 @@ import * as dl from './downloads.js';
 import * as api from './api.js';
 import { h, esc } from './dom.js';
 import { S } from './state.js';
-import { app } from './app.js';
 import { play, src, titleOf } from './playback.js';
 import { confirmPop, toast } from './ui.js';
 
@@ -57,28 +56,30 @@ export function dlButton(x, compact, poster) {
   return b;
 }
 
-/** Page « Téléchargements » : progression, place occupée, lecture et suppression. */
-export function downloadsView() {
-  const m = h(`<div class="modal about pop"><div class="ab-in"><div class="cp-head"><h2>Téléchargements</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>
-    <div class="ab-body scroll-y"><p class="ab-note dl-sum"></p><div class="dl-list"></div></div></div></div>`);
-  const list = m.querySelector('.dl-list'), sum = m.querySelector('.dl-sum');
+/** Onglet « Téléchargements » : place occupée, puis une affiche par film ou épisode (anneau de progression, taille), un toucher lit ou reprend. */
+export function downloadsPane(pane) {
+  pane.classList.add('dlp');
+  pane.innerHTML = '<section class="dl-page"><h1>Téléchargements</h1><div class="dl-store"></div><div class="dl-grid"></div></section>';
+  const store = pane.querySelector('.dl-store'), grid = pane.querySelector('.dl-grid');
+  let free = 0;
+  dl.freeSpace().then((f) => { free = f; draw(); });
   const draw = () => {
-    if (!m.isConnected && m._on) return off();
-    const rs = dl.all();
-    sum.textContent = rs.length ? `${dl.size(dl.totalSize())} sur cet appareil. Les téléchargements se mettent en pause pendant une lecture.` : 'Rien de téléchargé. Ouvre un film ou un épisode et touche « Télécharger ».';
-    list.innerHTML = '';
+    if (!pane.isConnected && pane._on) return off();
+    const rs = dl.all(), used = dl.totalSize();
+    store.innerHTML = rs.length || free ? `<div class="dl-meter"><i style="width:${free ? Math.min(100, Math.max(2, (used * 100) / (used + free))) : 0}%"></i></div><small>${esc(dl.size(used))} utilisés${free ? ' · ' + esc(dl.size(free)) + ' libres' : ''}</small>` : '';
+    if (!rs.length) { grid.innerHTML = `<div class="dl-empty">${ICON('<path d="M12 4v11m-5-4 5 5 5-5M5 20h14"/>')}<b>Rien de téléchargé</b><p>Ouvre un film ou un épisode et touche « Télécharger » : il sera là, sans connexion.</p></div>`; return; }
+    grid.innerHTML = '';
     rs.forEach((r) => {
-      const st = r.state, p = pct(r);
-      const row = h(`<div class="dl-row"><div class="dl-t"><b>${esc(r.title)}</b><small>${esc([r.sub, st === 'done' ? dl.size(r.total) : st === 'run' ? p + ' %' : st === 'error' ? 'Interrompu' : 'En pause ' + p + ' %'].filter(Boolean).join(' · '))}</small>${st === 'done' ? '' : `<div class="dl-bar"><i style="width:${p}%"></i></div>`}</div>
-        <button data-f class="btn dl-go">${st === 'done' ? 'Lire' : st === 'run' ? 'Pause' : 'Reprendre'}</button><button data-f class="btn dl-rm" aria-label="Supprimer">✕</button></div>`);
-      const x = r.item;
-      row.querySelector('.dl-go').onclick = () => { if (st === 'done') { m.remove(); play(x, [x], 0); } else toggle(x); };
-      row.querySelector('.dl-rm').onclick = () => confirmPop('Supprimer le téléchargement', r.title + ' sera retiré de cet appareil.', 'Supprimer', () => dl.removeKey(r.key), false, 'Garder');
-      list.appendChild(row);
+      const st = r.state, p = pct(r), done = st === 'done';
+      const art = r.poster ? `style="background-image:url('${String(r.poster).replace(/'/g, '%27')}')"` : '';
+      const c = h(`<div class="dl-card"><button data-f class="dl-art${done ? ' done' : ''}" ${art} aria-label="${esc(done ? 'Lire ' + r.title : r.title)}">
+        ${done ? '<span class="dl-play">' + ICON('<path d="M8 5v14l11-7z" fill="currentColor"/>') + '</span>' : `<span class="dl-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5"/><circle class="v" cx="18" cy="18" r="15.5" stroke-dasharray="${(p * 97.4) / 100} 97.4"/></svg><em>${st === 'run' ? I_PAUSE : st === 'pause' || st === 'error' ? ICON('<path d="M8 5v14l11-7z" fill="currentColor"/>') : ''}</em></span>`}</button>
+        <div class="dl-info"><div><b>${esc(r.title)}</b><small>${esc([r.sub, done ? dl.size(r.total) : st === 'run' ? p + ' %' : st === 'error' ? 'Interrompu' : 'En pause · ' + p + ' %'].filter(Boolean).join(' · '))}</small></div><button data-f class="dl-more" aria-label="Supprimer">${ICON('<path d="M5 7h14M10 7V5h4v2m-6 0 .7 12h6.6L16 7"/>')}</button></div></div>`);
+      c.querySelector('.dl-art').onclick = () => { if (done) play(r.item, [r.item], 0); else toggle(r.item); };
+      c.querySelector('.dl-more').onclick = () => confirmPop('Supprimer le téléchargement', r.title + (r.sub ? ' (' + r.sub + ')' : '') + ' sera retiré de cet appareil.', 'Supprimer', () => dl.removeKey(r.key), false, 'Garder');
+      grid.appendChild(c);
     });
   };
   const off = dl.onDownloads(draw);
-  m.querySelector('.d-close').onclick = () => { off(); m.remove(); };
-  draw(); m._on = true;
-  app.appendChild(m);
+  draw(); pane._on = true;
 }

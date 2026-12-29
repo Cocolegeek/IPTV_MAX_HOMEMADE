@@ -12,6 +12,8 @@ import { focus, current, onBack, onMenu, onKey, onLongOk } from './nav.js';
 import { idbGet, idbSet } from './cache.js';
 import { $, h, esc } from './dom.js';
 import { tabIcon, EYE } from './icons.js';
+import { canDownload, all as dlAll, onDownloads } from './downloads.js';
+import { downloadsPane } from './downloadsui.js';
 import { log } from './log.js';
 import { S } from './state.js';
 import { guideMenu } from './guide.js';
@@ -43,7 +45,7 @@ S.acct = account.get();
 api.setProxy((S.acct && S.acct.proxy) || api.defaultProxy());
 S.cat = null;      // catalogue
 S.st = settings.get();
-const tabs = [['home', 'Accueil'], ['live', 'TV'], ['movies', 'Films'], ['series', 'Séries'], ['search', 'Recherche'], ['settings', 'Réglages']];
+const tabs = [['home', 'Accueil'], ['live', 'TV'], ['movies', 'Films'], ['series', 'Séries'], ['search', 'Recherche'], ...(canDownload ? [['downloads', 'Téléchargements']] : []), ['settings', 'Réglages']];
 S.tab = 'home';
 document.documentElement.classList.toggle('low', S.st.lowPower);
 // Menu : barre du haut, ou barre latérale (télévision par défaut). Jamais sur téléphone : il garde sa barre du bas et sa recherche en liste.
@@ -260,6 +262,7 @@ const firstFrame = () => Promise.race([new Promise((ok) => requestAnimationFrame
 
 // `fresh` : le compte vient d'être vérifié par l'écran de connexion.
 async function boot(fresh) {
+  if (canDownload && !navigator.onLine && !S.acct.demo && dlAll().some((r) => r.state === 'done')) return offlineBoot();
   syncStart(S.acct);
   S.pending = null; for (const k in panes) dropPane(k);
   if (!quickIntro() && S.st.introSound !== false) prepareAudio(); // contexte audio créé seulement si l'animation joue le son
@@ -325,14 +328,34 @@ export async function refreshCatalog() {
   }
 }
 
+// Pastille « il y a des téléchargements » : l'icône près des réglages n'apparaît que s'il y en a (classe sur <html>, voir style.css).
+function dlBadge() {
+  if (!canDownload) return;
+  const on = () => { const rs = dlAll(), n = rs.filter((r) => r.state !== 'done').length; document.documentElement.classList.toggle('has-dl', rs.length > 0); document.querySelectorAll('.ph-dl i').forEach((i) => { i.textContent = n ? String(n) : ''; i.style.display = n ? '' : 'none'; }); };
+  on();
+  if (!dlBadge.sub) dlBadge.sub = onDownloads(on);
+}
+// Sans réseau : seuls les téléchargements et les réglages restent ouverts (le catalogue gardé sert aux suites de lecture, pas à l'affichage).
+let offlineMode = false;
+async function offlineBoot() {
+  offlineMode = true;
+  document.documentElement.classList.add('offline');
+  const cached = await idbGet(ckey());
+  S.cat = cached && cached.live && cached.movies && cached.series ? cached : { live: [], movies: [], series: [] };
+  app.innerHTML = '';
+  shell(); showTab('downloads', true);
+}
+if (canDownload) addEventListener('online', () => { if (!offlineMode) return; offlineMode = false; document.documentElement.classList.remove('offline'); for (const k in panes) dropPane(k); boot(); });
 function shell() {
-  app.innerHTML = `<div class="amb"></div><header class="phbar"><button class="ph-mark" aria-label="Accueil">${logoMark()}</button><h1 id="phtitle"></h1><button data-f class="ph-set" aria-label="Réglages">${tabIcon('settings')}</button></header><header class="topbar">
+  app.innerHTML = `<div class="amb"></div><header class="phbar"><button class="ph-mark" aria-label="Accueil">${logoMark()}</button><h1 id="phtitle"></h1><button data-f class="ph-dl" aria-label="Téléchargements">${tabIcon('downloads')}<i></i></button><button data-f class="ph-set" aria-label="Réglages">${tabIcon('settings')}</button></header><header class="topbar">
     <button data-f class="logo" aria-label="Accueil">${logoMark()}<span class="wm">${wordmark()}</span></button>
-    <nav>${tabs.map(([k, l]) => `<button data-f data-tab="${k}" class="tab" aria-label="${l}">${tabIcon(k)}<span>${k === 'search' ? '<b class="lg">Recherche</b><b class="sh">Recherche</b>' : l}</span></button>`).join('')}</nav>
+    <nav>${tabs.map(([k, l]) => `<button data-f data-tab="${k}" class="tab${k === 'downloads' ? ' dl-tab' : ''}" aria-label="${l}">${tabIcon(k)}<span>${k === 'search' ? '<b class="lg">Recherche</b><b class="sh">Recherche</b>' : l}</span></button>`).join('')}</nav>
   </header><main class="view scroll-y" id="main"></main>`;
   app.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { dropDetails(); showTab(b.dataset.tab, true); }));
   app.querySelector('.logo').onclick = () => { dropDetails(); goHome(); };
   app.querySelector('.ph-set').onclick = () => { dropDetails(); showTab('settings'); };
+  app.querySelector('.ph-dl').onclick = () => { dropDetails(); showTab('downloads', true); };
+  dlBadge();
   app.querySelector('.ph-mark').onclick = () => { dropDetails(); goHome(); };
   // La barre du haut devient opaque dès qu'on défile (sans coût : une classe, au plus une fois par image).
   const main = app.querySelector('#main'), bar = app.querySelector('.topbar'), phbar = app.querySelector('.phbar'), amb = app.querySelector('.amb');
@@ -371,7 +394,7 @@ export function showTab(t, enter) {
   const fcs = (el, sm) => { if (!inRail) focus(el, sm, document.documentElement.classList.contains('touch')); };
   app.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
   while (main.firstChild) main.removeChild(main.firstChild);
-  const cacheable = t !== 'settings' && t !== 'search';
+  const cacheable = t !== 'settings' && t !== 'search' && t !== 'downloads';
   let p = cacheable ? panes[t] : null;
   if (p) {
     // Un clic sur un onglet affiche toujours le haut de la page (bannière, catégories, recherche), jamais l'endroit où on l'avait quittée.
@@ -387,6 +410,7 @@ export function showTab(t, enter) {
   main.appendChild(p.el);
   main.scrollTop = 0;
   if (t === 'settings') return settingsView(p.el);
+  if (t === 'downloads') return downloadsPane(p.el);
   if (t === 'search') return searchView(p.el);
   panes[t] = p;
   const first = buildCatalogPane(t, p.el);

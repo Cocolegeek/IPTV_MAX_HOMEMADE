@@ -20,9 +20,6 @@ import subDemo from './img/subs-demo.webp';
 import { go } from './playback.js';
 import { top, open } from './detailui.js';
 import { confirmPop, outsideClose, toast } from './ui.js';
-import { canDownload as dlCan, totalSize, size as dlFmt } from './downloads.js';
-import { downloadsView } from './downloadsui.js';
-const dlSize = () => (totalSize() ? dlFmt(totalSize()) + ' ›' : '›');
 import { avPanel } from './playerpanels.js';
 import { syncStart, syncAvailable } from './sync.js';
 import { currentProfile } from './profiles.js';
@@ -319,7 +316,6 @@ export function settingsView(main) {
     }
   }
   // Version, mises à jour, nouveautés, licences.
-  if (dlCan) { const dd = section('Téléchargements'); dd.appendChild(actionRow('Hors connexion', dlSize(), downloadsView, '', 'down')); }
   const ab = section('Application');
   if (isNative || window.fluxDesktop) {
     const up = actionRow('Mises à jour', '', () => (updPhase() === 'idle' ? checkNow() : startUpdate()), 'upd-row', 'down');

@@ -2036,3 +2036,50 @@ html .mp .opt .mt-logo{width:4.4rem;height:2.4rem;margin-right:1rem;padding:0;bo
 .dl-bar{height:.25rem;margin-top:.4rem;background:rgba(255,255,255,.12);border-radius:.2rem;overflow:hidden}
 .dl-bar i{display:block;height:100%;background:#ee1c25}
 .dl-go,.dl-rm{-webkit-box-flex:0;flex:0 0 auto;margin-left:.6rem;min-height:0;padding:.5rem .9rem}
+/* Onglet Téléchargements */
+.dl-page{padding:5.5rem 4vw 2rem}
+.dl-page h1{margin:0 0 .8rem;font-size:1.7rem}
+.dl-meter{height:.35rem;border-radius:.2rem;background:rgba(255,255,255,.12);overflow:hidden}
+.dl-meter i{display:block;height:100%;background:#ee1c25}
+.dl-store small{display:block;margin:.45rem 0 1.2rem;color:var(--mut)}
+.dl-grid{display:-webkit-box;display:flex;-webkit-box-orient:horizontal;flex-wrap:wrap;margin:0 -.4rem}
+.dl-card{width:50%;box-sizing:border-box;padding:0 .4rem 1.2rem}
+.dl-art{position:relative;display:block;width:100%;padding:0 0 150%;height:0;border:0;border-radius:.7rem;background:#1b1d27 center/cover no-repeat;overflow:hidden;color:#fff}
+.dl-art:after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(0deg,rgba(0,0,0,.55),rgba(0,0,0,0) 45%)}
+.dl-art.focus{box-shadow:0 0 0 3px #fff}
+.dl-play,.dl-ring{position:absolute;z-index:1;top:50%;left:50%;width:3.4rem;height:3.4rem;margin:-1.7rem 0 0 -1.7rem;border-radius:50%;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.85);display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;-webkit-box-pack:center;justify-content:center}
+.dl-ring{border:0}
+.dl-ring svg:first-child{position:absolute;top:0;left:0;width:100%;height:100%;-webkit-transform:rotate(-90deg);transform:rotate(-90deg);fill:none;stroke-width:2.4;stroke:rgba(255,255,255,.28)}
+.dl-ring .v{stroke:#ee1c25;stroke-linecap:round}
+.dl-ring em{display:block;width:1.4rem;height:1.4rem;font-style:normal}
+.dl-ring em svg,.dl-play svg{display:block;width:100%;height:100%}
+.dl-play svg{width:1.5rem;height:1.5rem}
+.dl-info{display:-webkit-box;display:flex;-webkit-box-align:start;align-items:flex-start;padding-top:.5rem}
+.dl-info>div{-webkit-box-flex:1;flex:1 1 auto;min-width:0}
+.dl-info b,.dl-info small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dl-info b{font-size:.92rem}
+.dl-info small{color:var(--mut);font-size:.78rem}
+.dl-more{-webkit-box-flex:0;flex:0 0 auto;width:2rem;height:2rem;padding:.3rem;border:0;border-radius:50%;background:none;color:var(--mut)}
+.dl-more.focus{background:#fff;color:#000}
+.dl-empty{width:100%;padding:3rem 1rem;text-align:center;color:var(--mut)}
+.dl-empty svg{width:3rem;height:3rem;margin-bottom:.8rem}
+.dl-empty b{display:block;color:#fff;font-size:1.1rem;margin-bottom:.4rem}
+@media (min-width:641px){.dl-card{width:20%}.dl-page{padding-top:6.5rem}}
+@media (min-width:1100px){.dl-card{width:14.28%}}
+/* Accès aux téléchargements : icône près des réglages, seulement s'il y en a ; sans réseau, seuls Téléchargements et Réglages restent */
+.ph-dl,.dl-tab{display:none}
+.ph-dl i{position:absolute;top:-.1rem;right:-.1rem;min-width:1.05rem;height:1.05rem;padding:0 .2rem;border-radius:.6rem;background:#ee1c25;color:#fff;font:700 .65rem/1.05rem sans-serif;text-align:center;box-sizing:border-box}
+@media (max-width:640px){
+  .has-dl .ph-dl{display:-webkit-box;display:flex;position:relative;pointer-events:auto;-webkit-box-align:center;align-items:center;-webkit-box-pack:center;justify-content:center;width:44px;height:44px;margin:0 .5rem 0 0;border-radius:50%;color:#fff;background:rgba(20,21,28,.55);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  .ph-dl .ti{display:block;width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .offline .topbar .tab{display:none}
+  .offline .topbar .tab[data-tab=settings],.offline .topbar .tab[data-tab=downloads]{display:block}
+  .offline .ph-dl,.offline .ph-set{display:none}
+}
+@media (min-width:641px){
+  .has-dl .topbar .dl-tab{display:block;position:absolute;right:calc(4vw + 3.3rem);top:50%;margin:-1.35rem 0 0;padding:.6rem .85rem}
+  .topbar .dl-tab > span{display:none}
+  .topbar .dl-tab .ti{display:block;width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .offline .topbar .tab{display:none}
+  .offline .topbar .tab[data-tab=settings],.offline .topbar .dl-tab{display:block}
+}
