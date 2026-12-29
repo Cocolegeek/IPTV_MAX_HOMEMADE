@@ -3,6 +3,7 @@
 Résumé court, à lire en premier. Le journal détaillé de toutes les sessions est dans `docs/HISTORIQUE.md` (≈150 Ko : ne pas le lire en entier ; `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`). Le graphe du code est dans `graphify-out/` (voir CLAUDE.md). À la fin d'un lot de travail : ajouter le détail dans `docs/HISTORIQUE.md` et ne mettre ici que le résumé.
 
 ## Où on en est
+- 29 déc. (19 h) : aiguillage sport audité. Guide libre XML TV Fr (extrait `public/sport-tv.json`, `tools/sportepg`, refait toutes les 6 h par `pages.yml` ; `src/tvguide.js`) : Canal+ Live, Ligue 1+. Langue de la chaîne affichée (VF, EN). Reste « à confirmer » : DAZN Liga / Serie A, Match 1-10 de Ligue 1+.
 - 29 déc. (suite) : Sport = gros matchs seulement (`isBig`) ; listes d'épisodes et vignettes gardées et préparées (`src/episodes.js`, séries en cours d'abord) ; ouverture prolongée au plus à 4,5 s pour charger (≈ +2 s sur faux serveur).
 - 29 déc. : préchargement : programmes gardés sur l'appareil (`src/epg.js`, 12 par chaîne, valables 4 h), matchs gardés, et passage de fond (`src/prefetch.js` : programmes, matchs, guide sport, vignettes), suspendu en lecture et pendant la navigation. Mesuré sur faux serveur dans Chromium, pas sur appareil.
 - 29 déc. (soir) : espace Sport rendu lisible (retour de l'utilisateur : « pas ultra clair »). Plus de bannière qui suit la sélection : onglets de sport soulignés, un match du moment en grand, puis une liste « quand, qui, où » par partie de journée, et les chaînes à part en dessous. Détail dans `docs/HISTORIQUE.md`.

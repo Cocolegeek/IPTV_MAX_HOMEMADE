@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { parseEvents, channelIndex, linkMatch, teamKeys, otherLives, nick, tennisTies } from '../src/sportdata.js';
+import { extract } from '../tools/sportepg/build.mjs';
+import { tvProgs } from '../src/tvguide.js';
 
 const T = Date.parse('2026-12-29T19:30Z');
 const team = (n, homeAway, score) => ({ homeAway, score, team: { displayName: n, shortDisplayName: n, color: '0606fa' } });
@@ -21,7 +23,7 @@ describe('matchs reliés aux chaînes', () => {
     expect(names(l)).toEqual(['|FR| CANAL+ LIVE 2 HD', '|UK| SKY SPORTS MAIN EVENT HD']); expect(l[0].sure).toBe(true);
   });
   it('ignore une rediffusion à une autre heure et une autre affiche', () => {
-    expect(linkMatch(spurs, [spurs], ix, [prog('canal live 2', 'Tottenham / Brighton & Hove Albion', 600), prog('canal live 2', 'Tottenham / Arsenal', -5)])).toEqual([]);
+    expect(linkMatch(spurs, [spurs], ix, [prog('canal live 2', 'Tottenham / Brighton & Hove Albion', 600), prog('canal live 2', 'Tottenham / Arsenal', -5)]).filter((x) => x.why !== 'droits')).toEqual([]);
   });
   it('relie la NBA à League Pass et au diffuseur américain', () => {
     const [m] = nba(ev('2', 'Indiana Pacers', 'LA Clippers', '2026-12-30T00:00Z', '', { c: { geoBroadcasts: [{ market: { type: 'National' }, media: { shortName: 'NBA TV' } }] } }));
@@ -43,7 +45,7 @@ describe('matchs reliés aux chaînes', () => {
   it('distingue les clubs d’une même ville', () => {
     expect(teamKeys('Manchester City')).toContain('man city'); expect(teamKeys('Real Madrid')).not.toContain('real'); expect(nick('Portland Trail Blazers')).toBe('trail blazers');
     const [m] = foot(ev('7', 'Everton', 'Manchester City', '2026-12-29T19:30Z', 'English Premier League'));
-    expect(linkMatch(m, [m], ix, [prog('canal live 2', 'Hull City / Leeds', -5)])).toEqual([]);
+    expect(linkMatch(m, [m], ix, [prog('canal live 2', 'Hull City / Leeds', -5)]).filter((x) => x.why !== 'droits')).toEqual([]);
   });
   it('traduit les pays, donne la minute de jeu et écarte les matchs annulés', () => {
     const l = foot(ev('8', 'Germany', 'Ivory Coast', '2026-12-29T19:30Z', 'FIFA World Cup, Groupe E', { status: { displayClock: "45'+2'", type: { state: 'in', name: 'STATUS_FIRST_HALF' } } }), ev('9', 'A', 'B', '2026-12-29T19:30Z', 'x', { status: { type: { state: 'post', name: 'STATUS_CANCELED' } } }));
@@ -76,5 +78,15 @@ describe('matchs reliés aux chaînes', () => {
     const c = (a, b, n) => ({ id: n, date: '2026-12-29T19:30Z', status: { period: 2, type: { state: 'in', name: 'STATUS_IN_PROGRESS' } }, competitors: [{ homeAway: 'home', linescores: [{ value: 6 }, { value: 2 }], athlete: { displayName: a, shortName: a } }, { homeAway: 'away', linescores: [{ value: 4 }, { value: 3 }], athlete: { displayName: b, shortName: b } }] });
     const l = parseEvents('tennis', {}, { events: [{ name: 'Australian Open', groupings: [{ grouping: { displayName: "Men's Singles" }, competitions: [c('A. Fils', 'J. Sinner', '1'), c('TBD', 'TBD', '2')] }, { grouping: { displayName: "Men's Doubles" }, competitions: [c('X', 'Y', '3')] }] }] });
     expect(l.length).toBe(1); expect(l[0].comp).toBe('Open d’Australie'); expect(l[0].home.score).toBe('6 2'); expect(l[0].clock).toBe('Set 2');
+  });
+});
+
+describe('guide libre XML TV Fr', () => {
+  const xml = (ch, a, b, title, sub = '') => `<programme start="${a} +0100" stop="${b} +0100" channel="${ch}"><title lang="fr">${title}</title>${sub ? `<sub-title>${sub}</sub-title>` : ''}</programme>`;
+  it('garde les affiches des chaînes sportives et les rattache au compte', () => {
+    const p = extract(xml('CanalPlusLive2.fr', '20261229202500', '20261229223000', 'Tottenham / Brighton &amp; Hove', 'Premier League') + xml('Ligue1Plus2.fr', '20261229202500', '20261229223000', 'Ligue 1 | Brest / Marseille') + xml('Arte.fr', '20261229202500', '20261229223000', 'A / B') + xml('CanalPlusLive2.fr', '20261229230000', '20261229233000', 'Magazine'), T / 1000);
+    expect(p.map((x) => x[0])).toEqual(['CanalPlusLive2', 'Ligue1Plus2']); expect(p[0][3]).toBe('Tottenham / Brighton & Hove · Premier League');
+    const chans = channelIndex(ch('|FR| CANAL+ LIVE 2 HD', '|LIGUE 1+| MATCH 1 HD')), progs = tvProgs(p, new Map(chans.map((e) => [e.k, e])));
+    expect(progs.map((x) => [x.ch.base, x.unsure])).toEqual([['canal live 2', false], ['match 1', true]]);
   });
 });

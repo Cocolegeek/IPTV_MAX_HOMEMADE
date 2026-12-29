@@ -491,3 +491,10 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - `api.seriesInfo` gardé 3 h sur l'appareil (150 séries), repli sur la dernière liste ; vignettes TMDB/TVmaze gardées 2 jours ; `src/episodes.js` prépare les séries en cours et favorites, et la fiche survolée.
 - Ouverture : plafond 2,5 → 4,5 s (lancement habituel), 3 → 6 s à la première installation ; fin dès que tout est prêt, un toucher passe.
 - Mesure (faux serveur, Chromium) : lancement habituel 1,7 → 3,7 s ; première fois 3,2 → 6,3 s ; fiche d'une série en cours à 0,3 s : 0 → 12 vignettes sur 12.
+
+## 29 décembre (19 h) : aiguillage match → chaîne
+- Audit avec les vrais matchs, le catalogue et le guide du compte (sonde chiffrée, retirée) : gros matchs sans chaîne (Premier League hors affiches du fournisseur), Ligue 1 et Canal+ Live 4 à 18 sans guide, doublon ESPN.
+- Sources écartées : TheSportsDB (clé gratuite : 1 résultat par jour), Sofascore / FotMob (non officiels). Retenu : XML TV Fr (10 jours, chaînes françaises).
+- `tools/sportepg/build.mjs` publie l'extrait ; `tvProgs` le rattache (« Ligue 1+ n » → « Match n-1 », à confirmer). Premier League : Canal+ détenteur des droits ; chaînes du détenteur proposées seulement faute d'annonce ; doublons d'affiches retirés.
+- Habillage : tuiles de logo identiques, écussons sur disque, étiquette VF / EN, choix de chaîne en deux parties.
+- Après correction, sur les gros matchs des 5 jours : tous les matchs de Premier League et de Top 14 ont une chaîne ; non vérifié avec de vrais flux ni sur appareil.

@@ -23,6 +23,6 @@ Affiches, visuels, synopsis, distributions et avis proviennent de [The Movie Dat
 
 Les vignettes d'épisodes et de programmes de secours proviennent de l'API gratuite de [TVmaze](https://www.tvmaze.com), sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
-Les repères d'intro, de résumé et de générique viennent de [TheIntroDB](https://theintrodb.org). Les matchs, scores et écussons viennent de l'API publique d'[ESPN](https://www.espn.com) (sans clé, non officielle) ; noms et écussons restent la propriété des clubs et des ligues. Les logos de chaînes manquants sont complétés depuis la base [iptv-org](https://github.com/iptv-org) et restent la propriété de leurs titulaires. Les bandes-annonces s'ouvrent sur YouTube.
+Les repères d'intro, de résumé et de générique viennent de [TheIntroDB](https://theintrodb.org). Les matchs, scores et écussons viennent de l'API publique d'[ESPN](https://www.espn.com) (sans clé, non officielle) ; noms et écussons restent la propriété des clubs et des ligues. Les affiches annoncées sur les chaînes sportives françaises viennent aussi du guide libre [XML TV Fr](https://github.com/racacax/XML-TV-Fr). Les logos de chaînes manquants sont complétés depuis la base [iptv-org](https://github.com/iptv-org) et restent la propriété de leurs titulaires. Les bandes-annonces s'ouvrent sur YouTube.
 
 Mode démonstration (caché) : flux de test iptv-org, films d'archive.org (domaine public ou Creative Commons) et flux de test de Mux.

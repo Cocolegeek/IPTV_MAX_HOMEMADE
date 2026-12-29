@@ -13,7 +13,8 @@ import { hash } from './heroui.js';
 import { open, rowHints } from './detailui.js';
 import { play, playerOpen } from './playback.js';
 import { outsideClose, toast } from './ui.js';
-import { SPORTS, matches, peekMatches, loadKept, scanGuide, guideState, linkMatch, otherLives, tennisTies, tennisShows, isLive, isSoon, isBig, nick, nickName, US } from './sportdata.js';
+import { loadTv } from './tvguide.js';
+import { SPORTS, matches, peekMatches, loadKept, scanGuide, guideState, linkMatch, otherLives, tennisTies, tennisShows, isLive, isSoon, isBig, langOf, nick, nickName, US } from './sportdata.js';
 
 const two = (n) => ('0' + n).slice(-2);
 // Une rencontre annoncée par le guide seul n'a pas de score ; au tennis, on compte les sets.
@@ -47,7 +48,8 @@ function crest(el, x, px) {
 const inMin = (m) => { const n = Math.round((m.t - Date.now()) / 60e3); return n > 0 ? 'Dans ' + n + ' min' : 'Imminent'; };
 
 // ---------- chaîne d'un match ----------
-const chanName = (l) => { const n = l.item.name || ''; if (/league pass/i.test(n)) return 'League Pass ' + nickName(passTeam(l.item)); return capLive(l.item, '') + (l.cc && l.cc !== 'FR' ? ' · ' + l.cc : ''); };
+const chanName = (l) => { const n = l.item.name || ''; if (/league pass/i.test(n)) return 'League Pass ' + nickName(passTeam(l.item)); return capLive(l.item, ''); };
+const langTag = (cc) => `<em class="lang">${esc(langOf(cc))}</em>`;
 const why = (l, m) => (l.why === 'guide' ? 'Annoncé au guide à ' + clock(l.at) : l.why === 'equipe' ? 'Chaîne de l’équipe, ouverte pendant ses matchs' : l.why === 'us' ? 'Diffuseur américain du match' : l.why === 'compet' ? (l.sure ? 'Diffuse ce match de ' + m.comp : 'Diffuse un match de ' + m.comp + ', affiche non précisée') : 'A les droits (' + m.comp + '), numéro de chaîne non annoncé');
 /** Chaîne ouverte sans demander : match en cours ou bientôt, et liaison sûre. */
 const direct = (m) => ((isLive(m) || isSoon(m)) && m.links && m.links[0] && m.links[0].sure ? m.links[0] : null);
@@ -68,7 +70,11 @@ export function openMatch(m, ask, find) {
   const back = (sc) => { const x = last && last.isConnected ? last : document.querySelector('.p-live .mrow [data-f], .p-live .card'); if (x) focus(x, sc); };
   box._close = () => { box.remove(); back(); };
   const add = (html, fn) => { const b = h(`<button data-f class="opt">${html}</button>`); b.onclick = fn; list.appendChild(b); return b; };
-  ls.slice(0, 12).forEach((l) => { const b = add(`<i class="mt-logo"></i><span>${esc(chanName(l))}<small>${esc(why(l, m))}</small></span>`, () => { box.remove(); back(false); watch(l, m); }); logo($('.mt-logo', b), l.item); });
+  // Deux parties : ce qui montre le match à coup sûr, puis ce qui pourrait (chaînes du détenteur des droits, annonces sans affiche).
+  const part = (title, l) => { if (l.length) list.appendChild(h(`<h3 class="mtp-h">${title}</h3>`)); l.forEach((x) => { const b = add(`<i class="mt-logo"></i><span>${esc(chanName(x))}<small>${esc(why(x, m))}</small></span>${langTag(x.cc)}`, () => { box.remove(); back(false); watch(x, m); }); logo($('.mt-logo', b), x.item); }); };
+  const shown = ls.slice(0, 12);
+  part('Diffuse ce match', shown.filter((x) => x.sure));
+  part('À confirmer', shown.filter((x) => !x.sure));
   if (find) add('<span>Chercher une autre chaîne<small>Recherche par nom d’équipe</small></span>', () => { box.remove(); S.findRet = last; find(US.test(m.sport) ? nick(m.home.en) : m.home.s); });
   app.appendChild(box);
   $('.d-close', box).onclick = box._close; outsideClose(box);
@@ -94,7 +100,7 @@ export function tvHero(pane) {
     const st = m.off ? 'Reporté' : isLive(m) ? '<i class="dot"></i>En direct' + (m.clock ? ' · ' + esc(m.clock) : '') : m.state === 'post' ? 'Terminé' : isSoon(m) ? inMin(m) : esc(whenOf(m));
     const tm = (x) => `<div class="lh-t"><i class="lh-logo"></i><b>${esc(x.s)}</b></div>`;
     return `<div class="lh-k">${esc(m.comp)}</div><div class="lh-vs">${tm(m.home)}<div class="lh-mid">${mid}<span>${st}</span></div>${tm(m.away)}</div>`
-      + `<div class="lh-a">${isTv || !l ? '' : `<button data-f class="btn lh-go">${d ? '▶ Regarder' : 'Voir les chaînes'}</button>`}${l ? `<span class="lh-ch"><i class="mt-logo"></i><b>${esc(chanName(l))}</b>${l.sure ? '' : '<em>à confirmer</em>'}</span>` : ''}</div>`;
+      + `<div class="lh-a">${isTv || !l ? '' : `<button data-f class="btn lh-go">${d ? '▶ Regarder' : 'Voir les chaînes'}</button>`}${l ? `<span class="lh-ch"><i class="mt-logo"></i><b>${esc(chanName(l))}</b>${langTag(l.cc)}${l.sure ? '' : '<em>à confirmer</em>'}</span>` : ''}</div>`;
   };
   const api = {
     amb, el, find: null,
@@ -160,16 +166,16 @@ function cardHtml(m, mixed) {
   const lose = (a, b) => (post && (b.win || +a.score < +b.score) ? ' lo' : '');
   const t = (x, o) => `<div class="mt-t${lose(x, o)}"><i class="mt-tl"></i><span>${esc(x.s)}</span>${sc ? `<em>${esc(x.score || '0')}</em>` : ''}</div>`;
   return `<div class="mt-h"><span>${esc(m.comp)}</span>${st}</div>${t(m.home, m.away)}${t(m.away, m.home)}`
-    + (post ? '' : `<div class="mt-c">${l ? `<i class="mt-logo"></i><span>${esc(l.why === 'droits' ? l.label : chanName(l))}${l.sure || l.why === 'droits' ? '' : ' ?'}</span>${d ? '<b class="mt-pl">▶</b>' : ''}` : '<span class="no">Chaîne non trouvée</span>'}</div>`);
+    + (post ? '' : `<div class="mt-c">${l ? `<i class="mt-logo"></i><span>${esc(l.why === 'droits' ? l.label : chanName(l))}${l.sure || l.why === 'droits' ? '' : ' ?'}</span>${langTag(l.cc)}${d ? '<b class="mt-pl">▶</b>' : ''}` : '<span class="no">Chaîne non trouvée</span>'}</div>`);
 }
 // Espace Sport : une ligne par match, toujours dans le même ordre (quand, qui, où). Le logo ne s'affiche que si la chaîne est sûre.
-const whereHtml = (name, sure, go) => `<div class="ml-c${sure ? '' : ' un'}">${sure ? '<i class="mt-logo"></i>' : ''}<span>${esc(name)}</span>${sure ? '' : '<small>à confirmer</small>'}</div><b class="ml-go${go ? ' on' : ''}">${go ? '▶' : '›'}</b>`;
+const whereHtml = (name, sure, go, cc) => `<div class="ml-c${sure ? '' : ' un'}">${sure ? '<i class="mt-logo"></i>' : ''}<div class="ml-n"><span>${esc(name)}</span><small>${langTag(cc)}${sure ? '' : 'à confirmer'}</small></div></div><b class="ml-go${go ? ' on' : ''}">${go ? '▶' : '›'}</b>`;
 const place1 = (l) => (l.why === 'droits' ? l.label : /league pass/i.test(l.item.name || '') ? 'League Pass' : chanName(l));
 function lineHtml(m, comp) {
   const l = m.links && m.links[0], on = isLive(m), post = m.state === 'post', sc = (on || post) && scored(m), ck = String(m.clock || '').split(' · ');
   const when = m.off ? '<small>Reporté</small>' : on ? `<b>${esc(ck.pop() || 'Direct')}</b><small><i class="dot"></i>${esc(ck[0] || 'Direct')}</small>` : post ? `<b>Fini</b><small>${shortDay(m.t)}</small>` : `<b>${clock(m.t)}</b>${isSoon(m) ? `<small>${inMin(m)}</small>` : ''}`;
   const t = (x, o) => `<div class="mt-t${post && (o.win || +x.score < +o.score) ? ' lo' : ''}"><i class="mt-tl"></i><span>${esc(x.s)}</span>${sc ? `<em>${esc(x.score || '0')}</em>` : ''}</div>`;
-  return `<div class="ml-w">${when}</div><div class="ml-t">${comp ? `<p>${esc(m.comp)}</p>` : ''}${t(m.home, m.away)}${t(m.away, m.home)}</div>${l ? whereHtml(place1(l), l.sure, direct(m)) : ''}`;
+  return `<div class="ml-w">${when}</div><div class="ml-t">${comp ? `<p>${esc(m.comp)}</p>` : ''}${t(m.home, m.away)}${t(m.away, m.home)}</div>${l ? whereHtml(place1(l), l.sure, direct(m), l.cc) : ''}`;
 }
 // Match du moment, en grand, en tête de la liste.
 function bigHtml(m) {
@@ -177,7 +183,7 @@ function bigHtml(m) {
   const t = (x) => `<div class="mb-t"><i class="mt-tl"></i><b>${esc(x.s)}</b></div>`;
   return `<i class="mt-g" style="background:linear-gradient(100deg,${rgba(deep(m.home.c, 0.45), 0.6)},${rgba(deep(m.home.c, 0.45), 0)} 42%),linear-gradient(260deg,${rgba(deep(m.away.c, 0.45), 0.6)},${rgba(deep(m.away.c, 0.45), 0)} 42%)"></i><p>${esc(m.comp)}</p>`
     + `<div class="mb-vs">${t(m.home)}<div class="mb-m"><b>${on && scored(m) ? `${esc(total(m.home, m.away))} – ${esc(total(m.away, m.home))}` : clock(m.t)}</b><span>${on ? '<i class="dot"></i>Direct' + (m.clock ? ' · ' + esc(m.clock) : '') : isSoon(m) ? inMin(m) : day}</span></div>${t(m.away)}</div>`
-    + `<div class="mb-c">${l.sure ? '<i class="mt-logo"></i>' : ''}<span>${d ? '▶ Regarder sur ' : l.sure ? 'Sur ' : ''}${esc(place1(l))}${l.sure ? '' : ' <small>à confirmer</small>'}</span></div>`;
+    + `<div class="mb-c">${l.sure ? '<i class="mt-logo"></i>' : ''}<span>${d ? '▶ Regarder sur ' : l.sure ? 'Sur ' : ''}${esc(place1(l))}${l.sure ? '' : ' <small>à confirmer</small>'}</span>${langTag(l.cc)}</div>`;
 }
 const label = (m) => `${m.comp}, ${m.home.n} contre ${m.away.n}, ${isLive(m) ? 'en direct' + (scored(m) ? ' ' + m.home.score + ' à ' + m.away.score : '') : m.state === 'post' ? 'terminé' : whenOf(m) + ' à ' + clock(m.t)}${m.links && m.links[0] ? ', sur ' + chanName(m.links[0]) : ''}`;
 
@@ -231,7 +237,7 @@ export function sportRows(host, hero, { full, find, onTab }) {
     const on = p.s <= Date.now(), k = p.ch.k + p.s + on; let c = others.get(k);
     if (!c) {
       const l = { item: p.ch.item, cc: p.ch.cc };
-      c = h(`<div class="mt ml ot${on ? ' on' : ''}" data-f role="button" aria-label="${esc(p.name + ', sur ' + chanName(l))}"><div class="ml-w">${on ? '<b>Direct</b><small><i class="dot"></i>En cours</small>' : `<b>${clock(p.s)}</b><small>${dated === true || tvDay(p.s) === tvDay(Date.now()) ? '' : shortDay(p.s)}</small>`}</div><div class="ml-t"><div class="mt-n">${esc(p.name)}</div></div>${whereHtml(chanName(l), true, on)}</div>`);
+      c = h(`<div class="mt ml ot${on ? ' on' : ''}" data-f role="button" aria-label="${esc(p.name + ', sur ' + chanName(l))}"><div class="ml-w">${on ? '<b>Direct</b><small><i class="dot"></i>En cours</small>' : `<b>${clock(p.s)}</b><small>${dated === true || tvDay(p.s) === tvDay(Date.now()) ? '' : shortDay(p.s)}</small>`}</div><div class="ml-t"><div class="mt-n">${esc(p.name)}</div></div>${whereHtml(chanName(l), true, on, l.cc)}</div>`);
       logo($('.mt-logo', c), l.item); c._o = p; others.set(k, c);
     }
     return c;
@@ -309,6 +315,7 @@ export function sportRows(host, hero, { full, find, onTab }) {
     if (!list) { await loadKept(); if (my !== tab || !alive()) return; if (!list && my !== 'autres') { list = peekMatches(my, my ? 5 : 2); if (list) draw(); } }
     try { const l = await matches(my === 'autres' ? '' : my, my && my !== 'autres' ? 5 : 2); if (my !== tab || !alive()) return; list = l; failed = false; } catch { if (my !== tab || !alive()) return; if (my === 'autres') list = list || []; else failed = !list; }
     draw();
+    loadTv().then(() => { if (alive()) soonDraw(); });
     scanGuide(soonDraw, busyPlaying).then(() => { if (alive()) { draw(); if (hero.m || full) first = false; } });
   }
   const tick = () => { if (dead) return; if (end.parentNode === host && document.contains(host) && !busyPlaying()) load(); timer = setTimeout(tick, 45e3); };

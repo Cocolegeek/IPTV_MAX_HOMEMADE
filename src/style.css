@@ -1913,3 +1913,31 @@ html.istv .modal.detail .d-close,html.istv .modal.detail .d-back,html.istv .pick
 /* Téléviseur dont la page fait 960 x 540 : bannière plus basse, noms d'équipes en entier. */
 @media (max-height:620px){html.side .p-live .lh{height:14.6rem}html.side .p-live .lh-in{padding-bottom:.8rem}html.side .p-live .lh-a{margin-top:.5rem}}
 @media (min-width:900px) and (max-width:1279px){html.side .ml-w{width:5rem}html.side .ml-t{padding-left:.7rem}html.side .ml-c{width:6.6rem;margin-left:.4rem;font-size:.85rem}html.side .ml-go{width:1.7rem;height:1.7rem;line-height:1.7rem;margin-left:.2rem}html.side .mt.ml{padding-right:.5rem}}
+
+/* ---------- Sport : verre fin, vignettes nettes, langue de la chaîne ---------- */
+.lang{display:inline-block;flex:0 0 auto;margin-right:.45rem;padding:0 .42rem;border:1px solid rgba(255,255,255,.22);border-radius:.35rem;font-style:normal;font-size:.68rem;font-weight:800;line-height:1.05rem;letter-spacing:.04em;color:rgba(255,255,255,.88);white-space:nowrap;vertical-align:middle}
+.mt,.mt.ml{background:rgba(255,255,255,.05)}
+.mt:after{border-color:rgba(255,255,255,.1)}
+.mt.focus:after{background:rgba(255,255,255,.1);border-color:#fff}
+/* Vignette de chaîne : toujours la même tuile, quel que soit le logo du fournisseur. */
+.mt .mt-logo,.mtpick .mt-logo,.lh-ch .mt-logo{box-sizing:border-box;border:1px solid rgba(255,255,255,.1);border-radius:.55rem;background-color:rgba(255,255,255,.08);background-origin:content-box;background-clip:border-box}
+.mt .mt-logo{padding:.25rem .35rem}
+.mt .mt-logo.none,.mtpick .mt-logo.none{display:none}
+/* Écussons posés sur un disque discret. */
+.mt-tl{background-origin:content-box}
+.ml-t .mt-tl,.mt>.mt-t .mt-tl{box-sizing:border-box;width:1.75rem;height:1.75rem;padding:.14rem;background-color:rgba(255,255,255,.1)}
+.mb-t .mt-tl{box-sizing:border-box;width:6rem;height:6rem;padding:.7rem;background-color:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.12)}
+.ml-c{display:flex;align-items:center;justify-content:flex-start;width:14rem;text-align:left}
+.ml-c .mt-logo{flex:0 0 auto;width:4.2rem;height:2.8rem;margin:0 .7rem 0 0}
+.ml-n{flex:1 1 auto;min-width:0}
+.ml-c span,.ml-c.un span{display:block;max-height:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ml-c small{display:block;margin-top:.25rem;line-height:1.1rem}
+.mb-c .lang,.mt-c .lang,.lh-ch .lang{margin:0 0 0 .6rem}
+.mt-c span{flex:0 1 auto}
+.mt-c .mt-pl{margin-left:auto;padding-left:.5rem}
+.mtp-h{margin:.6rem .2rem .45rem;font-size:.82rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.55)}
+.mtpick .opt{display:flex;align-items:center}
+.mtpick .opt .mt-logo{flex:0 0 auto;width:4.2rem;height:2.6rem;margin-right:.8rem;padding:.25rem .35rem}
+.mtpick .opt>span{flex:1 1 auto;min-width:0;text-align:left}
+.mtpick .opt .lang{margin:0 0 0 .7rem}
+@media (max-width:640px){.ml-c{width:8.6rem;margin-left:.5rem}.ml-c .mt-logo{display:none}.mb-t .mt-tl{width:3.8rem;height:3.8rem;padding:.4rem}}

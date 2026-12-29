@@ -194,6 +194,7 @@ const CREDITS = [
   ['TVmaze', 'Séries, épisodes et images · CC BY-SA 4.0'],
   ['TheIntroDB', 'Repères d’intro, de résumé et de générique'],
   ['ESPN', 'Matchs, scores et écussons'],
+  ['XML TV Fr', 'Affiches annoncées sur les chaînes sportives françaises'],
   ['iptv-org', 'Logos de chaînes, propriété de leurs titulaires'],
   ['YouTube', 'Lecture des bandes-annonces'],
 ];
