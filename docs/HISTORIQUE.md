@@ -529,3 +529,4 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 
 ## 30 déc. 2026 : téléchargements hors connexion (Android téléphone et tablette)
 - `DownloadPlugin.java` (fichier `.part` repris par Range, dans `filesDir/dl`), `src/downloads.js` (registre `kv downloads`, pause pendant une lecture), `src/downloadsui.js` (bouton Télécharger sur les fiches film et lignes d'épisode, page Téléchargements via Réglages). Lecture : `file://` à la place du flux. Pas de TV, ni web ; PC à faire. Compression : écartée (déjà H.264/H.265).
+- Suite (même jour) : `DownloadService.java` (service au premier plan `dataSync`, notification avec barre et bouton Pause, notification de fin) : continue application en arrière-plan. `src/downloads.js` se recale au démarrage sur `Downloader.list()`. Icône près des réglages (`has-dl`), page à affiches, mode sans réseau (`offlineBoot`). Banc : `tools/testbed/download.mjs`, workflow `telechargement-banc.yml`.

@@ -131,6 +131,14 @@ try {
   await ev("document.querySelector('.modal.detail .dl-b').click()");
   await waitFor("/ %/.test((document.querySelector('.modal.detail .dl-b')||{}).textContent)", 20000);
   check('reprise', true, await label());
+  await sleep(1500);
+  check('service au premier plan', /isForeground=true/.test(adb('shell', 'dumpsys', 'activity', 'services', PKG).toString()));
+  check('notification de progression', /channel=telechargements\b/.test(adb('shell', 'dumpsys', 'notification', '--noredact').toString()));
+  adb('shell', 'input', 'keyevent', '3'); // Accueil d'Android : l'application passe en arrière-plan
+  const part = () => +(/\s(\d{4,})\s[\d-]+\s[\d:]+\s\S+\.part/.exec(adb('shell', 'run-as', PKG, 'ls', '-l', 'files/dl').toString()) || [0, 0])[1];
+  const s1 = part(); await sleep(4000); const s2 = part();
+  check('continue en arrière-plan', s2 > s1 || !s2, `${s1} puis ${s2 || 'fini'}`);
+  adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); await sleep(1500);
   await waitFor("/Téléchargé/.test((document.querySelector('.modal.detail .dl-b')||{}).textContent)", 150000);
   check('téléchargement terminé', true);
   const ls = adb('shell', 'run-as', PKG, 'ls', '-l', 'files/dl').toString().trim();

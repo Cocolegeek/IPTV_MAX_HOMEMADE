@@ -37,7 +37,7 @@ export function start(item, url, meta) {
   load()[key] = old || { key, item: meta.item, title: meta.title, sub: meta.sub || '', poster: meta.poster || '', ext: item.ext || 'mp4', url, state: 'run', done: 0, total: 0, at: Date.now() };
   load()[key].url = url; load()[key].state = 'run';
   save();
-  dl.start({ key, url, ext: load()[key].ext, userAgent: UA }).catch(() => {});
+  dl.start({ key, url, ext: load()[key].ext, userAgent: UA, title: [load()[key].title, load()[key].sub.split(' · ')[0]].filter(Boolean).join(' · ') }).catch(() => {});
 }
 export function pause(x) { const r = get(x); if (r && r.state === 'run') dl.pause({ key: r.key }); }
 export function resume(x) { const r = get(x); if (r && (r.state === 'pause' || r.state === 'error')) start(x, r.url, r); }
@@ -55,8 +55,20 @@ export function unsuspend() {
   const ks = held; held = [];
   setTimeout(() => ks.forEach((k) => { const r = load()[k]; if (r && r.state === 'pause') start({ type: k[0] === 'e' ? 'ep' : 'movie', id: k.slice(1), ext: r.ext }, r.url, r); }), 1500);
 }
-// Au démarrage : un téléchargement resté « en cours » (appli fermée) devient « en pause », à reprendre d'un toucher.
-if (dl) { let ch = false; Object.keys(load()).forEach((k) => { const r = load()[k]; if (r.state === 'run') { r.state = 'pause'; ch = true; } }); if (ch) kv.set('downloads', load()); }
+// Au démarrage : on se recale sur l'appareil (terminé ou toujours en cours pendant que la page était fermée).
+if (dl) dl.list().then((r) => {
+  const run = new Set(r.running || []), files = r.files || [];
+  let ch = false;
+  Object.keys(load()).forEach((k) => {
+    const rec = load()[k]; if (rec.state === 'done') return;
+    const fin = files.find((f) => !f.part && f.name.slice(0, f.name.lastIndexOf('.')) === k), part = files.find((f) => f.part && f.name === k + '.part');
+    if (run.has(k)) rec.state = 'run';
+    else if (fin) { rec.state = 'done'; rec.path = fin.path; rec.done = rec.total = fin.size; }
+    else if (rec.state === 'run') { rec.state = 'pause'; if (part) rec.done = part.size; } else return;
+    ch = true;
+  });
+  if (ch) save();
+}, () => {});
 
 export const size = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' Go' : Math.max(1, Math.round(b / 1e6)) + ' Mo');
 export const freeSpace = () => (dl ? dl.list().then((r) => r.free || 0, () => 0) : Promise.resolve(0));

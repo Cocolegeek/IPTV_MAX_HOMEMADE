@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tools/testbed/download.mjs', '.github/workflows/telechargement-banc.yml', 'android/**/DownloadPlugin.java', 'src/downloads*.js']
+    paths: ['tools/testbed/download.mjs', '.github/workflows/telechargement-banc.yml', 'android/**/DownloadPlugin.java', 'src/downloads*.js', 'android/**/DownloadService.java']
 permissions:
   contents: read
 jobs:
