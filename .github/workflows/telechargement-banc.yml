@@ -1,0 +1,55 @@
+name: Banc d'essai du téléchargement
+# Télécharge un film du faux serveur (tools/testbed) sur un émulateur de téléphone : progression, pause, reprise, fichier complet, puis lecture serveur coupé.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/testbed/download.mjs', '.github/workflows/telechargement-banc.yml', 'android/**/DownloadPlugin.java', 'src/downloads*.js']
+permissions:
+  contents: read
+jobs:
+  telechargement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      # APK de test : bibliothèques de l'émulateur (modifié sur la copie de la construction, jamais dans le dépôt).
+      - run: sed -i 's/abiFilters "arm64-v8a", "armeabi-v7a"/abiFilters "x86_64", "x86"/' android/app/build.gradle
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: Fabriquer les vidéos de test
+        run: node tools/testbed/server.mjs --build
+      - name: Autoriser KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          X: 1
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          force-avd-creation: false
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: node tools/testbed/download.mjs
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: banc-telechargement, path: shots }

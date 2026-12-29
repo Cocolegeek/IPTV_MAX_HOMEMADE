@@ -86,7 +86,9 @@ function send(req, res, file) {
   head['content-length'] = end - start + 1;
   res.writeHead(range ? 206 : 200, head);
   if (req.method === 'HEAD') return res.end();
-  createReadStream(file, { start, end }).pipe(res);
+  const rs = createReadStream(file, { start, end });
+  // BANC_LENT : un film sort à ~640 Ko/s, pour avoir le temps de mettre un téléchargement en pause.
+  if (process.env.BANC_LENT && /\.mp4$/.test(file)) { rs.on('data', (c) => { res.write(c); rs.pause(); setTimeout(() => rs.resume(), c.length / 640); }); rs.on('end', () => res.end()); res.on('close', () => rs.destroy()); } else rs.pipe(res);
 }
 
 export function start() {
