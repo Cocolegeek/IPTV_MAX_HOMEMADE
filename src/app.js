@@ -411,15 +411,17 @@ function buildCatalogPane(t, pane) {
   const startSport = () => {
     if (sport) sport.stop();
     sport = live && !catSel.live && (!S.liveGroup || S.liveGroup === 'Sport') && liveGroups().some((g) => g.name === 'Sport') ? sportRows(host, hero, { full: S.liveGroup === 'Sport', find, onTab: sortFor }) : null;
+    // Espace Sport : la liste des matchs remplace la bannière.
+    const sp = !!sport && S.liveGroup === 'Sport'; pane.classList.toggle('sp', sp);
     // Sans match à montrer : la bannière présente la première chaîne.
-    if (hero) setTimeout(() => { const c = hero.empty() && host.querySelector('.card'); if (c && c._item) hero.channel(c._item); }, sport ? 2500 : 0);
+    if (hero && !sp) setTimeout(() => { const c = hero.empty() && host.querySelector('.card'); if (c && c._item && !pane.classList.contains('sp')) hero.channel(c._item); }, sport ? 2500 : 0);
   };
   const renderPin = () => {
     pinned.forEach((e) => e.remove());
     pinned = pinRows(t).map((r) => rowEl(r));
     // Sous les matchs, au-dessus des chaînes.
     let at = host.firstChild;
-    if (sport) { const m = [...host.children].filter((e) => e.classList.contains('mrow') || e.classList.contains('sptabs')).pop(); at = m ? m.nextSibling : at; while (at && at.nodeType === 8) at = at.nextSibling; }
+    if (sport) { const m = [...host.children].filter((e) => e.classList.contains('mrow') || e.classList.contains('sptabs')).pop(); at = m ? m.nextSibling : at; while (at && (at.nodeType === 8 || at.classList.contains('spsep'))) at = at.nextSibling; }
     pinned.forEach((e) => host.insertBefore(e, at));
   };
   pane._pin = renderPin;
@@ -430,6 +432,7 @@ function buildCatalogPane(t, pane) {
   // Changement de groupe ou de catégorie : les rangées sont remplacées sans reconstruire la page.
   const rerender = () => {
     if (sport) { sport.stop(); sport = null; }
+    pane.classList.remove('sp');
     host.innerHTML = '';
     rows = buildRows(t);
     n = 0;
@@ -487,7 +490,7 @@ function buildCatalogPane(t, pane) {
   if (live) addEventListener('resize', enough);
   pane._stop = () => { if (sport) sport.stop(); if (hero) hero.stop(); if (mainEl) mainEl.removeEventListener('scroll', near); removeEventListener('resize', enough); };
   host.addEventListener('focusitem', (e) => {
-    if (live && e.target._item) { const it = e.target._item; hero.later(() => hero.channel(it), e.target); }
+    if (live && e.target._item && !pane.classList.contains('sp')) { const it = e.target._item; hero.later(() => hero.channel(it), e.target); }
     const row = current() && current().closest('.row');
     if (!row || n >= rows.length) return;
     let idx = 0; for (let e = row; e.previousElementSibling; e = e.previousElementSibling) idx++;

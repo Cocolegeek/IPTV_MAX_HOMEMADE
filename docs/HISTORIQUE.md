@@ -460,3 +460,9 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - Lecteurs natifs : `pcts` (liste séparée par des virgules), mis à jour pendant la lecture (`notePct` Android, `S.pcts` Lua). PC : le trait est peint dans l'image (`finish`, `desktop/stills.js`), figé à l'ouverture du panneau.
 - Les épisodes vus avant cette version n'ont pas de trait (seul le dernier en cours était mémorisé).
 - Reprise : toucher un épisode entamé (fiche, listes des lecteurs) le reprend à `t` (`epResume`, plus de 30 s et pas encore vu), sinon début. Lecteurs natifs : `resumes` ; « épisode suivant » part toujours du début.
+
+## 29 déc. 2026 (soir) : espace Sport plus clair
+- Retour de l'utilisateur : « pas ultra clair ». Causes vues sur téléphone : deux barres de choix presque identiques (« À la une » deux fois), bannière qui répétait la première carte et prenait la moitié de l'écran, un seul match visible par rangée, couleurs d'équipe derrière chaque texte, « 01:00 nuit ».
+- `src/tvpage.js`, mode `full` : `bigHtml` (match du moment, gardé tant qu'il est valable), `lineHtml` (une ligne : heure ou minute, équipes et score, chaîne), `part()` (6 lignes par partie dans « Tous », 12 dans un sport, puis « Voir les N autres matchs »), `partOf()` (« Cette nuit », « Nuit de mercredi à jeudi »). Compétition unique dans une partie : dite dans le titre. Logo de chaîne affiché seulement si la liaison est sûre, sinon « à confirmer ».
+- La page porte la classe `sp` (posée par `startSport` dans `src/app.js`) : elle masque la bannière `.lh` et l'ambiance `.tamb`. Séparateur `.spsep` avant les chaînes.
+- « À la une » : cartes neutres, ambiance adoucie, bannière et sélection sur le même match à l'ouverture. L'ambiance se fond par un masque dans le fond commun (plus d'aplat `#0b0c11`, qui faisait une bande sous la première rangée).
