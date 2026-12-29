@@ -26,6 +26,7 @@ import { warmTitles, rowHints, dropDetails } from './detailui.js';
 import { startItem, go, channelDigit, closePlayer, playerOpen, goBack } from './playback.js';
 import { homeRowInit } from './homerow.js';
 import { nextMatches, matchesRow } from './sport.js';
+import { matchsView } from './matchs.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { liveSearchBar } from './livesearch.js';
 import { refreshDiscover } from './discover.js';
@@ -390,7 +391,7 @@ function buildCatalogPane(t, pane) {
   const host = h('<div class="rows"></div>');
   pane.appendChild(host);
   wireCards(host);
-  let n = 0;
+  let n = 0, basket = false;
   const more = () => { rows.slice(n, n + 3).forEach((r) => host.appendChild(rowEl(r))); n += 3; };
   // Rangées épinglées (reprise, favoris) : placées avant les autres, refaites à chaque changement sans toucher au reste.
   let pinned = [];
@@ -415,6 +416,11 @@ function buildCatalogPane(t, pane) {
   // Changement de groupe ou de catégorie : les rangées sont remplacées sans reconstruire la page.
   const rerender = () => {
     host.innerHTML = '';
+    if (basket) {
+      pinned = []; pane._matches = 0;
+      host.appendChild(matchsView((q) => { const i = $('.lsfield input', pane) || $('.lsfield input'); if (i) { i.value = q; i.dispatchEvent(new Event('input', { bubbles: true })); } }));
+      return;
+    }
     rows = buildRows(t);
     n = 0;
     renderPin();
@@ -428,10 +434,12 @@ function buildCatalogPane(t, pane) {
       const chip = (name, label) => { const b = h(`<button data-f class="btn chip g${(name || null) === S.liveGroup ? ' sel' : ''}">${esc(label)}</button>`); b._g = name; gb.appendChild(b); };
       chip(null, 'Tout');
       gs.forEach((g) => chip(g.name, g.name));
+      chip('\u0000basket', 'Matchs');
       gb.addEventListener('click', (e) => {
         const b = e.target.closest ? e.target.closest('.g') : null;
         if (!b) return;
-        S.liveGroup = b._g; catSel.live = null;
+        basket = b._g === '\u0000basket';
+        S.liveGroup = basket ? null : b._g; catSel.live = null;
         // La catégorie choisie avant est abandonnée : sa puce ne doit pas rester affichée.
         const pk = gb.querySelector('.catchip:not(.catx)'); if (pk) { pk.textContent = 'Catégories ▾'; pk.classList.remove('sel'); }
         const cx = gb.querySelector('.catx'); if (cx) cx.remove();

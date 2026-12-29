@@ -6,8 +6,8 @@ import { rowHints } from './detailui.js';
 
 const API = 'https://www.thesportsdb.com/api/v1/json/123/';
 const LEAGUES = [4334, 4401, 4480, 4328, 4335, 4332, 4331, 4430];
-const get = async (u) => { const r = await Promise.race([fetch(API + u), new Promise((_, no) => setTimeout(no, 8000))]); if (!r.ok) throw new Error('http'); return r.json(); };
-const when = (e) => (e.strTimestamp ? new Date(e.strTimestamp + 'Z').getTime() : 0); // l'heure est donnée en UTC, sans « Z »
+export const get = async (u) => { const r = await Promise.race([fetch(API + u), new Promise((_, no) => setTimeout(no, 8000))]); if (!r.ok) throw new Error('http'); return r.json(); };
+export const when = (e) => (e.strTimestamp ? new Date(e.strTimestamp + 'Z').getTime() : 0); // l'heure est donnée en UTC, sans « Z »
 
 async function league(id) {
   const n = await get('eventsnextleague.php?id=' + id);
@@ -17,12 +17,12 @@ async function league(id) {
   return ((r && r.events) || [first]).filter((e) => e.strHomeTeam && e.strAwayTeam && when(e));
 }
 export async function nextMatches() {
-  const c = kv.get('sport', null);
+  const c = kv.get('sport2', null);
   if (c && Date.now() - c.at < 3 * 3600e3) return c.list.filter((m) => m.t > Date.now() - 2 * 3600e3);
   const all = await Promise.all(LEAGUES.map((id) => league(id).catch(() => [])));
-  const list = [].concat(...all).map((e) => ({ t: when(e), home: e.strHomeTeam, away: e.strAwayTeam, league: String(e.strLeague || '').replace(/^(French|English|Spanish|Italian|German|UEFA)\s+/, '') }))
+  const list = [].concat(...all).map((e) => ({ t: when(e), home: e.strHomeTeam, away: e.strAwayTeam, league: String(e.strLeague || '').replace(/^(French|English|Spanish|Italian|German|UEFA)\s+/, ''), img: e.strThumb || e.strPoster || '' }))
     .filter((m) => m.t > Date.now() - 2 * 3600e3).sort((a, b) => a.t - b.t).slice(0, 24);
-  if (list.length) kv.set('sport', { at: Date.now(), list });
+  if (list.length) kv.set('sport2', { at: Date.now(), list });
   return list;
 }
 const DAY = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
