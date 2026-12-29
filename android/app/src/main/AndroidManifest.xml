@@ -13,7 +13,7 @@
         android:theme="@style/AppTheme">
 
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
+            android:configChanges="mcc|mnc|orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
@@ -38,14 +38,14 @@
 
         <activity
             android:name=".PlayerActivity"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|navigation"
+            android:configChanges="mcc|mnc|orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|navigation"
             android:theme="@style/Theme.AppCompat.NoActionBar"
             android:screenOrientation="sensorLandscape"
             android:exported="false" />
 
         <activity
             android:name=".VlcPlayerActivity"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|navigation"
+            android:configChanges="mcc|mnc|orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|navigation"
             android:theme="@style/Theme.AppCompat.NoActionBar"
             android:screenOrientation="sensorLandscape"
             android:exported="false" />

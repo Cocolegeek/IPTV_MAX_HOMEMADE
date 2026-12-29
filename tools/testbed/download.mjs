@@ -191,5 +191,10 @@ try {
   spawnSync('ffmpeg', ['-y', '-i', 'shots/offline.png', '-vf', 'scale=360:-1', '-q:v', '8', 'shots/offline.jpg']);
   console.log('PAGE:' + readFileSync('shots/offline.jpg').toString('base64'));
 } catch (e) { check('essai', false, e.message.slice(0, 150) + ' | bouton : ' + (await label().catch(() => '?')) + ' | fichiers : ' + (() => { try { return adb('shell', 'run-as', PKG, 'ls', '-l', 'files/dl').toString().replace(/\s+/g, ' ').slice(0, 200); } catch { return '?'; } })()); diag('téléchargement'); }
+// Écran recréé en cours de route (changement de configuration, ex. carte SIM reconnue) : la page repart de zéro, l'essai ne prouve plus rien.
+try {
+  const evs = adb('logcat', '-d', '-b', 'events').toString().split('\n').filter((l) => /configuration_changed|relaunch|on_destroy|wm_destroy/.test(l) && (/configuration_changed/.test(l) || l.includes('cocolegeek')));
+  for (const l of evs) console.log('  écran : ' + l.slice(0, 200));
+} catch (e) { console.log('  écran : illisible'); }
 if (!dead) server.kill();
 process.exit(res.every(Boolean) ? 0 : 1);

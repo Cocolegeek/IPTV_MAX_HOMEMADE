@@ -11,6 +11,12 @@ jobs:
   telechargement:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # Provisoire : comparaison sans et avec « mcc|mnc » dans le manifeste, trois fois chacun.
+    strategy:
+      fail-fast: false
+      matrix:
+        mcc: [sans, avec]
+        essai: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +34,8 @@ jobs:
       - run: npx cap sync android
       # APK de test : bibliothèques de l'émulateur (modifié sur la copie de la construction, jamais dans le dépôt).
       - run: sed -i 's/abiFilters "arm64-v8a", "armeabi-v7a"/abiFilters "x86_64", "x86"/' android/app/build.gradle
+      - if: matrix.mcc == 'sans'
+        run: sed -i 's/mcc|mnc|//' android/app/src/main/AndroidManifest.xml && ! grep -q 'mcc|mnc' android/app/src/main/AndroidManifest.xml
       - run: ./gradlew assembleDebug --no-daemon
         working-directory: android
       - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
@@ -52,4 +60,4 @@ jobs:
           script: node tools/testbed/download.mjs
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
-        with: { name: banc-telechargement, path: shots }
+        with: { name: "banc-telechargement-${{ matrix.mcc }}-${{ matrix.essai }}", path: shots }

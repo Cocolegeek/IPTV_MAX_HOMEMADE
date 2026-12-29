@@ -35,6 +35,7 @@ public class DownloadService extends Service {
         final String key, url, ua, ext, title, poster;
         volatile long done, total;
         volatile boolean stop, active, again; // again : reprise demandée pendant que la pause s'achève
+        volatile HttpURLConnection conn; // connexion en cours, coupée net par une pause
         Job(String key, String url, String ua, String ext, String title, String poster) { this.poster = poster; this.key = key; this.url = url; this.ua = ua; this.ext = ext; this.title = title; }
     }
     interface Listener { void on(String key, String state, long done, long total, String path, String err); }
@@ -63,9 +64,12 @@ public class DownloadService extends Service {
 
     static void start(Context c, String key, String url, String ua, String ext, String title, String poster) {
         Job j = new Job(key, url, ua, ext.replaceAll("[^A-Za-z0-9]", ""), title, poster);
-        Job old = JOBS.putIfAbsent(key, j);
-        if (old != null) { if (old.stop) old.again = true; return; }
+        synchronized (JOBS) {
+            Job old = JOBS.putIfAbsent(key, j);
+            if (old != null) { if (old.stop) old.again = true; return; }
+        }
         long have = new File(dir(c), safe(key) + ".part").length();
+        j.done = have;
         try {
             Intent i = new Intent(c, DownloadService.class).putExtra("key", key);
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
@@ -81,8 +85,11 @@ public class DownloadService extends Service {
         if (j == null) return;
         j.again = false;
         j.stop = true;
-        // Encore en file d'attente : la pause est immédiate.
-        if (!j.active && JOBS.remove(key, j)) emit(key, "pause", j.done, j.total, null, null);
+        if (!j.active) JOBS.remove(key, j); // encore en file d'attente
+        // La pause se voit tout de suite, même si le réseau ne répond plus ; la connexion est coupée à part (interdit sur le fil principal).
+        emit(key, "pause", j.done, j.total, null, null);
+        HttpURLConnection c = j.conn;
+        if (c != null) new Thread(c::disconnect).start();
     }
     static void pauseAll() { for (String k : JOBS.keySet()) pause(k); }
     static File posters(Context c) { File d = new File(dir(c), "p"); if (!d.exists()) d.mkdirs(); return d; }
@@ -135,7 +142,7 @@ public class DownloadService extends Service {
         String state = "error", err = null, path = null;
         j.done = part.length();
         emit(j.key, "run", j.done, j.total, null, null);
-        savePoster(j);
+        new Thread(() -> savePoster(j)).start(); // l'affiche ne retarde pas le film
         // Coupure de réseau : nouvel essai, de plus en plus espacé, depuis l'endroit atteint. Fichier absent ou compte refusé : pas d'insistance.
         for (int t = 0; t < TRIES && !j.stop; t++) {
             long before = j.done;
@@ -156,10 +163,11 @@ public class DownloadService extends Service {
             }
         }
         if (j.stop && !"done".equals(state)) { state = "pause"; err = null; }
-        JOBS.remove(j.key, j);
-        emit(j.key, state, j.done, j.total, path, err);
+        boolean again;
+        synchronized (JOBS) { JOBS.remove(j.key, j); again = j.again && "pause".equals(state); }
+        if (again) start(getApplicationContext(), j.key, j.url, j.ua, j.ext, j.title, j.poster);
+        else emit(j.key, state, j.done, j.total, path, err);
         if (!"pause".equals(state)) finished(j, "done".equals(state));
-        if (j.again && "pause".equals(state)) start(getApplicationContext(), j.key, j.url, j.ua, j.ext, j.title, j.poster);
         ui.post(this::finishIfIdle);
     }
 
@@ -180,7 +188,9 @@ public class DownloadService extends Service {
     /** Une connexion, depuis l'endroit atteint. Renvoie null (fini ou mis en pause) ou un refus définitif ; une coupure lève une exception. */
     private String fetch(Job j, File part, String url, int hops) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        j.conn = c;
         try {
+            if (j.stop) return null;
             long have = part.length();
             c.setConnectTimeout(20000);
             c.setReadTimeout(30000);
@@ -201,6 +211,7 @@ public class DownloadService extends Service {
             long len = c.getContentLengthLong();
             j.done = have; j.total = len > 0 ? len + have : 0;
             if (len > 0 && len > getFilesDir().getUsableSpace() - 200_000_000L) return "Place insuffisante";
+            if (j.stop) return null;
             emit(j.key, "run", have, j.total, null, null);
             long last = 0;
             try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(part, have > 0)) {
@@ -210,12 +221,12 @@ public class DownloadService extends Service {
                     out.write(buf, 0, n);
                     have += n; j.done = have;
                     long now = System.currentTimeMillis();
-                    if (now - last > 700) { last = now; emit(j.key, "run", have, j.total, null, null); notifyProgress(); if (wifiOnly && metered()) throw new IOException("wifi"); }
+                    if (now - last > 700 && !j.stop) { last = now; emit(j.key, "run", have, j.total, null, null); notifyProgress(); if (wifiOnly && metered()) throw new IOException("wifi"); }
                 }
             }
             if (!j.stop && j.total > 0 && have < j.total) throw new IOException("coupé");
             return null;
-        } finally { c.disconnect(); }
+        } finally { j.conn = null; c.disconnect(); }
     }
 
     /** Affiche gardée avec le film : la page reste belle sans réseau. Un échec est sans conséquence. */
