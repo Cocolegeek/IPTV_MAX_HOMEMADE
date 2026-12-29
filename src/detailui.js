@@ -511,7 +511,11 @@ export async function open(it, card) {
         };
         scrollToEp(); setTimeout(scrollToEp, 450); // 2e passage : après l'animation d'entrée et le chargement des vignettes
       }
-      if (!changed && (warm || !m.contains(current()))) { if (m.parentNode) focus($('.btn.primary', act) || like, false, onTouch()); else m._fe = $('.btn.primary', act) || like; }
+      if (!changed && (warm || !m.contains(current()))) {
+        // Télévision : le focus se pose sur l'épisode en cours (visible, sans que la page remonte au premier appui).
+        const cur = side && at >= 0 ? Array.prototype.find.call(eps.children, (r) => r._ep === pr.ep.season + '/' + pr.ep.num) : null, tgt = cur || $('.btn.primary', act) || like;
+        if (m.parentNode) focus(tgt, false, onTouch()); else m._fe = tgt;
+      }
     };
     render(false);
   }
