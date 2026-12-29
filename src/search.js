@@ -8,7 +8,7 @@ export const norm = (s) => {
 };
 
 // Distance d'édition (inversions comprises) bornée à max ; renvoie max + 1 au-delà.
-function distance(a, b, max) {
+export function distance(a, b, max) {
   if (Math.abs(a.length - b.length) > max) return max + 1;
   let prev2 = null, prev = [];
   for (let j = 0; j <= b.length; j++) prev[j] = j;

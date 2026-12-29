@@ -146,9 +146,14 @@ export function rowEl(r) {
   const el = h(`<section class="row${r.id ? ' pinned ' + r.id : ''}${r.grid ? ' grid' : ''}"><h2>${esc(r.title)}</h2><div class="row-scroll"></div></section>`);
   const sc = $('.row-scroll', el);
   if (!r.grid) rowHints(sc, el);
-  const add = (from) => { const f = document.createDocumentFragment(); for (let i = from; i < from + 12 && i < r.items.length; i++) f.appendChild(cardEl(r.items[i], r.wide, r.resume, r.label)); sc.appendChild(f); };
-  add(0);
-  for (let i = 12; i < r.items.length; i += 12) later(() => add(i));
+  let done = 0;
+  const add = () => { const f = document.createDocumentFragment(), to = Math.min(r.items.length, done + 12); for (; done < to; done++) f.appendChild(cardEl(r.items[done], r.wide, r.resume, r.label)); sc.appendChild(f); };
+  add();
+  if (r.items.length <= 48 || r.grid) { for (let i = 12; i < r.items.length; i += 12) later(add); return el; }
+  // Longue rangée de chaînes : la suite n'est créée qu'en approchant de sa fin (flèches ou défilement).
+  later(add);
+  sc.addEventListener('scroll', () => { if (done < r.items.length && sc.scrollLeft + sc.clientWidth * 2.5 > sc.scrollWidth) add(); }, { passive: true });
+  sc.addEventListener('focusitem', (e) => { if (done >= r.items.length) return; let k = 0; for (let x = e.target.nextElementSibling; x && k < 9; x = x.nextElementSibling) k++; if (k < 9) add(); });
   return el;
 }
 // Films et séries : seule la première lettre en majuscule (nice) ; les chaînes gardent leur nom (TF1, BFM TV…).
@@ -202,7 +207,7 @@ export function wireCards(el) {
     c._fv = Date.now();
     if (c._resume) resumeMenu(c); else guideMenu(c);
   });
-  el.addEventListener('focusitem', (e) => { const c = e.target; if (c && c._item) { hover(c, c._item); if (c._item.type === 'live') armPreview(c, c._item); else stopPreview(); } });
+  el.addEventListener('focusitem', (e) => { const c = e.target; if (c && c._item) { if (c._item.type === 'live') armPreview(c, c._item); else { hover(c, c._item); stopPreview(); } } });
 }
 // Miniatures chargées seulement quand la carte approche de l'écran (marge : un écran en hauteur, deux en largeur).
 // (La marge ne s'applique pas à l'intérieur d'une rangée qui défile : on précharge donc aussi les 8 affiches suivantes.)

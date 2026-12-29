@@ -25,8 +25,7 @@ import { featureHero, hash, heroEl, updateHero } from './heroui.js';
 import { warmTitles, rowHints, dropDetails } from './detailui.js';
 import { startItem, go, channelDigit, closePlayer, playerOpen, goBack } from './playback.js';
 import { homeRowInit } from './homerow.js';
-import { nextMatches, matchesRow } from './sport.js';
-import { matchsView } from './matchs.js';
+import { tvHero, sportRows } from './tvpage.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { liveSearchBar } from './livesearch.js';
 import { refreshDiscover } from './discover.js';
@@ -147,6 +146,8 @@ const maxOf = (l) => l.reduce((m, i) => (i.added > m ? i.added : m), 0);
 const catSig = (c) => [c.live.length, c.movies.length, c.series.length, maxOf(c.movies), maxOf(c.series), c.old || 0].join(':');
 S.pending = null;
 export const panes = {}; // onglets déjà construits, gardés pour y revenir sans rien reconstruire
+// Onglet abandonné : ses minuteries et ses écouteurs s'arrêtent avec lui.
+export const dropPane = (t) => { const p = panes[t]; if (p && p.el && p.el._stop) p.el._stop(); delete panes[t]; };
 
 // Attend que les images en cours soient chargées (au plus `max` ms) : l'accueil est complet quand l'animation se termine.
 const idleImages = (max) => new Promise((ok) => {
@@ -250,7 +251,7 @@ const firstFrame = () => Promise.race([new Promise((ok) => requestAnimationFrame
 // `fresh` : le compte vient d'être vérifié par l'écran de connexion.
 async function boot(fresh) {
   syncStart(S.acct);
-  S.pending = null; for (const k in panes) delete panes[k];
+  S.pending = null; for (const k in panes) dropPane(k);
   if (!quickIntro() && S.st.introSound !== false) prepareAudio(); // contexte audio créé seulement si l'animation joue le son
   const cached = S.acct.demo ? null : await idbGet(ckey());
   await cnReady(300); // la vidéo du potimarron est chargée dès le démarrage ; au-delà, l'ouverture prend l'image fixe
@@ -342,9 +343,9 @@ function goHome() {
 }
 
 export function showTab(t, enter) {
-  if (S.pending) { S.cat = S.pending; S.pending = null; for (const k in panes) delete panes[k]; setTimeout(prepareIndex, 3000); }
+  if (S.pending) { S.cat = S.pending; S.pending = null; for (const k in panes) dropPane(k); setTimeout(prepareIndex, 3000); }
   // Un appui sur l'onglet TV (en venant d'ailleurs ou depuis la recherche) revient toujours au menu TV par défaut : recherche, groupe et catégorie effacés.
-  if (t === 'live' && enter) { S.liveQuery = ''; S.liveGroup = null; catSel.live = null; delete panes.live; }
+  if (t === 'live' && enter) { S.liveQuery = ''; S.liveGroup = null; catSel.live = null; dropPane('live'); }
   const main = $('#main');
   // On range l'onglet quitté tel quel (défilement, rangées, sélection) pour y revenir instantanément.
   const prev = panes[S.tab];
@@ -368,7 +369,7 @@ export function showTab(t, enter) {
     main.scrollTop = 0;
     p.el.querySelectorAll('.row-scroll').forEach((r) => { r.scrollLeft = 0; });
     p.focusEl = null; p.scroll = 0;
-    const f = p.el.querySelector('.card');
+    const f = p.el.querySelector('.mrow [data-f], .card');
     if (f) { fcs(f, false); const fi = p.el._feat || f._item; if (fi) { S.heroItem = fi; updateHero(fi); } }
     return;
   }
@@ -379,7 +380,7 @@ export function showTab(t, enter) {
   if (t === 'search') return searchView(p.el);
   panes[t] = p;
   const first = buildCatalogPane(t, p.el);
-  if (first) { fcs(first, false); if (!p.el._feat) updateHero(first._item); else { S.heroItem = p.el._feat; updateHero(p.el._feat); } }
+  if (first) { fcs(first, false); if (t === 'live') return; if (!p.el._feat) updateHero(first._item); else { S.heroItem = p.el._feat; updateHero(p.el._feat); } }
 }
 function buildCatalogPane(t, pane) {
   if ((t === 'movies' || t === 'series') && !S.cat[t].length) {
@@ -391,58 +392,66 @@ function buildCatalogPane(t, pane) {
   const host = h('<div class="rows"></div>');
   pane.appendChild(host);
   wireCards(host);
-  let n = 0, basket = false;
+  let n = 0;
   const more = () => { rows.slice(n, n + 3).forEach((r) => host.appendChild(rowEl(r))); n += 3; };
+  // Grand écran en hauteur (tablette) : assez de rangées pour que la page puisse défiler, sinon la suite ne se chargerait jamais.
+  const enough = () => { const m = $('#main'); for (let k = 0; k < 6 && m && m.contains(pane) && n < rows.length && m.scrollHeight < m.clientHeight + 700; k++) more(); };
   // Rangées épinglées (reprise, favoris) : placées avant les autres, refaites à chaque changement sans toucher au reste.
-  let pinned = [];
+  let pinned = [], sport = null;
+  const live = t === 'live', hero = live ? tvHero(pane) : null;
+  const find = (q) => { const i = $('.lsfield input', pane); if (i) { i.value = q; i.dispatchEvent(new Event('input', { bubbles: true })); const mn = $('#main'); if (mn) mn.scrollTop = 0; focus(i); } };
+  // Sport choisi : les chaînes qui le diffusent passent devant, sous les matchs.
+  const BY = { foot: /ligue 1|canal|bein|dazn|rmc/i, nba: /nba|bein/i, rugby: /canal|bein|eurosport/i, nfl: /bein|quipe|dazn/i, nhl: /canal|quipe|eurosport/i, autres: /eurosport|quipe|canal|rmc|bein/i };
+  const sortFor = (id) => {
+    [...host.children].forEach((e) => { if (e.classList.contains('row') && !e.classList.contains('mrow') && !e.classList.contains('sptabs') && pinned.indexOf(e) < 0) e.remove(); });
+    const all = buildRows(t), re = BY[id]; rows = re ? all.filter((r) => re.test(r.title || '')).concat(all.filter((r) => !re.test(r.title || ''))) : all;
+    n = 0; more(); enough();
+  };
+  // Matchs du jour en tête de « À la une », espace Sport complet dans le groupe Sport.
+  const startSport = () => {
+    if (sport) sport.stop();
+    sport = live && !catSel.live && (!S.liveGroup || S.liveGroup === 'Sport') && liveGroups().some((g) => g.name === 'Sport') ? sportRows(host, hero, { full: S.liveGroup === 'Sport', find, onTab: sortFor }) : null;
+    // Sans match à montrer : la bannière présente la première chaîne.
+    if (hero) setTimeout(() => { const c = hero.empty() && host.querySelector('.card'); if (c && c._item) hero.channel(c._item); }, sport ? 2500 : 0);
+  };
   const renderPin = () => {
     pinned.forEach((e) => e.remove());
     pinned = pinRows(t).map((r) => rowEl(r));
-    pinned.slice().reverse().forEach((e) => host.insertBefore(e, host.firstChild));
-    // Prochains matchs : seulement sur « Tout », et si le catalogue a des chaînes de sport.
-    if (t === 'live' && !catSel.live && !S.liveGroup && !pane._matches && liveGroups().some((g) => g.name === 'Sport')) {
-      pane._matches = 1;
-      nextMatches().then((list) => {
-        if (!list.length || !host.isConnected) { pane._matches = 0; return; }
-        const row = matchesRow(list, (m) => { const i = $('.lsfield input', pane) || $('.lsfield input'); if (i) { i.value = m.home; i.dispatchEvent(new Event('input', { bubbles: true })); } });
-        pinned.push(row);
-        host.insertBefore(row, host.firstChild);
-      }).catch(() => { pane._matches = 0; });
-    }
+    // Sous les matchs, au-dessus des chaînes.
+    let at = host.firstChild;
+    if (sport) { const m = [...host.children].filter((e) => e.classList.contains('mrow') || e.classList.contains('sptabs')).pop(); at = m ? m.nextSibling : at; while (at && at.nodeType === 8) at = at.nextSibling; }
+    pinned.forEach((e) => host.insertBefore(e, at));
   };
   pane._pin = renderPin;
+  startSport();
   renderPin();
   more();
+  if (live) setTimeout(enough, 60);
   // Changement de groupe ou de catégorie : les rangées sont remplacées sans reconstruire la page.
   const rerender = () => {
+    if (sport) { sport.stop(); sport = null; }
     host.innerHTML = '';
-    if (basket) {
-      pinned = []; pane._matches = 0;
-      host.appendChild(matchsView((q) => { const i = $('.lsfield input', pane) || $('.lsfield input'); if (i) { i.value = q; i.dispatchEvent(new Event('input', { bubbles: true })); } }));
-      return;
-    }
     rows = buildRows(t);
     n = 0;
+    if (live) startSport();
     renderPin();
-    more();
+    more(); enough();
+    if (live && !sport) { const c = host.querySelector('.card'); if (c && c._item) hero.channel(c._item); }
   };
   if (t === 'live') {
     // Puces de groupes (Tout, Sport, Cinéma…) sous la barre de recherche.
     const gs = liveGroups();
     if (gs.length) {
       const gb = h('<div class="gbar"></div>');
-      const chip = (name, label) => { const b = h(`<button data-f class="btn chip g${(name || null) === S.liveGroup ? ' sel' : ''}">${esc(label)}</button>`); b._g = name; gb.appendChild(b); };
-      chip(null, 'Tout');
+      const chip = (name, label) => { const b = h(`<button data-f class="btn chip g${!catSel.live && (name || null) === (S.liveGroup || null) ? ' sel' : ''}">${esc(label)}</button>`); b._g = name; gb.appendChild(b); };
+      chip(null, 'À la une');
       gs.forEach((g) => chip(g.name, g.name));
-      chip('\u0000basket', 'Matchs');
       gb.addEventListener('click', (e) => {
         const b = e.target.closest ? e.target.closest('.g') : null;
         if (!b) return;
-        basket = b._g === '\u0000basket';
-        S.liveGroup = basket ? null : b._g; catSel.live = null;
+        S.liveGroup = b._g; catSel.live = null;
         // La catégorie choisie avant est abandonnée : sa puce ne doit pas rester affichée.
-        const pk = gb.querySelector('.catchip:not(.catx)'); if (pk) { pk.textContent = 'Catégories ▾'; pk.classList.remove('sel'); }
-        const cx = gb.querySelector('.catx'); if (cx) cx.remove();
+        const pk = gb.querySelector('.catchip'); if (pk) { pk.textContent = 'Catégories ▾'; pk.classList.remove('sel'); }
         gb.querySelectorAll('.g').forEach((x) => x.classList.toggle('sel', x === b));
         rerender();
         const mainEl = $('#main'); if (mainEl) mainEl.scrollTop = 0;
@@ -460,10 +469,12 @@ function buildCatalogPane(t, pane) {
     const gb = $('.gbar', pane._gbar);
     const pick = h(`<button data-f class="btn chip catchip${catSel.live ? ' sel' : ''}">${catSel.live ? esc(catSel.live) : 'Catégories'} ▾</button>`);
     pick.onclick = () => pickCat('live');
-    gb.insertBefore(pick, gb.firstChild);
-    if (catSel.live) { const x = h('<button data-f class="btn chip catchip catx" aria-label="Retirer la catégorie">✕</button>'); x.onclick = () => setCat('live', null); gb.insertBefore(x, pick.nextSibling); }
+    gb.appendChild(pick); // en dernier : une catégorie choisie ne déplace aucune autre puce ; « À la une » la retire
     liveSearchBar(pane, host);
     pane.insertBefore(pane._gbar, host);
+    pane.insertBefore(hero.el, host);
+    // Catégorie choisie : sa puce, en bout de barre, est amenée à l'écran.
+    if (catSel.live) setTimeout(() => { gb.scrollLeft = gb.scrollWidth; }, 80);
   } else if (t !== 'home') {
     const bar = catBar(t);
     const hero = $('#hero', pane);
@@ -471,14 +482,18 @@ function buildCatalogPane(t, pane) {
   }
   // Défilement (doigt, souris) : la suite de la liste se charge avant d'arriver en bas.
   const mainEl = $('#main');
-  if (mainEl) mainEl.addEventListener('scroll', () => { if (n < rows.length && mainEl.contains(pane) && mainEl.scrollTop + mainEl.clientHeight > mainEl.scrollHeight - 1600) more(); }, { passive: true });
-  host.addEventListener('focusitem', () => {
+  const near = () => { if (n < rows.length && mainEl.contains(pane) && mainEl.scrollTop + mainEl.clientHeight > mainEl.scrollHeight - 1600) more(); };
+  if (mainEl) mainEl.addEventListener('scroll', near, { passive: true });
+  if (live) addEventListener('resize', enough);
+  pane._stop = () => { if (sport) sport.stop(); if (hero) hero.stop(); if (mainEl) mainEl.removeEventListener('scroll', near); removeEventListener('resize', enough); };
+  host.addEventListener('focusitem', (e) => {
+    if (live && e.target._item) { const it = e.target._item; hero.later(() => hero.channel(it), e.target); }
     const row = current() && current().closest('.row');
     if (!row || n >= rows.length) return;
     let idx = 0; for (let e = row; e.previousElementSibling; e = e.previousElementSibling) idx++;
     if (idx >= host.children.length - 2) more();
   });
-  return host.querySelector('.card');
+  return (live && host.querySelector('.mrow [data-f]')) || host.querySelector('.card');
 }
 
 
@@ -491,7 +506,7 @@ function catBar(t) {
   const x = $('.cat-clear', b); if (x) x.onclick = () => setCat(t, null);
   return b;
 }
-function setCat(t, name) { catSel[t] = name; if (t === 'live') S.liveGroup = null; delete panes[t]; showTab(t); }
+function setCat(t, name) { catSel[t] = name; if (t === 'live') S.liveGroup = null; dropPane(t); showTab(t); }
 
 
 function pickCat(t) {
@@ -699,7 +714,7 @@ S.npHidden = -1;
 
 
 
-onLongOk((c) => { if (!c || playerOpen() || $('.modal')) return; if (c._resume) resumeMenu(c); else if (c._item.type === 'live') guideMenu(c); });
+onLongOk((c) => { if (!c || playerOpen() || $('.modal')) return; if (c._long) c._long(); else if (c._resume) resumeMenu(c); else if (c._item.type === 'live') guideMenu(c); });
 onKey((k) => {
   const anim = document.querySelector('.intro:not(.upd):not(.out)');
   if (anim) { if (k === 'ok' || k === 'back') anim.click(); return true; }

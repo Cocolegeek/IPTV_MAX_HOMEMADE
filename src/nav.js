@@ -86,7 +86,7 @@ let mx = -1, my = -1;
 addEventListener('mousemove', (e) => {
   if (Math.abs(e.clientX - mx) + Math.abs(e.clientY - my) < 3) return; // un défilement sous une souris immobile ne compte pas
   mx = e.clientX; my = e.clientY;
-  const t = e.target && e.target.closest ? e.target.closest('.card, .cast .c') : null;
+  const t = e.target && e.target.closest ? e.target.closest('.card, .mt, .cast .c') : null;
   if (!t || t === cur || !t.hasAttribute('data-f') || t.offsetParent === null || !matchMedia('(hover:hover) and (pointer:fine)').matches) return;
   focus(t, false, true);
 }, { passive: true });
@@ -100,6 +100,20 @@ const closestX = (list, x) => {
   for (let i = 0; i < list.length; i++) { const d = Math.abs(centerX(list[i]) - x); if (d < bd) { bd = d; best = list[i]; } }
   return best;
 };
+
+// Vers une barre de choix (groupes, sports) : toujours la puce active, pas la plus proche.
+const selIn = (el) => { const b = el.closest && el.closest('.gbar, .sptabs'); if (!b || b.contains(cur)) return el; const s = b.querySelector('.sel[data-f]'); return s && s.offsetParent ? s : el; };
+
+// Onglet TV, au-dessus de la première rangée : le bouton de la bannière (PC), sinon la puce active ; toujours le même chemin, quelle que soit la colonne.
+const seenEl = (e) => (e && e.offsetParent ? e : null);
+const liveTop = (el) => { const p = el.closest('.p-live'); return p && el.closest('.rows') ? seenEl(p.querySelector('.lh-go')) || seenEl(p.querySelector('.gbar .sel[data-f]')) : null; };
+function liveMove(dir) {
+  const p = cur && cur.closest && cur.closest('.p-live'); if (!p || (dir !== 'up' && dir !== 'down') || p.classList.contains('ls-on')) return null;
+  const rowsTop = () => seenEl(p.querySelector('.rows .sptabs .sel')) || seenEl(p.querySelector('.rows [data-f]'));
+  if (cur.closest('.lh')) return dir === 'up' ? seenEl(p.querySelector('.gbar .sel[data-f]')) : rowsTop();
+  if (dir === 'down' && cur.closest('.gbar, .lsbar')) return seenEl(p.querySelector('.lh-go')) || rowsTop();
+  return null;
+}
 
 // Déplacement dans une rangée d'affiches : sans mesurer toute la page.
 function rowMove(dir) {
@@ -136,10 +150,10 @@ function rowMove(dir) {
   const holder = row.closest('.row') || row.parentElement;
   let o = sibling(holder, dir);
   while (o && !(o.querySelector && o.querySelector(sel)) && !(o.hasAttribute && o.hasAttribute('data-f'))) o = sibling(o, dir);
-  if (!o) return false;
+  if (!o) { const t = dir === 'up' && liveTop(row); if (t) { focus(t); return true; } return false; }
   if (o.hasAttribute('data-f')) { focus(o); return true; }
   const best = closestX(o.querySelectorAll(sel), centerX(cur));
-  if (best) focus(best);
+  if (best) focus(selIn(best));
   return true;
 }
 
@@ -168,7 +182,7 @@ function railMove(dir) {
 // Point d'entrée de la page depuis le menu : le bouton de la bannière, sinon la première affiche, sinon l'élément le plus haut puis le plus à gauche.
 function pageEntry(topmost) {
   const hp = document.querySelector('#hplay');
-  let t = topmost ? null : hp && hp.offsetParent !== null ? hp : document.querySelector('#main .rows .card');
+  let t = topmost ? null : hp && hp.offsetParent !== null ? hp : document.querySelector('#main .rows .mt, #main .rows .card');
   // Recherche TV : on entre toujours par le clavier (première touche), jamais par les filtres au-dessus des résultats.
   if (!t) { const k = document.querySelector('#main .tvs .key'); if (k && k.offsetParent !== null) t = k; }
   if (!t) {
@@ -214,6 +228,7 @@ function move(dir) {
   const open = document.querySelectorAll('.modal:not(.hidden)'); // fenêtres superposées (fiche, acteur…) : celle du dessus, la dernière, répond
   const scope = open.length ? open[open.length - 1] : document;
   if (cur && cur.isConnected && cur.offsetParent !== null && !scope.querySelector('.modal') && rowMove(dir)) return;
+  if (scope === document) { const lm = liveMove(dir); if (lm) return focus(lm); }
   // Réglages : haut / bas passent à la ligne voisine, sur le choix déjà coché (sinon les choix alignés à droite étaient sautés).
   const form = cur && cur.isConnected && (dir === 'up' || dir === 'down') && cur.closest && cur.closest('.settings, .panel');
   if (form) {
@@ -288,7 +303,7 @@ function move(dir) {
     const s = primary + side * 3;
     if (s < bs) { bs = s; best = e; }
   }
-  if (best) focus(best);
+  if (best) focus(dir === 'up' || dir === 'down' ? selIn(best) : best);
   else if (dir === 'left' && railTab()) toRail();
   else if (dir === 'up' || dir === 'down') readScroll(scope, dir);
 }

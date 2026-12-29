@@ -1,0 +1,262 @@
+// Onglet TV : bannière d'ambiance (affiche du match ou programme de la chaîne sélectionnée) et matchs reliés aux chaînes du compte.
+import { $, h, esc } from './dom.js';
+import { S } from './state.js';
+import { app } from './app.js';
+import { current, focus } from './nav.js';
+import { isTv } from './native.js';
+import { capLive, eventInfo, passTeam } from './channels.js';
+import { epgNow, pushRecent } from './livetv.js';
+import { programArt } from './tmdb.js';
+import { hm } from './format.js';
+import { getImage } from './rows.js';
+import { hash } from './heroui.js';
+import { open, rowHints } from './detailui.js';
+import { play, playerOpen } from './playback.js';
+import { outsideClose, toast } from './ui.js';
+import { SPORTS, matches, scanGuide, guideState, linkMatch, otherLives, isLive, isSoon, nick, nickName, US } from './sportdata.js';
+
+const two = (n) => ('0' + n).slice(-2);
+const clock = (t) => { const d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()); };
+const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+// Journée de télévision : un match de 1 h du matin appartient à la soirée de la veille.
+const tvDay = (t) => { const d = new Date(t - 6 * 3600e3); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const dayName = (t) => { const k = tvDay(t), n = Math.round((k - tvDay(Date.now())) / 864e5), d = new Date(k); return n <= 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : DAYS[d.getDay()].replace(/^./, (c) => c.toUpperCase()) + ' ' + (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + MONTHS[d.getMonth()]; };
+const shortDay = (t) => { const n = dayName(t); return n === 'Demain' ? n : n.slice(0, 3) + '.'; };
+const night = (t) => new Date(t).getHours() < 6;
+const whenOf = (m) => { const n = dayName(m.t); return night(m.t) ? (n === 'Aujourd’hui' ? 'Cette nuit' : n === 'Demain' ? 'Demain dans la nuit' : n + ', dans la nuit') : n; };
+const rgba = (c, a) => { const v = parseInt(c.slice(1), 16); return `rgba(${v >> 16},${(v >> 8) & 255},${v & 255},${a})`; };
+// Couleurs d'équipe parfois criardes (bleu ou jaune purs) : assombries pour rester un fond.
+const deep = (c, k) => { const v = parseInt(c.slice(1), 16), f = (x) => Math.round(x * k + 11 * (1 - k)); return '#' + ((1 << 24) + (f(v >> 16) << 16) + (f((v >> 8) & 255) << 8) + f(v & 255)).toString(16).slice(1); };
+const url = (u) => `url("${String(u).replace(/"/g, '%22')}")`;
+const busyPlaying = () => playerOpen() || S.playing || document.hidden;
+// Écusson d'équipe : version pour fond sombre, sinon la normale, sinon les initiales. `px` : petite taille demandée au serveur d'images.
+function crest(el, x, px) {
+  const ini = () => { el.classList.add('ini'); el.textContent = String(x.s || x.n).split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(); };
+  if (!x.logo) return ini();
+  const size = (u) => (px && u.indexOf('https://a.espncdn.com/i/') === 0 ? u.replace('https://a.espncdn.com/i/', 'https://a.espncdn.com/combiner/i?img=/i/') + '&w=' + px + '&h=' + px : u);
+  const ok = (u) => { el.style.backgroundImage = url(u); }, dark = x.logo.replace('/500/', '/500-dark/');
+  getImage(size(dark), ok, () => (dark === x.logo ? ini() : getImage(size(x.logo), ok, ini)));
+}
+const inMin = (m) => { const n = Math.round((m.t - Date.now()) / 60e3); return n > 0 ? 'Dans ' + n + ' min' : 'Imminent'; };
+
+// ---------- chaîne d'un match ----------
+const chanName = (l) => { const n = l.item.name || ''; if (/league pass/i.test(n)) return 'League Pass ' + nickName(passTeam(l.item)); return capLive(l.item, '') + (l.cc && l.cc !== 'FR' ? ' · ' + l.cc : ''); };
+const why = (l, m) => (l.why === 'guide' ? 'Annoncé au guide à ' + clock(l.at) : l.why === 'equipe' ? 'Chaîne de l’équipe, ouverte pendant ses matchs' : l.why === 'us' ? 'Diffuseur américain du match' : l.why === 'compet' ? (l.sure ? 'Diffuse ce match de ' + m.comp : 'Diffuse un match de ' + m.comp + ', affiche non précisée') : 'A les droits (' + m.comp + '), numéro de chaîne non annoncé');
+/** Chaîne ouverte sans demander : match en cours ou bientôt, et liaison sûre. */
+const direct = (m) => ((isLive(m) || isSoon(m)) && m.links && m.links[0] && m.links[0].sure ? m.links[0] : null);
+function watch(l, m) {
+  const c = current(); S.retMt = c && c.classList.contains('mt') ? c : null;
+  pushRecent(l.item);
+  // Haut / bas dans le lecteur passe d'une chaîne du match à l'autre.
+  const q = m ? m.links.filter((x) => x.sure || x === l).map((x) => x.item) : [l.item];
+  play(l.item, q, Math.max(0, q.indexOf(l.item)));
+}
+export function openMatch(m, ask, find) {
+  const d = !ask && direct(m);
+  if (d) return watch(d, m);
+  const ls = m.links || [], last = current();
+  const box = h(`<div class="modal pickopt pop mtpick"><div class="cp-in"><div class="cp-head"><h2>${esc(m.home.s)} – ${esc(m.away.s)}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>
+    <p class="mtp-s">${esc(isLive(m) ? 'En direct' : whenOf(m) + ' à ' + clock(m.t))} · ${esc(m.comp)}</p><div class="cp-list scroll-y"></div></div></div>`);
+  const list = $('.cp-list', box);
+  box._close = () => { box.remove(); if (last && last.isConnected) focus(last); };
+  const add = (html, fn) => { const b = h(`<button data-f class="opt">${html}</button>`); b.onclick = fn; list.appendChild(b); return b; };
+  ls.slice(0, 12).forEach((l) => { const b = add(`<i class="mt-logo"></i><span>${esc(chanName(l))}<small>${esc(why(l, m))}</small></span>`, () => { box.remove(); if (last && last.isConnected) focus(last, false); watch(l, m); }); logo($('.mt-logo', b), l.item); });
+  if (find) add('<span>Chercher une autre chaîne<small>Recherche par nom d’équipe</small></span>', () => { box.remove(); find(US.test(m.sport) ? nick(m.home.en) : m.home.s); });
+  app.appendChild(box);
+  $('.d-close', box).onclick = box._close; outsideClose(box);
+  focus($('.opt', box) || $('.d-close', box));
+}
+function logo(el, it) { if (!el) return; if (!it.icon) { el.classList.add('none'); return; } getImage(it.icon, (u) => { el.style.backgroundImage = url(u); }, () => el.classList.add('none')); }
+
+// ---------- bannière ----------
+const PIC = () => (Math.max(innerWidth, innerHeight) * (window.devicePixelRatio || 1) > 2000 ? 'original' : 'w1280');
+export function tvHero(pane) {
+  const amb = h('<div class="tamb" aria-hidden="true"><div class="tamb-in"></div></div>'), box = $('.tamb-in', amb);
+  const el = h('<section class="lh"><div class="lh-in"></div></section>'), inn = $('.lh-in', el);
+  let key = '', act = null, t = 0, n = 0, mouse = 0;
+  const layer = (css, k) => {
+    const d = h('<div class="tamb-l"></div>'); d.innerHTML = css.html || ''; if (css.bg) d.style.background = css.bg; else d.classList.add('base'); d._k = k;
+    box.appendChild(d); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('on')));
+    setTimeout(() => { while (box.firstChild && box.firstChild !== d && box.contains(d)) box.removeChild(box.firstChild); }, 650);
+    return d;
+  };
+  const put = (html) => { inn.innerHTML = html; inn.classList.remove('in'); void inn.offsetWidth; inn.classList.add('in'); };
+  const matchHtml = (m) => {
+    const l = m.links && m.links[0], d = direct(m), mid = isLive(m) || m.state === 'post' ? `<b class="lh-sc">${esc(m.home.score || '0')}<i>–</i>${esc(m.away.score || '0')}</b>` : `<b class="lh-sc">${clock(m.t)}</b>`;
+    const st = m.off ? 'Reporté' : isLive(m) ? '<i class="dot"></i>En direct' + (m.clock ? ' · ' + esc(m.clock) : '') : m.state === 'post' ? 'Terminé' : isSoon(m) ? inMin(m) : esc(whenOf(m));
+    const tm = (x) => `<div class="lh-t"><i class="lh-logo"></i><b>${esc(x.s)}</b></div>`;
+    return `<div class="lh-k">${esc(m.comp)}</div><div class="lh-vs">${tm(m.home)}<div class="lh-mid">${mid}<span>${st}</span></div>${tm(m.away)}</div>`
+      + `<div class="lh-a">${isTv || !l ? '' : `<button data-f class="btn lh-go">${d ? '▶ Regarder' : 'Voir les chaînes'}</button>`}${l ? `<span class="lh-ch"><i class="mt-logo"></i><b>${esc(chanName(l))}</b>${l.sure ? '' : '<em>à confirmer</em>'}</span>` : ''}</div>`;
+  };
+  const api = {
+    amb, el, find: null,
+    match(m, soft) {
+      const k = 'm' + m.id, sig = k + matchHtml(m); act = () => openMatch(m, false, api.find);
+      if (key === k && soft && api.sig === sig) return;
+      if (key !== k) {
+        const d = layer({ bg: `radial-gradient(75% 130% at 0% 25%,${rgba(deep(m.home.c, 0.62), 1)},${rgba(deep(m.home.c, 0.62), 0)} 72%),radial-gradient(75% 130% at 100% 25%,${rgba(deep(m.away.c, 0.62), 1)},${rgba(deep(m.away.c, 0.62), 0)} 72%),#0b0c11`, html: '<i class="tamb-g l"></i><i class="tamb-g r"></i>' }, k), g = d.querySelectorAll('.tamb-g');
+        if (m.home.logo) crest(g[0], m.home); if (m.away.logo) crest(g[1], m.away);
+      }
+      const same = key === k; key = k; api.sig = sig; n++;
+      el.className = 'lh lh-m'; if (same) inn.innerHTML = matchHtml(m); else put(matchHtml(m));
+      const lo = inn.querySelectorAll('.lh-logo'); crest(lo[0], m.home); crest(lo[1], m.away);
+      api.m = m;
+      const l = m.links && m.links[0]; if (l) logo($('.mt-logo', inn), l.item);
+    },
+    // Rien à montrer : un titre et une phrase, sur un fond neutre.
+    plain(title, sub) {
+      const k = 'p' + title + sub; if (key === k) return; key = k; api.m = null; n++; act = null;
+      layer({}, k);
+      el.className = 'lh lh-c'; put(`<h1>${esc(title)}</h1><div class="lh-k lh-s">${esc(sub)}</div>`);
+    },
+    channel(it) {
+      const k = 'c' + it.id; if (key === k) return; api.m = null; key = k; api.sig = ''; const my = ++n, hue = hash(capLive(it, '').split(' ')[0]) % 360;
+      act = () => open(it);
+      const d = layer({ bg: `radial-gradient(80% 130% at 85% 20%,hsla(${hue},55%,34%,.8),hsla(${hue},55%,20%,0) 75%),#0b0c11`, html: '<i class="tamb-g r solo"></i>' }, k), g = $('.tamb-g', d);
+      if (it.icon) getImage(it.icon, (u) => { g.style.backgroundImage = url(u); }, null, true);
+      const ev = eventInfo(it), show = (title, e) => {
+        const pct = e && e.end > e.start ? Math.max(2, Math.min(100, Math.round(((Date.now() / 1000 - e.start) / (e.end - e.start)) * 100))) : 0;
+        put(`<div class="lh-k"><i class="mt-logo"></i>${title ? esc(capLive(it, '')) : 'En direct'}</div><h1>${esc(title || capLive(it, ''))}</h1>${pct ? `<div class="lh-p"><span>${hm(e.start)}</span><div><i style="width:${pct}%"></i></div><span>${hm(e.end)}</span></div>` : ''}${isTv ? '' : '<div class="lh-a"><button data-f class="btn lh-go">▶ Regarder</button></div>'}`);
+        logo($('.mt-logo', inn), it);
+      };
+      el.className = 'lh lh-c'; show(ev);
+      if (ev) return;
+      epgNow(it).then((e) => {
+        if (my !== n || !e || !e.title) return;
+        show(e.title, e);
+        programArt(e.title).then((p) => { if (my !== n || !p || !p.backdrop) return; getImage(p.backdrop.replace(/\/w780\//, '/' + PIC() + '/'), (u) => { if (my === n) layer({ bg: `linear-gradient(90deg,rgba(11,12,17,.82),rgba(11,12,17,.15) 70%),${url(u)} center 25%/cover no-repeat #0b0c11` }, k); }, null, true); }, () => {});
+      });
+    },
+    // Télécommande : la bannière attend que la sélection se pose. Souris : que le curseur s'arrête sur la carte, sinon le trajet vers « Regarder » changerait de match.
+    later(fn, card) {
+      clearTimeout(t); const byMouse = Date.now() - mouse < 400;
+      const run = () => { if (!el.isConnected || playerOpen()) return; if (byMouse) { if (Date.now() - mouse < 320) { t = setTimeout(run, 100); return; } if (card && !card.matches(':hover')) return; } fn(); };
+      t = setTimeout(run, byMouse ? 320 : 180);
+    },
+    empty: () => !key,
+  };
+  el.addEventListener('click', () => { if (act) act(); });
+  // En descendant, la bannière s'efface en entier au lieu de laisser un titre coupé.
+  const away = () => { const m = $('#main'); if (m && el.isConnected) pane.classList.toggle('away', m.scrollTop > el.offsetHeight * 0.45); };
+  const main = $('#main'); if (main) main.addEventListener('scroll', away, { passive: true });
+  pane.addEventListener('mousemove', () => { mouse = Date.now(); }, { passive: true });
+  api.stop = () => { clearTimeout(t); if (main) main.removeEventListener('scroll', away); };
+  pane.insertBefore(amb, pane.firstChild);
+  return api;
+}
+
+// ---------- cartes de match ----------
+function cardHtml(m, mixed) {
+  const l = m.links && m.links[0], d = direct(m), on = isLive(m), post = m.state === 'post', sc = on || post;
+  const st = m.off ? '<b>Reporté</b>' : on ? `<b class="mt-on"><i class="dot"></i>${esc(m.clock || 'Direct')}</b>` : post ? '<b>Terminé</b>' : isSoon(m) ? `<b class="mt-sn">${inMin(m)}</b>` : `<b>${mixed && tvDay(m.t) !== tvDay(Date.now()) ? '<small>' + shortDay(m.t) + '</small> ' : ''}${clock(m.t)}${night(m.t) && !(mixed && tvDay(m.t) !== tvDay(Date.now())) ? ' <small>nuit</small>' : ''}</b>`;
+  const lose = (a, b) => (post && +a.score < +b.score ? ' lo' : '');
+  const t = (x, o) => `<div class="mt-t${lose(x, o)}"><i class="mt-tl"></i><span>${esc(x.s)}</span>${sc ? `<em>${esc(x.score || '0')}</em>` : ''}</div>`;
+  return `<i class="mt-g" style="background:linear-gradient(100deg,${rgba(deep(m.home.c, 0.7), 0.6)},rgba(255,255,255,.03) 48%,${rgba(deep(m.away.c, 0.7), 0.6)})"></i><div class="mt-h"><span>${esc(m.comp)}</span>${st}</div>${t(m.home, m.away)}${t(m.away, m.home)}`
+    + (post ? '' : `<div class="mt-c">${l ? `<i class="mt-logo"></i><span>${esc(l.why === 'droits' ? l.label : chanName(l))}${l.sure || l.why === 'droits' ? '' : ' ?'}</span>${d ? '<b class="mt-pl">▶</b>' : ''}` : '<span class="no">Chaîne non trouvée</span>'}</div>`);
+}
+const label = (m) => `${m.comp}, ${m.home.n} contre ${m.away.n}, ${isLive(m) ? 'en direct ' + m.home.score + ' à ' + m.away.score : m.state === 'post' ? 'terminé' : whenOf(m) + ' à ' + clock(m.t)}${m.links && m.links[0] ? ', sur ' + chanName(m.links[0]) : ''}`;
+
+const touch = () => document.documentElement.classList.contains('touch');
+const IC = { all: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.1 1.2 6L12 16.4 6.6 19.4l1.2-6L3.300 9.300l6.100-.700z"/>', foot: '<circle cx="12" cy="12" r="9"/><path d="M12 7.500l4.200 3-1.600 5h-5.200l-1.600-5zM12 3v4.500M3.500 10l4.300.500M20.500 10l-4.300.500M6.800 19.300l2.600-3.800M17.200 19.300l-2.600-3.800"/>', nba: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.600 5.600c3.600 3.600 3.600 9.200 0 12.800M18.400 5.600c-3.600 3.600-3.600 9.200 0 12.800"/>', rugby: '<ellipse cx="12" cy="12" rx="10" ry="6" transform="rotate(-40 12 12)"/><path d="M8.500 15l7-6M10 11.500l2.500 3M12 10l2.500 3"/>', nfl: '<path d="M4 20C3 11 11 3 20 4c1 9-7 17-16 16zM9 15l6-6M10 12l2 2M12 10l2 2M4.500 14.500l5 5M14.500 4.500l5 5"/>', nhl: '<path d="M7 3l6.500 13.500c.500 1 1.500 1.500 2.500 1.500h5v3h-6.500c-1.800 0-3-.900-3.800-2.500L5 4M3 19h5v2H3z"/>', autres: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5H4.500c0 3 1.200 4.500 3.700 5M16 5h3.500c0 3-1.200 4.500-3.700 5M12 13v4M8.500 20h7M10 17h4"/>' };
+const TABS = [{ id: '', name: 'À la une', ic: 'all' }].concat(SPORTS.map((s) => ({ id: s.id, name: s.name, ic: s.id })), [{ id: 'autres', name: 'Autres', ic: 'autres' }]);
+
+/**
+ * Matchs dans une page : `full` = espace Sport (sélecteur, tous les jours) ; sinon une seule rangée sur « À la une ».
+ * Les rangées sont posées dans `host`, avant les chaînes ; chaque carte est gardée d'une mise à jour à l'autre (sélection et défilement intacts).
+ */
+export function sportRows(host, hero, { full, find, onTab }) {
+  let tab = '', auto = null, list = null, dead = false, timer = 0, first = true, failed = false, since = Date.now();
+  const cards = new Map(), rows = new Map(), others = new Map();
+  hero.find = find;
+  const end = document.createComment('sport'); host.insertBefore(end, host.firstChild);
+  const alive = () => !dead && end.parentNode === host;
+  let tabs = null;
+  if (full) {
+    tabs = h(`<section class="row sptabs"><div class="row-scroll" role="tablist">${TABS.map((x, i) => `<button data-f class="spt${i ? '' : ' sel'}" role="tab" aria-selected="${!i}" data-t="${x.id}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[x.ic]}</svg>${esc(x.name)}</button>`).join('')}</div></section>`);
+    rowHints($('.row-scroll', tabs), tabs);
+    host.insertBefore(tabs, end);
+    tabs.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.spt'); if (!b || b.dataset.t === tab) return; tab = b.dataset.t; tabs.querySelectorAll('.spt').forEach((x) => { const on = x === b; x.classList.toggle('sel', on); x.setAttribute('aria-selected', on); }); list = null; first = true; failed = false; hero.m = null; since = Date.now(); draw(); load(); if (onTab) onTab(tab); });
+  }
+  const row = (id, title) => { let r = rows.get(id); if (!r) { r = h('<section class="row mrow"><h2></h2><div class="row-scroll"></div></section>'); rowHints($('.row-scroll', r), r); rows.set(id, r); } const t = $('h2', r); if (t.textContent !== title) t.textContent = title; return r; };
+  const card = (m) => {
+    let c = cards.get(m.id);
+    if (!c) { c = h('<div class="mt" data-f role="button"></div>'); c._hold = true; c._long = () => openMatch(c._m, true, find); c.addEventListener('contextmenu', (e) => { e.preventDefault(); c._lp = Date.now(); c._long(); }); cards.set(m.id, c); }
+    c._m = m; const html = cardHtml(m, !full);
+    if (c._html !== html) {
+      c._html = html; c.className = 'mt' + (isLive(m) ? ' on' : '') + (m.state === 'post' ? ' post' : '') + (c === current() && c.classList.contains('focus') ? ' focus' : ''); c.innerHTML = html; c.setAttribute('aria-label', label(m));
+      const lo = c.querySelectorAll('.mt-tl'); crest(lo[0], m.home, 100); crest(lo[1], m.away, 100);
+      if (m.links && m.links[0]) logo($('.mt-logo', c), m.links[0].item);
+    }
+    return c;
+  };
+  const other = (p) => {
+    const on = p.s <= Date.now(), k = p.ch.k + p.s + on; let c = others.get(k);
+    if (!c) {
+      const hue = hash(p.name) % 360, l = { item: p.ch.item, cc: p.ch.cc };
+      c = h(`<div class="mt ot${on ? ' on' : ''}" data-f role="button" aria-label="${esc(p.name + ', sur ' + chanName(l))}"><i class="mt-g" style="background:linear-gradient(100deg,hsla(${hue},55%,45%,.5),rgba(255,255,255,.03) 70%)"></i><div class="mt-h"><span>${esc(on ? 'En cours' : dayName(p.s))}</span>${on ? '<b class="mt-on"><i class="dot"></i>Direct</b>' : `<b>${clock(p.s)}</b>`}</div><div class="mt-n">${esc(p.name)}</div><div class="mt-c"><i class="mt-logo"></i><span>${esc(chanName(l))}</span>${on ? '<b class="mt-pl">▶</b>' : ''}</div></div>`);
+      logo($('.mt-logo', c), l.item); c._o = p; others.set(k, c);
+    }
+    return c;
+  };
+  const fill = (r, els) => { const sc = $('.row-scroll', r); els.forEach((e, i) => { if (sc.children[i] !== e) sc.insertBefore(e, sc.children[i] || null); }); while (sc.children.length > els.length) sc.removeChild(sc.lastChild); };
+  const skeleton = () => { const r = row('sk', 'Matchs en direct et à venir'); if (!r.querySelector('.sk')) fill(r, Array.from({ length: 6 }, () => h('<div class="mt sk" data-f aria-label="Chargement des matchs"></div>'))); return r; };
+  // Suite de rangées voulue : posée dans l'ordre, sans toucher à celles qui sont déjà à leur place.
+  const place = (want) => {
+    // Rien n'a encore été choisi : la sélection reste sur la première carte quand d'autres matchs arrivent devant.
+    const first0 = want[0] && $('.row-scroll', want[0]).firstChild;
+    const was = current() && current() === auto && first0 && first0 !== auto && first0._m ? (focus(auto = first0, false, touch()), first0) : current(), inside = was && was.closest && was.closest('.mrow') && host.contains(was);
+    rows.forEach((r) => { if (want.indexOf(r) < 0 && r.parentNode) r.parentNode.removeChild(r); });
+    let at = tabs ? tabs.nextSibling : host.firstChild;
+    want.forEach((r) => { if (at === r) at = r.nextSibling; else host.insertBefore(r, at); });
+    host.querySelectorAll('.mrow .row-scroll').forEach((s) => s._hints && s.dispatchEvent(new Event('scroll')));
+    if (inside && !was.isConnected) { const f = host.querySelector('.mrow [data-f]') || (tabs && $('.spt.sel', tabs)) || host.querySelector('.card'); if (f) { focus(f, false, touch()); auto = f; } }
+    else if (inside && !touch() && host.offsetParent) {
+      // La carte choisie a pu changer de rang (match qui passe en direct) : elle reste visible.
+      const sc = was.parentNode, l = was.offsetLeft, m = innerWidth * 0.04;
+      if (l - m < sc.scrollLeft) sc.scrollLeft = Math.max(0, l - m); else if (l + was.offsetWidth + m > sc.scrollLeft + sc.clientWidth) sc.scrollLeft = l + was.offsetWidth + m - sc.clientWidth;
+    }
+  };
+  function draw() {
+    if (!alive()) return;
+    const want = [], g = guideState(), msg = (id, t) => { const r = row(id, ''); if (r.dataset.m !== t) { r.dataset.m = t; r.className = 'row mrow msg'; $('.row-scroll', r).innerHTML = `<p>${esc(t)}</p>`; } return r; };
+    if (!list) { if (failed) { if (full) want.push(msg('ko', 'Les matchs ne répondent pas pour le moment. Tes chaînes de sport sont juste en dessous.')); } else want.push(skeleton()); return place(want); }
+    const all = list || [];
+    all.forEach((m) => { m.links = m.state === 'post' ? [] : linkMatch(m, all); });
+    // Seulement ce que le compte peut montrer ; sur « À la une », les petites compétitions doivent être annoncées par le guide.
+    const ok = all.filter((m) => m.state !== 'post' && m.links.length && (tab || m.links[0].sure || m.rank <= 6)), on = ok.filter(isLive).sort((a, b) => a.rank - b.rank || b.links[0].sure - a.links[0].sure || a.t - b.t), next = ok.filter((m) => !isLive(m));
+    if (!full) { const l = on.concat(next.slice().sort((a, b) => (isSoon(b) - isSoon(a)) || tvDay(a.t) - tvDay(b.t) || (a.rank > 9) - (b.rank > 9) || a.t - b.t)).slice(0, 16); if (l.length) { const r = row('une', 'Matchs en direct et à venir'); fill(r, l.map(card)); want.push(r); } }
+    else if (tab !== 'autres') {
+      if (on.length) { const r = row('live', 'En direct'); fill(r, on.map(card)); want.push(r); }
+      const days = []; next.forEach((m) => { const k = tvDay(m.t); let d = days.find((x) => x.k === k); if (!d) days.push(d = { k, t: m.t, l: [] }); d.l.push(m); });
+      days.sort((a, b) => a.k - b.k).slice(0, tab ? 6 : 2).forEach((d) => { const r = row('d' + d.k, dayName(d.t)); fill(r, d.l.slice(0, 40).map(card)); want.push(r); });
+      const past = tab ? all.filter((m) => m.state === 'post' && m.rank < 10).sort((a, b) => a.rank - b.rank || b.t - a.t).slice(0, 20) : [];
+      if (past.length) { const r = row('post', 'Terminés'); fill(r, past.map(card)); want.push(r); }
+    }
+    if (full && (!tab || tab === 'autres')) { const o = otherLives(all).slice(0, tab ? 40 : 14); if (o.length) { const r = row('autres', 'Autres directs'); fill(r, o.map(other)); want.push(r); } }
+    const name = (TABS.find((x) => x.id === tab) || {}).name, wait = g.busy && Date.now() - since < 20e3 && (all.length || tab === 'autres');
+const none = wait ? 'Recherche dans le guide de tes chaînes…' : tab === 'autres' ? 'Aucun autre direct annoncé par tes chaînes.' : all.length ? 'Aucun match annoncé sur tes chaînes dans les prochains jours.' : 'Aucun match prévu dans les prochains jours.', empty = full && !want.length;
+    if (empty && !first) want.push(msg('rien', none));
+    place(want);
+    const big = (m) => (m.rank <= 3 ? 0 : 1), star = tab === 'autres' ? null : on[0] || next.filter((m) => m.links[0].sure).sort((a, b) => tvDay(a.t) - tvDay(b.t) || big(a) - big(b) || a.t - b.t || a.rank - b.rank)[0] || next[0];
+    // Match affiché : tenu à jour (score, minute) ; tant que rien n'est choisi, la bannière suit l'affiche du moment.
+    const shown = hero.m && all.find((m) => m.id === hero.m.id);
+    if (star && first) { hero.star = star.id; hero.match(star, true); }
+    else if (shown && shown.links.length) hero.match(shown, true);
+    else if (full && first && !star) { const o = (!tab || tab === 'autres') && otherLives(all)[0]; if (o) hero.channel(o.ch.item); else hero.plain(name, none); }
+  }
+  let dt = 0; const soonDraw = () => { if (!dt) dt = setTimeout(() => { dt = 0; draw(); }, 900); };
+  async function load() {
+    const my = tab;
+    try { const l = await matches(my === 'autres' ? '' : my, my && my !== 'autres' ? 5 : 2); if (my !== tab || !alive()) return; list = l; failed = false; } catch { if (my !== tab || !alive()) return; if (my === 'autres') list = list || []; else failed = !list; }
+    draw();
+    scanGuide(soonDraw, busyPlaying).then(() => { if (alive()) { draw(); if (hero.m) first = false; } });
+  }
+  const tick = () => { if (dead) return; if (end.parentNode === host && document.contains(host) && !busyPlaying()) load(); timer = setTimeout(tick, 45e3); };
+  host.addEventListener('focusitem', (e) => { if (!alive()) return; const c = e.target; if (c !== auto) first = false; if (c._m) hero.later(() => hero.match(c._m), c); else if (c._o) hero.later(() => hero.channel(c._o.ch.item), c); });
+  host.addEventListener('click', (e) => {
+    const c = alive() && e.target.closest ? e.target.closest('.mt') : null; if (!c || Date.now() - (c._lp || 0) < 900) return;
+    if (c._m) { first = false; if (c._m.state === 'post') { hero.match(c._m); return; } openMatch(c._m, false, find); } else if (c._o) { if (c._o.s - Date.now() > 30 * 60e3) { hero.channel(c._o.ch.item); toast(`${c._o.name} : ${whenOf({ t: c._o.s }).toLowerCase()} à ${clock(c._o.s)}`); } else watch({ item: c._o.ch.item }, null); }
+  });
+  draw(); load(); timer = setTimeout(tick, 45e3);
+  return { stop() { dead = true; clearTimeout(timer); clearTimeout(dt); if (end.parentNode) end.parentNode.removeChild(end); }, first: () => host.querySelector('.mrow [data-f]') };
+}

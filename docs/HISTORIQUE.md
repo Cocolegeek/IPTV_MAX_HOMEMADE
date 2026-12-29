@@ -1,6 +1,15 @@
 <!-- Journal détaillé de toutes les sessions (≈150 Ko). Ne pas le lire en entier : chercher avec `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`. Le résumé à jour est MEMORY.md. -->
 # État du projet (au 5 décembre 2026)
 
+- **Onglet TV refondu, sport en direct (29 déc., demande utilisateur : « refonte globale, audacieuse, hyper clean, sur tout support »)** :
+  - *Données* (`src/sportdata.js`) : API publique ESPN sans clé (`site.api.espn.com`, non officielle, une requête par jour américain, plages de dates refusées) : foot, NBA, rugby, NFL, NHL. Guide du fournisseur par `api.epgDays` (`get_simple_data_table`, 4 à 5 jours), lu 2 chaînes à la fois, gardé 6 h (`sportGuide`), en pause pendant une lecture, arrêté 30 min après 3 refus.
+  - *Liaison* (`linkMatch`) : affiche dans le titre du guide, sinon League Pass de l'équipe, diffuseur américain, compétition annoncée sans affiche, détenteur des droits. `sure` seulement si un seul match est possible ; autres sports, équipes féminines ou jeunes, magazines et rediffusions écartés (`KIND`, `TEAM2`, `TALK`). Sports américains : surnom seulement, jamais la ville.
+  - *Droits en France* (relevé du 29/12/2026, dans `COMPS`) : Ligue 1 sur Ligue 1+, Liga et Serie A sur DAZN ; à revoir chaque été.
+  - *Page* (`src/tvpage.js`) : `tvHero` (fond en couches, écussons, opacité seule), `sportRows` (cartes gardées d'une mise à jour à l'autre, scores toutes les 45 s hors lecture), `openMatch`. À la souris, la bannière attend que le curseur s'arrête. `pane._stop` / `dropPane` arrêtent minuteries et écouteurs.
+  - *Chaînes* : étranger réuni par pays, une rangée par marque française, League Pass par équipe, longues rangées créées à la demande, recherche avec numéro exact et une faute tolérée.
+  - *Audit* : 2 sous-agents avant, 4 après (TV, PC, téléphone et tablette, code). Mesure TV processeur ralenti ×6 : flèches 7 à 37 ms (médianes), ouverture de Sport 299 ms.
+  - *Reste* : le guide ne dit pas l'affiche de Canal+ Live 4 à 18, Ligue 1+ et DAZN ; pas de données ESPN pour l'Euroligue.
+
 - **Fiches refaites (27 déc., demande utilisateur : « beaucoup plus clean, hyper propre moderne plus pro »)** :
   - *Version* : l'ancien bouton passait à la ligne selon son libellé. `verField()` : champ de largeur fixe sous Lecture, feuille `chooseSheet` (définition en gras, langue à côté, versions de même définition regroupées). `switchVer` garde les boutons en place (`.actions.wait`) et le focus sur le champ. Saisons : même champ dans l'en-tête « Épisodes » (téléphone, PC) ; pastilles gardées sur TV.
   - *Actions* : `.d-sec` (favori, bande-annonce) est dans `.actions` sur grand écran, sous le résumé sur téléphone. Lecture reste blanc au toucher ; rouge = sélection à la télécommande.

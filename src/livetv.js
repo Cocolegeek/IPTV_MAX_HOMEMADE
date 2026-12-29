@@ -3,7 +3,8 @@ import * as api from './api.js';
 import { kv } from './store.js';
 import { programArt } from './tmdb.js';
 import { norm } from './search.js';
-import { cleanCat, LIVE_GROUPS, PRIO, chName, eventInfo } from './channels.js';
+import { cleanCat, LIVE_GROUPS, PRIO, chName, chBase, isHome, isSportCh, eventInfo } from './channels.js';
+import { baseName } from './quality.js';
 import { hm } from './format.js';
 import { S } from './state.js';
 import { src, go } from './playback.js';
@@ -17,7 +18,7 @@ export function liveGroups() {
   const list = [];
   LIVE_GROUPS.forEach(([name, re]) => {
     const byCatName = new Map();
-    S.cat.live.forEach((x) => { if (typeof re === 'function' ? re(x) : (re.test(x.catName || '') || re.test(x.name || ''))) { const k = cleanCat(x.catName); if (!byCatName.has(k)) byCatName.set(k, []); byCatName.get(k).push(x); } });
+    S.cat.live.forEach((x) => { if (/^(Séries|Enfants|Musique)$/.test(name) && isSportCh(x)) return; if (typeof re === 'function' ? re(x) : (re.test(x.catName || '') || re.test(x.name || ''))) { const k = cleanCat(x.catName); if (!byCatName.has(k)) byCatName.set(k, []); byCatName.get(k).push(x); } });
     const n = [...byCatName.values()].reduce((a, v) => a + v.length, 0);
     if (n) list.push({ name, n, cats: [...byCatName] });
   });
@@ -26,7 +27,9 @@ export function liveGroups() {
 }
 export function liveFlat() {
   if (S.lf && S.lf.cat === S.cat) return S.lf.list;
-  const rank = (x) => { const n = norm(chName(x)); const i = PRIO.indexOf(n); return i >= 0 ? i : /^france 3 /.test(n) ? 2.5 : 1e6; };
+  // Nom sans pays, bouquet ni qualité (« |FR| CANAL+ FHD » → « canal ») ; une homonyme étrangère ne passe pas devant.
+  const prio = PRIO.map(norm);
+  const rank = (x) => { if (!isHome(x)) return 1e6; const n = norm(baseName(chBase(x.name))), i = prio.indexOf(n); return i >= 0 ? i : /^france 3 /.test(n) ? 900 : 1e5; };
   const list = S.cat.live.map((x, i) => ({ x, i, r: rank(x) })).sort((a, b) => a.r - b.r || a.i - b.i).map((e) => e.x);
   S.lf = { cat: S.cat, list };
   return list;

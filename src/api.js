@@ -181,6 +181,15 @@ export async function epgList(a, id, limit = 8) {
   } catch { return []; }
 }
 
+// Guide complet d'une chaîne, sur plusieurs jours (utilisé pour relier les matchs aux chaînes). null si le serveur ne répond pas.
+export async function epgDays(a, id) {
+  if (a.demo) return [];
+  try {
+    const j = await quiet(() => call(a, 'get_simple_data_table', `&stream_id=${id}`)), now = Date.now() / 1000;
+    return (j.epg_listings || []).filter((e) => +e.stop_timestamp > now - 3600).map((e) => ({ title: decEpg(e.title || ''), desc: decEpg(e.description || ''), start: +e.start_timestamp, end: +e.stop_timestamp })).filter((e) => e.end > e.start);
+  } catch { return null; }
+}
+
 export async function shortEpg(a, id) {
   if (a.demo) {
     // Démonstration : un programme fictif, pour voir l'affichage (titre, horaires, avancement).

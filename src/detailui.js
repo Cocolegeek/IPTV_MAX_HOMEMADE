@@ -198,7 +198,8 @@ function sameCard(c) {
 // Lecture lancée depuis une fiche : on la quitte en la retenant, pour y revenir à la fermeture du lecteur (voir endscreen.js).
 export function leaveFor(m) { S.retCard = m._origin || null; S.retFiche = { it: m._item, prev: m._prev, sy: m._sy }; m.remove(); }
 export function backToCard() {
-  const c = sameCard(S.retCard); S.retCard = null;
+  // Match : la carte est restée en place, même si une autre chaîne a été vue entre-temps.
+  const c = (S.retMt && S.retMt.isConnected && S.retMt) || sameCard(S.retCard); S.retCard = null; S.retMt = null;
   if (c) { focus(c, false); c.scrollIntoView && c.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 }
 function closeDetail(m, last) {

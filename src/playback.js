@@ -309,14 +309,17 @@ export const goBack = () => {
   const cp = $('.modal.catpick'); if (cp) return cp._close();
   const en = $('.modal.endnext'); if (en) return en._close();
   const dm = document.querySelectorAll('.modal.detail'), m = dm[dm.length - 1]; if (m) return m._back ? m._back() : m._close(); // la fiche ou l'acteur du dessus : Retour revient à la précédente s'il y en a une
+  // Recherche de chaînes remplie : Retour l'efface avant de quitter l'onglet.
+  const ls = $('#main .lsbar input');
+  if (ls && ls.value) { ls.value = ''; ls.dispatchEvent(new Event('input')); if (!document.documentElement.classList.contains('touch')) focus(ls); else ls.blur(); return; }
   // Téléphone : comme toute appli Android, Retour depuis un autre onglet ramène à l'accueil, puis depuis l'accueil quitte l'appli.
   if (!isTv && (matchMedia('(max-width:640px)').matches || (isPhone && !window.fluxDesktop))) { // téléphone, y compris en paysage
     if (!$('.topbar')) return 'exit';
     if (S.tab !== 'home') { showTab('home'); const mn = $('#main'); if (mn) mn.scrollTop = 0; return; }
     return 'exit';
   }
-  // Recherche de chaînes remplie : Retour l'efface avant de quitter l'onglet.
-  const ls = $('#main .lsbar input');
-  if (ls && ls.value) { ls.value = ''; ls.dispatchEvent(new Event('input')); return; }
+  // Loin dans l'onglet TV : un premier Retour remonte aux groupes, le suivant va au menu.
+  const mnl = $('#main'), cl = current(), gs = $('#main .p-live .gbar .sel');
+  if (gs && mnl && cl && cl.closest('.p-live .rows') && mnl.scrollTop > innerHeight * 0.8) { mnl.scrollTop = 0; focus(gs, false); return; }
   const t = document.querySelector('.tab.focus'); if (!t && $('.topbar') && !toMenu()) { focus($('.tab.active') || $('.tab')); const mn = $('#main'); if (mn) mn.scrollTop = 0; }
 };

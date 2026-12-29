@@ -191,7 +191,7 @@ const CREDITS = [
   ['TMDB', 'Affiches, visuels, synopsis, distributions, avis'],
   ['TVmaze', 'Séries, épisodes et images · CC BY-SA 4.0'],
   ['TheIntroDB', 'Repères d’intro, de résumé et de générique'],
-  ['TheSportsDB', 'Prochains matchs'],
+  ['ESPN', 'Matchs, scores et écussons'],
   ['iptv-org', 'Logos de chaînes, propriété de leurs titulaires'],
   ['YouTube', 'Lecture des bandes-annonces'],
 ];
