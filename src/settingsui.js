@@ -75,6 +75,7 @@ const OPT = {
   },
   uiSize: { kind: 'seg', ic: 'text', label: 'Taille du texte', vals: ['m', 'l', 'xl'], fmt: (v) => ({ m: 'Normale', l: 'Grande', xl: 'Très grande' }[v]) },
   menu: { kind: 'seg', ic: 'menu', label: 'Menu', vals: ['auto', 'top', 'side'], fmt: (v) => ({ auto: 'Auto', top: 'Barre du haut', side: 'Barre latérale' }[v]), seg: (v) => ({ auto: 'Auto', top: 'En haut', side: 'Sur le côté' }[v]) },
+  menuLand: { kind: 'seg', ic: 'menu', label: 'Menu en paysage', vals: ['top', 'side'], fmt: (v) => ({ top: 'Barre du haut', side: 'Barre latérale' }[v]), seg: (v) => ({ top: 'En haut', side: 'Sur le côté' }[v]), get: () => (S.st.menu === 'top' ? 'top' : 'side'), set: (v) => { S.st.menu = v; } },
   lowPower: { kind: 'switch', ic: 'motion', label: 'Animations réduites', hint: 'Pour les appareils lents' },
   buffer: { kind: 'seg', ic: 'buf', label: 'Mémoire tampon', vals: [0, 10, 20, 30, 60, 90], fmt: (v) => (v ? v + ' s' : 'Auto') },
   liveFormat: { kind: 'seg', ic: 'live', label: 'Format du direct', vals: ['auto', 'm3u8', 'ts'], fmt: (v) => ({ auto: 'Auto', ts: 'MPEG-TS', m3u8: 'HLS' }[v]) },
@@ -90,7 +91,7 @@ function applyOpt(key, val, onChange) {
   if (o.set) o.set(val); else S.st[key] = val;
   settings.set(S.st);
   document.documentElement.classList.toggle('low', S.st.lowPower);
-  if (key === 'menu') applyMenu();
+  if (key === 'menu' || key === 'menuLand') applyMenu();
   if (key === 'uiSize') applyText();
   if (key === 'sync') syncStart(S.acct);
   onChange && onChange(key);
@@ -301,7 +302,7 @@ export function settingsView(main) {
     sb.appendChild(actionRow('Plus de détails', '›', (b) => subDlg(b, () => { size._draw(); pv.draw(); })));
   }
   const aff = section('Affichage');
-  ['uiSize', 'intro'].concat(isPhone ? [] : ['menu']).concat(['lowPower']).forEach((k) => aff.appendChild(optButton(k)));
+  ['uiSize', 'intro'].concat([isPhone ? 'menuLand' : 'menu']).concat(['lowPower']).forEach((k) => aff.appendChild(optButton(k)));
   if (S.acct && !demo) {
     const acc = section('Compte');
     {

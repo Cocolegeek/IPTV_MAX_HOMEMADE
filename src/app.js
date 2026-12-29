@@ -53,7 +53,11 @@ document.documentElement.classList.toggle('low', S.st.lowPower);
 export const applyText = () => document.documentElement.style.setProperty('--ui', { l: 1.12, xl: 1.25 }[S.st.uiSize] || 1);
 applyText();
 document.documentElement.classList.toggle('istv', !!isTv);
-export const applyMenu = () => document.documentElement.classList.toggle('side', !isPhone && (S.st.menu === 'side' || ((S.st.menu || 'auto') === 'auto' && isTv)));
+// Téléphone : barre latérale seulement en paysage (écran plus large que 640 px), par défaut (réglable) ; en portrait il garde sa barre du bas.
+const landscapeWide = () => !!window.matchMedia && matchMedia('(min-width:641px) and (orientation:landscape)').matches;
+export const applyMenu = () => document.documentElement.classList.toggle('side', isPhone ? (S.st.menu !== 'top' && landscapeWide()) : (S.st.menu === 'side' || ((S.st.menu || 'auto') === 'auto' && isTv)));
+if (isPhone && window.matchMedia) { const mq = matchMedia('(min-width:641px) and (orientation:landscape)'); (mq.addEventListener ? mq.addEventListener('change', () => applyMenu()) : mq.addListener(() => applyMenu())); }
+document.documentElement.classList.toggle('phone', isPhone);
 applyMenu();
 if (window.matchMedia && matchMedia('(pointer:coarse)').matches && !isTv) {
   document.documentElement.classList.add('touch');

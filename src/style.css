@@ -519,6 +519,20 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
   .side .search,.side .settings{padding-top:2.4rem}
 }
 
+/* Téléphone en paysage : rail étroit d'icônes, toujours replié (le toucher ne doit pas ouvrir un panneau sur la page), les 7 entrées tiennent en hauteur. */
+@media (min-width:641px){
+  html.side.phone #app::after{display:none}
+  html.side.phone .topbar,html.side.phone.railopen .topbar,html.side.phone .topbar:hover{width:4.2rem;padding:.4rem 0;overflow-y:auto;border-right-color:rgba(255,255,255,.07)}
+  html.side.phone .topbar .logo{display:none}
+  html.side.phone .topbar nav{padding:0 .45rem;height:auto;min-height:100%}
+  html.side.phone .topbar .tab,html.side.phone .topbar .tab[data-tab=search],html.side.phone .topbar .tab[data-tab=settings]{flex:0 0 auto;justify-content:center;margin:0 0 .15rem;padding:.6rem 0;min-height:0}
+  html.side.phone .topbar .tab[data-tab=settings]{margin-top:auto}
+  html.side.phone .topbar .tab > span{display:none !important}
+  html.side.phone .topbar .tab .ti,html.side.phone .topbar .tab[data-tab=search] .ti,html.side.phone .topbar .tab[data-tab=settings] .ti{margin:0;width:1.45rem;height:1.45rem}
+  html.side.phone .topbar .tab.active::before{left:-.45rem}
+  html.side.phone #main{padding-left:4.2rem}
+}
+
 /* ===== Épisodes avec vignette ===== */
 .ep{align-items:center;padding:.7rem .9rem}
 .ep .eth{position:relative;flex:0 0 15rem;width:15rem;height:0;padding-top:8.44rem;margin-right:1.1rem;border-radius:.5rem;background:#1b1d27 center/cover no-repeat;overflow:hidden}
