@@ -1,0 +1,47 @@
+// Équipes favorites : gardées avec le profil (`profiles.js`) et synchronisées avec le compte et le pseudo (`sync.js`), comme les favoris.
+import { kv } from './store.js';
+import { idbGet, idbSet } from './cache.js';
+import { norm } from './search.js';
+import { ESPN, side } from './sportdata.js';
+
+export const teams = () => kv.get('teams', {});
+// Même équipe, mêmes lettres : ESPN écrit « Bordeaux » ou « Bordeaux Begles » selon l'adresse.
+export const teamKey = (sport, x) => sport + '|' + norm(x.en).replace(/ begles$/, '');
+export const isTeam = (sport, x) => !!teams()[teamKey(sport, x)];
+/** Le match concerne-t-il une équipe favorite ? */
+export const isFav = (m, t = teams()) => !!(t[teamKey(m.sport, m.home)] || t[teamKey(m.sport, m.away)]);
+export const favSports = () => Object.values(teams()).map((t) => t.sport).filter((s, i, a) => a.indexOf(s) === i);
+/** Ajoute ou retire une équipe ; rend vrai si elle est maintenant favorite. */
+export function toggleTeam(sport, x) {
+  const t = teams(), k = teamKey(sport, x), on = !t[k];
+  if (on) t[k] = { at: Date.now(), sport, n: x.n, en: x.en, s: x.s, logo: x.logo, c: x.c }; else delete t[k];
+  kv.set('teams', t);
+  document.dispatchEvent(new Event('teams'));
+  return on;
+}
+
+// Listes proposées. Top 14 : lu dans la journée en cours, la liste d'ESPN n'est pas à jour.
+export const LEAGUES = [
+  { id: 'fra.1', name: 'Ligue 1', sport: 'foot', p: 'soccer/fra.1/teams' }, { id: 'fra.2', name: 'Ligue 2', sport: 'foot', p: 'soccer/fra.2/teams' }, { id: 'pays', name: 'Équipes nationales', sport: 'foot', p: 'soccer/fifa.world/teams' },
+  { id: 'eng.1', name: 'Premier League', sport: 'foot', p: 'soccer/eng.1/teams' }, { id: 'esp.1', name: 'Liga', sport: 'foot', p: 'soccer/esp.1/teams' }, { id: 'ita.1', name: 'Serie A', sport: 'foot', p: 'soccer/ita.1/teams' }, { id: 'ger.1', name: 'Bundesliga', sport: 'foot', p: 'soccer/ger.1/teams' },
+  { id: 'top14', name: 'Top 14', sport: 'rugby', p: 'rugby/270559/scoreboard' }, { id: 'six', name: 'Rugby : nations', sport: 'rugby', p: 'rugby/180659/teams' }, { id: 'nba', name: 'NBA', sport: 'nba', p: 'basketball/nba/teams' },
+];
+export function parseTeams(j, club) {
+  const l = j.events ? [].concat(...j.events.map((e) => (((e.competitions || [])[0] || {}).competitors || []).map((c) => c.team))) : ((((j.sports || [])[0] || {}).leagues || [])[0] || {}).teams || [];
+  const seen = {};
+  // Un club de rugby reçoit parfois le drapeau d'un pays : mieux vaut ses initiales.
+  return l.map((x) => { const t = x.team || x, r = side({ team: { ...t, logo: t.logo || ((t.logos || [])[0] || {}).href } }); if (club && /\/countries\//.test(r.logo)) r.logo = ''; delete r.score; return r; })
+    .filter((x) => x.en && !seen[x.en] && (seen[x.en] = 1)).sort((a, b) => (b.en === 'France') - (a.en === 'France') || a.n.localeCompare(b.n, 'fr'));
+}
+const WEEK = 7 * 864e5;
+export async function leagueTeams(lg) {
+  const k = 'teams:' + lg.id, old = await idbGet(k);
+  if (old && Date.now() - old.at < WEEK) return old.l;
+  try {
+    const r = await Promise.race([fetch(ESPN + lg.p), new Promise((_, no) => setTimeout(() => no(new Error('délai')), 9000))]);
+    const l = r.ok ? parseTeams(await r.json(), lg.id === 'top14') : [];
+    if (l.length) { idbSet(k, { at: Date.now(), l }); return l; }
+  } catch { /* liste gardée, même ancienne */ }
+  if (old) return old.l;
+  throw new Error('équipes');
+}

@@ -53,6 +53,16 @@ describe('synchronisation entre deux appareils', () => {
     a = await device();
     expect(a.kv.get('prog', {}).movie1).toBeUndefined();
   });
+  it('une équipe favorite suit le compte et le pseudo, un autre pseudo ne la voit pas', async () => {
+    const byUrl = {};
+    vi.stubGlobal('fetch', async (url, opt) => { if (opt && opt.method === 'PUT') { byUrl[url] = opt.body; return { ok: true }; } return { ok: true, json: async () => JSON.parse(byUrl[url] || '{}') }; });
+    localStorage.setItem('profile', JSON.stringify('Léa'));
+    const a = await device(); a.kv.set('teams', { 'foot|marseille': { at: Date.now(), sport: 'foot', en: 'Marseille' } }); await vi.advanceTimersByTimeAsync(5000);
+    localStorage.clear(); vi.resetModules(); localStorage.setItem('profile', JSON.stringify('Tom'));
+    expect((await device()).kv.get('teams', {})).toEqual({});
+    localStorage.clear(); vi.resetModules(); localStorage.setItem('profile', JSON.stringify('léa'));
+    expect(Object.keys((await device()).kv.get('teams', {}))).toEqual(['foot|marseille']);
+  });
   it('pendant une lecture, la position enregistrée toutes les 10 s n’est envoyée que toutes les 5 min, puis à la sortie', async () => {
     const a = await device();
     let puts = 0; const f = fetch;

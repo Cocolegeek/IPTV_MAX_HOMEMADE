@@ -16,6 +16,10 @@ import { outsideClose, toast } from './ui.js';
 import { loadTv } from './tvguide.js';
 import { SPORTS, matches, peekMatches, loadKept, loadRuns, scanGuide, guideState, linkMatch, otherLives, tennisTies, tennisShows, isLive, isSoon, isBig, langOf, nick, nickName, US } from './sportdata.js';
 
+import { teams, isTeam, isFav, favSports, toggleTeam, leagueTeams, LEAGUES } from './teams.js';
+import { HEART } from './library.js';
+import { matchInfo } from './matchinfo.js';
+
 const two = (n) => ('0' + n).slice(-2);
 // Une rencontre annoncée par le guide seul n'a pas de score ; au tennis, on compte les sets.
 const scored = (m) => m.home.score !== '' || m.away.score !== '';
@@ -50,7 +54,7 @@ const inMin = (m) => { const n = Math.round((m.t - Date.now()) / 60e3); return n
 // ---------- chaîne d'un match ----------
 const chanName = (l) => { const n = l.item.name || ''; if (/league pass/i.test(n)) return 'League Pass ' + nickName(passTeam(l.item)); return capLive(l.item, ''); };
 const langTag = (cc) => `<em class="lang">${esc(langOf(cc))}</em>`;
-const why = (l, m) => (l.why === 'guide' ? 'Annoncé au guide à ' + clock(l.at) : l.why === 'equipe' ? 'Chaîne de l’équipe, ouverte pendant ses matchs' : l.why === 'us' ? 'Diffuseur américain du match' : l.why === 'compet' ? (l.sure ? 'Diffuse ce match de ' + m.comp : 'Diffuse un match de ' + m.comp + ', affiche non précisée') : 'A les droits (' + m.comp + '), numéro de chaîne non annoncé');
+const why = (l) => (l.why === 'guide' ? 'Au programme à ' + clock(l.at) : l.why === 'equipe' ? 'Chaîne de l’équipe' : l.why === 'us' ? 'Diffuseur américain' : l.why === 'compet' ? (l.sure ? 'Au programme' : 'Affiche non précisée') : 'Détient les droits');
 /** Chaîne ouverte sans demander : match en cours ou bientôt, et liaison sûre. */
 const direct = (m) => ((isLive(m) || isSoon(m)) && m.links && m.links[0] && m.links[0].sure ? m.links[0] : null);
 function watch(l, m) {
@@ -63,22 +67,39 @@ function watch(l, m) {
 export function openMatch(m, ask, find) {
   const d = !ask && direct(m);
   if (d) return watch(d, m);
-  const ls = m.links || [], last = current();
-  const box = h(`<div class="modal pickopt pop mtpick"><div class="cp-in"><div class="cp-head"><h2>${esc(m.home.s)} – ${esc(m.away.s)}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div>
-    <p class="mtp-s">${esc(isLive(m) ? 'En direct' : whenOf(m) + ' à ' + clock(m.t))} · ${esc(m.comp)}</p><div class="cp-list scroll-y"></div></div></div>`);
-  const list = $('.cp-list', box);
+  const ls = m.links || [], last = current(), on = isLive(m), post = m.state === 'post';
+  // Équipe : grand écusson, nom, et un cœur pour la suivre (pas au tennis : ce sont des joueurs).
+  const club = (x) => `<div class="mp-t"><i class="mt-tl"></i><b>${esc(x.s)}</b>${m.sport === 'tennis' ? '' : `<button data-f class="mp-h">${HEART}</button>`}</div>`;
+  const mid = (on || post) && scored(m) ? `${esc(total(m.home, m.away))} – ${esc(total(m.away, m.home))}` : on ? 'Direct' : clock(m.t);
+  const under = on ? '<i class="dot"></i>' + esc(m.clock || 'En direct') : post ? 'Terminé' : isSoon(m) ? inMin(m) : whenOf(m);
+  const box = h(`<div class="modal pickopt pop mtpick mp"><div class="cp-in" role="dialog" aria-label="${esc(label(m))}"><button data-f class="btn d-close" aria-label="Fermer">✕</button>
+    <p class="mp-c">${esc(m.comp)}</p><div class="mp-vs">${club(m.home)}<div class="mp-m"><b>${mid}</b><span>${under}</span></div>${club(m.away)}</div><div class="cp-list scroll-y"></div></div></div>`);
+  const pan = $('.cp-in', box), list = $('.cp-list', box), tl = box.querySelectorAll('.mt-tl');
+  pan.style.backgroundImage = tint(m); crest(tl[0], m.home, 260); crest(tl[1], m.away, 260);
+  box.querySelectorAll('.mp-h').forEach((b, i) => {
+    const x = i ? m.away : m.home, draw = () => { const f = isTeam(m.sport, x); b.classList.toggle('on', f); b.setAttribute('aria-pressed', f ? 'true' : 'false'); b.setAttribute('aria-label', (f ? 'Ne plus suivre ' : 'Suivre ') + x.n); };
+    draw(); b.onclick = () => { toast(toggleTeam(m.sport, x) ? x.s + ' : ajouté à tes équipes' : x.s + ' : retiré de tes équipes'); draw(); };
+  });
   const back = (sc) => { const x = last && last.isConnected ? last : document.querySelector('.p-live .mrow [data-f], .p-live .card'); if (x) focus(x, sc); };
   box._close = () => { box.remove(); back(); };
-  const add = (html, fn) => { const b = h(`<button data-f class="opt">${html}</button>`); b.onclick = fn; list.appendChild(b); return b; };
-  // Deux parties : ce qui montre le match à coup sûr, puis ce qui pourrait (chaînes du détenteur des droits, annonces sans affiche).
-  const part = (title, l) => { if (l.length) list.appendChild(h(`<h3 class="mtp-h">${title}</h3>`)); l.forEach((x) => { const b = add(`<i class="mt-logo"></i><span>${esc(chanName(x))}<small>${esc(why(x, m))}</small></span>${langTag(x.cc)}`, () => { box.remove(); back(false); watch(x, m); }); logo($('.mt-logo', b), x.item); }); };
-  const shown = ls.slice(0, 12);
-  part('Diffuse ce match', shown.filter((x) => x.sure));
+  const add = (html, fn, cls) => { const b = h(`<button data-f class="opt${cls || ''}">${html}</button>`); b.onclick = fn; list.appendChild(b); return b; };
+  const part = (title, l) => { if (l.length && title) list.appendChild(h(`<h3 class="mtp-h">${title}</h3>`)); l.forEach((x) => { const b = add(`<i class="mt-logo"></i><span>${esc(chanName(x))}<small>${esc(why(x))}</small></span>${langTag(x.cc)}`, () => { box.remove(); back(false); watch(x, m); }); logo($('.mt-logo', b), x.item); }); };
+  const shown = post ? [] : ls.slice(0, 12);
+  part('', shown.filter((x) => x.sure));
   part('À confirmer', shown.filter((x) => !x.sure));
-  if (find) add('<span>Chercher une autre chaîne<small>Recherche par nom d’équipe</small></span>', () => { box.remove(); S.findRet = last; find(US.test(m.sport) ? nick(m.home.en) : m.home.s); });
+  if (find && !post) add('<span>Chercher une autre chaîne</span><b class="ml-go">›</b>', () => { box.remove(); S.findRet = last; find(US.test(m.sport) ? nick(m.home.en) : m.home.s); }, ' mp-find');
+  // Infos du match, sous les chaînes : elles arrivent après, sans rien déplacer.
+  matchInfo(m).then((v) => { if (v && box.isConnected) { const x = infoHtml(v); if (x) list.appendChild(h(x)); } });
   app.appendChild(box);
   $('.d-close', box).onclick = box._close; outsideClose(box);
-  focus($('.opt', box) || $('.d-close', box));
+  focus($('.opt', box) || $('.mp-h', box) || $('.d-close', box));
+}
+function infoHtml(v) {
+  const line = (t, a, b) => `<div class="mi"><span>${a}</span><em>${t}</em><span>${b}</span></div>`, d = v.last && new Date(v.last.t);
+  const dots = (l) => l.map((r) => `<i class="mi-${r}">${r}</i>`).join('');
+  const rows = (v.goals ? line('Buteurs', ...v.goals.map((l) => l.map(esc).join('<br>'))) : '') + v.rows.map(([t, a, b]) => line(t, esc(a), esc(b))).join('') + (v.form ? line('Forme', dots(v.form[0]), dots(v.form[1])) : '')
+    + (d ? line('Dernier face-à-face', esc(v.last.a), esc(v.last.b)).replace('</em>', `<small>${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}</small></em>`) : '');
+  return rows || v.place ? `<div class="mi-in">${rows}${v.place ? `<p>${esc(v.place)}</p>` : ''}</div>` : '';
 }
 function logo(el, it) { if (!el) return; if (!it.icon) { el.classList.add('none'); return; } getImage(it.icon, (u) => { el.style.backgroundImage = url(u); }, () => el.classList.add('none')); }
 
@@ -159,12 +180,50 @@ export function tvHero(pane) {
   return api;
 }
 
+// ---------- équipes favorites ----------
+const heartOf = (m, x) => (isTeam(m.sport, x) ? `<b class="fv">${HEART}</b>` : '');
+const sure1 = (m) => (m.links && m.links[0] && m.links[0].sure ? 1 : 0);
+// Bouton d'une équipe : écusson, nom, cœur plein si elle est suivie.
+function teamOpt(sport, x) {
+  const b = h(`<button data-f class="opt tm"><i class="mt-tl"></i><span>${esc(x.n)}</span>${HEART}</button>`);
+  const draw = () => { const on = isTeam(sport, x); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+  crest($('.mt-tl', b), x, 100); draw();
+  b.onclick = () => { toggleTeam(sport, x); draw(); };
+  return b;
+}
+/** Choix des équipes : celles déjà suivies, puis un championnat à ouvrir. */
+export function pickTeams() {
+  const last = current(), box = h('<div class="modal pickopt pop mtpick mp mp-teams"><div class="cp-in"><div class="cp-head"><h2></h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><p class="mtp-s"></p><div class="cp-list scroll-y"></div></div></div>');
+  const list = $('.cp-list', box), close = () => { box.remove(); if (last && last.isConnected) focus(last); };
+  let turn = 0;
+  const page = (title, sub) => { turn++; $('h2', box).textContent = title; $('.mtp-s', box).textContent = sub; list.innerHTML = ''; list.scrollTop = 0; };
+  const home = (from) => {
+    page('Mes équipes', 'Leurs matchs passent en premier, sur tous tes appareils.'); box._close = close;
+    const mine = Object.values(teams()).sort((a, b) => a.n.localeCompare(b.n, 'fr'));
+    if (mine.length) { list.appendChild(h('<h3 class="mtp-h">Suivies</h3>')); mine.forEach((t) => list.appendChild(teamOpt(t.sport, t))); }
+    list.appendChild(h('<h3 class="mtp-h">Ajouter</h3>'));
+    let to = null;
+    LEAGUES.forEach((lg) => { const b = h(`<button data-f class="opt"><span>${esc(lg.name)}</span><b class="ml-go">›</b></button>`); b.onclick = () => league(lg); list.appendChild(b); if (from === lg) to = b; });
+    focus(to || $('.opt', list));
+  };
+  const league = async (lg) => {
+    page(lg.name, 'Touche une équipe pour la suivre ou la retirer.'); box._close = () => home(lg);
+    const me = turn; list.appendChild(h('<p class="mtp-s">Chargement…</p>')); focus($('.d-close', box));
+    let l = null; try { l = await leagueTeams(lg); } catch { /* dit plus bas */ }
+    if (me !== turn || !box.isConnected) return;
+    list.innerHTML = '';
+    if (!l) { const b = h('<button data-f class="opt"><span>Liste indisponible<small>Réessayer</small></span></button>'); b.onclick = () => league(lg); list.appendChild(b); } else l.forEach((x) => list.appendChild(teamOpt(lg.sport, x)));
+    focus($('.opt', list));
+  };
+  app.appendChild(box); $('.d-close', box).onclick = () => box._close(); outsideClose(box); home();
+}
+
 // ---------- cartes de match ----------
 function cardHtml(m, mixed) {
   const l = m.links && m.links[0], d = direct(m), on = isLive(m), post = m.state === 'post', sc = (on || post) && scored(m);
   const st = m.off ? '<b>Reporté</b>' : on ? `<b class="mt-on"><i class="dot"></i>${esc(m.clock || 'Direct')}</b>` : post ? '<b>Terminé</b>' : isSoon(m) ? `<b class="mt-sn">${inMin(m)}</b>` : `<b>${mixed && tvDay(m.t) !== tvDay(Date.now()) ? '<small>' + (night(m.t) ? 'Nuit ' : '') + shortDay(m.t) + '</small> ' : ''}${night(m.t) && !(mixed && tvDay(m.t) !== tvDay(Date.now())) ? '<small>Cette nuit</small> ' : ''}${clock(m.t)}</b>`;
   const lose = (a, b) => (post && (b.win || +a.score < +b.score) ? ' lo' : '');
-  const t = (x, o) => `<div class="mt-t${lose(x, o)}"><i class="mt-tl"></i><span>${esc(x.s)}</span>${sc ? `<em>${esc(x.score || '0')}</em>` : ''}</div>`;
+  const t = (x, o) => `<div class="mt-t${lose(x, o)}"><i class="mt-tl"></i>${heartOf(m, x)}<span>${esc(x.s)}</span>${sc ? `<em>${esc(x.score || '0')}</em>` : ''}</div>`;
   return `<div class="mt-h"><span>${esc(m.comp)}</span>${st}</div>${t(m.home, m.away)}${t(m.away, m.home)}`
     + (post ? '' : `<div class="mt-c">${l ? `<i class="mt-logo"></i><span>${esc(l.why === 'droits' ? l.label : chanName(l))}${l.sure || l.why === 'droits' ? '' : ' ?'}</span>${langTag(l.cc)}${d ? '<b class="mt-pl">▶</b>' : ''}` : '<span class="no">Chaîne non trouvée</span>'}</div>`);
 }
@@ -174,13 +233,13 @@ const place1 = (l) => (l.why === 'droits' ? l.label : /league pass/i.test(l.item
 function lineHtml(m, comp) {
   const l = m.links && m.links[0], on = isLive(m), post = m.state === 'post', sc = (on || post) && scored(m), ck = String(m.clock || '').split(' · ');
   const when = m.off ? '<small>Reporté</small>' : on ? `<b>${esc(ck.pop() || 'Direct')}</b><small><i class="dot"></i>${esc(ck[0] || 'Direct')}</small>` : post ? `<b>Fini</b><small>${shortDay(m.t)}</small>` : `<b>${clock(m.t)}</b>${isSoon(m) ? `<small>${inMin(m)}</small>` : ''}`;
-  const t = (x, o) => `<div class="mt-t${post && (o.win || +x.score < +o.score) ? ' lo' : ''}"><i class="mt-tl"></i><span>${esc(x.s)}</span>${sc ? `<em>${esc(x.score || '0')}</em>` : ''}</div>`;
+  const t = (x, o) => `<div class="mt-t${post && (o.win || +x.score < +o.score) ? ' lo' : ''}"><i class="mt-tl"></i>${heartOf(m, x)}<span>${esc(x.s)}</span>${sc ? `<em>${esc(x.score || '0')}</em>` : ''}</div>`;
   return `<div class="ml-w">${when}</div><div class="ml-t">${comp ? `<p>${esc(m.comp)}</p>` : ''}${t(m.home, m.away)}${t(m.away, m.home)}</div>${l ? whereHtml(place1(l), l.sure, direct(m), l.cc) : ''}`;
 }
 // Match du moment, en grand, en tête de la liste.
 function bigHtml(m) {
   const l = m.links[0], on = isLive(m), d = direct(m), n = whenOf(m), day = n === 'Aujourd’hui' && new Date(m.t).getHours() >= 18 ? 'Ce soir' : n;
-  const t = (x) => `<div class="mb-t"><i class="mt-tl"></i><b>${esc(x.s)}</b></div>`;
+  const t = (x) => `<div class="mb-t"><i class="mt-tl"></i><b>${heartOf(m, x)}${esc(x.s)}</b></div>`;
   return `<i class="mt-g" style="background:linear-gradient(100deg,${rgba(deep(m.home.c, 0.45), 0.6)},${rgba(deep(m.home.c, 0.45), 0)} 42%),linear-gradient(260deg,${rgba(deep(m.away.c, 0.45), 0.6)},${rgba(deep(m.away.c, 0.45), 0)} 42%)"></i><p>${esc(m.comp)}</p>`
     + `<div class="mb-vs">${t(m.home)}<div class="mb-m"><b>${on && scored(m) ? `${esc(total(m.home, m.away))} – ${esc(total(m.away, m.home))}` : clock(m.t)}</b><span>${on ? '<i class="dot"></i>Direct' + (m.clock ? ' · ' + esc(m.clock) : '') : isSoon(m) ? inMin(m) : day}</span></div>${t(m.away)}</div>`
     + `<div class="mb-c">${l.sure ? '<i class="mt-logo"></i>' : ''}<span>${d ? '▶ Regarder sur ' : l.sure ? 'Sur ' : ''}${esc(place1(l))}${l.sure ? '' : ' <small>à confirmer</small>'}</span>${langTag(l.cc)}</div>`;
@@ -189,12 +248,12 @@ function bigHtml(m) {
 // aucune teinte sans couleur connue (joueurs de tennis), et plus discrète une fois le match fini.
 // Une couleur claire (argent, jaune) est assombrie davantage, pour ne pas ressembler à une tuile sélectionnée.
 const light = (c) => { const v = parseInt(c.slice(1), 16); return (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255; };
-const tint = (m) => { const k = m.state === 'post' ? 0.5 : 1, side = (deg, t, a) => { if (t.c === '#3a4152') return ''; const c = deep(t.c, Math.min(0.7, 0.26 / light(t.c))); return `linear-gradient(${deg}deg,${rgba(c, a * k)},${rgba(c, 0)} 52%)`; }; return [side(100, m.home, 0.42), side(260, m.away, 0.34)].filter(Boolean).join(','); };
+const tint = (m) => { const k = m.state === 'post' ? 0.5 : 1, side = (deg, t, a) => { if (t.c === '#3a4152') return ''; const v = parseInt(t.c.slice(1), 16), c = deep(t.c, Math.min(0.7, 0.26 / light(t.c), 135 / Math.max(v >> 16, (v >> 8) & 255, v & 255))); return `linear-gradient(${deg}deg,${rgba(c, a * k)},${rgba(c, 0)} 52%)`; }; return [side(100, m.home, 0.42), side(260, m.away, 0.34)].filter(Boolean).join(','); };
 const label = (m) => `${m.comp}, ${m.home.n} contre ${m.away.n}, ${isLive(m) ? 'en direct' + (scored(m) ? ' ' + m.home.score + ' à ' + m.away.score : '') : m.state === 'post' ? 'terminé' : whenOf(m) + ' à ' + clock(m.t)}${m.links && m.links[0] ? ', sur ' + chanName(m.links[0]) : ''}`;
 
 const touch = () => document.documentElement.classList.contains('touch');
-const IC = { all: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.1 1.2 6L12 16.4 6.6 19.4l1.2-6L3.300 9.300l6.100-.700z"/>', foot: '<circle cx="12" cy="12" r="9"/><path d="M12 7.500l4.200 3-1.600 5h-5.200l-1.600-5zM12 3v4.500M3.500 10l4.300.500M20.500 10l-4.300.500M6.800 19.300l2.600-3.800M17.200 19.300l-2.600-3.800"/>', nba: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.600 5.600c3.600 3.600 3.600 9.200 0 12.800M18.400 5.600c-3.600 3.600-3.600 9.200 0 12.800"/>', rugby: '<ellipse cx="12" cy="12" rx="10" ry="6" transform="rotate(-40 12 12)"/><path d="M8.500 15l7-6M10 11.500l2.500 3M12 10l2.500 3"/>', tennis: '<circle cx="12" cy="12" r="9"/><path d="M5 6c4 2.500 4 9.500 0 12M19 6c-4 2.500-4 9.500 0 12"/>', autres: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5H4.500c0 3 1.200 4.500 3.700 5M16 5h3.500c0 3-1.200 4.500-3.700 5M12 13v4M8.500 20h7M10 17h4"/>' };
-const TABS = [{ id: '', name: 'Tous', ic: 'all' }].concat(SPORTS.map((s) => ({ id: s.id, name: s.name, ic: s.id })), [{ id: 'autres', name: 'Autres', ic: 'autres' }]);
+const IC = { fav: '<path d="M12 20l-1.100-1C6 14.700 3.500 12.300 3.500 9.200 3.500 6.800 5.300 5 7.700 5c1.700 0 3.300.900 4.300 2.400C13 5.900 14.600 5 16.300 5c2.400 0 4.200 1.800 4.200 4.200 0 3.100-2.500 5.500-7.400 9.800z"/>', all: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.1 1.2 6L12 16.4 6.6 19.4l1.2-6L3.300 9.300l6.100-.700z"/>', foot: '<circle cx="12" cy="12" r="9"/><path d="M12 7.500l4.200 3-1.600 5h-5.200l-1.600-5zM12 3v4.500M3.500 10l4.300.500M20.500 10l-4.300.500M6.800 19.300l2.600-3.800M17.200 19.300l-2.600-3.800"/>', nba: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.600 5.600c3.600 3.600 3.600 9.200 0 12.800M18.400 5.600c-3.600 3.600-3.600 9.200 0 12.800"/>', rugby: '<ellipse cx="12" cy="12" rx="10" ry="6" transform="rotate(-40 12 12)"/><path d="M8.500 15l7-6M10 11.500l2.500 3M12 10l2.500 3"/>', tennis: '<circle cx="12" cy="12" r="9"/><path d="M5 6c4 2.500 4 9.500 0 12M19 6c-4 2.500-4 9.500 0 12"/>', autres: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5H4.500c0 3 1.200 4.500 3.700 5M16 5h3.500c0 3-1.200 4.500-3.700 5M12 13v4M8.500 20h7M10 17h4"/>' };
+const TABS = [{ id: '', name: 'Tous', ic: 'all' }, { id: 'fav', name: 'Mes équipes', ic: 'fav' }].concat(SPORTS.map((s) => ({ id: s.id, name: s.name, ic: s.id })), [{ id: 'autres', name: 'Autres', ic: 'autres' }]);
 
 /**
  * Matchs dans une page : `full` = espace Sport (sélecteur, tous les jours) ; sinon une seule rangée sur « À la une ».
@@ -214,7 +273,7 @@ export function sportRows(host, hero, { full, find, onTab }) {
     tabs = h(`<section class="row sptabs"><div class="row-scroll" role="tablist">${TABS.map((x, i) => `<button data-f class="spt${i ? '' : ' sel'}" role="tab" aria-selected="${!i}" data-t="${x.id}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[x.ic]}</svg>${esc(x.name)}</button>`).join('')}</div></section>`);
     rowHints($('.row-scroll', tabs), tabs);
     host.insertBefore(tabs, end);
-    tabs.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.spt'); if (!b || b.dataset.t === tab) return; tab = b.dataset.t; const bar = b.parentNode, bl = b.offsetLeft; if (bl < bar.scrollLeft || bl + b.offsetWidth > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = bl - 40; tabs.querySelectorAll('.spt').forEach((x) => { const on = x === b; x.classList.toggle('sel', on); x.setAttribute('aria-selected', on); }); { const known = (list || []).filter((m) => m.sport === tab); list = tab && known.length ? known : null; } first = true; failed = false; hero.m = null; bigId = null; Object.keys(opened).forEach((k) => delete opened[k]); since = Date.now(); draw(); load(); if (onTab) onTab(tab); });
+    tabs.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.spt'); if (!b || b.dataset.t === tab) return; tab = b.dataset.t; const bar = b.parentNode, bl = b.offsetLeft; if (bl < bar.scrollLeft || bl + b.offsetWidth > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = bl - 40; tabs.querySelectorAll('.spt').forEach((x) => { const on = x === b; x.classList.toggle('sel', on); x.setAttribute('aria-selected', on); }); { const known = (list || []).filter((m) => (tab === 'fav' ? isFav(m) : m.sport === tab)); list = tab && known.length ? known : null; } first = true; failed = false; hero.m = null; bigId = null; Object.keys(opened).forEach((k) => delete opened[k]); since = Date.now(); draw(); load(); if (onTab) onTab(tab); });
   }
   const row = (id, title) => { let r = rows.get(id); if (!r) { r = h(`<section class="row mrow${full ? ' grid' : ''}"><h2></h2><div class="row-scroll"></div></section>`); if (!full) rowHints($('.row-scroll', r), r); rows.set(id, r); } const t = $('h2', r); if (t.textContent !== title) t.textContent = title; return r; };
   // `kind` : '' carte de « À la une », 'ml' ligne de la liste, 'mb' match du moment.
@@ -234,7 +293,7 @@ export function sportRows(host, hero, { full, find, onTab }) {
   const part = (id, title, l, max, comp) => {
     // Une seule compétition dans la partie : dite une fois dans le titre, pas à chaque ligne.
     if (comp && l.length > 1 && l.every((m) => m.comp === l[0].comp)) { title += ' · ' + l[0].comp; comp = false; }
-    const r = row(id, title), all = opened[id] || l.length <= max + 1, keep = all ? l : l.slice().sort((a, b) => a.rank - b.rank || b.links[0].sure - a.links[0].sure || a.t - b.t).slice(0, max), els = l.filter((m) => keep.indexOf(m) >= 0).map(line(comp));
+    const r = row(id, title), all = opened[id] || l.length <= max + 1, keep = all ? l : l.slice().sort((a, b) => a.rank - b.rank || sure1(b) - sure1(a) || a.t - b.t).slice(0, max), els = l.filter((m) => keep.indexOf(m) >= 0).map(line(comp));
     if (!all) { let b = r._more; if (!b) { b = r._more = h('<button data-f class="mt-more"></button>'); b._part = id; } const t = `Voir les ${l.length - max} autres matchs`; if (b.textContent !== t) b.textContent = t; els.push(b); }
     fill(r, els); return r;
   };
@@ -265,7 +324,7 @@ export function sportRows(host, hero, { full, find, onTab }) {
     }
   };
   const big = (m) => (m.rank <= 3 ? 0 : 1);
-  const starOf = (on, next) => on[0] || next.filter((m) => m.links[0].sure).sort((a, b) => tvDay(a.t) - tvDay(b.t) || big(a) - big(b) || a.t - b.t || a.rank - b.rank)[0] || next[0];
+  const starOf = (on, next) => on[0] || next.filter(sure1).sort((a, b) => tvDay(a.t) - tvDay(b.t) || isFav(b) - isFav(a) || big(a) - big(b) || a.t - b.t || a.rank - b.rank)[0] || next.find((m) => m.links.length);
   // La sélection survit à chaque mise à jour : même match à la même hauteur ; s'il a disparu, son voisin prend la suite.
   function draw() {
     if (!alive()) return;
@@ -284,17 +343,22 @@ export function sportRows(host, hero, { full, find, onTab }) {
     const ties = !tab || tab === 'tennis' ? tennisTies() : [], all = (list || []).concat(ties);
     all.forEach((m) => { m.links = m.state === 'post' ? [] : linkMatch(m, all); });
     // Seulement ce que le compte peut montrer ; sur « À la une », les petites compétitions doivent être annoncées par le guide.
-    const ok = all.filter((m) => m.state !== 'post' && isBig(m) && m.links.length), on = ok.filter(isLive).sort((a, b) => a.rank - b.rank || b.links[0].sure - a.links[0].sure || a.t - b.t), next = ok.filter((m) => !isLive(m));
-    if (!full) { const l = on.concat(next.slice().sort((a, b) => (isSoon(b) - isSoon(a)) || tvDay(a.t) - tvDay(b.t) || a.t - b.t)).slice(0, 16); lead = l[0]; if (l.length) { const r = row('une', 'Matchs en direct et à venir'); fill(r, l.map((m) => card(m, ''))); want.push(r); } }
+    // Une équipe favorite est toujours montrée, même dans une petite compétition ; dans « Mes équipes », même sans chaîne trouvée.
+    const mt = teams(), fav = (m) => isFav(m, mt), seen = (m) => (tab === 'fav' ? fav(m) : isBig(m) || fav(m));
+    const ok = all.filter((m) => m.state !== 'post' && seen(m) && (m.links.length || tab === 'fav')), on = ok.filter(isLive).sort((a, b) => fav(b) - fav(a) || a.rank - b.rank || sure1(b) - sure1(a) || a.t - b.t), next = ok.filter((m) => !isLive(m));
+    if (!full) { const l = on.concat(next.slice().sort((a, b) => (isSoon(b) - isSoon(a)) || tvDay(a.t) - tvDay(b.t) || fav(b) - fav(a) || a.t - b.t)).slice(0, 16); lead = l[0]; if (l.length) { const r = row('une', 'Matchs en direct et à venir'); fill(r, l.map((m) => card(m, ''))); want.push(r); } }
     else if (tab !== 'autres') {
       // Match du moment : gardé tant qu'il est valable, pour ne pas changer sous les doigts.
-      const keep = !first && ok.find((m) => m.id === bigId), top = keep || starOf(on, next); bigId = top ? top.id : null;
+      const keep = !first && ok.find((m) => m.id === bigId), top = keep || starOf(on.filter((m) => m.links.length), next); bigId = top ? top.id : null;
       const rest = (l) => l.filter((m) => m !== top), comp = !tab || ok.some((m) => m.comp !== ok[0].comp), max = tab ? 12 : 6;
       if (top) { const r = row('big', ''); r.classList.add('bigrow'); fill(r, [card(top, 'mb')]); want.push(r); }
-      if (rest(on).length) want.push(part('live', 'En direct', rest(on), max, comp));
-      const days = []; rest(next).forEach((m) => { const k = tvDay(m.t) + (night(m.t) ? 1 : 0); let d = days.find((x) => x.k === k); if (!d) days.push(d = { k, t: m.t, l: [] }); d.l.push(m); });
+      // « Tous » : les autres matchs de tes équipes juste après, en une seule partie.
+      const mine = tab ? [] : rest(on.concat(next)).filter(fav).slice(0, 6), others1 = (l) => rest(l).filter((m) => mine.indexOf(m) < 0);
+      if (mine.length) { const r = row('mine', 'Mes équipes'); fill(r, mine.map((m) => card(m, 'ml', true))); want.push(r); }
+      if (others1(on).length) want.push(part('live', 'En direct', others1(on), max, comp));
+      const days = []; others1(next).forEach((m) => { const k = tvDay(m.t) + (night(m.t) ? 1 : 0); let d = days.find((x) => x.k === k); if (!d) days.push(d = { k, t: m.t, l: [] }); d.l.push(m); });
       days.sort((a, b) => a.k - b.k).slice(0, tab ? 10 : 4).forEach((d) => want.push(part('d' + d.k, partOf(d.t), d.l.sort((a, b) => a.t - b.t || a.rank - b.rank), max, comp)));
-      const past = tab ? all.filter((m) => m.state === 'post' && isBig(m)).sort((a, b) => b.t - a.t || a.rank - b.rank).slice(0, 12) : [];
+      const past = tab ? all.filter((m) => m.state === 'post' && seen(m)).sort((a, b) => b.t - a.t || a.rank - b.rank).slice(0, 12) : [];
       if (past.length) { const r = row('post', 'Résultats'); fill(r, past.map(line(comp))); want.push(r); }
     }
     if (full && (!tab || tab === 'autres')) { const o = otherLives(all).filter((p) => tab || p.big).slice(0, tab ? 40 : 6); if (o.length) { const r = row('autres', tab ? 'En direct sur tes chaînes' : 'Grands rendez-vous'); fill(r, o.map((p) => other(p))); want.push(r); } }
@@ -303,7 +367,8 @@ export function sportRows(host, hero, { full, find, onTab }) {
       by.forEach((d) => { const r = row('t' + d.k, partOf(d.t) + more); fill(r, d.l.map((p) => other(p, true))); want.push(r); }); }
     const wait = g.busy && Date.now() - since < 45e3 && (all.length || tab === 'autres' || tab === 'tennis');
     const none = wait ? 'Recherche dans le guide de tes chaînes…' : tab === 'autres' ? 'Aucun autre direct annoncé par tes chaînes.' : all.length ? 'Aucun match annoncé sur tes chaînes dans les prochains jours.' : 'Aucun match prévu dans les prochains jours.', empty = full && !want.length;
-    if (empty) want.push(msg('rien', none));
+    if (empty) want.push(msg('rien', tab === 'fav' ? (Object.keys(mt).length ? 'Aucun match de tes équipes dans les prochains jours.' : 'Choisis tes équipes : leurs matchs seront réunis ici et passeront en premier partout.') : none));
+    if (tab === 'fav') { const r = row('gest', ''); if (!r._b) { r._b = h('<button data-f class="mt-more"></button>'); r._b._fn = pickTeams; } const t = Object.keys(mt).length ? 'Gérer mes équipes' : 'Choisir mes équipes'; if (r._b.textContent !== t) r._b.textContent = t; fill(r, [r._b]); want.push(r); }
     place(want);
     if (full) return;
     const star = lead; // la première carte : la bannière et la sélection montrent le même match
@@ -317,8 +382,10 @@ export function sportRows(host, hero, { full, find, onTab }) {
   async function load() {
     const my = tab;
     // Les derniers matchs connus tout de suite, la mise à jour ensuite.
-    if (!list) { await loadKept(); if (my !== tab || !alive()) return; if (!list && my !== 'autres') { list = peekMatches(my, my ? 5 : 2); if (list) draw(); } }
-    try { const l = await matches(my === 'autres' ? '' : my, my && my !== 'autres' ? 5 : 2); if (my !== tab || !alive()) return; list = l; failed = false; } catch { if (my !== tab || !alive()) return; if (my === 'autres') list = list || []; else failed = !list; }
+    const ids = my === 'fav' ? favSports() : [my === 'autres' ? '' : my], span = my === 'fav' ? 8 : my && my !== 'autres' ? 5 : 2;
+    const join = (r) => [].concat(...r.filter(Boolean)).sort((a, b) => a.t - b.t);
+    if (!list) { await loadKept(); if (my !== tab || !alive()) return; if (!list && my !== 'autres') { const kept = join(ids.map((s) => peekMatches(s, my ? span : 2))); list = kept.length || !ids.length ? kept : null; if (list) draw(); } }
+    try { const got = await Promise.all(ids.map((s) => matches(s, span).catch(() => null))); if (ids.length && got.every((r) => !r)) throw new Error('matchs'); const l = join(got); if (my !== tab || !alive()) return; list = l; failed = false; } catch { if (my !== tab || !alive()) return; if (my === 'autres') list = list || []; else failed = !list; }
     draw();
     Promise.all([loadTv(), loadRuns()]).then(() => { if (alive()) soonDraw(); });
     scanGuide(soonDraw, busyPlaying).then(() => { if (alive()) { draw(); if (hero.m || full) first = false; } });
@@ -327,10 +394,14 @@ export function sportRows(host, hero, { full, find, onTab }) {
   host.addEventListener('focusitem', (e) => { if (!alive()) return; const c = e.target; if (c !== auto) first = false; if (full) return; if (c._m) hero.later(() => hero.match(c._m), c); else if (c._o) hero.later(() => hero.channel(c._o.ch.item), c); });
   host.addEventListener('click', (e) => {
     const mo = alive() && e.target.closest ? e.target.closest('.mt-more') : null;
+    if (mo && mo._fn) { mo._fn(); return; }
     if (mo) { const r = rows.get(mo._part), had = [...$('.row-scroll', r).children]; opened[mo._part] = true; first = false; draw(); const f = [...$('.row-scroll', r).children].find((x) => had.indexOf(x) < 0); if (f) focus(f, false, touch()); return; }
     const c = alive() && e.target.closest ? e.target.closest('.mt') : null; if (!c || Date.now() - (c._lp || 0) < 900) return;
-    if (c._m) { first = false; if (c._m.state === 'post') { if (!full) hero.match(c._m); return; } openMatch(c._m, false, find); } else if (c._o) { if (c._o.s - Date.now() > 30 * 60e3) { if (!full) hero.channel(c._o.ch.item); toast(`${c._o.name} : ${whenOf({ t: c._o.s }).toLowerCase()} à ${clock(c._o.s)}`); } else watch({ item: c._o.ch.item }, null); }
+    if (c._m) { first = false; openMatch(c._m, false, find); } else if (c._o) { if (c._o.s - Date.now() > 30 * 60e3) { if (!full) hero.channel(c._o.ch.item); toast(`${c._o.name} : ${whenOf({ t: c._o.s }).toLowerCase()} à ${clock(c._o.s)}`); } else watch({ item: c._o.ch.item }, null); }
   });
+  // Équipe ajoutée ou retirée (ici, dans une fenêtre, ou reçue d'un autre appareil).
+  const onTeams = () => { if (!alive()) return; draw(); if (tab === 'fav') load(); };
+  document.addEventListener('teams', onTeams);
   draw(); load(); timer = setTimeout(tick, 45e3);
-  return { stop() { dead = true; clearTimeout(timer); clearTimeout(dt); if (end.parentNode) end.parentNode.removeChild(end); if (sep && sep.parentNode) sep.parentNode.removeChild(sep); }, first: () => host.querySelector('.mrow [data-f]') };
+  return { stop() { dead = true; document.removeEventListener('teams', onTeams); clearTimeout(timer); clearTimeout(dt); if (end.parentNode) end.parentNode.removeChild(end); if (sep && sep.parentNode) sep.parentNode.removeChild(sep); }, first: () => host.querySelector('.mrow [data-f]') };
 }

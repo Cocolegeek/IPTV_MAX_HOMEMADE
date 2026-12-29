@@ -504,3 +504,9 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - ESPN renvoyait 100 matchs au plus par jour : `limit=500`.
 - `src/bigevents.js` (partagé avec `tools/sportepg`) : Formule 1, MotoGP, cyclisme, biathlon, ski, handball, basket, volley, athlétisme, Jeux… reconnus au titre, en saison ; `sureLive` exige une preuve de direct (mention LIVE, horaire ESPN pour la F1 et l'UFC, autre chaîne en direct, ou chaîne généraliste).
 - « Tous » ne montre que ces rendez-vous ; « Autres » ajoute les directs des chaînes françaises. Hors saison pour F1, MotoGP, Tour de France : règles testées, pas encore vues sur un vrai guide.
+
+## 29 décembre (23 h 30) : tuiles colorées, équipes favorites, fenêtre de match
+- `tint(m)` (`tvpage.js`) : dégradé fixe aux couleurs ESPN des deux équipes, couleurs claires ou vives assombries.
+- `src/teams.js` : équipes favorites (`kv teams`), par profil (`profiles.js`) et synchronisées (`sync.js`, `KINDS`) ; onglet « Mes équipes », cœur sur les tuiles, priorité dans « Tous » et « À la une » ; visibles même en petite compétition.
+- Fenêtre de match refaite (`.mp`) : flou sur téléphone et ordinateur, fond plein sur TV et en mode économie. L'animation doit rester sur `.cp-in` : sur `.modal`, elle annule le flou.
+- `src/matchinfo.js` : une requête ESPN `summary` à l'ouverture (3 à 45 Ko compressés), rien d'avance.

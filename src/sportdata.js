@@ -10,7 +10,7 @@ import { bigEvent } from './bigevents.js';
 import { norm } from './search.js';
 import { S } from './state.js';
 
-const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/';
+export const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/';
 const H = 3600e3, DAY = 24 * H;
 
 // Un sport : ses adresses ESPN. `day` : une requête par jour ; sinon la journée ou la semaine en cours.
@@ -77,7 +77,7 @@ const frName = (n) => PAYS[norm(n)] || n;
 const lum = (c) => { const v = parseInt(c, 16); return (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255; };
 // Couleur d'équipe exploitable en fond : ni blanche ni presque noire.
 const teamColor = (t) => { const ok = (c) => /^[0-9a-f]{6}$/i.test(c || '') && lum(c) > 0.07 && lum(c) < 0.8; return ok(t.color) ? '#' + t.color : ok(t.alternateColor) ? '#' + t.alternateColor : '#3a4152'; };
-const side = (c) => { const t = c.team || {}; return { n: frName(t.displayName || t.name || ''), en: t.displayName || t.name || '', s: frName(t.shortDisplayName || t.displayName || ''), logo: t.logo || '', c: teamColor(t), score: c.score == null ? '' : String(c.score) }; };
+export const side = (c) => { const t = c.team || {}; return { n: frName(t.displayName || t.name || ''), en: t.displayName || t.name || '', s: frName(t.shortDisplayName || t.displayName || ''), logo: t.logo || '', c: teamColor(t), score: c.score == null ? '' : String(c.score) }; };
 // Tennis : un joueur (drapeau, jeux de chaque set) ; seuls les simples dont les deux joueurs sont connus sont gardés.
 const player = (c) => { const a = c.athlete || {}, n = a.displayName || ''; return { n, en: n, s: a.shortName || n, logo: (a.flag && a.flag.href) || '', c: '#3a4152', score: (c.linescores || []).map((x) => +x.value || 0).join(' '), win: c.winner === true }; };
 const tennisComp = (n) => { const g = GENERIC.find(([re]) => re.test(norm(n))); return g ? g[1] : String(n || 'Tennis').replace(/ presented by.*$/i, ''); };
@@ -117,7 +117,7 @@ export function parseEvents(sport, src, json) {
     if (comp.name === 'Qualifications européennes' && [home.en, away.en].some((n) => CLUBS.test(norm(n)))) comp.rank = 4;
     // ESPN confond parfois un club et un pays (Vannes, affiché avec le drapeau du Vanuatu) : pas de drapeau pour un club.
     if (sport === 'rugby' && !src.nat) [home, away].forEach((x) => { if (/\/countries\//.test(x.logo)) x.logo = ''; });
-    out.push({ id: sport + e.id, sport, t, home, away, comp: comp.name, rank: bleus ? Math.min(comp.rank, 1) : comp.rank, own: comp.own || (bleus && sport === 'foot' ? EDF : null), off: /POSTPONED|DELAYED|SUSPENDED/.test(ty.name || ''), state: ty.state === 'in' ? 'in' : ty.state === 'post' ? 'post' : 'pre', clock: ty.state === 'in' ? clockOf(sport, st) : '',
+    out.push({ id: sport + e.id, p: src.p, eid: e.id, sport, t, home, away, comp: comp.name, rank: bleus ? Math.min(comp.rank, 1) : comp.rank, own: comp.own || (bleus && sport === 'foot' ? EDF : null), off: /POSTPONED|DELAYED|SUSPENDED/.test(ty.name || ''), state: ty.state === 'in' ? 'in' : ty.state === 'post' ? 'post' : 'pre', clock: ty.state === 'in' ? clockOf(sport, st) : '',
       us: [].concat(...(c.geoBroadcasts || []).filter((g) => g.market && g.market.type === 'National').map((g) => (g.media && g.media.shortName) || '')).filter(Boolean) });
   });
   return out;

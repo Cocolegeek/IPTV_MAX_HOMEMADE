@@ -17,7 +17,7 @@ export const syncAvailable = () => !!base();
 const enabled = () => settings.get().sync !== false;
 export const profileName = () => String(kv.get('profile', '') || '').trim();
 
-const KINDS = ['prog', 'likes'];
+const KINDS = ['prog', 'likes', 'teams']; // reprises, favoris, équipes favorites
 const KEEP = 200;                       // titres gardés par liste
 const DEAD_TTL = 60 * 24 * 3600 * 1000; // un titre retiré est « oublié » 60 jours, le temps que les autres appareils le voient
 
@@ -109,8 +109,8 @@ async function run() {
     kv.set('syncDead', dead);
     const mineEps = kv.get('eps', {}), eps = newest(mergeEps(remote.eps, mineEps));
     if (!same(eps, mineEps)) kv.set('eps', eps);
-    const out = { v: 1, prog: merged.prog, likes: merged.likes, eps, dead };
-    if (!same({ prog: remote.prog || {}, likes: remote.likes || {}, eps: remote.eps || {}, dead: remote.dead || {} }, { prog: out.prog, likes: out.likes, eps: out.eps, dead: out.dead })) {
+    const out = { v: 1, prog: merged.prog, likes: merged.likes, teams: merged.teams, eps, dead };
+    if (!same({ prog: remote.prog || {}, likes: remote.likes || {}, teams: remote.teams || {}, eps: remote.eps || {}, dead: remote.dead || {} }, { prog: out.prog, likes: out.likes, teams: out.teams, eps: out.eps, dead: out.dead })) {
       const w = await fetch(url, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(out), keepalive: JSON.stringify(out).length < 60000 });
       if (!w.ok) throw new Error('écriture ' + w.status);
     }

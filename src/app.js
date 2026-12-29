@@ -845,7 +845,7 @@ setInterval(checkUpdate, 15 * 60000);
 setInterval(renderUpdate, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 // Progression ou favoris reçus d'un autre appareil : les rangées de l'accueil se mettent à jour.
-onRemoteChange(() => Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); }));
+onRemoteChange(() => { document.dispatchEvent(new Event('teams')); Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); }); });
 watchDesktopUpdate((d) => { const was = S.desk && S.desk.state; S.desk = d; renderUpdate(); if (d.state === 'ready' && was !== 'ready') toast('Mise à jour prête : redémarre pour l’installer'); });
 
 

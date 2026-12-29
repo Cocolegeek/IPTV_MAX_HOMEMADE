@@ -4,7 +4,7 @@ const get = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON
 let onSet = null;
 export const watchSet = (f) => { onSet = f; };
 const set = (k, v, during) => {
-  const watched = onSet && (k === 'prog' || k === 'likes');
+  const watched = onSet && (k === 'prog' || k === 'likes' || k === 'teams');
   const before = watched ? get(k, {}) : null;
   try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
   if (watched) { try { onSet(k, before, v, during); } catch {} }

@@ -1941,3 +1941,59 @@ html.istv .modal.detail .d-close,html.istv .modal.detail .d-back,html.istv .pick
 .mtpick .opt>span{flex:1 1 auto;min-width:0;text-align:left}
 .mtpick .opt .lang{margin:0 0 0 .7rem}
 @media (max-width:640px){.ml-c{width:8.6rem;margin-left:.5rem}.ml-c .mt-logo{display:none}.mb-t .mt-tl{width:3.8rem;height:3.8rem;padding:.4rem}}
+
+/* Équipes favorites */
+.fv{flex:0 0 auto;margin-right:.4rem;font-size:0;line-height:0}
+.fv svg{width:.95rem;height:.95rem;fill:#ff5a66;stroke:none}
+.mb-t .fv{display:inline-block;vertical-align:middle}
+.mb-t .fv svg{width:1.3rem;height:1.3rem}
+.mtpick .tm .mt-tl{box-sizing:border-box;width:2.4rem;height:2.4rem;margin-right:.9rem;padding:.25rem;background-color:rgba(255,255,255,.1)}
+.mtpick .tm>svg{flex:0 0 auto;width:1.5rem;height:1.5rem;margin-left:.8rem;fill:none;stroke:rgba(255,255,255,.6);stroke-width:1.6}
+.mtpick .tm.on>svg{fill:#ff5a66;stroke:none}
+
+/* ---------- Fenêtre d'un match : verre, écussons en grand, chaînes en simples lignes ---------- */
+/* L'animation est sur le panneau : sur la fenêtre entière, elle empêcherait le flou de voir la page derrière. */
+.modal.mp{background:rgba(5,6,9,.5);animation:none}
+.mp .cp-in{animation:modalIn .24s cubic-bezier(.2,.8,.2,1) both}
+.low .mp .cp-in{animation:none}
+html .mp .cp-in,html.side .mp .cp-in{max-width:33rem;max-height:88vh;padding:1.5rem 1.4rem .8rem;border:1px solid rgba(255,255,255,.14);border-radius:1.6rem;background-color:#11131b;background-repeat:no-repeat}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  html:not(.low):not(.istv) .mp .cp-in{background-color:rgba(20,22,31,.58);-webkit-backdrop-filter:blur(28px) saturate(1.5);backdrop-filter:blur(28px) saturate(1.5)}
+}
+.mp:not(.mp-teams) .d-close{position:absolute;top:.8rem;right:.8rem;z-index:2;width:2.5rem;height:2.5rem;min-height:0;padding:0;border:0;border-radius:50%;background:none;color:rgba(255,255,255,.6);font-size:1.05rem;line-height:2.5rem;text-align:center}
+.mp .d-close.focus{background:rgba(255,255,255,.2);color:#fff}
+.mp-c{margin:0 2.5rem;text-align:center;font-size:.92rem;font-weight:600;color:rgba(255,255,255,.65)}
+.mp-vs{flex:0 0 auto;display:flex;align-items:flex-start;margin:1rem 0 1.1rem}
+.mp-t{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}
+.mp-t .mt-tl{width:4.6rem;height:4.6rem;margin:0 0 .6rem;border-radius:0;font-size:1.3rem}
+.mp-t .mt-tl.ini{border-radius:50%}
+.mp-t b{max-width:100%;font-size:1.08rem;font-weight:700;line-height:1.25}
+.mp-h{display:flex;align-items:center;justify-content:center;width:2.5rem;height:2.5rem;margin-top:.3rem;padding:0;border:0;border-radius:50%;background:none;outline:0;cursor:pointer}
+.mp-h svg{width:1.3rem;height:1.3rem;fill:none;stroke:rgba(255,255,255,.6);stroke-width:1.7}
+.mp-h.on svg{fill:#ff5a66;stroke:none}
+.mp-h.focus{background:rgba(255,255,255,.2)}
+.touch .mp-h.focus{background:none}
+.mp-m{flex:0 0 auto;min-width:7rem;padding-top:.9rem;text-align:center}
+.mp-m b{display:block;font-size:2.1rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mp-m span{display:block;margin-top:.3rem;font-size:.88rem;font-weight:600;color:rgba(255,255,255,.7)}
+html .mp .opt,html.touch .mp .opt.focus{min-height:4rem;margin:0;padding:.55rem .6rem;border:0;border-radius:.9rem;background:none;font-size:1.05rem;font-weight:600}
+html .mp .opt+.opt{box-shadow:inset 0 1px 0 rgba(255,255,255,.08)!important}
+html .mp .opt.focus,html:not(.touch) .mp .opt:hover{background:rgba(255,255,255,.16);color:#fff}
+html .mp .opt .mt-logo{width:4.4rem;height:2.4rem;margin-right:1rem;padding:0;border:0;border-radius:0;background-color:transparent}
+.mp .opt small{margin-top:.1rem;font-size:.84rem;color:rgba(255,255,255,.55)}
+.mp .mp-find{color:rgba(255,255,255,.7)}
+.mp .mtp-h{margin:.9rem .6rem .2rem;font-size:.84rem;font-weight:600;letter-spacing:0;text-transform:none;color:rgba(255,255,255,.5)}
+.mi-in{margin-top:.6rem;padding:.8rem .6rem .5rem;border-top:1px solid rgba(255,255,255,.1)}
+.mi{display:flex;align-items:center;min-height:2.3rem;font-size:.98rem;font-weight:700;font-variant-numeric:tabular-nums}
+.mi>span{flex:1 1 0;min-width:0;text-align:left;line-height:1.35}
+.mi>span:last-child{text-align:right}
+.mi em{flex:0 0 auto;max-width:9.5rem;margin:0 .6rem;font-style:normal;font-size:.84rem;font-weight:500;text-align:center;color:rgba(255,255,255,.55)}
+.mi em small{display:block;font-size:.76rem;opacity:.85}
+.mi i{display:inline-block;width:1.35rem;height:1.35rem;margin-right:.22rem;border-radius:50%;background:rgba(255,255,255,.14);font-style:normal;font-size:.72rem;font-weight:800;line-height:1.35rem;text-align:center}
+.mi>span:last-child i{margin:0 0 0 .22rem}
+.mi .mi-V{background:rgba(52,199,123,.32);color:#a8f0c8}
+.mi .mi-D{background:rgba(255,90,82,.28);color:#ffb9b5}
+.mi-in p{margin:.5rem 0 .2rem;text-align:center;font-size:.86rem;color:rgba(255,255,255,.5)}
+.mp-teams .cp-head h2{font-size:1.35rem}
+.mp-teams .ml-go{margin-left:auto}
+@media (max-width:640px){html .mp .cp-in{padding:1.3rem 1rem .6rem}.mp-m{min-width:6rem}.mp-m b{font-size:1.8rem}.mp-t .mt-tl{width:4rem;height:4rem}.mi i{width:1.2rem;height:1.2rem;line-height:1.2rem;margin-right:.14rem}.mi em{margin:0 .3rem}}

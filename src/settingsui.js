@@ -81,7 +81,7 @@ const OPT = {
   livePreview: { kind: 'switch', ic: 'eye', label: 'Aperçu des chaînes', hint: 'Utilise une 2ᵉ connexion : à couper si ton abonnement n’en permet qu’une' },
   thumbs: { kind: 'switch', ic: 'img', label: 'Aperçus pendant l’avance', hint: 'Utilise une 2ᵉ connexion : à activer si ton abonnement le permet' },
   engine: { kind: 'seg', ic: 'eng', label: 'Moteur vidéo', hint: 'VLC lit certains flux que ExoPlayer refuse', vals: ['exo', 'vlc'], fmt: (v) => ({ exo: 'ExoPlayer', vlc: 'VLC' }[v]) },
-  sync: { kind: 'switch', ic: 'sync', label: 'Synchroniser mes appareils', hint: 'Reprise et favoris identiques partout. Tes identifiants ne sont pas partagés' },
+  sync: { kind: 'switch', ic: 'sync', label: 'Synchroniser mes appareils', hint: 'Reprise, favoris et équipes identiques partout. Tes identifiants ne sont pas partagés' },
   aspect: { kind: 'seg', label: 'Format de l’image', vals: ['contain', 'cover', 'fill'], fmt: (v) => ({ contain: 'Ajusté', cover: 'Remplir', fill: 'Étiré' }[v]) },
 };
 // Enregistre une valeur de réglage et prévient l'appelant.
