@@ -498,3 +498,9 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - `tools/sportepg/build.mjs` publie l'extrait ; `tvProgs` le rattache (« Ligue 1+ n » → « Match n-1 », à confirmer). Premier League : Canal+ détenteur des droits ; chaînes du détenteur proposées seulement faute d'annonce ; doublons d'affiches retirés.
 - Habillage : tuiles de logo identiques, écussons sur disque, étiquette VF / EN, choix de chaîne en deux parties.
 - Après correction, sur les gros matchs des 5 jours : tous les matchs de Premier League et de Top 14 ont une chaîne ; non vérifié avec de vrais flux ni sur appareil.
+
+## 29 décembre (20 h 40) : grands rendez-vous français
+- Revue sur les vrais noms ESPN : manquaient Euro (« EURO, … »), Trophée des champions, Supercoupe d'Europe, Mondial des clubs, Euro et Mondial féminins, Copa América, finales de coupes nationales, clubs français en tour préliminaire européen, rugby (Coupe du monde, Championnat des nations, test-matchs de la France).
+- ESPN renvoyait 100 matchs au plus par jour : `limit=500`.
+- `src/bigevents.js` (partagé avec `tools/sportepg`) : Formule 1, MotoGP, cyclisme, biathlon, ski, handball, basket, volley, athlétisme, Jeux… reconnus au titre, en saison ; `sureLive` exige une preuve de direct (mention LIVE, horaire ESPN pour la F1 et l'UFC, autre chaîne en direct, ou chaîne généraliste).
+- « Tous » ne montre que ces rendez-vous ; « Autres » ajoute les directs des chaînes françaises. Hors saison pour F1, MotoGP, Tour de France : règles testées, pas encore vues sur un vrai guide.

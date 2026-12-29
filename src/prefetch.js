@@ -6,7 +6,7 @@ import { epgNow, liveCand, liveGroups } from './livetv.js';
 import { likes } from './library.js';
 import { failing } from './epg.js';
 import { buildRows, pinRows, fresh, preImage, imgQ, imgOk, imgBad } from './rows.js';
-import { matches, scanGuide } from './sportdata.js';
+import { loadRuns, matches, scanGuide } from './sportdata.js';
 import { loadTv } from './tvguide.js';
 import { crestUrls } from './tvpage.js';
 import { playerOpen } from './playback.js';
@@ -46,7 +46,7 @@ export function prefetch() {
   const sport = async () => {
     if (!S.cat.live.length || !liveGroups().some((g) => g.name === 'Sport') || !(await calm(1500))) return;
     try {
-      loadTv();
+      loadTv(); loadRuns();
       const l = await matches('', 5);
       l.filter((m) => m.state !== 'post').slice(0, slow() ? 30 : 80).forEach((m) => crestUrls(m).forEach((u) => images(u)));
     } catch { /* prochain passage */ }

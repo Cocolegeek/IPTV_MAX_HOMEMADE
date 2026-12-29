@@ -4,12 +4,16 @@
 import { gunzipSync } from 'node:zlib';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { bigEvent } from '../../src/bigevents.js';
 
 export const SOURCE = 'https://xmltvfr.fr/xmltv/xmltv_fr.xml.gz';
 const CHANNELS = /^(CanalPlus(Sport360|Sport|Foot|PremierLeague|Live\d+)?|Ligue1Plus\d*|beINSPORTS(MAX)?\d+|DAZN|RMCSport\d|Eurosport[12]|LEquipe21|TF1|France[234]|M6|W9|TMC)\.fr$/;
 const AFFICHE = / [\/–-] | v | vs\.? /i;
 const text = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const time = (s) => { const m = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d) ([+-])(\d\d)(\d\d)/.exec(s); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) / 1000 - (m[7] === '+' ? 1 : -1) * (m[8] * 3600 + m[9] * 60) : 0; };
+
+// « Ski alpin : Coupe du monde à Bormio » + « Epreuve de Bormio. Descente messieurs. Coupe du monde… » → « … à Bormio · Descente messieurs »
+const short = (t, s) => { const more = s.split(/\. ?/).find((x) => x && !/^epreuve|coupe du monde|championnat|saison|journ[ée]e/i.test(x) && t.indexOf(x) < 0); return (t + (more ? ' · ' + more : '')).slice(0, 110); };
 
 export function extract(xml, now = Date.now() / 1000) {
   const out = [], seen = new Set();
@@ -19,8 +23,11 @@ export function extract(xml, now = Date.now() / 1000) {
     const s = time(m[1]), e = time(m[2]); if (e < now - 6 * 3600 || s > now + 8 * 86400 || e - s < 40 * 60) continue;
     const t = /<title[^>]*>([\s\S]*?)<\/title>/.exec(m[4]), sub = /<sub-title[^>]*>([\s\S]*?)<\/sub-title>/.exec(m[4]); if (!t) continue;
     const title = [t[1], sub && sub[1]].filter(Boolean).map(text).join(' · ').slice(0, 110), k = id + s;
-    if (!AFFICHE.test(title) || seen.has(k)) continue;
-    seen.add(k); out.push([id.slice(0, -3), s, e, title]);
+    if (seen.has(k)) continue;
+    // Grand rendez-vous sans affiche (Formule 1, biathlon…) : première diffusion seulement, le guide signale les rediffusions.
+    const big = !/<previously-shown/.test(m[4]) && bigEvent(title, s * 1000);
+    if (!big && !AFFICHE.test(title)) continue;
+    seen.add(k); out.push(big ? [id.slice(0, -3), s, e, short(text(t[1]), sub ? text(sub[1]) : ''), 1] : [id.slice(0, -3), s, e, title]);
   }
   return out;
 }

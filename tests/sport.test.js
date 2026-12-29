@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { parseEvents, channelIndex, linkMatch, teamKeys, otherLives, nick, tennisTies, isBig } from '../src/sportdata.js';
+import { parseEvents, channelIndex, linkMatch, teamKeys, otherLives, parseRuns, compOf, nick, tennisTies, isBig } from '../src/sportdata.js';
+import { bigEvent } from '../src/bigevents.js';
 import { extract } from '../tools/sportepg/build.mjs';
 import { tvProgs } from '../src/tvguide.js';
 
@@ -92,5 +93,30 @@ describe('guide libre XML TV Fr', () => {
     expect(p.map((x) => x[0])).toEqual(['CanalPlusLive2', 'Ligue1Plus2']); expect(p[0][3]).toBe('Tottenham / Brighton & Hove · Premier League');
     const chans = channelIndex(ch('|FR| CANAL+ LIVE 2 HD', '|LIGUE 1+| MATCH 1 HD')), progs = tvProgs(p, new Map(chans.map((e) => [e.k, e])));
     expect(progs.map((x) => [x.ch.base, x.unsure])).toEqual([['canal live 2', false], ['match 1', true]]);
+  });
+});
+
+describe('grands rendez-vous en France', () => {
+  const at = (mo, d = 10) => Date.UTC(2027, mo - 1, d, 13);
+  it('reconnaît les compétitions, avec les noms donnés par ESPN', () => {
+    const big = (n) => { const c = compOf('foot', n); return c.rank <= 6 ? c.name : ''; };
+    expect(['Trophee des Champions, 2025 French Super Cup', 'EURO, Quarterfinals', "Women's EURO, Final", "FIFA Women's World Cup, Group A", 'Club World Cup, Final', 'UEFA Super Cup', 'UEFA Nations League, Semifinals', 'Coupe de France, Round of 32', 'Africa Cup of Nations', 'FA Cup, Final', 'Copa del Rey, Final'].map(big))
+      .toEqual(['Trophée des champions', 'Euro', 'Euro féminin', 'Coupe du monde féminine', 'Coupe du monde des clubs', 'Supercoupe d’Europe', 'Ligue des nations', 'Coupe de France', 'CAN', 'FA Cup', 'Coupe du Roi']);
+    expect(['EURO Under-21', 'EURO U-21 Qualifying', 'WCQ - AFC', 'Concacaf Nations League', "Women's Africa Cup of Nations", 'FIFA U-17 World Cup', 'FA Cup, Semifinals', 'UCL Qualifying', 'English League Championship'].map(big).join('')).toBe('');
+  });
+  it('rugby : la Coupe du monde est un grand rendez-vous', () => expect(compOf('rugby', 'Coupe du monde').rank).toBe(1));
+  it('reconnaît les événements au titre, en saison seulement', () => {
+    expect([bigEvent('Formule 1 : Grand Prix de Monaco · Course', at(6)), bigEvent('Moto GP : Grand Prix de France', at(5)), bigEvent('Cyclisme : Tour de France', at(7)), bigEvent('Handball : Championnat du monde · France / Islande', at(1)), bigEvent('Biathlon : Coupe du monde à Pokljuka', at(1)), bigEvent('Rallye : Dakar 2027', at(1)), bigEvent('Basket-ball : France / Italie', at(11))])
+      .toEqual(['Formule 1', 'MotoGP', 'Tour de France', 'Handball', 'Biathlon', 'Dakar', 'Équipe de France']);
+    expect([bigEvent('Cyclisme : Tour de France', at(12)), bigEvent('L’année F1 2026 · Grand Prix', at(5)), bigEvent('On Board F1 · Grand Prix d’Abu Dhabi', at(5)), bigEvent('Handball : Coupe de France', at(5)), bigEvent('Rallye Dakar Vintage', at(1))].join('')).toBe('');
+  });
+  it('ne montre une épreuve sans mention « LIVE » que si l’horaire est prouvé', () => {
+    const ch = (base, cc = 'FR') => ({ k: cc + '|' + base, base, cc, item: {} }), P = (c, title, t, fresh = true) => ({ ch: c, s: t, e: t + 2 * 3600e3, title, desc: '', fresh });
+    const race = at(6, 6), runs = parseRuns({ events: [{ competitions: [{ date: new Date(race).toISOString(), type: { abbreviation: 'Race' } }, { date: new Date(race - 2 * 864e5).toISOString(), type: { abbreviation: 'FP1' } }] }] }, null);
+    expect(runs.length).toBe(1);
+    const f1 = [P(ch('canal sport'), 'Formule 1 : Grand Prix de Monaco', race - 3600e3), P(ch('canal sport'), 'Formule 1 : Grand Prix de Monaco', race + 6 * 3600e3)];
+    expect(otherLives([], f1, race - 864e5, runs).map((p) => p.s)).toEqual([race - 3600e3]); expect(otherLives([], f1, race - 864e5, [])).toEqual([]);
+    const d = at(1), bi = [P(ch('eurosport 1'), 'Biathlon : Coupe du monde à Oberhof', d), P(ch('eurosport 1'), 'Biathlon : Coupe du monde à Oberhof', d + 5 * 3600e3), P(ch('tnt sports 4', 'UK'), 'Live: Biathlon World Cup', d - 600e3, false)];
+    expect(otherLives([], bi, d - 3600e3, []).map((p) => [p.ch.base, p.big])).toEqual([['eurosport 1', 'Biathlon']]);
   });
 });

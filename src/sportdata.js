@@ -6,6 +6,7 @@ import * as api from './api.js';
 import { kv } from './store.js';
 import { idbGet, idbSet } from './cache.js';
 import { tvData, tvProgs } from './tvguide.js';
+import { bigEvent } from './bigevents.js';
 import { norm } from './search.js';
 import { S } from './state.js';
 
@@ -16,7 +17,7 @@ const H = 3600e3, DAY = 24 * H;
 export const SPORTS = [
   { id: 'foot', name: 'Football', src: [{ p: 'soccer/all', day: 1 }] },
   { id: 'nba', name: 'Basket', src: [{ p: 'basketball/nba', day: 1, comp: 'NBA' }] },
-  { id: 'rugby', name: 'Rugby', src: [{ p: 'rugby/270559', comp: 'Top 14' }, { p: 'rugby/271937', comp: 'Champions Cup' }, { p: 'rugby/272073', comp: 'Challenge Cup' }, { p: 'rugby/180659', comp: 'Six Nations' }, { p: 'rugby/267979', comp: 'Premiership' }] },
+  { id: 'rugby', name: 'Rugby', src: [{ p: 'rugby/270559', comp: 'Top 14' }, { p: 'rugby/271937', comp: 'Champions Cup' }, { p: 'rugby/272073', comp: 'Challenge Cup' }, { p: 'rugby/180659', comp: 'Six Nations', nat: 1 }, { p: 'rugby/164205', comp: 'Coupe du monde', nat: 1 }, { p: 'rugby/17567', comp: 'Championnat des nations', nat: 1 }, { p: 'rugby/289234', comp: 'Test-match', nat: 1 }, { p: 'rugby/267979', comp: 'Premiership' }] },
   { id: 'tennis', name: 'Tennis', src: [{ p: 'tennis/atp' }, { p: 'tennis/wta' }] },
 ];
 
@@ -26,16 +27,20 @@ export const SPORTS = [
 const L1 = { label: 'Ligue 1+', re: /^(match \d+|ligue 1 (la chaine|\d+))$/ }, DZ_ES = { label: 'DAZN', re: /^dazn laliga \d+$/ }, DZ_IT = { label: 'DAZN', re: /^dazn \d+ serie a$/ }, CP = { label: 'Canal+', re: /^canal( foot| sport| live \d+)?$/ };
 const EDF = { label: 'TF1 / M6', re: /^(tf1|m6)$/ };
 const COMPS = [
-  [/^(french )?ligue 1\b/, 'Ligue 1', 1, L1], [/uefa champions league(?!.*(women|qualif))/, 'Ligue des champions', 2, CP], [/fifa world cup(?!.*qualif)/, 'Coupe du monde', 0], [/uefa european championship|^uefa euro\b/, 'Euro', 0],
-  [/^(english )?premier league/, 'Premier League', 3, CP], [/coupe de france/, 'Coupe de France', 3], [/la ?liga(?! ?(2|hypermotion))|spanish primera(?! rfef)/, 'Liga', 4, DZ_ES], [/europa league/, 'Ligue Europa', 4, CP], [/nations league/, 'Ligue des nations', 3],
+  [/^(french )?ligue 1\b/, 'Ligue 1', 1, L1], [/uefa champions league(?!.*(women|qualif))/, 'Ligue des champions', 2, CP], [/fifa world cup(?!.*qualif)/, 'Coupe du monde', 0], [/^(uefa )?euro(pean championship)?\b(?!.*(under|u ?\d\d|qualif))/, 'Euro', 0],
+  [/trophee des champions|french super ?cup/, 'Trophée des champions', 1], [/uefa super cup/, 'Supercoupe d’Europe', 2], [/^(fifa )?club world cup/, 'Coupe du monde des clubs', 2], [/^(uefa )?women s euro\b(?!.*qualif)/, 'Euro féminin', 3], [/^fifa women s world cup(?!.*qualif)/, 'Coupe du monde féminine', 3], [/^copa america\b/, 'Copa América', 4], [/^spanish supercopa|supercopa de espana/, 'Supercoupe d’Espagne', 5], [/^italian super ?c|supercoppa/, 'Supercoupe d’Italie', 5],
+  [/^(ucl|uel|uecl) qualif|^uefa .*qualif/, 'Qualifications européennes', 7], [/^wcq\b/, 'Qualifications Coupe du monde', 7], [/^euro.*qualif/, 'Qualifications Euro', 7],
+  [/^(english )?premier league/, 'Premier League', 3, CP], [/coupe de france/, 'Coupe de France', 3], [/la ?liga(?! ?(2|hypermotion))|spanish primera(?! rfef)/, 'Liga', 4, DZ_ES], [/europa league/, 'Ligue Europa', 4, CP], [/^uefa nations league/, 'Ligue des nations', 3],
   [/italian serie a|^serie a$/, 'Serie A', 5, DZ_IT], [/^(german )?bundesliga$/, 'Bundesliga', 5], [/conference league/, 'Ligue Conférence', 6, CP], [/ligue 2/, 'Ligue 2', 7], [/fa cup/, 'FA Cup', 7], [/(carabao|league) cup/, 'League Cup', 7],
-  [/copa del rey/, 'Coupe du Roi', 8], [/coppa italia/, 'Coupe d’Italie', 8], [/dfb.pokal|german cup/, 'Coupe d’Allemagne', 8], [/scottish prem/, 'Championnat écossais', 11], [/^(english )?(efl |league )?championship$/, 'Championship', 12], [/africa cup of nations/, 'CAN', 3],
-  [/portuguese (primeira|liga)|^primeira liga/, 'Championnat portugais', 10], [/super lig|turkish/, 'Süper Lig', 10], [/eredivisie/, 'Eredivisie', 10], [/friendly/, 'Match amical', 9], [/world cup qualif/, 'Qualifications Coupe du monde', 6],
+  [/copa del rey/, 'Coupe du Roi', 8], [/coppa italia/, 'Coupe d’Italie', 8], [/dfb.pokal|german cup/, 'Coupe d’Allemagne', 8], [/scottish prem/, 'Championnat écossais', 11], [/^(english )?(efl |league )?championship$/, 'Championship', 12], [/^(caf )?africa cup of nations(?!.*qualif)/, 'CAN', 3],
+  [/portuguese (primeira|liga)|^primeira liga/, 'Championnat portugais', 10], [/super lig|turkish/, 'Süper Lig', 10], [/eredivisie/, 'Eredivisie', 10], [/friendly/, 'Match amical', 9], [/world cup.*qualif/, 'Qualifications Coupe du monde', 7],
 ];
+const CLUBS = /^(paris saint germain|paris fc|marseille|lyon|as monaco|monaco|lille|(rc )?lens|nice|(stade )?rennes|(rc )?strasbourg|brest|toulouse|nantes)$/;
 export function compOf(sport, note) {
-  if (sport !== 'foot') return { name: note, rank: { NBA: 2, 'Top 14': 2, 'Champions Cup': 3, 'Six Nations': 1, NFL: 5, NHL: 7, 'Challenge Cup': 8, Premiership: 9 }[note] || 9, own: null };
+  if (sport !== 'foot') return { name: note, rank: { NBA: 2, 'Top 14': 2, 'Champions Cup': 3, 'Six Nations': 1, NFL: 5, NHL: 7, 'Challenge Cup': 8, Premiership: 9, 'Coupe du monde': 1, 'Championnat des nations': 3, 'Test-match': 7 }[note] || 9, own: null };
   const n = norm(note), c = COMPS.find(([re]) => re.test(n));
-  return c ? { name: c[1], rank: c[2], own: c[3] || null } : { name: String(note || 'Football'), rank: 20, own: null };
+  // La finale d'une coupe nationale est un grand rendez-vous, pas ses tours précédents.
+  return c ? { name: c[1], rank: (c[2] === 7 || c[2] === 8) && /\bfinal$/.test(n) ? 5 : c[2], own: c[3] || null } : { name: String(note || 'Football'), rank: 20, own: null };
 }
 // Programmes sans affiche (« Basket-ball : NBA », « Football : Ligue 2 ») : la compétition qu'ils annoncent.
 const GENERIC = [[/\bnba\b/, 'NBA'], [/\bnfl\b|football americain/, 'NFL'], [/\bnhl\b|hockey sur glace/, 'NHL'], [/top 14/, 'Top 14'], [/champions cup/, 'Champions Cup'], [/challenge cup/, 'Challenge Cup'], [/six nations/, 'Six Nations'],
@@ -108,8 +113,10 @@ export function parseEvents(sport, src, json) {
     if (!t || !home.n || !away.n) return;
     // Équipe de France : toujours montrée, amicaux et qualifications compris, et en tête.
     const bleus = [home.en, away.en].some((n) => /^france( women| w)?$/i.test(n));
+    // Club français en tour préliminaire européen : montré aussi.
+    if (comp.name === 'Qualifications européennes' && [home.en, away.en].some((n) => CLUBS.test(norm(n)))) comp.rank = 4;
     // ESPN confond parfois un club et un pays (Vannes, affiché avec le drapeau du Vanuatu) : pas de drapeau pour un club.
-    if (sport === 'rugby' && src.comp !== 'Six Nations') [home, away].forEach((x) => { if (/\/countries\//.test(x.logo)) x.logo = ''; });
+    if (sport === 'rugby' && !src.nat) [home, away].forEach((x) => { if (/\/countries\//.test(x.logo)) x.logo = ''; });
     out.push({ id: sport + e.id, sport, t, home, away, comp: comp.name, rank: bleus ? Math.min(comp.rank, 1) : comp.rank, own: comp.own || (bleus && sport === 'foot' ? EDF : null), off: /POSTPONED|DELAYED|SUSPENDED/.test(ty.name || ''), state: ty.state === 'in' ? 'in' : ty.state === 'post' ? 'post' : 'pre', clock: ty.state === 'in' ? clockOf(sport, st) : '',
       us: [].concat(...(c.geoBroadcasts || []).filter((g) => g.market && g.market.type === 'National').map((g) => (g.media && g.media.shortName) || '')).filter(Boolean) });
   });
@@ -125,7 +132,7 @@ const restore = () => ready || (ready = idbGet(KEPT).then((l) => { (l || []).for
 const save = () => { if (!saveT) saveT = setTimeout(() => { saveT = 0; const min = Date.now() - DAY; idbSet(KEPT, [...mem].filter(([, e]) => !e.p && e.at > min).map(([u, e]) => [u, { at: e.at, v: e.v }])); }, 4000); };
 // Un direct gardé trop longtemps n'est pas montré comme tel : sans score après 90 s, retiré après 10 minutes.
 const aged = (e) => { const age = Date.now() - e.at; if (age < 90e3) return e.v; return e.v.filter((m) => m.state !== 'in' || age < 10 * 60e3).map((m) => (m.state === 'in' ? { ...m, clock: '', home: { ...m.home, score: '' }, away: { ...m.away, score: '' } } : m)); };
-const urlOf = (src, day) => ESPN + src.p + '/scoreboard' + (day ? '?dates=' + day : '');
+const urlOf = (src, day) => ESPN + src.p + '/scoreboard' + (day ? '?dates=' + day + '&limit=500' : '');
 async function feed(sport, src, day) {
   await restore();
   const u = urlOf(src, day), hit = mem.get(u);
@@ -326,14 +333,50 @@ export function tennisShows(ties, progs = guideState().list, now = Date.now()) {
 }
 // Les mêmes petites compétitions, quand seul le guide les annonce.
 const MINOR = /\befl\b|sky bet|^(football )?championship\b|ligue 2|league (one|two)\b|national league|carabao|fa cup|pro d2|challenge cup|premiership/;
-/** Autres directs du guide (fléchettes, biathlon, tennis…) : annoncés « LIVE » par une chaîne et sans match correspondant. */
-export function otherLives(all, progs = guideState().list, now = Date.now()) {
-  const seen = new Set();
-  return progs.filter((p) => LIVE_RE.test(p.title) && p.e > now && p.s < now + 2 * DAY && !TALK.test(title(p)) && !MINOR.test(title(p)) && !KIND.nfl.test(title(p)) && !/\bjt\b|journal|avant.course|apr[eè]s.course|conf[ée]rence/i.test(p.title)).sort((a, b) => a.s - b.s || (CC_RANK[a.ch.cc] || 0) - (CC_RANK[b.ch.cc] || 0)).filter((p) => {
-    if (all.some((m) => covers(p, m) && names(p, m))) return false;
-    const name = p.title.replace(LIVE_RE, '').trim(), k = norm(name).slice(0, 26) + '|' + Math.round(p.s / (30 * 60e3));
-    if (seen.has(k)) return false; seen.add(k); p.name = name; return true;
+// Séances de Formule 1 et soirées UFC (calendrier ESPN) : le guide français ne distingue pas toujours un direct d'une rediffusion, l'horaire si.
+const RUNS = { Qual: 'Qualifications', Race: 'Course', SS: 'Qualifications sprint', SR: 'Sprint' };
+let runs = { at: 0, l: [] }, runsP = null;
+export function parseRuns(f1, ufc) {
+  const out = [], evs = (j) => (j && j.events) || [];
+  evs(f1).forEach((e) => (e.competitions || []).forEach((c) => { const k = RUNS[(c.type && c.type.abbreviation) || ''], t = Date.parse(c.date); if (k && t) out.push({ big: 'Formule 1', what: k, t, late: 20 * 60e3 }); }));
+  evs(ufc).forEach((e) => { const t = Date.parse(e.date); if (t) out.push({ big: 'UFC', what: String(e.name || ''), t, late: 4 * H }); });
+  return out;
+}
+export function loadRuns() {
+  if (runsP || Date.now() - runs.at < 6 * H) return runsP || Promise.resolve();
+  const get = (p) => Promise.race([fetch(ESPN + p + '/scoreboard'), new Promise((_, no) => setTimeout(() => no(new Error('délai')), 9000))]).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  return (runsP = Promise.all([get('racing/f1'), get('mma/ufc')]).then(([a, b]) => { runs = { at: a || b ? Date.now() : Date.now() - 5.5 * H, l: a || b ? parseRuns(a, b) : runs.l }; runsP = null; }));
+}
+const runOf = (p, l) => l.find((r) => r.big === p.big && p.s <= r.t + r.late && p.s >= r.t - 95 * 60e3 && p.e >= r.t + 30 * 60e3);
+// Un grand rendez-vous sans mention « LIVE » est-il un direct ? Eurosport, beIN ou RMC repassent les épreuves toute la journée : il faut une preuve.
+function sureLive(p, lives, sessions) {
+  if (p.big === 'Formule 1' || p.big === 'UFC') return !!runOf(p, sessions);
+  const d = new Date(p.s), h = d.getHours();
+  if (p.big === 'MotoGP') return (d.getDay() === 0 || d.getDay() === 6) && h >= 5 && h < 17;
+  if (/^(tf1|france \d|m6|w9|tmc|canal|la chaine l equipe|l equipe)$/.test(p.ch.base)) return h >= 7;
+  return lives.some((o) => o.big === p.big && Math.abs(o.s - p.s) < 50 * 60e3);
+}
+/** Autres directs du guide : les grands rendez-vous (`p.big` : Formule 1, Tour de France, biathlon…), puis ce qu'une chaîne française annonce « LIVE ». */
+export function otherLives(all, progs = guideState().list, now = Date.now(), sessions = runs.l) {
+  const kept = [], cc = (p) => CC_RANK[p.ch.cc] || 0;
+  const near = progs.filter((p) => p.e > now && p.s < now + 4 * DAY && (p.fresh || LIVE_RE.test(p.title)));
+  near.forEach((p) => { p.live = LIVE_RE.test(p.title); if (p.big == null) p.big = bigEvent(p.title.replace(LIVE_RE, ''), p.s); });
+  const lives = near.filter((p) => p.live && p.big);
+  near.filter((p) => {
+    const live = p.live; if (p.ch.cc === 'US' || (!p.big && p.ch.cc !== 'FR')) return false;
+    if (p.big && (live || sureLive(p, lives, sessions))) return true;
+    return live && p.s < now + 2 * DAY && !TALK.test(title(p)) && !MINOR.test(title(p)) && !KIND.nfl.test(title(p)) && !/\bjt\b|journal|avant.course|apr[eè]s.course|entre deux|conf[ée]rence/i.test(p.title);
+  }).sort((a, b) => cc(a) - cc(b) || a.s - b.s).forEach((p) => {
+    if (!p.big && all.some((m) => covers(p, m) && names(p, m))) return;
+    p.name = p.title.replace(LIVE_RE, '').trim();
+    const k = norm(p.name).slice(0, 26);
+    // Même épreuve sur plusieurs chaînes : la française d'abord.
+    const twin = kept.find((o) => Math.abs(o.s - p.s) < (p.big && o.big === p.big && o.ch !== p.ch ? 50 : 30) * 60e3 && (p.big ? o.big === p.big : norm(o.name).slice(0, 26) === k));
+    // Le titre le plus précis des deux (« … · Sprint 10 km messieurs »).
+    if (twin) { if (p.big && p.ch.cc === 'FR' && / · /.test(p.name) && !/ · /.test(twin.name)) twin.name = p.name; return; }
+    kept.push(p);
   });
+  return kept.sort((a, b) => a.s - b.s);
 }
 export const isLive = (m) => m.state === 'in';
 // Seuls les grands rendez-vous sont montrés : ni Championship, ni Ligue 2, ni coupes secondaires, amicaux ou petits championnats.

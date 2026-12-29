@@ -28,13 +28,13 @@ const NAMES = [[/^CanalPlus$/, 'canal'], [/^CanalPlusSport360$/, 'canal sport 36
 const sundayNight = (s) => { const d = new Date(s * 1000); return d.getDay() === 0 && d.getHours() >= 19; };
 /** Programmes rattachés ; `ix` : Map clé de chaîne (« FR|canal live 4 ») → entrée de l'index. */
 export function tvProgs(list, ix) {
-  const out = [], put = (base, s, e, title, unsure) => { const ch = ix.get('FR|' + base); if (ch) out.push({ ch, s: s * 1000, e: e * 1000, title, desc: '', unsure }); };
-  (list || []).forEach(([id, s, e, title]) => {
+  const out = [], put = (base, s, e, title, unsure, fresh) => { const ch = ix.get('FR|' + base); if (ch) out.push({ ch, s: s * 1000, e: e * 1000, title, desc: '', unsure, fresh }); };
+  (list || []).forEach(([id, s, e, title, fresh]) => {
     // Ligue 1+ 2, 3… : le fournisseur les appelle « Match 1, 2… » ; la numérotation n'est pas certaine, donc à confirmer.
     const n = /^Ligue1Plus(\d+)$/.exec(id);
     if (n) return put('match ' + (n[1] - 1), s, e, title, true);
     const r = NAMES.find(([re]) => re.test(id)); if (!r) return;
-    put(id.replace(r[0], r[1]).toLowerCase(), s, e, title, false);
+    put(id.replace(r[0], r[1]).toLowerCase(), s, e, title, false, !!fresh);
     if (id === 'Ligue1Plus' && sundayNight(s)) put('match du dimanche soir', s, e, title, false);
   });
   return out;

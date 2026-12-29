@@ -14,7 +14,7 @@ import { open, rowHints } from './detailui.js';
 import { play, playerOpen } from './playback.js';
 import { outsideClose, toast } from './ui.js';
 import { loadTv } from './tvguide.js';
-import { SPORTS, matches, peekMatches, loadKept, scanGuide, guideState, linkMatch, otherLives, tennisTies, tennisShows, isLive, isSoon, isBig, langOf, nick, nickName, US } from './sportdata.js';
+import { SPORTS, matches, peekMatches, loadKept, loadRuns, scanGuide, guideState, linkMatch, otherLives, tennisTies, tennisShows, isLive, isSoon, isBig, langOf, nick, nickName, US } from './sportdata.js';
 
 const two = (n) => ('0' + n).slice(-2);
 // Une rencontre annoncée par le guide seul n'a pas de score ; au tennis, on compte les sets.
@@ -292,7 +292,7 @@ export function sportRows(host, hero, { full, find, onTab }) {
       const past = tab ? all.filter((m) => m.state === 'post' && isBig(m)).sort((a, b) => b.t - a.t || a.rank - b.rank).slice(0, 12) : [];
       if (past.length) { const r = row('post', 'Résultats'); fill(r, past.map(line(comp))); want.push(r); }
     }
-    if (full && (!tab || tab === 'autres')) { const o = otherLives(all).slice(0, tab ? 40 : 6); if (o.length) { const r = row('autres', 'Autres sports'); fill(r, o.map((p) => other(p))); want.push(r); } }
+    if (full && (!tab || tab === 'autres')) { const o = otherLives(all).filter((p) => tab || p.big).slice(0, tab ? 40 : 6); if (o.length) { const r = row('autres', tab ? 'En direct sur tes chaînes' : 'Grands rendez-vous'); fill(r, o.map((p) => other(p))); want.push(r); } }
     if (full && tab === 'tennis') { const more = want.length ? ' · à la télé' : '', by = [];
       tennisShows(ties).slice(0, 14).forEach((p) => { const k = tvDay(p.s) + (night(p.s) ? 1 : 0); let d = by.find((x) => x.k === k); if (!d) by.push(d = { k, t: p.s, l: [] }); d.l.push(p); });
       by.forEach((d) => { const r = row('t' + d.k, partOf(d.t) + more); fill(r, d.l.map((p) => other(p, true))); want.push(r); }); }
@@ -315,7 +315,7 @@ export function sportRows(host, hero, { full, find, onTab }) {
     if (!list) { await loadKept(); if (my !== tab || !alive()) return; if (!list && my !== 'autres') { list = peekMatches(my, my ? 5 : 2); if (list) draw(); } }
     try { const l = await matches(my === 'autres' ? '' : my, my && my !== 'autres' ? 5 : 2); if (my !== tab || !alive()) return; list = l; failed = false; } catch { if (my !== tab || !alive()) return; if (my === 'autres') list = list || []; else failed = !list; }
     draw();
-    loadTv().then(() => { if (alive()) soonDraw(); });
+    Promise.all([loadTv(), loadRuns()]).then(() => { if (alive()) soonDraw(); });
     scanGuide(soonDraw, busyPlaying).then(() => { if (alive()) { draw(); if (hero.m || full) first = false; } });
   }
   const tick = () => { if (dead) return; if (end.parentNode === host && document.contains(host) && !busyPlaying()) load(); timer = setTimeout(tick, 45e3); };
