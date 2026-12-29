@@ -91,6 +91,10 @@ function diag(label) {
     for (const l of consoleLines.splice(0).slice(-15)) console.log('  page : ' + l.slice(0, 200));
     const lines = adb('logcat', '-d', '-t', '1500').toString().split('\n').filter((l) => /FATAL|AndroidRuntime|ANR in|Capacitor|flux.*(Exception|died)|has died/.test(l));
     for (const l of lines.slice(-25)) console.log('  logcat : ' + l.slice(0, 220));
+    // Lecteur demandé mais jamais ouvert : ce que dit le système de notre processus (blocage de l'écran, décodeur, service qui ne répond pas).
+    const pid = adb('shell', 'pidof', 'com.cocolegeek.flux').toString().trim().split(' ')[0];
+    const own = adb('logcat', '-d', '-t', '4000').toString().split('\n').filter((l) => (l.includes(' ' + pid + ' ') && / [WEF] /.test(l)) || /not responding|Input dispatching timed out|Displayed com\.cocolegeek|START u\d+/.test(l));
+    for (const l of own.slice(-20)) console.log('  système : ' + l.slice(0, 220));
     shot('shots/diag.png');
     spawnSync('ffmpeg', ['-y', '-i', 'shots/diag.png', '-vf', 'scale=320:-1', '-q:v', '12', 'shots/diag.jpg']);
     console.log('SHOT:' + readFileSync('shots/diag.jpg').toString('base64'));
