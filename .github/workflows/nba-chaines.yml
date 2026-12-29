@@ -1,0 +1,34 @@
+name: Chaînes NBA du compte (lecture de la liste)
+# Lancement à la main ou à chaque modification de ce fichier : lit la liste des chaînes du compte de l'utilisateur (secrets IPTV_URL, IPTV_USER, IPTV_PASS)
+# et n'affiche que les noms de chaînes NBA / League Pass. Aucune adresse, aucun identifiant ni lien de flux n'est écrit. Une seule connexion, rien n'est lu en vidéo.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/nba-chaines.yml']
+permissions:
+  contents: read
+concurrency: nba-chaines
+jobs:
+  liste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      IPTV_URL: ${{ secrets.IPTV_URL }}
+      IPTV_USER: ${{ secrets.IPTV_USER }}
+      IPTV_PASS: ${{ secrets.IPTV_PASS }}
+    steps:
+      - name: Lister les chaînes NBA
+        run: |
+          echo "::add-mask::$IPTV_USER"; echo "::add-mask::$IPTV_PASS"; echo "::add-mask::${IPTV_URL%/}"
+          code=$(curl -s -m 90 -A "VLC/3.0.20 LibVLC/3.0.20" -o live.json -w '%{http_code}' "${IPTV_URL%/}/player_api.php?username=$IPTV_USER&password=$IPTV_PASS&action=get_live_streams")
+          echo "Liste des chaînes : HTTP $code, $(wc -c < live.json) octets"
+          python3 - <<'P'
+          import json,re
+          try: d=json.load(open('live.json'))
+          except Exception: print('liste illisible'); raise SystemExit
+          print(len(d),'chaînes au total')
+          m=[x for x in d if re.search(r'nba|league ?pass|\blp\b', str(x.get('name','')), re.I)]
+          print(len(m),'chaînes NBA / League Pass')
+          for x in m[:120]: print('-', str(x.get('name'))[:90])
+          P
