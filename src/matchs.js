@@ -49,6 +49,8 @@ const over = (m) => done(m) || Date.now() - m.t > 4 * 3600e3; // terminé, avec 
 // Mot cherché dans le guide des programmes des chaînes : le surnom de l'équipe (« Clippers », « Pacers ») figure dans les titres de diffusion, le nom de ville moins souvent.
 const nick = (n) => { const w = n.split(/\s+/); return w[w.length - 1]; };
 // Les chaînes « NBA League Pass » du fournisseur portent le nom d'une équipe : on cherche d'abord l'équipe à domicile, puis l'équipe adverse si aucune chaîne n'a son nom.
+// Chaîne League Pass de l'un des deux clubs (« NBA LEAGUE PASS 14 HD LOS ANGELES CLIPPERS ») : son numéro est affiché sur le match.
+const lpass = (sp, m) => { if (sp.id !== 'nba') return ''; for (const t of [m.home, m.away]) { const c = findChannels(nick(t)).find((x) => /league\s*pass/i.test(x.name || '')); const n = c && /league\s*pass\s*(\d+)/i.exec(c.name); if (n) return 'League Pass ' + n[1]; } return ''; };
 const query = (sp, m) => { const c = sp.next ? [m.home, m.away] : [nick(m.home), nick(m.away)]; return c.find((q) => findChannels(q).length) || c[0]; };
 // onPick(texte) : lance la recherche de chaînes (ex. « NBA ») ; toucher un match ou la bannière y mène.
 export function matchsView(onPick) {
@@ -72,10 +74,11 @@ export function matchsView(onPick) {
       const star = hero = list.find((m) => !over(m)) || list[list.length - 1];
       const fin = done(star), d = new Date(star.t);
       let html = `<div class="mv-hero${star.img ? '' : ' noimg'}" data-f role="button" aria-label="${esc(star.away + ' contre ' + star.home + ' : chercher la chaîne')}">${star.img ? `<div class="mv-bg" style="background-image:url('${esc(star.img)}')"></div>` : ''}<div class="mv-hv"><small>${esc((sp.sub === 'Championnats' ? star.league : sp.sub) + ' · ' + dayLabel(d) + ' ' + hhmm(d))}</small><b>${esc(star.away)}</b><b>${esc(star.home)}</b>${fin ? `<em>${star.as} – ${star.hs}</em>` : ''}<span class="mv-go">Chercher la chaîne</span></div></div>`;
+      const lp = (m) => lpass(sp, m);
       const groups = []; list.forEach((m) => { const dd = new Date(m.t); let g = groups[groups.length - 1]; if (!g || !same(g.d, dd)) groups.push(g = { d: dd, l: [] }); g.l.push(m); });
       html += groups.map((g) => `<h3>${esc(dayLabel(g.d))}</h3><div class="bk-day">${g.l.map((m) => {
         const f = done(m), o = over(m);
-        return `<div class="bk-g" data-f role="button" data-k="${list.indexOf(m)}" aria-label="${esc(m.away + ' contre ' + m.home)}"><span class="bk-t">${o ? 'Terminé' : esc(hhmm(new Date(m.t)))}${m.league ? `<small>${esc(m.league)}</small>` : ''}</span><span class="bk-n${f && m.as > m.hs ? ' w' : ''}">${esc(m.away)}</span><span class="bk-s">${f ? m.as : ''}</span><span class="bk-n${f && m.hs > m.as ? ' w' : ''}">${esc(m.home)}</span><span class="bk-s">${f ? m.hs : ''}</span></div>`;
+        return `<div class="bk-g" data-f role="button" data-k="${list.indexOf(m)}" aria-label="${esc(m.away + ' contre ' + m.home)}"><span class="bk-t">${o ? 'Terminé' : esc(hhmm(new Date(m.t)))}${(m.league || lp(m)) ? `<small>${esc(m.league || lp(m))}</small>` : ''}</span><span class="bk-n${f && m.as > m.hs ? ' w' : ''}">${esc(m.away)}</span><span class="bk-s">${f ? m.as : ''}</span><span class="bk-n${f && m.hs > m.as ? ' w' : ''}">${esc(m.home)}</span><span class="bk-s">${f ? m.hs : ''}</span></div>`;
       }).join('')}</div>`).join('');
       body.innerHTML = html;
     }).catch(() => { if (cur === i) body.innerHTML = '<p class="mv-msg">Impossible de charger les matchs pour le moment.</p>'; });
