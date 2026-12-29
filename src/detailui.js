@@ -387,7 +387,7 @@ export async function open(it, card) {
   // Visuel et dégradé apparaissent ensemble, une fois l'image chargée (sinon le dégradé s'affiche seul, puis l'image arrive par-dessus).
   if (bg) { const im = new Image(), on = () => { im.onload = im.onerror = null; m.classList.add('bd-on'); }; im.onload = im.onerror = on; im.src = bg; setTimeout(on, 900); } else m.classList.add('bd-on');
   const warm = infoReady(it);
-  const noInfo = () => ({ seasons: {}, info: {} });
+  const noInfo = (e) => ({ seasons: {}, info: {}, err: (e && e.message) || '' });
   const infoP = warm ? Promise.resolve(warm) : it.type === 'series' ? api.seriesInfo(S.acct, verId(it)).catch(noInfo) : api.vodInfo(S.acct, it.id);
   plotMore(m);
   fillDetails(m, it, infoP);
@@ -418,6 +418,19 @@ export async function open(it, card) {
     if (wait0) focus(wait0, false, onTouch());
     let info = await infoP;
     let turn = 0;
+    // Version sans épisode ou serveur qui n'a pas répondu : on essaie les autres versions, puis on le dit (avec « Réessayer »).
+    const refill = async (first) => {
+      let got = first;
+      if (!Object.keys(got.seasons).length) {
+        for (const v of (it.vars || [])) {
+          if (String(v.id) === String(verId(it))) continue;
+          const g = await api.seriesInfo(S.acct, v.id).catch(noInfo);
+          if (Object.keys(g.seasons).length) { setVer(it, v.id); got = g; break; }
+        }
+      }
+      return got;
+    };
+    if (!Object.keys(info.seasons).length) { info = await refill(info); }
     const switchVer = async (id) => {
       setVer(it, id);
       const n = ++turn;
@@ -434,6 +447,17 @@ export async function open(it, card) {
       const seasons = Object.keys(info.seasons);
       m.querySelectorAll('.sn-bar, .ep-head').forEach((e) => e.remove());
       $('#eps', m).innerHTML = '';
+      if (!seasons.length) {
+        const box = h(`<div class="s-empty"><b>${info.err ? 'Épisodes indisponibles' : 'Aucun épisode pour le moment'}</b><span>${esc(info.err || 'Le serveur n’a pas envoyé la liste des épisodes.')}</span><button data-f class="btn chip">Réessayer</button></div>`);
+        $('.btn', box).onclick = async () => {
+          const n = ++turn;
+          $('#eps', m).innerHTML = '<div class="sk ep-sk"></div><div class="sk ep-sk"></div><div class="sk ep-sk"></div>';
+          const got = await refill(await api.seriesInfo(S.acct, verId(it)).catch(noInfo));
+          if (!m.parentNode || n !== turn) return;
+          info = got; render(true);
+        };
+        $('#eps', m).appendChild(box);
+      }
       const eps = $('#eps', m);
       if (info.info && info.info.plot && !it.plot) { $('.plot', m).textContent = info.info.plot; plotMore(m); }
       const queueOf = (s) => episodesOf(it, info, s);
