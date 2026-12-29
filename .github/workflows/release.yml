@@ -23,14 +23,18 @@ jobs:
       label: ${{ steps.v.outputs.label }}
     steps:
       # build : numéro interne qui ne fait que croître (versionCode Android, comparaison des mises à jour).
-      # label : version affichée « 2.k », k = nombre de versions 2.x déjà publiées (2.0, 2.1, 2.2…).
+      # label : version affichée « 3.k » : 3.0 d'abord, puis un de plus que la dernière version publiée (3.1, 3.2…).
+      # Pour changer de numéro : SERIE et DEPART. Toujours monter, sinon l'application Windows ou Linux ignore la mise à jour.
       - id: v
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "build=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
-          K=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.tag_name | test("^v2\\."))] | length')
-          echo "label=2.${K:-0}" >> "$GITHUB_OUTPUT"
+          SERIE=3; DEPART=0
+          TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          IFS=. read -r MAJ MIN _ <<< "${TAG#v}"
+          if [ "$MAJ" = "$SERIE" ]; then K=$((MIN + 1)); else K=$DEPART; fi
+          echo "label=$SERIE.$K" >> "$GITHUB_OUTPUT"
   android:
     needs: version
     runs-on: ubuntu-latest
@@ -212,7 +216,7 @@ jobs:
       - name: Publier la version
         env:
           GH_TOKEN: ${{ github.token }}
-          # Étiquette « v2.k.N » : les anciennes applications ne lisent que le dernier nombre (N, qui croît toujours) ; le titre montre « 2.k ».
+          # Étiquette « v3.k.N » : les anciennes applications ne lisent que le dernier nombre (N, qui croît toujours) ; le titre montre « 3.k ».
           VERSION: v${{ needs.version.outputs.label }}.${{ needs.version.outputs.build }}
           LABEL: ${{ needs.version.outputs.label }}
         run: gh release create "$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Potimarron TV $LABEL" --notes-file notes.md --latest

@@ -60,7 +60,7 @@ jobs:
             package-lock.json
             desktop/package-lock.json
       - run: npm ci
-      # Étiquette « v2.k.N » : version affichée 2.k, numéro interne N.
+      # Étiquette « v3.k.N » : version affichée 3.k, numéro interne N.
       - run: V="${TAG#v}"; VITE_BUILD="${V##*.}" VITE_VERSION="${V%.*}" npm run build
         env:
           VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
