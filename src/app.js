@@ -25,9 +25,8 @@ import { featureHero, hash, heroEl, updateHero } from './heroui.js';
 import { warmTitles, rowHints, dropDetails } from './detailui.js';
 import { startItem, go, channelDigit, closePlayer, playerOpen, goBack } from './playback.js';
 import { homeRowInit } from './homerow.js';
-import { tvHero, sportRows } from './tvpage.js';
+import { buildTv, resetTv } from './tvtab.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
-import { liveSearchBar } from './livesearch.js';
 import { prefetch } from './prefetch.js';
 import { episodeThumbs, seriesToWarm } from './episodes.js';
 import { loadKept } from './sportdata.js';
@@ -356,7 +355,7 @@ function goHome() {
 export function showTab(t, enter) {
   if (S.pending) { S.cat = S.pending; S.pending = null; for (const k in panes) dropPane(k); setTimeout(prepareIndex, 3000); }
   // Un appui sur l'onglet TV (en venant d'ailleurs ou depuis la recherche) revient toujours au menu TV par défaut : recherche, groupe et catégorie effacés.
-  if (t === 'live' && enter) { S.liveQuery = ''; S.liveGroup = null; catSel.live = null; dropPane('live'); }
+  if (t === 'live' && enter) { resetTv(); dropPane('live'); }
   const main = $('#main');
   // On range l'onglet quitté tel quel (défilement, rangées, sélection) pour y revenir instantanément.
   const prev = panes[S.tab];
@@ -380,8 +379,8 @@ export function showTab(t, enter) {
     main.scrollTop = 0;
     p.el.querySelectorAll('.row-scroll').forEach((r) => { r.scrollLeft = 0; });
     p.focusEl = null; p.scroll = 0;
-    const f = p.el.querySelector('.mrow [data-f], .card');
-    if (f) { fcs(f, false); const fi = (!document.documentElement.classList.contains('side') && p.el._feat) || f._item; if (fi) { S.heroItem = fi; updateHero(fi); } }
+    const f = (p.el._entry && p.el._entry()) || p.el.querySelector('.card');
+    if (f) { fcs(f, false); const fi = t !== 'live' && ((!document.documentElement.classList.contains('side') && p.el._feat) || f._item); if (fi) { S.heroItem = fi; updateHero(fi); } }
     return;
   }
   p = { el: h(`<div class="pane p-${t}"></div>`), scroll: 0, rows: null, focusEl: null };
@@ -394,120 +393,46 @@ export function showTab(t, enter) {
   if (first) { fcs(first, false); if (t === 'live') return; if (!p.el._feat || document.documentElement.classList.contains('side')) { S.heroItem = first._item; updateHero(first._item); } else { S.heroItem = p.el._feat; updateHero(p.el._feat); } }
 }
 function buildCatalogPane(t, pane) {
+  if (t === 'live') return buildTv(pane);
   if ((t === 'movies' || t === 'series') && !S.cat[t].length) {
     pane.appendChild(h(`<p class="tab-empty">${t === 'movies' ? 'Aucun film' : 'Aucune série'} dans cet abonnement.</p>`));
     return null;
   }
   let rows = buildRows(t);
-  if (t !== 'live' && !(t === 'home' && !S.cat.movies.length && !S.cat.series.length)) { const he = heroEl(); he.classList.toggle('mono', t === 'movies' || t === 'series'); pane.appendChild(he); featureHero(t, pane); }
+  if (!(t === 'home' && !S.cat.movies.length && !S.cat.series.length)) { const he = heroEl(); he.classList.toggle('mono', t === 'movies' || t === 'series'); pane.appendChild(he); featureHero(t, pane); }
   const host = h('<div class="rows"></div>');
   pane.appendChild(host);
   wireCards(host);
   let n = 0;
   const more = () => { rows.slice(n, n + 3).forEach((r) => host.appendChild(rowEl(r))); n += 3; };
-  // Grand écran en hauteur (tablette) : assez de rangées pour que la page puisse défiler, sinon la suite ne se chargerait jamais.
-  const enough = () => { const m = $('#main'); for (let k = 0; k < 6 && m && m.contains(pane) && n < rows.length && m.scrollHeight < m.clientHeight + 700; k++) more(); };
   // Rangées épinglées (reprise, favoris) : placées avant les autres, refaites à chaque changement sans toucher au reste.
-  let pinned = [], sport = null;
-  const live = t === 'live', hero = live ? tvHero(pane) : null;
-  const find = (q) => { const i = $('.lsfield input', pane); if (i) { i.value = q; i.dispatchEvent(new Event('input', { bubbles: true })); const mn = $('#main'); if (mn) mn.scrollTop = 0; focus(i); } };
-  // Sport choisi : les chaînes qui le diffusent passent devant, sous les matchs.
-  const BY = { foot: /ligue 1|canal|bein|dazn|rmc/i, nba: /nba|bein/i, rugby: /canal|bein|eurosport/i, tennis: /eurosport|bein|tennis/i, autres: /eurosport|quipe|canal|rmc|bein/i };
-  const sortFor = (id) => {
-    [...host.children].forEach((e) => { if (e.classList.contains('row') && !e.classList.contains('mrow') && !e.classList.contains('sptabs') && pinned.indexOf(e) < 0) e.remove(); });
-    const all = buildRows(t), re = BY[id]; rows = re ? all.filter((r) => re.test(r.title || '')).concat(all.filter((r) => !re.test(r.title || ''))) : all;
-    n = 0; more(); enough();
-  };
-  // Matchs du jour en tête de « À la une », espace Sport complet dans le groupe Sport.
-  const startSport = () => {
-    if (sport) sport.stop();
-    sport = live && !catSel.live && (!S.liveGroup || S.liveGroup === 'Sport') && liveGroups().some((g) => g.name === 'Sport') ? sportRows(host, hero, { full: S.liveGroup === 'Sport', find, onTab: sortFor }) : null;
-    // Espace Sport : la liste des matchs remplace la bannière.
-    const sp = !!sport && S.liveGroup === 'Sport'; pane.classList.toggle('sp', sp);
-    // Sans match à montrer : la bannière présente la première chaîne.
-    if (hero && !sp) setTimeout(() => { const c = hero.empty() && host.querySelector('.card'); if (c && c._item && !pane.classList.contains('sp')) hero.channel(c._item); }, sport ? 2500 : 0);
-  };
+  let pinned = [];
   const renderPin = () => {
     pinned.forEach((e) => e.remove());
     pinned = pinRows(t).map((r) => rowEl(r));
-    // Sous les matchs, au-dessus des chaînes.
-    let at = host.firstChild;
-    if (sport) { const m = [...host.children].filter((e) => e.classList.contains('mrow') || e.classList.contains('sptabs')).pop(); at = m ? m.nextSibling : at; while (at && (at.nodeType === 8 || at.classList.contains('spsep'))) at = at.nextSibling; }
+    const at = host.firstChild;
     pinned.forEach((e) => host.insertBefore(e, at));
   };
   pane._pin = renderPin;
-  startSport();
   renderPin();
   more();
-  if (live) setTimeout(enough, 60);
-  // Changement de groupe ou de catégorie : les rangées sont remplacées sans reconstruire la page.
-  const rerender = () => {
-    if (sport) { sport.stop(); sport = null; }
-    pane.classList.remove('sp');
-    host.innerHTML = '';
-    rows = buildRows(t);
-    n = 0;
-    if (live) startSport();
-    renderPin();
-    more(); enough();
-    if (live && !sport) { const c = host.querySelector('.card'); if (c && c._item) hero.channel(c._item); }
-  };
-  if (t === 'live') {
-    // Puces de groupes (Tout, Sport, Cinéma…) sous la barre de recherche.
-    const gs = liveGroups();
-    if (gs.length) {
-      const gb = h('<div class="gbar"></div>');
-      const chip = (name, label) => { const b = h(`<button data-f class="btn chip g${!catSel.live && (name || null) === (S.liveGroup || null) ? ' sel' : ''}">${esc(label)}</button>`); b._g = name; gb.appendChild(b); };
-      chip(null, 'À la une');
-      gs.forEach((g) => chip(g.name, g.name));
-      gb.addEventListener('click', (e) => {
-        const b = e.target.closest ? e.target.closest('.g') : null;
-        if (!b) return;
-        S.liveGroup = b._g; catSel.live = null;
-        // La catégorie choisie avant est abandonnée : sa puce ne doit pas rester affichée.
-        const pk = gb.querySelector('.catchip'); if (pk) { pk.textContent = 'Catégories ▾'; pk.classList.remove('sel'); }
-        gb.querySelectorAll('.g').forEach((x) => x.classList.toggle('sel', x === b));
-        rerender();
-        const mainEl = $('#main'); if (mainEl) mainEl.scrollTop = 0;
-      });
-      const gw = h('<div class="gb-host"></div>'); // enveloppe : porte le fondu et les flèches de défilement
-      gw.appendChild(gb);
-      rowHints(gb, gw);
-      pane._gbar = gw;
-    }
-  }
-  // Onglet TV (tous appareils) : champ de recherche de chaînes en haut ; les catégories deviennent une puce au début de la rangée des groupes.
-  const phoneLive = t === 'live';
-  if (phoneLive) {
-    if (!pane._gbar) { const gb = h('<div class="gbar"></div>'), gw = h('<div class="gb-host"></div>'); gw.appendChild(gb); rowHints(gb, gw); pane._gbar = gw; }
-    const gb = $('.gbar', pane._gbar);
-    const pick = h(`<button data-f class="btn chip catchip${catSel.live ? ' sel' : ''}">${catSel.live ? esc(catSel.live) : 'Catégories'} ▾</button>`);
-    pick.onclick = () => pickCat('live');
-    gb.appendChild(pick); // en dernier : une catégorie choisie ne déplace aucune autre puce ; « À la une » la retire
-    liveSearchBar(pane, host);
-    pane.insertBefore(pane._gbar, host);
-    pane.insertBefore(hero.el, host);
-    // Catégorie choisie : sa puce, en bout de barre, est amenée à l'écran.
-    if (catSel.live) setTimeout(() => { gb.scrollLeft = gb.scrollWidth; }, 80);
-  } else if (t !== 'home') {
+  if (t !== 'home') {
     const bar = catBar(t);
     const hero = $('#hero', pane);
-    if (hero) { bar.className += ' on-hero'; hero.appendChild(bar); } else { bar.className += ' solo'; pane.insertBefore(bar, host); if (pane._gbar) pane.insertBefore(pane._gbar, host); }
+    if (hero) { bar.className += ' on-hero'; hero.appendChild(bar); } else { bar.className += ' solo'; pane.insertBefore(bar, host); }
   }
   // Défilement (doigt, souris) : la suite de la liste se charge avant d'arriver en bas.
   const mainEl = $('#main');
   const near = () => { if (n < rows.length && mainEl.contains(pane) && mainEl.scrollTop + mainEl.clientHeight > mainEl.scrollHeight - 1600) more(); };
   if (mainEl) mainEl.addEventListener('scroll', near, { passive: true });
-  if (live) addEventListener('resize', enough);
-  pane._stop = () => { if (sport) sport.stop(); if (hero) hero.stop(); if (mainEl) mainEl.removeEventListener('scroll', near); removeEventListener('resize', enough); };
-  host.addEventListener('focusitem', (e) => {
-    if (live && e.target._item && !pane.classList.contains('sp')) { const it = e.target._item; hero.later(() => hero.channel(it), e.target); }
+  pane._stop = () => { if (mainEl) mainEl.removeEventListener('scroll', near); };
+  host.addEventListener('focusitem', () => {
     const row = current() && current().closest('.row');
     if (!row || n >= rows.length) return;
     let idx = 0; for (let e = row; e.previousElementSibling; e = e.previousElementSibling) idx++;
     if (idx >= host.children.length - 2) more();
   });
-  return (live && host.querySelector('.mrow [data-f]')) || host.querySelector('.card');
+  return host.querySelector('.card');
 }
 
 
@@ -520,10 +445,10 @@ function catBar(t) {
   const x = $('.cat-clear', b); if (x) x.onclick = () => setCat(t, null);
   return b;
 }
-export function setCat(t, name) { catSel[t] = name; if (t === 'live') S.liveGroup = null; dropPane(t); showTab(t); }
+export function setCat(t, name) { catSel[t] = name; if (t === 'live') { S.tvView = 'chan'; S.tvTheme = null; } dropPane(t); showTab(t); }
 
 
-function pickCat(t) {
+export function pickCat(t) {
   const groups = byCat(S.cat[t]).sort((a, b) => a[0].localeCompare(b[0], 'fr'));
   const m = h('<div class="modal catpick pop"><div class="cp-in"><div class="cp-head"><h2>Catégories</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><input data-f class="cp-q" placeholder="Rechercher une catégorie" autocomplete="off"><div class="cp-list scroll-y"></div></div></div>');
   app.appendChild(m);
@@ -568,7 +493,6 @@ S.toastT = 0;
 
 export const catSel = { movies: null, series: null, live: null };
 
-S.liveGroup = null;
 S.lg = null;
 
 
@@ -738,8 +662,8 @@ onKey((k, e) => {
   // Touche Menu ou Info sur une affiche de « Poursuivre la lecture » : menu pour la retirer.
   if (k === 'menu' && !playerOpen() && !$('.modal')) {
     const c = current();
-    if (c && c._item && c._resume && c.classList.contains('card')) { resumeMenu(c); return true; }
-    if (c && c._item && c._item.type === 'live' && c.classList.contains('card')) { guideMenu(c); return true; } // guide des programmes de la chaîne
+    if (c && c._item && c._resume) { resumeMenu(c); return true; }
+    if (c && c._item && c._item.type === 'live') { guideMenu(c); return true; } // guide des programmes de la chaîne
   }
   if (!playerOpen() || $('.modal.panel')) return false;
   const v = $('video', S.pv), it = S.queue[S.qi], live = it.type === 'live';

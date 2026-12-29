@@ -3,7 +3,7 @@ import { kv } from './store.js';
 import { cleanTitle, nice } from './tmdb.js';
 import { focus, current } from './nav.js';
 import { $, h, esc } from './dom.js';
-import { cleanCat, capLive, brandRows } from './channels.js';
+import { cleanCat, capLive } from './channels.js';
 import { prog, likes, likeKey, isLiked, HEART, progKey, progPct, progSub, keysOf } from './library.js';
 import { S } from './state.js';
 import { guideMenu } from './guide.js';
@@ -12,7 +12,7 @@ import { loadArt, hash, hover } from './heroui.js';
 import { armPreview, stopPreview } from './preview.js';
 import { top, byAdded, byRating, rowHints, open } from './detailui.js';
 import { src, strip } from './playback.js';
-import { liveGroups, liveFlat, liveRecent, slimLive } from './livetv.js';
+import { slimLive } from './livetv.js';
 import { discoverRows } from './discover.js';
 import { app, panes, catSel } from './app.js';
 
@@ -70,7 +70,7 @@ function removeRecent(it, c, refocus, all) {
   if (!wasFocused || !pane) return;
   const row = pane.querySelector('.row.recent .row-scroll');
   const left = row ? row.children : null;
-  focus((left && left.length ? left[Math.min(i, left.length - 1)] : null) || pane.querySelector('.card') || pane.querySelector('[data-f]'));
+  focus((left && left.length ? left[Math.min(i, left.length - 1)] : null) || pane.querySelector('.cr, .card') || pane.querySelector('[data-f]'));
 }
 // Menu d'une affiche de « Poursuivre la lecture » (clic droit, appui long, touche Menu / Info) : retirer de la liste.
 export function resumeMenu(c) {
@@ -92,16 +92,14 @@ export function resumeMenu(c) {
 }
 // Rangées épinglées en tête d'un onglet : Poursuivre la lecture (absente pendant une recherche ou une catégorie).
 export function pinRows(t) {
-  if (catSel[t] || (t === 'live' && S.liveGroup)) return [];
-  const types = t === 'movies' ? ['movie'] : t === 'series' ? ['series'] : t === 'live' ? ['live'] : ['movie', 'series'];
+  if (catSel[t]) return [];
+  const types = t === 'movies' ? ['movie'] : t === 'series' ? ['series'] : ['movie', 'series'];
   const rows = [];
   const uniq = (x, i, a) => a.indexOf(x) === i; // deux versions d'un même titre réuni : une seule carte
-  const resume = t === 'live' ? [] : Object.values(prog()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).map((p) => fresh(p.item)).filter(uniq).slice(0, 20);
+  const resume = Object.values(prog()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).map((p) => fresh(p.item)).filter(uniq).slice(0, 20);
   if (resume.length) rows.push({ id: 'resume', title: 'Poursuivre la lecture', items: resume, resume: true });
   const liked = Object.values(likes()).filter((p) => p.item && types.includes(p.item.type)).sort((a, b) => b.at - a.at).map((p) => fresh(p.item)).filter(uniq);
-  // Chaînes : dans l'ordre où elles ont été ajoutées, comme les touches d'une télécommande ; films et séries : le dernier ajout d'abord.
-  if (liked.length) rows.push(t === 'live' ? { id: 'liked', title: 'Mes chaînes', items: liked.reverse(), wide: true } : { id: 'liked', title: 'Mes favoris', items: liked.slice(0, 40) });
-  if (t === 'live') { const rec = liveRecent(); if (rec.length) rows.push({ id: 'recent', title: 'Regardées récemment', items: rec, wide: true, resume: 'recent' }); }
+  if (liked.length) rows.push({ id: 'liked', title: 'Mes favoris', items: liked.slice(0, 40) });
   return rows;
 }
 export function buildRows(t) {
@@ -114,12 +112,6 @@ export function buildRows(t) {
     return rows;
   }
   const add = (title, items, wide, max) => items.length && rows.push({ title, items: items.slice(0, max || 40), wide });
-  if (t === 'live' && S.liveGroup) {
-    // Un groupe (ex. Sport) : une rangée par chaîne (Canal+, beIN SPORTS…), sans les catégories du serveur.
-    const g = liveGroups().find((x) => x.name === S.liveGroup);
-    (g ? brandRows(g) : []).forEach((r) => { if (r.items.length) rows.push({ title: r.title, items: r.items.slice(0, 400), wide: true, label: r.label }); });
-    return rows;
-  }
   if (t === 'home') {
     const d = discoverRows();
     if (d.trend) rows.push(d.trend);
@@ -131,10 +123,6 @@ export function buildRows(t) {
     byCat(S.cat.series).slice(0, 3).forEach(([k, v]) => add('Séries · ' + k, v));
     // Abonnement sans films ni séries (playlist de chaînes seulement) : l'accueil montre les chaînes, sinon il resterait vide.
     if (!rows.length) byCat(S.cat.live).slice(0, 8).forEach(([k, v]) => add(k, v, true));
-  } else if (t === 'live') {
-    // Tout : une seule liste de chaînes (sans catégories), servie par tranches au fil du défilement.
-    const l = liveFlat(), head = 'Toutes les chaînes'; // masqué par la feuille de style quand aucune rangée ne précède
-    for (let i = 0; i < l.length; i += 24) rows.push({ title: i ? '' : head, items: l.slice(i, i + 24), wide: true, grid: true });
   }
   else byCat(S.cat[t]).forEach(([k, v]) => add(k, v));
   return rows;
@@ -192,7 +180,7 @@ export function cardEl(it, wide, resume, label) {
 // Un seul écouteur par conteneur (au lieu de deux par affiche).
 export function wireCards(el) {
   el.addEventListener('click', (e) => {
-    const c = e.target.closest ? e.target.closest('.card') : null;
+    const c = e.target.closest && !e.target.closest('.cr-h') ? e.target.closest('.card, .cr') : null;
     if (!c || !c._item) return;
     if (e.target.closest('.rm')) { if (c._resume === 'recent') removeRecent(c._item, c); else removeProg(c._item, c); return; }
     if (c._fv && Date.now() - c._fv < 800) return; // appui long déjà traité
@@ -200,14 +188,14 @@ export function wireCards(el) {
   });
   // Clic droit (PC) ou appui long (téléphone) sur une affiche de « Poursuivre la lecture » : menu pour la retirer.
   el.addEventListener('contextmenu', (e) => {
-    const c = e.target.closest ? e.target.closest('.card') : null;
+    const c = e.target.closest ? e.target.closest('.card, .cr') : null;
     if (!c || !c._item) return;
     if (!c._resume && c._item.type !== 'live') return;
     e.preventDefault();
     c._fv = Date.now();
     if (c._resume) resumeMenu(c); else guideMenu(c);
   });
-  el.addEventListener('focusitem', (e) => { const c = e.target; if (c && c._item) { if (c._item.type === 'live') armPreview(c, c._item); else { hover(c, c._item); stopPreview(); } } });
+  el.addEventListener('focusitem', (e) => { const c = e.target; if (c && c._item && c.classList.contains('card')) { if (c._item.type === 'live') armPreview(c, c._item); else { hover(c, c._item); stopPreview(); } } });
 }
 // Miniatures chargées seulement quand la carte approche de l'écran (marge : un écran en hauteur, deux en largeur).
 // (La marge ne s'applique pas à l'intérieur d'une rangée qui défile : on précharge donc aussi les 8 affiches suivantes.)

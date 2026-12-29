@@ -119,7 +119,7 @@ let mx = -1, my = -1;
 addEventListener('mousemove', (e) => {
   if (Math.abs(e.clientX - mx) + Math.abs(e.clientY - my) < 3) return; // un défilement sous une souris immobile ne compte pas
   mx = e.clientX; my = e.clientY;
-  const t = e.target && e.target.closest ? e.target.closest('.card, .mt, .cast .c') : null;
+  const t = e.target && e.target.closest ? e.target.closest('.card, .cr, .gc, .mt, .cast .c') : null;
   if (!t || t === cur || !t.hasAttribute('data-f') || t.offsetParent === null || !matchMedia('(hover:hover) and (pointer:fine)').matches) return;
   focus(t, false, true);
 }, { passive: true });
@@ -137,14 +137,13 @@ const closestX = (list, x) => {
 // Vers une barre de choix (groupes, sports) : toujours la puce active, pas la plus proche.
 const selIn = (el) => { const b = el.closest && el.closest('.gbar, .sptabs, .tvs-filters'); if (!b || b.contains(cur)) return el; const s = b.querySelector('.sel[data-f]'); return s && s.offsetParent ? s : el; };
 
-// Onglet TV, au-dessus de la première rangée : le bouton de la bannière (PC), sinon la puce active ; toujours le même chemin, quelle que soit la colonne.
+// Onglet TV, au-dessus de la première rangée : la vue active ; toujours le même chemin, quelle que soit la colonne.
 const seenEl = (e) => (e && e.offsetParent ? e : null);
-const liveTop = (el) => { const p = el.closest('.p-live'); return p && el.closest('.rows') ? seenEl(p.querySelector('.lh-go')) || seenEl(p.querySelector('.gbar .sel[data-f]')) : null; };
+const liveTop = (el) => { const p = el.closest('.p-live'); return p && el.closest('.rows') ? seenEl(p.querySelector('.gbar .sel[data-f]')) : null; };
 function liveMove(dir) {
   const p = cur && cur.closest && cur.closest('.p-live'); if (!p || (dir !== 'up' && dir !== 'down') || p.classList.contains('ls-on')) return null;
   const rowsTop = () => seenEl(p.querySelector('.rows .sptabs .sel')) || seenEl(p.querySelector('.rows [data-f]'));
-  if (cur.closest('.lh')) return dir === 'up' ? seenEl(p.querySelector('.gbar .sel[data-f]')) : rowsTop();
-  if (dir === 'down' && cur.closest('.gbar, .lsbar')) return seenEl(p.querySelector('.lh-go')) || rowsTop();
+  if (dir === 'down' && cur.closest('.gbar, .lsbar')) return rowsTop();
   return null;
 }
 
@@ -164,6 +163,7 @@ function rowMove(dir) {
     const n = sibling(cur, dir);
     // Grille : à droite d'une ligne on reste là (pas de saut au début de la ligne suivante, ce qui rend gauche / droite symétriques).
     if (grid && n && n.offsetTop > cur.offsetTop + 4 && dir === 'right') return true;
+    if (grid && n && n.offsetTop < cur.offsetTop - 4 && dir === 'left') return true;
     if (n && n.hasAttribute('data-f')) focus(n);
     else if (dir === 'left' && !held && railTab()) toRail();
     return true;
@@ -223,7 +223,7 @@ function railMove(dir) {
 // Point d'entrée de la page depuis le menu : le bouton de la bannière, sinon la première affiche, sinon l'élément le plus haut puis le plus à gauche.
 function pageEntry(topmost) {
   const hp = document.querySelector('#hplay');
-  let t = topmost ? null : hp && hp.offsetParent !== null ? hp : document.querySelector('#main .rows .mt, #main .rows .card');
+  let t = topmost ? null : hp && hp.offsetParent !== null ? hp : document.querySelector('#main .rows .cr, #main .rows .mt, #main .rows .card');
   // Recherche TV : on entre toujours par le clavier (première touche), jamais par les filtres au-dessus des résultats.
   if (!t) { const k = document.querySelector('#main .tvs .key'); if (k && k.offsetParent !== null) t = k; }
   if (!t) {

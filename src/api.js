@@ -130,16 +130,27 @@ export async function loadCatalog(a, onProgress = () => {}) {
 
 // Appels d'arrière-plan (programme en cours, fiches pour les bannières) : un seul à la fois, espacés, et suspendus 10 minutes
 // si le serveur coupe la connexion. Un serveur IPTV qui reçoit trop de requêtes d'un coup peut bloquer l'adresse IP un moment.
-let bgChain = Promise.resolve();
+// Les programmes des chaînes affichées (`soon`) passent devant le reste (guide sport, fiches), avec une pause plus courte.
+const bgQ = [];
+let bgOn = false;
 let bgPause = 0;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-function quiet(fn) {
-  const job = bgChain.then(async () => {
-    if (Date.now() < bgPause) throw new Error('pause');
-    try { return await fn(); } catch (e) { if (/injoignable|délai/.test(e.message)) bgPause = Date.now() + 600000; throw e; }
+async function bgRun() {
+  if (bgOn) return;
+  bgOn = true;
+  for (let j; (j = bgQ.shift());) { await j.run(); await pause(j.soon ? 150 : 350); }
+  bgOn = false;
+}
+function quiet(fn, soon) {
+  return new Promise((ok, ko) => {
+    const run = async () => {
+      if (Date.now() < bgPause) return ko(new Error('pause'));
+      try { ok(await fn()); } catch (e) { if (/injoignable|délai/.test(e.message)) bgPause = Date.now() + 600000; ko(e); }
+    };
+    let at = bgQ.length;
+    if (soon) { at = bgQ.findIndex((x) => !x.soon); if (at < 0) at = bgQ.length; }
+    bgQ.splice(at, 0, { run, soon: !!soon }); bgRun();
   });
-  bgChain = job.then(() => pause(350), () => pause(350));
-  return job;
 }
 const maybeQuiet = (bg, fn) => (bg ? quiet(fn) : fn());
 
@@ -195,7 +206,7 @@ export async function epgList(a, id, limit = 8, strict) {
     return T.slice(0, limit).map((_, i) => { const title = T[(id + i) % T.length], start = t, end = t + 2400 + ((id + i) % 3) * 900; t = end; return { title, desc: 'Description de démonstration pour ' + title + '.', start, end }; });
   }
   try {
-    const j = await quiet(() => call(a, 'get_short_epg', `&stream_id=${id}&limit=${limit}`));
+    const j = await quiet(() => call(a, 'get_short_epg', `&stream_id=${id}&limit=${limit}`), true);
     return (j.epg_listings || []).map((e) => ({ title: decEpg(e.title), desc: decEpg(e.description || ''), start: +e.start_timestamp, end: +e.stop_timestamp })).filter((e) => e.end > now && e.end > e.start);
   } catch { return strict ? null : []; }
 }

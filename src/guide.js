@@ -5,7 +5,7 @@ import { $, h, esc } from './dom.js';
 import { focus, current } from './nav.js';
 import { hm } from './format.js';
 import { outsideClose } from './ui.js';
-import { open } from './detailui.js';
+import { open, sameCard } from './detailui.js';
 import { likeButton, titleOf2 } from './rows.js';
 import { epgAlts } from './livetv.js';
 
@@ -22,7 +22,7 @@ export function guideMenu(c) {
   const m = h(`<div class="modal pickopt pop guide"><div class="cp-in"><div class="cp-head"><h2>${esc(titleOf2(it))}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"><div class="sk-list" aria-label="Chargement du programme"><div class="sk-row"><i class="sk"></i><i class="sk"></i></div><div class="sk-row"><i class="sk"></i><i class="sk"></i></div><div class="sk-row"><i class="sk"></i><i class="sk"></i></div></div></div></div></div>`);
   $('.cp-head', m).insertBefore(likeButton(it), $('.d-close', m));
   const list = $('.cp-list', m), last = c;
-  m._close = () => { m.remove(); if (last.isConnected) focus(last); };
+  m._close = () => { m.remove(); const t = sameCard(last); if (t) focus(t); }; // la liste a pu être refaite (favori ajouté ou retiré)
   document.querySelector('#app').appendChild(m);
   $('.d-close', m).onclick = m._close;
   outsideClose(m);

@@ -27,11 +27,18 @@ export async function scenario(d, { keys }) {
   for (const t of ['live', 'movies', 'series']) {
     await step('onglet ' + t, async () => {
       await d.ev(click(`.tab[data-tab="${t}"]`));
-      await until(d, `${count('#main .card')} > 0`, 'affiches', 10000);
+      await until(d, `${count('#main .card, #main .cr')} > 0`, 'affiches', 10000);
       await sleep(600);
       await d.shot(t);
     });
   }
+  await step('onglet TV : les quatre vues', async () => {
+    await d.ev(click('.tab[data-tab="live"]'));
+    for (const [v, sel] of [['now', '.cr'], ['guide', '.gc, .cr'], ['chan', '.cr']]) {
+      await d.ev(click(`.tvh .g[data-v="${v}"]`));
+      await until(d, `${count('#main .rows ' + sel.split(', ').join(', #main .rows '))} > 0`, 'vue ' + v, 8000);
+    }
+  });
   await step('fiche d’un film, puis Retour', async () => {
     await d.ev(click('.tab[data-tab="movies"]'));
     await sleep(800);

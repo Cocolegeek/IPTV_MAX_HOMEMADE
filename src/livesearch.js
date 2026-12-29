@@ -6,7 +6,7 @@ import { isTv } from './native.js';
 import { cleanCat, chName, capLive, isHome } from './channels.js';
 import { S } from './state.js';
 import { $, h, esc } from './dom.js';
-import { cardEl, wireCards } from './rows.js';
+import { wireCards } from './rows.js';
 import { liveFlat, progSearch } from './livetv.js';
 
 const MAX = 80;
@@ -39,7 +39,6 @@ export function findChannels(q) {
   hits.sort((a, b) => a.s - b.s || a.h - b.h || a.r - b.r);
   return hits.map((e) => e.x);
 }
-const textCol = (c) => { const t = document.createElement('div'); t.className = 'stxt'; const cap = c.querySelector('.cap'); if (cap) t.appendChild(cap); c.appendChild(t); c._txt = t; };
 
 // Ajoute à la page TV (pane) la barre de recherche, avant les puces ; `host` = les rangées, `opts.pick` ouvre le choix de catégorie.
 export function liveSearchBar(pane, host, opts) {
@@ -54,7 +53,7 @@ export function liveSearchBar(pane, host, opts) {
     if (list.length === old.length && list.every((it, i) => it === old[i])) return old; // rien à redessiner : le défilement et la sélection restent en place
     grid.innerHTML = '';
     const f = document.createDocumentFragment();
-    list.forEach((it) => { const c = cardEl(it, !matchMedia('(max-width:640px)').matches); c.classList.add('live'); textCol(c); f.appendChild(c); });
+    list.forEach((it) => { f.appendChild(opts.row(it)); });
     grid.appendChild(f);
     return list;
   };
@@ -62,6 +61,7 @@ export function liveSearchBar(pane, host, opts) {
     names = found;
     const more = ps.hits(q, found);
     const stop = done && !ps.busy();
+    if (opts.shown) setTimeout(() => { const c = res.querySelector('.cr'); if (c && q) opts.shown(c); }, 0);
     hCh.textContent = found.length ? (found.length > MAX ? 'Chaînes · ' + MAX + ' premières' : found.length === 1 ? '1 chaîne' : found.length + ' chaînes') : '';
     hPr.textContent = more.length ? 'Programmes en cours' : '';
     shownCh = fill(gCh, found.slice(0, MAX), shownCh);
@@ -81,7 +81,7 @@ export function liveSearchBar(pane, host, opts) {
   input.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || !input.value.trim()) return;
     input.blur();
     // Au clavier d'un PC, Entrée ouvre le premier résultat.
-    const first = !isTv && !document.documentElement.classList.contains('touch') && gCh.querySelector('.card');
+    const first = !isTv && !document.documentElement.classList.contains('touch') && gCh.querySelector('.cr');
     if (first) first.click(); });
   pane.insertBefore(bar, host);
   pane.insertBefore(res, host);

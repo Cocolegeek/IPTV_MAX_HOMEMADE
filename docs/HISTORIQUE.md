@@ -519,3 +519,10 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 
 ## 29 décembre (23 h 45) : passage en 3.0
 - Demande de Corentin. Le numéro affiché restait bloqué à 2.100 : il comptait les versions publiées, et l'API GitHub n'en renvoie que 100 par page. Il part maintenant de la dernière étiquette publiée (3.0, 3.1, 3.2…). Le numéro interne N continue de croître.
+
+## 29-30 décembre (nuit) : onglet TV refait, quatre vues
+- Demande de Corentin (« un peu fouillis ») et ses quatre choix : ses chaînes d'abord, liste claire avec programme, quatre onglets, style sobre et sombre.
+- `src/tvtab.js` (nouveau) construit tout l'onglet : En ce moment (Mes chaînes, un seul match, regardées récemment, chaînes principales), Sport (`sportRows`), Guide (grille de trois heures sur grand écran, même ligne de chaîne à l'heure choisie sur téléphone), Chaînes (thèmes, catégories, recherche). Une seule ligne de chaîne partout : `chRow` (classe `.cr`).
+- Grand écran : détail à droite (`sidePanel`) avec image, aperçu du direct, résumé et programmes suivants. L'image est neuve à chaque chaîne, pour que l'aperçu de la précédente ne s'y dessine pas.
+- Retirés : bannière de l'onglet TV (`tvHero`), fond coloré, neuf puces, branches « live » de `buildCatalogPane`, `buildRows` et `pinRows`. État : `S.tvView`, `S.tvTheme`, `catSel.live`.
+- Programmes : `quiet` (api.js) sert d'abord les programmes affichés, puis le guide sport ; `epgNow` (livetv.js) sert la dernière page affichée, dans l'ordre de l'écran (avant, le haut de la liste arrivait en dernier). À froid, sur serveur simulé, 3 lignes remplies sur 23 au bout de 9 s, contre 17 ou 18 après.

@@ -194,12 +194,12 @@ function takeOver(m) {
 export function dropDetails() { document.querySelectorAll('.modal.detail').forEach((o) => o.remove()); }
 // Fermeture d'une fiche : on revient exactement au même endroit de la page (sans la remonter), la sélection reprend sur l'affiche d'origine.
 // Affiche d'origine retrouvée même si la liste a été redessinée entre-temps (résultats de recherche, rangées rafraîchies) : même titre = même affiche.
-function sameCard(c) {
+export function sameCard(c) {
   if (!c) return null;
   if (c.isConnected) return c;
   const it = c._item; if (!it) return null;
   // La même affiche peut être dans plusieurs rangées (« Regardées récemment ») : de préférence celle du même genre de rangée.
-  const l = [...document.querySelectorAll('#main .card')].filter((x) => x._item && x._item.id === it.id && x._item.type === it.type);
+  const l = [...document.querySelectorAll('#main .card, #main .cr')].filter((x) => x._item && x._item.id === it.id && x._item.type === it.type);
   return l.filter((x) => !!x._resume === !!c._resume)[0] || l[0] || null;
 }
 // Lecture lancée depuis une fiche : on la quitte en la retenant, pour y revenir à la fermeture du lecteur (voir endscreen.js).

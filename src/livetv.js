@@ -119,7 +119,11 @@ export function epgAlts(it) {
   (S.sib.m.get(sibKey(it.name)) || []).forEach((i) => { if (i !== it.id && out.indexOf(i) < 0) out.push(i); });
   return out.slice(0, 3);
 }
+// Demandes en attente, par lots (une page affichée = un lot) : le dernier lot d'abord, dans l'ordre de l'écran.
 const epgWait = [];
+let lot = 0, lotAt = 0;
+const lotNow = () => { const n = Date.now(); if (n - lotAt > 300) lot++; lotAt = n; return lot; };
+const nextWait = () => { let b = 0; epgWait.forEach((x, i) => { if (x.lot > epgWait[b].lot) b = i; }); return epgWait.splice(b, 1)[0]; };
 const epgLive = new Map();
 let epgOf = null; // compte des programmes en mémoire
 // Programme en cours déjà connu (mémoire ou disque), sans appel ; undefined s'il faut demander. Pas de programme pour cette version
@@ -136,7 +140,7 @@ export function epgPeek(it) {
 export function epgNow(it) {
   const hit = epgPeek(it);
   if (hit !== undefined) return Promise.resolve(hit);
-  if (epgLive.has(it.id)) return epgLive.get(it.id); // déjà demandé (écran de chargement, puis préparation d'arrière-plan) : jamais deux appels pour la même chaîne
+  if (epgLive.has(it.id)) { const w = epgWait.findIndex((x) => x.id === it.id); if (w >= 0) { const x = epgWait.splice(w, 1)[0]; x.lot = lotNow(); epgWait.push(x); } return epgLive.get(it.id); } // déjà demandé (écran de chargement, puis préparation d'arrière-plan) : jamais deux appels pour la même chaîne
   const p = new Promise((resolve) => {
     const go = async () => {
       S.epgBusy++;
@@ -146,9 +150,9 @@ export function epgNow(it) {
         if (l && !l.length) for (const id of epgAlts(it)) { l = await epg.get(id); if (!l || l.length) break; }
         v = epg.current(l);
         if (v) epgMem.set(it.id, v);
-      } finally { S.epgBusy--; resolve(v); const n = epgWait.pop(); if (n) n(); } // le dernier demandé d'abord : ce qui est à l'écran
+      } finally { S.epgBusy--; resolve(v); if (epgWait.length) nextWait().go(); }
     };
-    if (S.epgBusy < 2) go(); else epgWait.push(go);
+    if (S.epgBusy < 2) go(); else epgWait.push({ id: it.id, go, lot: lotNow() });
   });
   epgLive.set(it.id, p); p.then(() => epgLive.delete(it.id));
   return p;

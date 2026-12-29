@@ -29,7 +29,7 @@ import { closeAudio } from './screens.js';
 export function play(it, q, i, resume) {
   stopPreview();
   // Lecture lancée depuis une affiche (direct) : on la retient pour rendre la sélection au même endroit à la fermeture.
-  if (!S.retCard) { const c = current(); if (c && c._item && c.classList.contains('card')) S.retCard = c; }
+  if (!S.retCard) { const c = current(); if (c && c._item && /\b(card|cr|gc)\b/.test(c.className)) S.retCard = c; }
   if (isNative) return playOnDevice(q, i, resume);
   S.queue = q; S.qi = i;
   if (!S.pv) {
@@ -101,7 +101,7 @@ async function whyNot() {
 // File de zapping d'une chaîne : l'ordre affiché à l'écran. Lancée depuis « Mes chaînes » ou « Regardées récemment », on zappe dans cette rangée.
 export function liveQueue(it, card) {
   const row = card && card.closest && card.closest('.row.liked, .row.recent');
-  const near = row ? [...row.querySelectorAll('.card')].map((c) => c._item) : [];
+  const near = row ? [...row.querySelectorAll('.card, .cr')].map((c) => c._item) : [];
   return near.length > 1 && near.includes(it) ? near : liveFlat();
 }
 // Chaîne précédée de son numéro dans la liste en cours : c'est celui que l'on tape sur la télécommande.
@@ -321,8 +321,8 @@ export const goBack = () => {
   }
   // Films, Séries : Retour sort d'abord de la catégorie choisie.
   if ((S.tab === 'movies' || S.tab === 'series') && catSel[S.tab] && !$('.tab.focus')) return setCat(S.tab, null);
-  // Espace Sport : un premier Retour remonte aux sports, le suivant va au menu.
-  const st = $('#main .p-live.sp .sptabs .spt.sel'), sc = current();
+  // Sport, Guide, Chaînes : un premier Retour remonte à la barre de choix, le suivant va au menu.
+  const st = $('#main .p-live .sptabs .spt.sel'), sc = current();
   if (st && sc && sc.closest('.p-live .rows') && !sc.closest('.sptabs')) { $('#main').scrollTop = 0; focus(st, false); return; }
   // Loin dans l'onglet TV : un premier Retour remonte aux groupes, le suivant va au menu.
   const mnl = $('#main'), cl = current(), gs = $('#main .p-live .gbar .sel');
