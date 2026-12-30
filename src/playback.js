@@ -1,7 +1,7 @@
 // Lecture : ouverture du lecteur, file d’attente, progression, retour.
 import * as api from './api.js';
 import { settings, kv } from './store.js';
-import { enrich, cleanTitle, nice, episodeStills } from './tmdb.js';
+import { enrich, cleanTitle, nice, episodeStills, episodePlots } from './tmdb.js';
 import { capLive } from './channels.js';
 import { pickVariant } from './quality.js';
 import { isNative, isTv, isPhone, playNative, onNativeProgress } from './native.js';
@@ -159,9 +159,14 @@ async function playOnDevice(q, i, resume) {
   if (!isLive) await Promise.race([Promise.all(list.slice(Math.max(0, i - from), Math.max(0, i - from) + 30).map(loadMarks)), new Promise((ok) => setTimeout(ok, 2500))]);
   // Vignettes manquantes d'une série : images TMDB / TVmaze, 1,5 s d'attente au plus (le lecteur affiche sans elles sinon).
   const stillsOf = list.map((x) => (x.type === 'ep' && x.img) || '');
-  if (!isLive && list.some((x) => x.type === 'ep' && !x.img && x.parent)) {
-    const seasons = [...new Set(list.filter((x) => x.type === 'ep' && !x.img && x.parent).map((x) => x.season))].slice(0, 3);
-    await Promise.race([Promise.all(seasons.map(async (sn) => { const st = await episodeStills(list.find((x) => x.type === 'ep' && x.season === sn).parent, sn).catch(() => null); if (st) list.forEach((x, k) => { if (x.type === 'ep' && x.season === sn && !stillsOf[k] && st[x.num]) stillsOf[k] = st[x.num]; }); })), new Promise((ok) => setTimeout(ok, 1500))]);
+  // Résumés manquants : TMDB / TVmaze, mêmes réponses que la fiche (gardées en mémoire, pas de demande de plus).
+  if (!isLive && list.some((x) => x.type === 'ep' && x.parent && (!x.img || !x.plot))) {
+    const seasons = [...new Set(list.filter((x) => x.type === 'ep' && x.parent && (!x.img || !x.plot)).map((x) => x.season))].slice(0, 3);
+    await Promise.race([Promise.all(seasons.map(async (sn) => {
+      const par = list.find((x) => x.type === 'ep' && x.season === sn).parent;
+      const [st, pl] = await Promise.all([episodeStills(par, sn).catch(() => null), episodePlots(par, sn).catch(() => null)]);
+      list.forEach((x, k) => { if (x.type !== 'ep' || x.season !== sn) return; if (st && !stillsOf[k] && st[x.num]) stillsOf[k] = st[x.num]; if (pl && !x.plot && pl[x.num]) x.plot = pl[x.num]; });
+    })), new Promise((ok) => setTimeout(ok, 1500))]);
   }
   try {
     const opts = {

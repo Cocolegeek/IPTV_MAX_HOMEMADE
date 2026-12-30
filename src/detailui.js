@@ -8,6 +8,7 @@ import { focus, current } from './nav.js';
 import { $, h, esc } from './dom.js';
 import { cleanCat } from './channels.js';
 import { progOf, epPct, epResume, verId, setVer } from './library.js';
+import { langOf } from './tags.js';
 import { epName, hours, clock, age, fmt } from './format.js';
 import { S } from './state.js';
 import { toast } from './ui.js';
@@ -354,7 +355,7 @@ async function fillDetails(m, it, infoP) {
   plotMore(m);
   const r = +((d && d.rating) || i.rating || it.rating) || 0;
   const genres = ((d && d.genres) || String(i.genre || '').split(/[,|/;]/).map((g) => g.trim()).filter(Boolean)).slice(0, 2).join(', ') || cleanCat(it.catName).split(/\s*\|\s*/).join(', ');
-  $('.meta', m).textContent = [yearSpan(d && d.year, d && d.last) || String(i.releasedate || i.releaseDate || '').slice(0, 4), it.type === 'series' ? '' : hours(d && d.runtime) || clock(i.duration), genres, r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', it.note].filter(Boolean).join('  ·  ');
+  $('.meta', m).textContent = [yearSpan(d && d.year, d && d.last) || String(i.releasedate || i.releaseDate || '').slice(0, 4), it.type === 'series' ? '' : hours(d && d.runtime) || clock(i.duration), genres, r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', it.note].filter(Boolean).join('  ·  '); withLang(m);
   const poster = (d && d.poster) || i.movie_image || i.cover || it.tmdbPoster || it.poster;
   const pic = $('.d-poster', m);
   if (poster && pic) { pic.classList.remove('none'); getImage(poster, (u) => { pic.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; pic.classList.add('on'); }); }
@@ -528,6 +529,8 @@ export async function open(it, card) {
         $('#eps', m).appendChild(box);
       }
       const eps = $('#eps', m);
+      // La langue n'est plus dans les titres d'épisodes : si la fiche ne la dit pas déjà, elle est lue sur le premier épisode et ajoutée à la ligne d'infos.
+      { const f0 = seasons.length && info.seasons[seasons[0]][0], lg = f0 && langOf(f0.title); if (lg) { m.dataset.lang = lg; withLang(m); } }
       if (info.info && info.info.plot && !it.plot) { $('.plot', m).textContent = info.info.plot; plotMore(m); }
       const queueOf = (s) => episodesOf(it, info, s);
       let shown = seasons[0];
@@ -624,6 +627,8 @@ export async function open(it, card) {
 function field(cls, label, value, aria) {
   return h(`<button data-f class="pickf ${cls}" aria-haspopup="listbox" aria-label="${esc(aria)}">${label ? `<span>${label}</span>` : ''}<b>${esc(value)}</b>${I_DOWN}</button>`);
 }
+// Langue lue sur les épisodes, ajoutée à la ligne d'infos si elle n'y est pas déjà (le titre des épisodes ne la porte plus).
+function withLang(m) { const mt = $('.meta', m), lg = m.dataset.lang; if (mt && lg && !/VOSTFR|VOST|VF|VO\b|Multi/i.test(mt.textContent)) mt.textContent = [mt.textContent, lg].filter(Boolean).join('  ·  '); }
 function verField(m, vars, cur, pick) {
   const box = $('.d-ver', m);
   if (!vars || vars.length < 2) { box.remove(); return () => {}; }

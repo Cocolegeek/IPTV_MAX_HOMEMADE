@@ -7,7 +7,7 @@ import { marksOf, usable } from './introdb.js';
 import { S } from './state.js';
 import { epPct, epResume } from './library.js';
 import { epBar } from './rows.js';
-import { episodeStills } from './tmdb.js';
+import { episodeStills, episodePlots } from './tmdb.js';
 import { touchUi, tchSync } from './touchui.js';
 import { titleOf, channelTitle, rememberQ, chosen, saveProgress, startItem, go, goTo } from './playback.js';
 
@@ -57,7 +57,7 @@ export function episodesPanel() {
   const p = h(`<div class="modal panel"><h2>${live ? 'Chaînes' : 'Épisodes'}</h2><div class="opts"></div></div>`);
   const box = $('.opts', p);
   // Chaînes : cent de chaque côté de celle qui est ouverte suffisent (une liste complète en compte des milliers).
-  const pics = [], vid = $('video', S.pv);
+  const pics = [], bare = [], vid = $('video', S.pv);
   S.queue.forEach((e, n) => {
     if (live && Math.abs(n - S.qi) > 100) return;
     if (e.type === 'ep') {
@@ -68,6 +68,7 @@ export function episodesPanel() {
       if (e.img) set(e.img); else pics.push([e, set]);
       b.onclick = () => { p.remove(); if (n !== S.qi) goTo(n, epResume(e.parent, e.season, e.num)); };
       box.appendChild(b);
+      if (!e.plot) bare.push([e, $('.ept', b)]);
       return;
     }
     const b = h(`<button data-f class="opt choice${n === S.qi ? ' on' : ''}" role="radio"><span>${esc(live ? channelTitle(S.queue, n) : titleOf(e))}</span><i class="tick"></i></button>`);
@@ -78,6 +79,11 @@ export function episodesPanel() {
   if (pics.length) {
     const cur = S.queue[S.qi];
     episodeStills(cur.parent, cur.season).then((st) => { if (st) pics.forEach(([e, set]) => { if (e.season === cur.season && st[e.num]) set(st[e.num]); }); }).catch(() => {});
+  }
+  // Résumé absent chez le fournisseur : celui de TMDB / TVmaze (déjà chargé pour la fiche, sinon une seule demande par saison).
+  if (bare.length) {
+    const cur = S.queue[S.qi];
+    episodePlots(cur.parent, cur.season).then((pl) => { if (pl) bare.forEach(([e, box2]) => { const t = e.season === cur.season && pl[e.num]; if (!t || !box2.isConnected) return; e.plot = t; const d = document.createElement('span'); d.className = 'epp'; d.textContent = String(t).slice(0, 180); box2.appendChild(d); }); }).catch(() => {});
   }
   S.pv.appendChild(p);
   focus($('.choice.on', p) || $('.opt', p), false);

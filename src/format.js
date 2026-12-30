@@ -1,20 +1,10 @@
 // Mise en forme de textes : heures, durées, titres d’épisodes.
 import { cleanTitle } from './tmdb.js';
+import { untag } from './tags.js';
 
 export const hm = (ts) => new Date(ts * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 // Titre d'épisode lisible : sans le nom de la série, les étiquettes de qualité ni « S01E01 » (« Série (MULTI) FHD - S01E02 - Le départ » → « Le départ »).
-const W = '(?:4K|UHD|HD|FHD|SD|MULTI|VOSTFR|VOST|VOSTA|VFF|VFI|VFQ|VF|VO|FR|TRUEFRENCH|FRENCH|SUBFRENCH|HEVC|H\\.?26[45]|X26[45]|1080p|720p|2160p|480p|WEB(?:-?DL|RIP)?|BLURAY|HDR|10BIT)';
-const TAGS_A = new RegExp('[\\[(]\\s*' + W + '(?:[\\s.,+/&-]+' + W + ')*\\s*[\\])]', 'gi'), TAGS_B = new RegExp('(?:^|[\\s\\-–—:|·.])' + W + '(?=$|[\\s\\-–—:|·.])', 'gi');
-const SEP = /^[\s\-–—:|·.]+/, SEPE = /[\s\-–—:|·.]+$/;
-// Étiquettes de langue ou de qualité : entre parenthèses ou crochets (« (VOST FR) »), ou en mots seuls au début ou à la fin du titre.
-const untag = (x) => {
-  let t = String(x || '').replace(TAGS_A, ' ').replace(/\s+/g, ' ').trim();
-  for (let k = 0; k < 6; k++) {
-    const u = t.replace(new RegExp('^' + W + '(?=$|[\\s\\-–—:|·.])', 'i'), '').replace(SEP, '').replace(new RegExp('(?:^|[\\s\\-–—:|·.])' + W + '$', 'i'), '').replace(SEPE, '');
-    if (u === t) break; t = u;
-  }
-  return t;
-};
+const SEP = /^[\s\-–—:|·.]+/;
 // Repère d'épisode en tête : S01E01, S1 E1, 1x01, E01, « Épisode 3 » (suivi ou non d'un séparateur).
 const NUM = /^(?:S\d+\s*[.\-]?\s*E\d+(?:\s*[-E]\s*E?\d+)?|\d{1,2}x\d{1,3}|E\d{1,3}|(?:épisode|episode|ép\.?|ep\.?)\s*\d{1,3})(?=$|[\s\-–—:|·.])/i;
 export function epName(title, series, num) {

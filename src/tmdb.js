@@ -14,14 +14,15 @@ const slot = () => new Promise((ok) => { if (active < 3) { active++; ok(); } els
 const free = () => { const n = waiting.shift(); if (n) n(); else active--; };
 const inflight = new Map();
 
+import { untag } from './tags.js';
 export function cleanTitle(raw) {
   let t = raw || '';
   t = t.replace(/^[\s|\[\(]*[A-Z]{2,3}[\s|\]\)]*[-:|]\s*/, '');       // "FR - ", "|FR| "
-  t = t.replace(/[\[\(](4K|UHD|HD|FHD|MULTI|VOSTFR|VF|VO|FR|HEVC|H265|SD)[\]\)]/gi, '');
-  t = t.replace(/\b(4K|UHD|FHD|HEVC|H\.?265|MULTI|VOSTFR|TRUEFRENCH|1080p|720p)\b/gi, '');
+  t = untag(t);
   const y = t.match(/[\(\[]?\b(19|20)\d{2}\b[\)\]]?\s*$/);
   const year = y ? y[0].replace(/\D/g, '') : '';
-  t = t.replace(/[\(\[]?\b(19|20)\d{2}\b[\)\]]?\s*$/, '').replace(/_/g, ' ');
+  const noYear = untag(t.replace(/[\(\[]?\b(19|20)\d{2}\b[\)\]]?\s*$/, '').replace(/_/g, ' '));
+  if (noYear) t = noYear; else return { title: t.replace(/[\(\[\)\]]/g, '').trim(), year: '' }; // « 1917 » : l'année est le titre
   if (!/ /.test(t.trim())) t = t.replace(/\./g, ' '); // « Le.Film » ; « M3GAN 2.0 » garde son point
   t = t.replace(/\s{2,}/g, ' ').trim();
   return { title: t, year };
