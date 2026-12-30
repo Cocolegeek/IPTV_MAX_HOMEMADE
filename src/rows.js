@@ -210,7 +210,7 @@ export const seen = window.IntersectionObserver && new IntersectionObserver((ent
   let n = e.target.nextElementSibling;
   for (let k = 0; k < 12 && n; k++, n = n.nextElementSibling) fire(n);
 }), { rootMargin: '700px 1600px' });
-function whenVisible(el, load) { if (!seen) return load(); el._load = load; seen.observe(el); }
+export function whenVisible(el, load) { if (!seen) return load(); el._load = load; seen.observe(el); }
 // File de chargement des images : 6 à la fois, décodées avant affichage (pas de saccade), abandon au bout de 15 s.
 export const imgQ = [];
 export const imgBad = new Set(), imgOk = new Set();

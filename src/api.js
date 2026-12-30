@@ -145,9 +145,10 @@ export async function loadCatalog(a, onProgress = () => {}) {
   const track = (p) => p.then((v) => { onProgress('Chaînes, films et séries…', 0.15 + ++done * 0.25, 1); return v; });
   const [ls, vs, ss] = await Promise.all([track(call(a, 'get_live_streams')), track(call(a, 'get_vod_streams')), track(call(a, 'get_series'))]);
   const live = (ls || []).map((x) => ({ type: 'live', id: x.stream_id, name: x.name, icon: x.stream_icon, cat: x.category_id, epg: x.epg_channel_id, arch: +x.tv_archive ? Math.max(1, +x.tv_archive_duration || 1) : 0 }));
+  const yearOf = (d) => { const y = String(d || '').slice(0, 4); return /^(19|20)\d\d$/.test(y) ? y : ''; }; // année de sortie (saison 1) donnée par la liste des séries
   const tmdbOf = (x) => (+x.tmdb > 0 ? { tid: +x.tmdb } : {}); // numéro TMDB donné par le serveur : réunit les versions et trouve la bonne fiche
   const movies = (vs || []).map((x) => ({ type: 'movie', id: x.stream_id, name: x.name, poster: x.stream_icon, cat: x.category_id, rating: +x.rating || 0, added: +x.added || 0, ext: x.container_extension || 'mp4', ...tmdbOf(x) }));
-  const series = (ss || []).map((x) => ({ type: 'series', id: x.series_id, name: x.name, poster: x.cover, backdrop: (x.backdrop_path || [])[0], plot: x.plot, cat: x.category_id, rating: +x.rating || 0, added: +x.last_modified || 0, ...tmdbOf(x) }));
+  const series = (ss || []).map((x) => ({ type: 'series', id: x.series_id, name: x.name, poster: x.cover, backdrop: (x.backdrop_path || [])[0], plot: x.plot, cat: x.category_id, rating: +x.rating || 0, added: +x.last_modified || 0, year: yearOf(x.releaseDate || x.release_date), ...tmdbOf(x) }));
   group(lc, live); group(vc, movies); group(sc, series);
   live.forEach((x) => (x.catName = liveCat(x.catName))); // « FR TV SD », « FR TV HD »… : une seule catégorie
   await fillLogos(live);

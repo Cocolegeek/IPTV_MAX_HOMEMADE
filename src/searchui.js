@@ -1,11 +1,11 @@
 // Écran de recherche (téléphone et télécommande) et index de recherche du catalogue.
 import { tmdbKey, kv } from './store.js';
-import { cleanTitle, altTitles, searchPeople } from './tmdb.js';
+import { cleanTitle, enrich, altTitles, searchPeople } from './tmdb.js';
 import { createIndex, indexBuilder, norm } from './search.js';
 import { focus, onKey, current } from './nav.js';
 import { $, h, esc } from './dom.js';
 import { S } from './state.js';
-import { fresh, titleOf2, cardEl, wireCards } from './rows.js';
+import { fresh, titleOf2, cardEl, wireCards, whenVisible } from './rows.js';
 import { top, byAdded, actorView } from './detailui.js';
 
 // Films et séries seulement : les chaînes se cherchent dans l'onglet TV (livesearch.js).
@@ -48,8 +48,13 @@ function peopleSection(host, people) {
 // Affiche en liste (téléphone) : vignette à gauche, colonne de texte centrée (titre, programme, horaires), bouton lecture à droite.
 function subOf(it) {
   if (!it || (it.type !== 'movie' && it.type !== 'series')) return null;
-  const y = cleanTitle(it.name).year || '';
-  const sub = document.createElement('div'); sub.className = 'cap sbt'; sub.textContent = (it.type === 'movie' ? 'Film' : 'Série') + (y ? ' · ' + y : '');
+  const sub = document.createElement('div'); sub.className = 'cap sbt';
+  const put = (y) => { sub.textContent = (it.type === 'movie' ? 'Film' : 'Série') + (y ? ' · ' + y : ''); };
+  if (it.type === 'movie') { put(cleanTitle(it.name).year); return sub; }
+  // Série : année de la saison 1 (TMDB, à l'approche de l'écran, mise en cache) ; à défaut, celle de la liste du serveur. Aucune requête au fournisseur.
+  const y0 = it.year || cleanTitle(it.name).year;
+  if (it.tmdb && it.tmdb.year) put(it.tmdb.year);
+  else { put(''); whenVisible(sub, () => enrich(it).then((e) => put((e && e.year) || y0), () => put(y0))); }
   return sub;
 }
 function textCol(c) {

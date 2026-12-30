@@ -405,7 +405,7 @@ export async function open(it, card) {
   const m = h(`<div class="modal detail"><div class="d-card scroll-y"><div class="d-bg"></div><div class="d-fade"></div><div class="d-body">
     <div class="d-head"><div class="d-poster"></div><div class="d-main">
     <h1>${esc(nice((it.tmdb && it.tmdb.title) || cleanTitle(it.name).title))}</h1>
-    <div class="meta">${esc([(it.tmdb && it.tmdb.year) || '', cleanCat(it.catName), ((it.tmdb && it.tmdb.rating) || it.rating) > 0 && ((it.tmdb && it.tmdb.rating) || it.rating) < 10 ? '★ ' + (+((it.tmdb && it.tmdb.rating) || it.rating)).toFixed(1) : '', it.note].filter(Boolean).join('  ·  '))}</div>
+    <div class="meta">${esc([(it.tmdb && it.tmdb.year) || it.year || '', cleanCat(it.catName), ((it.tmdb && it.tmdb.rating) || it.rating) > 0 && ((it.tmdb && it.tmdb.rating) || it.rating) < 10 ? '★ ' + (+((it.tmdb && it.tmdb.rating) || it.rating)).toFixed(1) : '', it.note].filter(Boolean).join('  ·  '))}</div>
     <div class="actions"></div>
     <div class="d-ver"></div>
     <p class="plot">${esc((it.tmdb && it.tmdb.plot) || it.plot || '')}</p><button data-f class="more hidden">Voir plus</button></div></div>
