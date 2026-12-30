@@ -611,3 +611,8 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - TV : OK = Espace, bas / haut = Tab / Maj+Tab, lecture/pause = K, tant que la bande-annonce est ouverte (`trailerScreen`). Ordinateur : Échap et « précédent » pris dans `before-input-event` seulement si le lecteur a le clavier, sinon la fiche se fermait aussi. Referer laissé aux seules adresses YouTube et Google.
 - Essai : `bande-annonce.yml` + `tests/e2e/bande-annonce.mjs`, captures dans le journal (`PHOTO:`). YouTube y affiche « Connectez-vous pour confirmer que vous n'êtes pas un robot » : non contourné ; lecture, pubs et « Passer » à vérifier sur appareil.
 - Remplir l'écran (demande de Corentin) : `trailerScreen` (`src/native.js`) met le téléphone en paysage, l'ordinateur en plein écran, et rend l'état d'avant à la fermeture. Pas de recadrage : il couperait les commandes de YouTube et « Passer ». Touches : la page relais gardait le clavier, `prendre()` le passe au lecteur.
+
+## 30 déc. (après-midi) : Mo reçus sur le total
+- `amount` (`src/downloads.js`) : « 540 Mo sur 1,2 Go ». Page Téléchargements : état et pourcentage sur l'affiche, Mo reçus et total dessous ; pour une série, ceux de l'épisode en cours.
+- `progressLine` (`src/downloadsui.js`), rendue par `dlButton` dans `b.line` : placée sous la rangée de boutons de la fiche, dans la ligne de l'épisode et dans la fiche d'un film gardé. La rangée de boutons ne change pas. Total inconnu (en file d'attente) : pas de barre, aucun appel de plus au serveur.
+- Notification Android : même texte, avec le pourcentage.

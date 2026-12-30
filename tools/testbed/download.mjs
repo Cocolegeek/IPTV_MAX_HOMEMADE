@@ -128,6 +128,8 @@ try {
   await ev("document.querySelector('.modal.detail .dl-b').click()");
   await waitFor("/ %/.test((document.querySelector('.modal.detail .dl-b')||{}).textContent)", 20000);
   check('progression affichée', true, await label());
+  await waitFor("/\\d+\\sMo\\ssur\\s\\d+\\sMo/.test(document.querySelector('.modal.detail .dl-line b').textContent)", 20000);
+  check('Mo reçus sur le total, sous les boutons', true, await ev("document.querySelector('.modal.detail .dl-line').textContent"));
   await ev("document.querySelector('.modal.detail .dl-b').click()");
   await waitFor("/En pause/.test((document.querySelector('.modal.detail .dl-b')||{}).textContent)", 20000);
   const p1 = await label();
@@ -138,7 +140,8 @@ try {
   check('reprise', true, await label());
   await sleep(1500);
   check('service au premier plan', /isForeground=true/.test(adb('shell', 'dumpsys', 'activity', 'services', PKG).toString()));
-  check('notification de progression', /channel=telechargements\b/.test(adb('shell', 'dumpsys', 'notification', '--noredact').toString()));
+  const notes = adb('shell', 'dumpsys', 'notification', '--noredact').toString();
+  check('notification de progression', /channel=telechargements\b/.test(notes) && /\d Mo sur \d+ Mo · \d+ %/.test(notes), (/\d+ Mo sur [^)\n]*/.exec(notes) || ['?'])[0]);
   adb('shell', 'input', 'keyevent', '3'); // Accueil d'Android : l'application passe en arrière-plan
   const part = () => +(/\s(\d{4,})\s[\d-]+\s[\d:]+\s\S+\.part/.exec(adb('shell', 'run-as', PKG, 'ls', '-l', 'files/dl').toString()) || [0, 0])[1];
   const s1 = part(); await sleep(4000); const s2 = part();

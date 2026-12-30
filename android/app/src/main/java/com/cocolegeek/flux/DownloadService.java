@@ -281,13 +281,18 @@ public class DownloadService extends Service {
         return PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    /** « 540 Mo », « 1,24 Go » ; total : « 1,2 Go », comme dans l'app (src/downloads.js). */
+    private static String amount(long b, boolean total) {
+        return b >= 1_000_000_000L ? String.format(java.util.Locale.FRANCE, total ? "%.1f Go" : "%.2f Go", b / 1e9) : Math.round(b / 1e6) + " Mo";
+    }
+
     private Notification note() {
         long done = 0, total = 0;
         int waiting = 0;
         String name = "Téléchargement";
         for (Job j : JOBS.values()) if (j.active) { name = j.title; done = j.done; total = j.total; } else waiting++;
         int pct = total > 0 ? (int) (done * 100 / total) : 0;
-        String text = "wifi".equals(waitingFor) ? "En attente du Wi-Fi" : waitingFor != null ? "En attente du réseau" : (total > 0 ? pct + " %" : "En cours") + (waiting > 0 ? " · " + waiting + " en attente" : "");
+        String text = "wifi".equals(waitingFor) ? "En attente du Wi-Fi" : waitingFor != null ? "En attente du réseau" : (total > 0 ? amount(done, false) + " sur " + amount(total, true) + " · " + pct + " %" : "En cours") + (waiting > 0 ? " · " + waiting + " en attente" : "");
         PendingIntent pause = PendingIntent.getService(this, 1, new Intent(this, DownloadService.class).setAction(PAUSE), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { parseAccount, netCause, connect } from '../src/api.js';
 import { qualityOf, baseName, groupLive } from '../src/quality.js';
 import { norm } from '../src/search.js';
+import { amount } from '../src/downloads.js';
 import { serverStamp, replayUrl } from '../src/catchup.js';
 
 describe('parseAccount', () => {
@@ -63,6 +64,17 @@ describe('cause d’une connexion ratée (Android)', () => {
     expect(netCause(err('SSLHandshakeException'))).toMatch(/certificat/);
     expect(netCause(err('SocketTimeoutException'))).toMatch(/délai/);
     expect(netCause(new TypeError('Failed to fetch'))).toBe('');
+  });
+});
+
+describe('téléchargement : reçu sur le total', () => {
+  const t = (done, total) => amount({ done, total }).replace(/\u00a0/g, ' ');
+  it('Mo sous un Go, Go au-delà, total inconnu', () => {
+    expect(t(54e7, 12e8)).toBe('540 Mo sur 1,2 Go');
+    expect(t(1.24e9, 4.8e9)).toBe('1,24 Go sur 4,8 Go');
+    expect(t(0, 35e7)).toBe('0 Mo sur 350 Mo');
+    expect(t(5e6, 0)).toBe('5 Mo');
+    expect(t(0, 0)).toBe('');
   });
 });
 

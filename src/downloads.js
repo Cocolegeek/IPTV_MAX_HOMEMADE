@@ -126,4 +126,9 @@ export async function headSize(url) {
   const k = Object.keys(r.headers || {}).filter((x) => x.toLowerCase() === 'content-length')[0];
   return r.status === 200 && k ? +r.headers[k] || 0 : 0;
 }
+/** « 540 Mo sur 1,2 Go » (espaces insécables). Au-delà d'un Go, deux décimales : le chiffre avance à vue d'œil. Total inconnu : seulement ce qui est là. */
+export const amount = ({ done = 0, total = 0 }) => {
+  const u = (b) => (b >= 1e9 ? (b / 1e9).toFixed(2).replace('.', ',') + ' Go' : Math.round(b / 1e6) + ' Mo');
+  return (total ? u(Math.min(done, total)) + ' sur ' + (total >= 1e9 ? size(total) : u(total)) : done ? u(done) : '').replace(/ /g, '\u00a0');
+};
 export const freeSpace = () => (dl ? dl.list().then((r) => r.free || 0, () => 0) : Promise.resolve(0));

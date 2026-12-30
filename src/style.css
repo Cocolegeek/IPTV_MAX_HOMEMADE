@@ -2115,6 +2115,18 @@ html.side:not(.phone) .ml .ml-s span.lg,html.side:not(.phone) .mt:not(.ml):not(.
 .dl-t small{color:var(--mut)}
 .dl-bar{height:.25rem;margin-top:.4rem;background:rgba(255,255,255,.12);border-radius:.2rem;overflow:hidden}
 .dl-bar i{display:block;height:100%;background:#ee1c25}
+.dl-line{margin-top:.9rem;max-width:24rem;font-size:.9rem;color:#d5d8e4}
+.dl-line.hidden{display:none}
+.dl-line>span{display:-webkit-box;display:flex;-webkit-box-pack:justify;justify-content:space-between}
+.dl-line b{font-weight:600}
+.dl-line em{margin-left:.8rem;font-style:normal;color:var(--mut)}
+.dl-line .dl-bar i{-webkit-transition:width .6s linear;transition:width .6s linear}
+.dl-line.still .dl-bar i{background:#8d92a3}
+.dl-line.nobar .dl-bar,.ep .dl-line em{display:none}
+.ep .dl-line{margin-top:.35rem}
+.ep .et .dl-line b{font-size:.82rem;white-space:nowrap}
+.ep.focus .dl-line,.ep.focus .dl-line em{color:#333}.ep.focus .dl-line .dl-bar{background:rgba(0,0,0,.16)}
+html.touch .ep.focus .dl-line{color:#d5d8e4}html.touch .ep.focus .dl-line em{color:var(--mut)}html.touch .ep.focus .dl-line .dl-bar{background:rgba(255,255,255,.12)}
 .dl-go,.dl-rm{-webkit-box-flex:0;flex:0 0 auto;margin-left:.6rem;min-height:0;padding:.5rem .9rem}
 /* Onglet Téléchargements */
 .dl-page{padding:5.5rem 4vw 2rem}
@@ -2141,6 +2153,10 @@ html.side:not(.phone) .ml .ml-s span.lg,html.side:not(.phone) .mt:not(.ml):not(.
 .touch .dl-ttl.focus{box-shadow:none}
 .dl-info b,.dl-info small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dl-info b{font-size:.92rem}
+.dl-info small,.ds-t small{white-space:pre-line!important}
+.dl-st{position:absolute;z-index:1;left:.7rem;right:.7rem;bottom:.6rem;font-size:.85rem;font-weight:600;text-align:left;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.dl-st.hidden{display:none}
+.ds-line .dl-line{margin:0 0 1.1rem}
 .dl-info small{color:var(--mut);font-size:.78rem}
 .dl-more{-webkit-box-flex:0;flex:0 0 auto;width:2rem;height:2rem;padding:.3rem;border:0;border-radius:50%;background:none;color:var(--mut)}
 .dl-more.focus{background:#fff;color:#000}

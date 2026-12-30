@@ -100,12 +100,36 @@ export function seasonButton(eps, onTap) {
   return b;
 }
 
-/** `compact` : seulement l'icône (ligne d'épisode). `ask(bouton)` : ouvre le choix de la version quand rien n'est encore téléchargé. */
+/** Ce qui se passe, en un mot : vide pendant un téléchargement qui avance. */
+const word = (r) => (r.state === 'wait' ? (r.error === 'wifi' ? 'En attente du Wi-Fi' : r.error === 'reseau' ? 'En attente du réseau' : 'En attente')
+  : r.state === 'error' ? (r.error === 'Place insuffisante' ? r.error : r.error === 'HTTP 404' ? 'Refusé par le serveur' : 'Interrompu') : r.state === 'pause' ? 'En pause' : '');
+const percent = (r) => (r.total ? pct(r) + '\u00a0%' : '');
+const say = (r) => (r.state === 'done' ? dl.size(r.total) : [word(r), dl.amount(r), r.done ? percent(r) : ''].filter(Boolean).join(' · ') || 'Démarrage…');
+/** Ligne d'avancement : Mo reçus sur le total, pourcentage, barre. `rec()` rend le téléchargement ; cachée quand il n'y en a pas ou qu'il est fini. */
+function progressLine(rec) {
+  const el = h('<div class="dl-line hidden"><span><b></b><em></em></span><div class="dl-bar"><i></i></div></div>');
+  el._draw = () => {
+    const r = rec(), on = !!r && r.state !== 'done';
+    el.classList.toggle('hidden', !on);
+    if (!on) return;
+    el.querySelector('b').textContent = [word(r), dl.amount(r)].filter(Boolean).join(' · ') || 'Démarrage…';
+    el.querySelector('em').textContent = r.done ? percent(r) : '';
+    el.querySelector('i').style.width = (r.total ? Math.min(100, (r.done * 100) / r.total) : 0) + '%';
+    el.classList.toggle('still', r.state !== 'run');
+    el.classList.toggle('nobar', !r.total);
+  };
+  el._draw();
+  return el;
+}
+
+/** `b.line` : ligne d'avancement à placer sous la rangée de boutons (ou dans la ligne de l'épisode). `compact` : seulement l'icône (ligne d'épisode). `ask(bouton)` : ouvre le choix de la version quand rien n'est encore téléchargé. */
 export function dlButton(x, compact, ask) {
   if (!dl.canDownload) return null;
   const b = h(`<button ${compact ? '' : 'data-f '}class="btn dl-b${compact ? ' compact' : ''}" aria-label="Télécharger"></button>`);
+  b.line = progressLine(() => dl.get(kx(x)));
   const draw = () => {
     const r = dl.get(kx(x)), st = state(kx(x));
+    b.line._draw();
     const [ic, tx, aria] = st === 'done' ? [I_OK, 'Téléchargé', 'Téléchargé, supprimer'] : st === 'wait' ? [I_PAUSE, 'En attente', 'En attente, mettre en pause'] : st === 'run' ? [I_PAUSE, pct(r) + ' %', 'Téléchargement en cours, mettre en pause'] : st === 'pause' ? [I_DL, 'En pause ' + pct(r) + ' %', 'Reprendre le téléchargement'] : st === 'error' ? [I_DL, 'Reprendre', 'Reprendre le téléchargement'] : [I_DL, 'Télécharger', 'Télécharger'];
     b.innerHTML = ic + (compact ? (st === 'run' || st === 'pause' ? '<i>' + pct(r) + '</i>' : '') : `<span class="lb">${tx}</span>`);
     b.setAttribute('aria-label', aria);
@@ -125,8 +149,6 @@ const I_TRASH = ICON('<path d="M5 7h14M10 7V5h4v2m-6 0 .7 12h6.6L16 7"/>');
 const I_GO = ICON('<path d="M8 5v14l11-7z" fill="currentColor"/>');
 const busy = (r) => r.state === 'run' || r.state === 'wait';
 const frac = (r) => (r.state === 'done' ? 1 : r.total ? Math.min(0.99, r.done / r.total) : 0);
-const say = (r) => (r.state === 'done' ? dl.size(r.total) : r.state === 'run' ? pct(r) + ' %' + (r.total ? ' de ' + dl.size(r.total) : '') : r.state === 'wait' ? (r.error === 'wifi' ? 'En attente du Wi-Fi' : r.error === 'reseau' ? 'En attente du réseau' : 'En attente')
-  : r.state === 'error' ? (r.error === 'Place insuffisante' ? r.error : r.error === 'HTTP 404' ? 'Refusé par le serveur' : 'Interrompu') : 'En pause · ' + pct(r) + ' %');
 const cssUrls = (list) => list.map((u) => `url("${u.replace(/["\\]/g, (c) => '%' + c.charCodeAt(0).toString(16))}")`);
 // Sans affiche : un dégradé propre au titre, comme sur l'accueil.
 const paintArt = (el, title, urls) => { let n = 0; for (const c of title) n = (n * 31 + c.charCodeAt(0)) % 360; el.style.backgroundImage = [...cssUrls(urls), `linear-gradient(160deg, hsl(${n},38%,30%), hsl(${(n + 40) % 360},42%,14%))`].join(','); };
@@ -168,7 +190,7 @@ export function downloadsPane(pane) {
   const refree = () => dl.freeSpace().then((f) => { free = f; draw(); });
   const card = (e) => {
     const one = e.rs.length === 1 ? e.rs[0] : null, title = e.rs[0].title;
-    const c = h(`<div class="dl-card"><button data-f class="dl-art">${one && one.state === 'done' ? '<span class="dl-play">' + I_GO + '</span>' : one ? RING : '<span class="dl-n"></span>' + RING}</button><div class="dl-info"><button data-f class="dl-ttl" aria-label="Fiche de ${esc(title)}"><b>${esc(title)}</b><small></small></button><button data-f class="dl-more" aria-label="Supprimer ${esc(title)}">${I_TRASH}</button></div></div>`);
+    const c = h(`<div class="dl-card"><button data-f class="dl-art">${one && one.state === 'done' ? '<span class="dl-play">' + I_GO + '</span>' : one ? RING : '<span class="dl-n"></span>' + RING}<span class="dl-st hidden"></span></button><div class="dl-info"><button data-f class="dl-ttl" aria-label="Fiche de ${esc(title)}"><b>${esc(title)}</b><small></small></button><button data-f class="dl-more" aria-label="Supprimer ${esc(title)}">${I_TRASH}</button></div></div>`);
     const art = c.querySelector('.dl-art');
     art.classList.toggle('done', !!one && one.state === 'done');
     paintArt(art, title, dl.posterUrls(e.rs[0]));
@@ -180,7 +202,13 @@ export function downloadsPane(pane) {
   };
   const fill = (c, e) => {
     const one = e.rs.length === 1 ? e.rs[0] : null, done = e.rs.filter((r) => r.state === 'done'), ring = c.querySelector('.dl-ring');
-    c.querySelector('small').textContent = one ? [one.sub.split(' · ')[0], say(one)].filter(Boolean).join(' · ') : done.length === e.rs.length ? e.rs.length + ' épisodes · ' + dl.size(done.reduce((n, r) => n + r.total, 0)) : done.length + ' sur ' + e.rs.length + (e.rs.some(busy) ? ' · en cours' : ' · en pause');
+    // Sur l'affiche : l'état et le pourcentage ; dessous : les Mo reçus sur le total (pour une série, ceux de l'épisode en cours).
+    const code = (r) => r.sub.split(' · ')[0].replace(' ', '\u00a0'), at = one || e.rs.filter((r) => r.state === 'run')[0] || e.rs.filter((r) => r.state === 'wait')[0] || e.rs.filter((r) => r.state !== 'done')[0];
+    const all = !at || at.state === 'done', st = c.querySelector('.dl-st');
+    st.classList.toggle('hidden', all);
+    if (!all) st.textContent = [one || at.state !== 'run' ? '' : code(at), word(at), at.done ? percent(at) : ''].filter(Boolean).join(' · ') || 'Démarrage…';
+    c.querySelector('small').textContent = (one ? [code(one), all ? dl.size(one.total) : dl.amount(one)] : all ? [e.rs.length + ' épisodes', dl.size(done.reduce((n, r) => n + r.total, 0))]
+      : [done.length + '\u00a0sur\u00a0' + e.rs.length + '\u00a0épisodes', dl.amount(at)]).filter(Boolean).join(one || all ? ' · ' : '\n');
     if (one) { if (ring) { ringTo(c, frac(one)); ring.querySelector('em').innerHTML = busy(one) ? I_PAUSE : I_DL; } return; }
     c.querySelector('.dl-n').textContent = e.rs.length + ' ép.';
     ring.classList.toggle('hidden', done.length === e.rs.length);
@@ -250,7 +278,7 @@ function seriesView(id) {
     e.rs.forEach((r, i) => {
       const el = rows[i], end = r.state === 'done';
       el.querySelector('small').textContent = [end ? clock(r.item.dur) : '', say(r)].filter(Boolean).join(' · ');
-      el.querySelector('.dl-bar').classList.toggle('hidden', end);
+      el.querySelector('.dl-bar').classList.toggle('hidden', end || !r.total);
       el.querySelector('.dl-bar i').style.width = frac(r) * 100 + '%';
       if (el._st !== r.state) { el._st = r.state; el.querySelector('.ds-ic').innerHTML = end ? I_GO : busy(r) ? I_PAUSE : I_DL; }
     });
@@ -271,14 +299,15 @@ function filmView(key) {
   const r = dl.all().filter((x) => x.key === key)[0], last = current();
   if (!r) return;
   const m = h(`<div class="modal dl-series"><div class="ds-in ds-film scroll-y"><div class="ds-head"><button data-f class="btn ds-back" aria-label="Retour">${ICON('<path d="m14.5 5-7 7 7 7"/>')}</button><div><h2>${esc(r.title)}</h2><small></small></div></div>
-    <div class="ds-body"><div class="ds-poster"></div><div class="ds-txt"><p class="ds-meta"></p><p class="ds-plot"></p><div class="ds-acts"><button data-f class="btn primary ds-play"></button><button data-f class="btn ds-del">Supprimer</button></div></div></div></div></div>`);
+    <div class="ds-body"><div class="ds-poster"></div><div class="ds-txt"><p class="ds-meta"></p><p class="ds-plot"></p><div class="ds-line"></div><div class="ds-acts"><button data-f class="btn primary ds-play"></button><button data-f class="btn ds-del">Supprimer</button></div></div></div></div></div>`);
   paintArt(m.querySelector('.ds-poster'), r.title, dl.posterUrls(r));
-  const go = m.querySelector('.ds-play');
+  const go = m.querySelector('.ds-play'), line = m.querySelector('.ds-line').appendChild(progressLine(() => dl.get(r.item)));
   const draw = () => {
     if (!m.isConnected && m._on) return off();
     if (!dl.get(r.item)) return m._close();
+    line._draw();
     const p = progOf(r.item);
-    m.querySelector('.ds-head small').textContent = say(r);
+    m.querySelector('.ds-head small').textContent = r.state === 'done' ? dl.size(r.total) : '';
     go.textContent = r.state === 'done' ? (p && p.t > 30 && p.d - p.t > 90 ? 'Reprendre' : 'Lecture') : busy(r) ? 'Mettre en pause' : 'Reprendre le téléchargement';
     about(m, r);
   };

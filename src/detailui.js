@@ -448,6 +448,7 @@ export async function open(it, card) {
     (id) => { rememberQ(it, id); setVerUi(id); b._draw(); launch(it); }, b);
   if (it.type === 'movie') { db = dlButton(it, false, many ? askFilm : null); if (db) { db.classList.add('chip'); sec.appendChild(db); } }
   if (narrow()) $('.d-main', m).appendChild(sec); else act.appendChild(sec);
+  if (db) (narrow() ? sec : act).insertAdjacentElement('afterend', db.line); // Mo reçus sur le total, sous la rangée : aucun bouton ne bouge
   const mainBtn = (label, run) => {
     const old = $('.btn.primary', act), b = h(`<button data-f class="btn primary">${I_PLAY}<span>${esc(label)}</span></button>`);
     b.onclick = run;
@@ -543,7 +544,7 @@ export async function open(it, card) {
         const thumbs = [];
         info.seasons[s].forEach((e) => {
           const row = h(`<div data-f class="ep"><div class="eth"><div class="n">${esc(e.num)}</div>${epBar(epPct(it, s, e.num))}</div><div class="et"><b>${esc(epName(e.title, it.name, e.num))}</b><small>${esc(clock(e.dur))}</small><div class="pl">${esc(e.plot || '')}</div></div></div>`);
-          { const eo = queueOf(s)[info.seasons[s].indexOf(e)], db = dlButton(eo, true, many ? (b) => askSeries((inf) => (inf.seasons[s] ? episodesOf(it, inf, s) : []).filter((x) => String(x.num) === String(e.num)).slice(0, 1), b) : null); if (db) $('.et', row).parentNode.appendChild(db); }
+          { const eo = queueOf(s)[info.seasons[s].indexOf(e)], db = dlButton(eo, true, many ? (b) => askSeries((inf) => (inf.seasons[s] ? episodesOf(it, inf, s) : []).filter((x) => String(x.num) === String(e.num)).slice(0, 1), b) : null); if (db) { $('.et', row).parentNode.appendChild(db); $('.et', row).appendChild(db.line); } }
           row.onclick = () => { const q = queueOf(s), at = info.seasons[s].indexOf(e); const from = epResume(it, s, e.num); leaveFor(m, true); play(q[at], q, at, from); };
           row._ep = s + '/' + e.num;
           const th = $('.eth', row);
