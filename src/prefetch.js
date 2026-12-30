@@ -6,7 +6,7 @@ import { epgNow, liveCand, liveGroups } from './livetv.js';
 import { likes } from './library.js';
 import { failing } from './epg.js';
 import { buildRows, pinRows, fresh, preImage, imgQ, imgOk, imgBad } from './rows.js';
-import { loadRuns, matches, scanGuide } from './sportdata.js';
+import { loadRuns, matches } from './sportdata.js';
 import { loadTv } from './tvguide.js';
 import { crestUrls } from './tvpage.js';
 import { playerOpen } from './playback.js';
@@ -34,7 +34,7 @@ export function prefetch() {
     const seen = new Set(), list = [];
     const add = (x) => { if (x && x.type === 'live' && !seen.has(x.id)) { seen.add(x.id); list.push(x); } };
     Object.values(likes()).forEach((p) => p.item && add(fresh(p.item)));
-    liveCand(slow() ? 200 : 450).forEach(add);
+    liveCand(30).forEach(add); // lecture avant tout : peu d'appels au fournisseur (30 chaînes, plus les favorites)
     for (let i = 0; i < list.length && !failing(); i++) {
       if (!(await calm(1200))) return;
       const t0 = Date.now(), v = await epgNow(list[i]);
@@ -51,7 +51,7 @@ export function prefetch() {
       const l = await matches('', 5);
       l.filter((m) => m.state !== 'post').slice(0, slow() ? 30 : 80).forEach((m) => crestUrls(m).forEach((u) => images(u)));
     } catch { /* prochain passage */ }
-    if (await calm(1500)) await scanGuide(null, playing);
+    // Guide complet des chaînes de sport : plus lancé d'avance (centaines d'appels au fournisseur) ; il se fait à l'ouverture de l'onglet Sport.
   };
 
   // Affiches des rangées de chaque onglet (et fiches TMDB des premières), bien au-delà de ce qui est à l'écran.
@@ -79,7 +79,7 @@ export function prefetch() {
 
   // Épisodes des séries en cours et favorites : liste et vignettes, avant les affiches.
   const episodes = async () => {
-    for (const it of seriesToWarm(slow() ? 8 : 20)) {
+    for (const it of seriesToWarm(3)) {
       if (!(await calm(1200))) return;
       try { (await episodeThumbs(it)).forEach((u) => images(u, true)); } catch { /* serveur occupé : au prochain passage */ }
     }
@@ -93,7 +93,7 @@ export function prefetch() {
   const again = async () => {
     await wait(15 * 60e3);
     if (!alive()) return;
-    await episodes(); await sport(); await programmes();
+    await sport(); await programmes();
     again();
   };
   again();
@@ -101,7 +101,7 @@ export function prefetch() {
 
 // File discrète : deux images à la fois (une sur les appareils lents), seulement quand aucune image attendue à l'écran n'est en route.
 function imageQueue(calm) {
-  const q = [], seen = new Set(), bad = new Map(), max = metered() ? 150 : slow() ? 500 : 1400;
+  const q = [], seen = new Set(), bad = new Map(), max = metered() ? 60 : slow() ? 120 : 300;
   const host = (u) => String(u).split('/')[2] || '';
   let workers = 0;
   const work = async () => {
