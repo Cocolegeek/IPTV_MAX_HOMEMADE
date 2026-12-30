@@ -308,7 +308,7 @@ export function trailerPlay(key, from) {
   const keep = (e) => { if (!m.contains(e.target)) fr.focus(); }; // la sélection ne passe jamais derrière le lecteur
   const close = () => {
     if (done) return; done = true;
-    removeEventListener('message', onMsg); document.removeEventListener('focusin', keep); trailerScreen(false); clearTimeout(wait);
+    removeEventListener('message', onMsg); document.removeEventListener('focusin', keep); document.removeEventListener('fullscreenchange', onFs); trailerScreen(false); clearTimeout(wait);
     fr.src = 'about:blank'; // coupe le son tout de suite
     m.classList.remove('modal'); m.classList.add('out');
     if (from && from.isConnected) focus(from);
@@ -324,6 +324,9 @@ export function trailerPlay(key, from) {
     else if (d.event === 'onStateChange' && d.info === 0) close(); // fin : retour à la fiche
     else if (d.event === 'infoDelivery' && d.info && d.info.playerState === 0) close();
   };
+  // Ordinateur : Échap quitte d'abord le plein écran sans prévenir l'appli ; ce départ ferme donc la bande-annonce.
+  const onFs = () => { if (!document.fullscreenElement) close(); };
+  document.addEventListener('fullscreenchange', onFs);
   addEventListener('message', onMsg); document.addEventListener('focusin', keep);
   const wait = setTimeout(() => { if (!alive) fail(); }, 12000);
   m._close = close;
