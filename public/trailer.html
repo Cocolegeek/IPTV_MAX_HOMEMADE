@@ -7,8 +7,10 @@
 // Relais : lecteur YouTube officiel (publicités et commandes d'origine). Sert surtout à l'identifier (https) et à prévenir l'appli : erreur, fin.
 var v = (location.search.match(/[?&]v=([\w-]+)/) || [])[1], p = document.getElementById('p');
 if (v) p.src = 'https://www.youtube-nocookie.com/embed/' + v + '?autoplay=1&controls=1&rel=0&playsinline=1&fs=0&iv_load_policy=3&modestbranding=1&disablekb=0&enablejsapi=1&hl=fr&origin=' + encodeURIComponent(location.origin);
-p.onload = function () { try { p.focus(); } catch (x) {} p.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); };
-addEventListener('focus', function () { try { p.focus(); } catch (x) {} });
+p.onload = function () { prendre(); p.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); };
+// Donne le clavier (ou la télécommande) au lecteur YouTube. `blur` d'abord : déjà « actif » ici sans avoir le clavier, un simple focus ne ferait rien.
+function prendre() { if (!document.hasFocus()) return; try { p.blur(); p.focus(); p.contentWindow.focus(); } catch (x) {} }
+addEventListener('focus', function () { setTimeout(prendre, 0); });
 addEventListener('message', function (e) {
   if (e.source === parent && e.data && e.data.trailer) p.contentWindow.postMessage(JSON.stringify({ event: 'command', func: e.data.trailer, args: [] }), '*');
   else if (e.source === p.contentWindow) { try { var d = JSON.parse(e.data); } catch (x) { return; } parent.postMessage({ yt: d }, '*'); }

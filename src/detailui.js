@@ -328,7 +328,7 @@ export function trailerPlay(key, from) {
   const wait = setTimeout(() => { if (!alive) fail(); }, 12000);
   m._close = close;
   fr.onload = () => { try { fr.focus(); } catch (e) {} }; // le lecteur reçoit tout de suite la télécommande et le clavier
-  fr.src = TRAILER_PAGE + '?p=3&v=' + encodeURIComponent(key);
+  fr.src = TRAILER_PAGE + '?p=4&v=' + encodeURIComponent(key);
   app.appendChild(m);
 }
 window.potiTrailer = trailerPlay; // point d'entrée des essais automatiques (tests/e2e/bande-annonce.mjs)
