@@ -447,7 +447,11 @@ export async function open(it, card) {
   const askFilm = (b) => askVersion(it.vars, chosen(it).id, (v) => fileSize('m' + v.id, () => (String(v.id) === String(it.id) ? infoP : api.vodInfo(S.acct, v.id)), fileUrl(it, v)),
     (id) => { rememberQ(it, id); setVerUi(id); b._draw(); launch(it); }, b);
   if (it.type === 'movie') { db = dlButton(it, false, many ? askFilm : null); if (db) { db.classList.add('chip'); sec.appendChild(db); } }
-  if (narrow()) $('.d-main', m).appendChild(sec); else act.appendChild(sec);
+  // Place selon la largeur, et de nouveau si elle change fiche ouverte (rotation : la bande-annonce passe en paysage puis revient).
+  const place = () => { const to = narrow() ? $('.d-main', m) : act; if (sec.parentNode !== to) to.appendChild(sec); };
+  place();
+  const onRz = () => { if (!m.isConnected) removeEventListener('resize', onRz); else place(); };
+  addEventListener('resize', onRz);
   if (db) (narrow() ? sec : act).insertAdjacentElement('afterend', db.line); // Mo reçus sur le total, sous la rangée : aucun bouton ne bouge
   const mainBtn = (label, run) => {
     const old = $('.btn.primary', act), b = h(`<button data-f class="btn primary">${I_PLAY}<span>${esc(label)}</span></button>`);
