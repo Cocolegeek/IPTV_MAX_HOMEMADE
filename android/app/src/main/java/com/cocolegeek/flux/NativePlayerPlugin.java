@@ -36,8 +36,8 @@ public class NativePlayerPlugin extends Plugin {
     /** Bande-annonce ouverte ou fermée. TV : la télécommande pilote les commandes de YouTube (MainActivity.dispatchKeyEvent). Téléphone, tablette : paysage, comme le lecteur. */
     @PluginMethod
     public void trailer(PluginCall call) {
-        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false)), tv = Boolean.TRUE.equals(call.getBoolean("tv", false));
-        MainActivity.trailerKeys = on && tv;
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false)), tv = Boolean.TRUE.equals(call.getBoolean("tv", false)) || getContext().getPackageManager().hasSystemFeature("android.software.leanback");
+        MainActivity.trailerKeys = on; // sans condition de support : certaines TV se déclarent tactiles, et un téléphone n'envoie pas ces touches
         if (!tv) getActivity().runOnUiThread(() -> getActivity().setRequestedOrientation(on ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
         call.resolve();
     }
