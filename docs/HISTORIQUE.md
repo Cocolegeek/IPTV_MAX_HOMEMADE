@@ -1,7 +1,7 @@
 <!-- Journal détaillé de toutes les sessions (≈150 Ko). Ne pas le lire en entier : chercher avec `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`. Le résumé à jour est MEMORY.md. -->
 # État du projet (au 5 décembre 2026)
 
-- **Année des séries dans Recherche (30 déc., demande utilisateur)** : les films affichaient leur année (tirée du nom), pas les séries (année retirée du nom au regroupement). `subOf` prend `first_air_date` de TMDB via `enrich` (cache, 3 requêtes à la fois, `whenVisible`), à défaut `year` lu dans `get_series` (`releaseDate`), sinon « Série » seul. Essai Chromium avec faux TMDB, téléphone et TV.
+- **Année des séries dans Recherche (30 déc., demande utilisateur)** : les films affichaient leur année (tirée du nom), pas les séries (année retirée du nom au regroupement). `subOf` prend `first_air_date` de TMDB via `enrich` (cache, 3 requêtes à la fois, `whenVisible`), à défaut `year` lu dans `get_series` (`releaseDate`), sinon « Série » seul. Suite : « 1997 – 2025 » avec la dernière saison sortie (`withLast`, `lastSeasonYear`, fiche TMDB des séries proches de l'écran, gardée 30 jours, sans limite si terminée), aussi sur la fiche. Essai Chromium avec faux TMDB, téléphone et TV.
 
 - **Page Télécharger (30 déc.)** : grille des fonctions de 6 à 12 tuiles (matchs en direct, guide TV, hors connexion, passer l'intro, sous-titres sur mesure, profils). Comparatif : ligne « Films hors connexion » (30 déc. : non mentionné sur les fiches officielles des quatre autres, Google Play ou App Store ; le tiret veut dire « non indiqué », pas « non »). Lignes « Enregistrement » et « Multivue » retirées (demande utilisateur : la page met en avant l'appli, jamais ce qu'elle n'a pas).
 

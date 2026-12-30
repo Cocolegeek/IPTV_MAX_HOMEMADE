@@ -120,9 +120,33 @@ async function lookup(item, title, year, ck, tid) {
       m = (j.results || [])[0];
     }
     const out = m ? { id: m.id, kind, lang: m.original_language, poster: img(m.poster_path, 'w342'), backdrop: img(m.backdrop_path, 'w1280'), plot: m.overview, rating: m.vote_average, year: (m.release_date || m.first_air_date || '').slice(0, 4), title: m.title || m.name } : null;
+    if (out && m.seasons) keepLast(out, m); // fiche complète déjà reçue : pas de seconde demande
     cache[ck] = out; save();
     return out;
   } catch { return null; } finally { free(); }
+}
+
+// Année de la dernière saison sortie : ni les épisodes spéciaux (saison 0), ni une saison seulement annoncée.
+export function lastSeasonYear(j, today = new Date().toISOString().slice(0, 10)) {
+  return ((j && j.seasons) || []).filter((s) => s.season_number > 0 && s.air_date && s.air_date <= today).map((s) => s.air_date.slice(0, 4)).sort().pop() || '';
+}
+const keepLast = (e, j) => { e.last = lastSeasonYear(j); e.lastAt = Date.now(); if (/^(Ended|Canceled)$/.test(j.status || '')) e.over = 1; };
+// « 1997 – 2025 », ou une seule année si la série tient sur une année ou si la fin est inconnue.
+export const yearSpan = (a, b) => (a && b && +b > +a ? a + ' – ' + b : a || '');
+// Fiche d'une série avec l'année de sa dernière saison (`last`), gardée en mémoire ; redemandée au bout de 30 jours si la série continue.
+const lastFly = new Map();
+export async function withLast(item) {
+  const e = await enrich(item);
+  if (!e || !e.id || e.kind !== 'tv' || (e.lastAt && (e.over || Date.now() - e.lastAt < 30 * 864e5))) return e;
+  if (!lastFly.has(e.id)) {
+    lastFly.set(e.id, (async () => {
+      await slot();
+      try { const j = await tmdbGet(`tv/${e.id}`, tmdbKey.get(), 'fr-FR'); return j && j.id ? j : null; } catch { return null; } finally { free(); lastFly.delete(e.id); }
+    })());
+  }
+  const j = await lastFly.get(e.id);
+  if (j) { keepLast(e, j); save(); }
+  return e;
 }
 
 // Affiche ou visuel d'un programme en cours (film ou série) d'après son titre dans le guide ; null si rien de fiable.
@@ -388,7 +412,7 @@ export async function details(item) {
       return {
         id, kind, lang: j.original_language, genres: (j.genres || []).map((g) => g.name),
         runtime: j.runtime || (j.episode_run_time && j.episode_run_time[0]) || 0, rating: j.vote_average,
-        year: String(j.release_date || j.first_air_date || '').slice(0, 4), plot: j.overview || '',
+        year: String(j.release_date || j.first_air_date || '').slice(0, 4), last: kind === 'tv' ? lastSeasonYear(j) : '', plot: j.overview || '',
         poster: img(j.poster_path, 'w500'), backdrop: img(j.backdrop_path, 'w1280'),
         makers: makers.slice(0, 2).map((c) => ({ id: c.id, name: c.name, photo: img(c.profile_path, 'w185') })),
         cast: ((j.credits && j.credits.cast) || []).slice(0, 12).map((c) => ({ id: c.id, name: c.name, role: c.character, photo: img(c.profile_path, 'w185') })),

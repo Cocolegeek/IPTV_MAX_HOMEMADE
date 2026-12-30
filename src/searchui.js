@@ -1,6 +1,6 @@
 // Écran de recherche (téléphone et télécommande) et index de recherche du catalogue.
 import { tmdbKey, kv } from './store.js';
-import { cleanTitle, enrich, altTitles, searchPeople } from './tmdb.js';
+import { cleanTitle, enrich, withLast, yearSpan, altTitles, searchPeople } from './tmdb.js';
 import { createIndex, indexBuilder, norm } from './search.js';
 import { focus, onKey, current } from './nav.js';
 import { $, h, esc } from './dom.js';
@@ -51,10 +51,15 @@ function subOf(it) {
   const sub = document.createElement('div'); sub.className = 'cap sbt';
   const put = (y) => { sub.textContent = (it.type === 'movie' ? 'Film' : 'Série') + (y ? ' · ' + y : ''); };
   if (it.type === 'movie') { put(cleanTitle(it.name).year); return sub; }
-  // Série : année de la saison 1 (TMDB, à l'approche de l'écran, mise en cache) ; à défaut, celle de la liste du serveur. Aucune requête au fournisseur.
+  // Série : années de la première et de la dernière saison sortie (TMDB, à l'approche de l'écran, gardées en mémoire) ; à défaut, l'année
+  // de la liste du serveur. Aucune requête au fournisseur.
   const y0 = it.year || cleanTitle(it.name).year;
-  if (it.tmdb && it.tmdb.year) put(it.tmdb.year);
-  else { put(''); whenVisible(sub, () => enrich(it).then((e) => put((e && e.year) || y0), () => put(y0))); }
+  put('');
+  whenVisible(sub, async () => {
+    const e = await enrich(it).catch(() => null);
+    put(e ? yearSpan(e.year, e.last) || y0 : y0);
+    if (e && e.year) { const f = await withLast(it).catch(() => null); if (f) put(yearSpan(f.year, f.last)); }
+  });
   return sub;
 }
 function textCol(c) {

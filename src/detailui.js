@@ -2,7 +2,7 @@
 import { dlButton, seasonButton, downloadMany, launch, fileUrl } from './downloadsui.js';
 import { fileSize, sumSizes, sizeLabel } from './dlsize.js';
 import * as api from './api.js';
-import { details, collection, person, cleanTitle, nice, episodeStills } from './tmdb.js';
+import { yearSpan, details, collection, person, cleanTitle, nice, episodeStills } from './tmdb.js';
 import { createIndex, norm } from './search.js';
 import { focus, current } from './nav.js';
 import { $, h, esc } from './dom.js';
@@ -347,7 +347,7 @@ async function fillDetails(m, it, infoP) {
   plotMore(m);
   const r = +((d && d.rating) || i.rating || it.rating) || 0;
   const genres = ((d && d.genres) || String(i.genre || '').split(/[,|/;]/).map((g) => g.trim()).filter(Boolean)).slice(0, 2).join(', ') || cleanCat(it.catName).split(/\s*\|\s*/).join(', ');
-  $('.meta', m).textContent = [(d && d.year) || String(i.releasedate || i.releaseDate || '').slice(0, 4), it.type === 'series' ? '' : hours(d && d.runtime) || clock(i.duration), genres, r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', it.note].filter(Boolean).join('  ·  ');
+  $('.meta', m).textContent = [yearSpan(d && d.year, d && d.last) || String(i.releasedate || i.releaseDate || '').slice(0, 4), it.type === 'series' ? '' : hours(d && d.runtime) || clock(i.duration), genres, r > 0 && r < 10 ? '★ ' + r.toFixed(1) : '', it.note].filter(Boolean).join('  ·  ');
   const poster = (d && d.poster) || i.movie_image || i.cover || it.tmdbPoster || it.poster;
   const pic = $('.d-poster', m);
   if (poster && pic) { pic.classList.remove('none'); getImage(poster, (u) => { pic.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; pic.classList.add('on'); }); }
@@ -405,7 +405,7 @@ export async function open(it, card) {
   const m = h(`<div class="modal detail"><div class="d-card scroll-y"><div class="d-bg"></div><div class="d-fade"></div><div class="d-body">
     <div class="d-head"><div class="d-poster"></div><div class="d-main">
     <h1>${esc(nice((it.tmdb && it.tmdb.title) || cleanTitle(it.name).title))}</h1>
-    <div class="meta">${esc([(it.tmdb && it.tmdb.year) || it.year || '', cleanCat(it.catName), ((it.tmdb && it.tmdb.rating) || it.rating) > 0 && ((it.tmdb && it.tmdb.rating) || it.rating) < 10 ? '★ ' + (+((it.tmdb && it.tmdb.rating) || it.rating)).toFixed(1) : '', it.note].filter(Boolean).join('  ·  '))}</div>
+    <div class="meta">${esc([yearSpan(it.tmdb && it.tmdb.year, it.tmdb && it.tmdb.last) || it.year || '', cleanCat(it.catName), ((it.tmdb && it.tmdb.rating) || it.rating) > 0 && ((it.tmdb && it.tmdb.rating) || it.rating) < 10 ? '★ ' + (+((it.tmdb && it.tmdb.rating) || it.rating)).toFixed(1) : '', it.note].filter(Boolean).join('  ·  '))}</div>
     <div class="actions"></div>
     <div class="d-ver"></div>
     <p class="plot">${esc((it.tmdb && it.tmdb.plot) || it.plot || '')}</p><button data-f class="more hidden">Voir plus</button></div></div>
