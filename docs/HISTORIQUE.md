@@ -534,6 +534,7 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 - Fiche gardée avec le fichier (`complete` : résumé, année, durée, genres, note de TMDB) et repères TheIntroDB (`item.marks`), pour servir hors ligne ; ni acteurs, ni bande-annonce, ni titres similaires (accord de principe demandé par Corentin : « challenge »).
 
 - Échec intermittent du banc (« pause » sans effet) : ni l'app ni le téléchargement. À la toute première ouverture sur un émulateur à peine démarré, Android recrée `MainActivity` (`wm_relaunch_resume_activity … 80000000`, habillages système) ; la page suivie par l'essai est morte et ses appels natifs ne partent plus. 3 premières ouvertures sur 4 touchées, 0 relance sur 8. Les trois bancs Android ouvrent donc l'app, attendent 10 s, puis la relancent. Cause possible aussi des « 0/16, écran figé » d'avant (non prouvé). Au passage : pause immédiate même réseau muet, affiche téléchargée à part, `mcc|mnc` dans `configChanges` (SIM reconnue ou frontière passée : l'écran n'est plus recréé).
+- Publications refusées (403) sur 932db44 et 7baeffe : GitHub n'accepte pas d'étiqueter un commit dont `.github/workflows` diffère du bout de `main` (un workflow provisoire ajouté puis retiré pendant la construction). `release.yml` étiquette alors `main`.
 - Menu latéral : l'entrée Téléchargements y est une entrée normale au-dessus des réglages (elle sortait de l'écran).
 
 ## 30 déc. : barre latérale sur téléphone en paysage
