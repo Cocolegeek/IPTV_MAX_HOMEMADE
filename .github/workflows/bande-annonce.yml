@@ -1,0 +1,42 @@
+name: Bande-annonce (essai)
+# Lit une vraie bande-annonce YouTube dans l'appli : Chromium (TV) et logiciel de bureau sous Linux. Ne publie rien.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tests/e2e/bande-annonce.mjs', 'public/trailer.html', '.github/workflows/bande-annonce.yml']
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm i --no-save playwright@1.56.1
+      - run: node tests/e2e/bande-annonce.mjs web
+        env: { CHANNEL: chrome }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: captures-bande-annonce-web, path: shots }
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: cp -r dist desktop/app
+      - run: npm ci
+        working-directory: desktop
+      - run: npm i --no-save playwright@1.56.1
+      - run: xvfb-run -a node tests/e2e/bande-annonce.mjs electron
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: captures-bande-annonce-linux, path: shots }

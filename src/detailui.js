@@ -298,7 +298,7 @@ function plotMore(m, sel) {
 // Il passe par une petite page du site (public/trailer.html) : le lecteur YouTube exige une page https qui l'identifie (sinon erreur 153).
 // Intégration refusée ou hors ligne : ouverture dans YouTube, comme avant.
 const TRAILER_PAGE = 'https://cocolegeek.github.io/IPTV_MAX_HOMEMADE/trailer.html';
-function trailerPlay(key, from) {
+export function trailerPlay(key, from) {
   const yt = () => window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(key), '_blank', 'noopener');
   const m = h(`<div class="modal trailer"><iframe class="tr-frame" tabindex="-1" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="tr-bar"><button data-f class="btn tr-pp" aria-label="Pause"><span class="lb">Pause</span></button><button data-f class="btn tr-x" aria-label="Fermer">✕</button></div></div>`);
   const fr = $('.tr-frame', m), pp = $('.tr-pp', m);
@@ -315,7 +315,7 @@ function trailerPlay(key, from) {
   const fail = () => { if (done) return; close(); yt(); };
   const onMsg = (e) => {
     if (e.source !== fr.contentWindow || !e.data) return;
-    alive = true;
+    alive = true; m.setAttribute('data-ok', '1');
     const d = e.data.yt || {};
     if (d.event === 'onError') fail();
     else if (d.event === 'onStateChange' && d.info === 0) close(); // fin : retour à la fiche
@@ -330,6 +330,7 @@ function trailerPlay(key, from) {
   app.appendChild(m);
   focus(pp, false);
 }
+window.potiTrailer = trailerPlay; // point d'entrée des essais automatiques (tests/e2e/bande-annonce.mjs)
 function trailerButton(m, key) {
   const box = $('.d-sec', m);
   if (!box || $('.trailer', box)) return;
