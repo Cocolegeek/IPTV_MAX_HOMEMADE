@@ -145,11 +145,20 @@ public class PlayerActivity extends AppCompatActivity {
     private View otherPill; // pastille « Autres… » (télévision) : le focus y revient à la fermeture de la barre
     // Télévision, film ou série : commandes façon Netflix (icônes en haut à gauche, titre en haut à droite, lecture + barre en bas, choix de langue en boutons).
     private boolean tvVod;
-    /** Télévision, direct : écran épuré (titre, « EN DIRECT » et trois icônes) ; haut / bas changent de chaîne, OK affiche les icônes. */
+    /** Télévision, direct : même mise en page que film / série. Haut / bas changent de chaîne ; OK, gauche ou droite donnent la main aux boutons. */
     private boolean tvLive;
+    /** Direct sur télévision : vrai quand les flèches parcourent les boutons, faux quand elles changent de chaîne (bandeau d'information seul). */
+    private boolean tvNav;
+    private boolean liveList; // direct : plusieurs chaînes dans la liste
+    /** Direct : programme en cours de chaque chaîne, « début|fin|titre » (heures en secondes), "" si inconnu ; complété par l'application pendant la lecture. */
+    private String[] progs = new String[0];
+    private long progAskAt;
+    private int progAskCh = -1;
+    private static java.lang.ref.WeakReference<PlayerActivity> showing = new java.lang.ref.WeakReference<>(null);
     private boolean seriesMode;
     private TextView epiView;
     private TextView topLabel;
+    private LinearLayout topIcons;
     private Icon topNext;
     private LinearLayout pills;
     private String pillSig = "";
@@ -347,7 +356,14 @@ public class PlayerActivity extends AppCompatActivity {
         tvLive = !phone && live;
         String[] queued0 = getIntent().getStringArrayExtra("titles");
         seriesMode = !live && queued0 != null && queued0.length > 1;
-        final boolean channels = live && queued0 != null && queued0.length > 1;
+        final boolean channels = liveList = live && queued0 != null && queued0.length > 1;
+        String[] pg = getIntent().getStringArrayExtra("progs");
+        if (pg != null) progs = pg;
+        if (tvLive) {
+            // Sans bouton choisi, la sélection reste sur le fond : le bandeau d'une chaîne ne montre aucun bouton en blanc.
+            root.setFocusable(true);
+            if (android.os.Build.VERSION.SDK_INT >= 26) root.setDefaultFocusHighlightEnabled(false);
+        }
         heads = getIntent().getStringArrayExtra("heads");
         epis = getIntent().getStringArrayExtra("epis");
         stills = getIntent().getStringArrayExtra("stills");
@@ -357,15 +373,16 @@ public class PlayerActivity extends AppCompatActivity {
         // Haut : retour, titre, réglages
         FrameLayout t = new FrameLayout(this);
         t.setBackground(fade(true));
-        if (tvVod) {
-            // Télévision (film / série) : retour, -10 s et épisode suivant en haut à gauche (le nom de l'icône sélectionnée dessous), titre en haut à droite.
+        if (!phone) {
+            // Télévision : retour, puis -10 s et épisode suivant (film / série) ou chaîne précédente, suivante et -10 s (direct) en haut à gauche
+            // (le nom de l'icône sélectionnée dessous) ; titre en haut à droite.
             t.setPadding(dp(40), dp(26), dp(40), dp(60));
             t.setClipChildren(false);
             t.setClipToPadding(false);
             LinearLayout left = new LinearLayout(this);
             left.setOrientation(LinearLayout.VERTICAL);
             left.setClipChildren(false);
-            LinearLayout icons = new LinearLayout(this);
+            LinearLayout icons = topIcons = new LinearLayout(this);
             icons.setOrientation(LinearLayout.HORIZONTAL);
             icons.setClipChildren(false);
             topLabel = text(13, 0xCCFFFFFF, true);
@@ -379,9 +396,19 @@ public class PlayerActivity extends AppCompatActivity {
                 showControls(true);
             });
             icons.addView(back, topIconParams());
-            icons.addView(rew, topIconParams());
             labelOnFocus(back, "Retour");
+            if (channels) {
+                Icon before = new Icon(this, Icon.PREV), after = new Icon(this, Icon.NEXT);
+                before.setOnClickListener(v -> channel(true, true));
+                after.setOnClickListener(v -> channel(false, true));
+                icons.addView(before, topIconParams());
+                icons.addView(after, topIconParams());
+                labelOnFocus(before, "Chaîne précédente");
+                labelOnFocus(after, "Chaîne suivante");
+            }
+            icons.addView(rew, topIconParams()); // direct : en dernier, il n'existe que si la chaîne permet de reculer (rien ne se décale)
             labelOnFocus(rew, "Reculer de 10 s");
+            if (live) { liveRew = rew; rew.setVisibility(View.INVISIBLE); }
             if (seriesMode) {
                 topNext = new Icon(this, Icon.NEXT);
                 topNext.setOnClickListener(v -> {
@@ -418,7 +445,6 @@ public class PlayerActivity extends AppCompatActivity {
             t.setPadding(dp(16), dp(12), dp(16), dp(36));
             Icon back = new Icon(this, Icon.BACK);
             back.setOnClickListener(v -> finish());
-            if (tvLive) back.setFocusable(false); // Retour de la télécommande suffit ; seules les trois icônes du bas se sélectionnent
             t.addView(back, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.START | Gravity.CENTER_VERTICAL));
             titleView = text(18, Color.WHITE, true);
             titleView.setSingleLine(true);
@@ -427,10 +453,20 @@ public class PlayerActivity extends AppCompatActivity {
             FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL);
             tp.leftMargin = dp(60);
             tp.rightMargin = dp(60);
-            t.addView(titleView, tp);
+            LinearLayout names = new LinearLayout(this);
+            names.setOrientation(LinearLayout.VERTICAL);
+            names.addView(titleView, new LinearLayout.LayoutParams(-1, -2));
+            if (live) { // programme en cours, sous le nom de la chaîne
+                epiView = text(14, 0xCCFFFFFF, false);
+                epiView.setSingleLine(true);
+                epiView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                epiView.setGravity(Gravity.CENTER_HORIZONTAL);
+                epiView.setVisibility(View.GONE);
+                names.addView(epiView, new LinearLayout.LayoutParams(-1, -2));
+            }
+            t.addView(names, tp);
             Icon gear = new Icon(this, Icon.GEAR);
             gear.setOnClickListener(v -> openPanel());
-            if (tvLive) gear.setVisibility(View.GONE);
             t.addView(gear, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END | Gravity.CENTER_VERTICAL));
         }
         top = t;
@@ -455,7 +491,7 @@ public class PlayerActivity extends AppCompatActivity {
             LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(dp(phone ? 68 : 56), dp(phone ? 68 : 56));
             rl.leftMargin = dp(10);
             centerRow.addView(rew, rl);
-            if (live) { liveRew = rew; rew.setVisibility(View.GONE); }
+            if (live && phone) { liveRew = rew; rew.setVisibility(View.INVISIBLE); } // place gardée : les autres boutons ne bougent pas
             else if (!phone) rew.setVisibility(View.GONE); // télécommande : on avance avec la barre (gauche / droite), plus de bouton -10 s
         }
         playIcon = new Icon(this, Icon.PAUSE);
@@ -470,7 +506,7 @@ public class PlayerActivity extends AppCompatActivity {
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(phone ? 92 : 80), dp(phone ? 92 : 80));
         pl.leftMargin = dp(phone ? 40 : 18);
         pl.rightMargin = dp(phone ? 40 : 18);
-        if (!tvVod) centerRow.addView(playIcon, pl); // film / série sur télévision : le bouton est dans la rangée du bas
+        if (phone) centerRow.addView(playIcon, pl); // télévision : le bouton est dans la rangée du bas
         {
             Icon fwd = new Icon(this, phone ? Icon.FORWARD : Icon.SEEK_FWD);
             fwd.setOnClickListener(v -> {
@@ -480,7 +516,7 @@ public class PlayerActivity extends AppCompatActivity {
             LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(dp(phone ? 68 : 56), dp(phone ? 68 : 56));
             fl.rightMargin = dp(10);
             centerRow.addView(fwd, fl);
-            if (live) { liveFwd = fwd; fwd.setVisibility(View.GONE); }
+            if (live) { liveFwd = fwd; fwd.setVisibility(View.INVISIBLE); }
             else if (!phone) fwd.setVisibility(View.GONE);
         }
         nextIcon = new Icon(this, Icon.NEXT);
@@ -498,7 +534,7 @@ public class PlayerActivity extends AppCompatActivity {
             prevIcon.setVisibility(View.GONE);
             nextIcon.setVisibility(View.GONE);
         }
-        if (tvVod || tvLive) centerRow.setVisibility(View.GONE);
+        if (!phone) centerRow.setVisibility(View.GONE);
         root.addView(centerRow, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
         // Bas. Téléphone : barre rouge avec temps restant, puis boutons légendés (Netflix mobile).
@@ -512,8 +548,8 @@ public class PlayerActivity extends AppCompatActivity {
         durView = text(1, Color.TRANSPARENT, false);
         durView.setVisibility(View.GONE);
         liveBadge = text(13, Color.WHITE, true);
-        liveBadge.setText("● EN DIRECT");
-        liveBadge.setTextColor(RED);
+        liveBadge.setSingleLine(true);
+        liveBadge.setText(badgeText(false));
         liveBadge.setGravity(Gravity.CENTER_VERTICAL);
         // Retour au direct : l'étiquette devient un bouton dès qu'on est en retard sur le direct.
         liveBadge.setOnClickListener(v -> {
@@ -523,8 +559,7 @@ public class PlayerActivity extends AppCompatActivity {
         final boolean series = seriesMode;
         bar = new Bar(this);
         if (!phone) {
-            // Télécommande : la barre de progression se sélectionne comme un bouton (gauche / droite avancent, OK met en pause).
-            bar.setFocusable(!tvVod); // film ou série : les flèches avancent depuis lecture / pause, la barre n'est pas une étape de plus
+            bar.setFocusable(false); // les flèches avancent depuis lecture / pause, la barre n'est pas une étape de plus
             bar.setOnFocusChangeListener((v, f) -> {
                 bar.big = f;
                 bar.invalidate();
@@ -555,8 +590,9 @@ public class PlayerActivity extends AppCompatActivity {
                 }), new LinearLayout.LayoutParams(0, dp(44), 1f));
             }
             b.addView(row, new LinearLayout.LayoutParams(-1, dp(48)));
-        } else if (tvVod) {
-            // Télévision, film / série : [lecture] [temps écoulé] [barre rouge] [temps restant], puis les boutons de langue et d'options.
+        } else {
+            // Télévision : [lecture] [temps écoulé] [barre rouge] [temps restant], puis les boutons de langue et d'options.
+            // Direct : la barre est le programme en cours, entre son heure de début et son heure de fin.
             b.setPadding(dp(40), dp(44), dp(40), dp(22));
             bar.red = true;
             bar.thin = 6;
@@ -574,6 +610,7 @@ public class PlayerActivity extends AppCompatActivity {
             line.addView(playIcon, plp);
             timeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             timeView.setMinWidth(dp(64));
+            if (live) timeView.setTypeface(timeView.getTypeface(), android.graphics.Typeface.BOLD);
             line.addView(timeView, new LinearLayout.LayoutParams(-2, -2));
             line.addView(bar, new LinearLayout.LayoutParams(0, dp(40), 1f));
             durView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
@@ -589,36 +626,16 @@ public class PlayerActivity extends AppCompatActivity {
             pills.setPadding(dp(76), dp(6), 0, 0);
             pills.setClipChildren(false);
             b.addView(pills, new LinearLayout.LayoutParams(-1, dp(52)));
-        } else {
-            FrameLayout info = new FrameLayout(this);
-            info.addView(timeView, new FrameLayout.LayoutParams(-2, -1, Gravity.START));
-            info.addView(durView, new FrameLayout.LayoutParams(0, 0));
-            info.addView(liveBadge, new FrameLayout.LayoutParams(-2, -1, Gravity.START));
-            LinearLayout tools = new LinearLayout(this);
-            tools.setOrientation(LinearLayout.HORIZONTAL);
-            if (series || channels) {
-                // Bouton « Épisodes » (série) ou « Chaînes » (direct) pour voir la liste et en choisir un pendant la lecture.
-                Icon eps = new Icon(this, Icon.LIST);
-                eps.setOnClickListener(v -> openEpisodes());
-                tools.addView(eps, new LinearLayout.LayoutParams(dp(44), dp(40)));
-                tvTool = eps;
+            if (live) {
+                // Première pastille, de largeur fixe : « En direct » (simple repère), ou « Revenir au direct » (bouton) quand on a du retard.
+                liveBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                liveBadge.setGravity(Gravity.CENTER);
+                liveBadge.setShadowLayer(0, 0, 0, 0);
+                liveBadge.setBackground(focusable(0x66000000, 0xFFFFFFFF, dp(22)));
+                liveBadge.setTag("pill");
+                liveBadge.setFocusable(false);
+                liveBadge.setOnFocusChangeListener((v, f) -> liveBadge.setTextColor(f ? 0xFF0B0C11 : Color.WHITE));
             }
-            Icon cc = new Icon(this, Icon.CC);
-            cc.setOnClickListener(v -> openPanel(true));
-            if (!channels) tvTool = cc;
-            tools.addView(cc, new LinearLayout.LayoutParams(dp(44), dp(40)));
-            Icon sett = new Icon(this, Icon.GEAR);
-            sett.setOnClickListener(v -> openPanel(false));
-            tools.addView(sett, new LinearLayout.LayoutParams(dp(44), dp(40)));
-            Icon fit = new Icon(this, Icon.ASPECT);
-            fit.setOnClickListener(v -> {
-                zoom(!zoomed);
-                showControls(true);
-            });
-            tools.addView(fit, new LinearLayout.LayoutParams(dp(44), dp(40)));
-            info.addView(tools, new FrameLayout.LayoutParams(-2, -1, Gravity.END));
-            b.addView(info, new LinearLayout.LayoutParams(-1, dp(40)));
-            b.addView(bar, new LinearLayout.LayoutParams(-1, dp(28)));
         }
         bottom = b;
         root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
@@ -754,7 +771,7 @@ public class PlayerActivity extends AppCompatActivity {
 
         if (live) {
             timeView.setVisibility(View.GONE);
-            bar.setVisibility(View.INVISIBLE);
+            if (!phone) durView.setVisibility(View.GONE);
         } else {
             liveBadge.setVisibility(View.GONE);
         }
@@ -996,7 +1013,8 @@ public class PlayerActivity extends AppCompatActivity {
         });
         setContentView(root);
         // Télécommande : la sélection démarre sur lecture / pause (et non sur le bouton retour, premier de la liste).
-        if (!phone && playIcon != null) playIcon.requestFocus();
+        if (tvLive) root.requestFocus();
+        else if (!phone && playIcon != null) playIcon.requestFocus();
     }
 
     private LinearLayout.LayoutParams topIconParams() {
@@ -1064,9 +1082,9 @@ public class PlayerActivity extends AppCompatActivity {
         player.setTrackSelectionParameters(b.build());
     }
 
-    /** Rangée de boutons sous la barre (film / série sur télévision) : langues disponibles, « Autres… », épisodes, image, réglages. */
+    /** Rangée de boutons sous la barre (télévision) : direct et chaînes, langues disponibles, « Autres… », épisodes, image, réglages. */
     private void buildPills() {
-        if (!tvVod || pills == null || player == null) return;
+        if (phone || pills == null || player == null) return;
         Tracks tracks = player.getCurrentTracks();
         boolean subsOn = subtitlesOn();
         Tracks.Group frG = null;
@@ -1114,7 +1132,7 @@ public class PlayerActivity extends AppCompatActivity {
         int modeNow = resizeMode();
         StringBuilder sig = new StringBuilder();
         final boolean intro = introDue();
-        final int cap = (seriesMode ? 3 : 4) - (intro ? 1 : 0); // la rangée doit tenir en largeur
+        final int cap = live ? 2 : (seriesMode ? 3 : 4) - (intro ? 1 : 0); // la rangée doit tenir en largeur
         if (showAv && opts.size() > 1) for (int i = 0; i < Math.min(cap, opts.size()); i++) sig.append(opts.get(i)[0]).append(opts.get(i)[5]).append('|');
         sig.append(showAv).append(seriesMode).append(modeNow).append(intro).append(exLabel);
         if (sig.toString().equals(pillSig)) return;
@@ -1124,6 +1142,12 @@ public class PlayerActivity extends AppCompatActivity {
         pills.removeAllViews();
         otherPill = null;
         View firstPill = null;
+        if (live) {
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(172), dp(40));
+            bp.rightMargin = dp(8);
+            pills.addView(liveBadge, bp);
+            if (liveList) firstPill = pill("Chaînes", false, () -> openEpisodes());
+        }
         if (intro) firstPill = pill(exLabel != null ? exLabel : "Passer l’intro", false, this::skipIntro);
         if (showAv) {
             if (opts.size() > 1) {
@@ -1133,7 +1157,7 @@ public class PlayerActivity extends AppCompatActivity {
                     if (firstPill == null) firstPill = pv;
                 }
             }
-            TextView other = pill("Autres…", false, () -> openPanel(true));
+            TextView other = pill(live && opts.size() < 2 ? "Audio et sous-titres" : "Autres…", false, () -> openPanel(true));
             otherPill = other;
             if (firstPill == null) firstPill = other;
         }
@@ -1752,10 +1776,10 @@ public class PlayerActivity extends AppCompatActivity {
         boolean pics = !live && stills != null;
         notePct();
         stillWait.clear();
-        if (pics) {
-            // Vignettes : panneau plus large, fond translucide qui s'estompe vers l'image.
+        if (pics || live) {
+            // Vignettes ou chaînes : panneau plus large, fond translucide qui s'estompe vers l'image.
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
-            lp.width = dp(phone ? 400 : 460);
+            lp.width = dp(live ? (phone ? 360 : 420) : phone ? 400 : 460);
             panel.setLayoutParams(lp);
             panel.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0x55101018, 0xE6101018, 0xF2101018}));
         }
@@ -1770,14 +1794,20 @@ public class PlayerActivity extends AppCompatActivity {
         for (int i = 0; i < player.getMediaItemCount(); i++) {
             final int at = i;
             Runnable go = () -> {
+                if (live) { // la nouvelle chaîne s'affiche avec son bandeau ; haut / bas zappent de nouveau
+                    panelFrom = null;
+                    closePanel();
+                    goChannel(base + at);
+                    showControls(true);
+                    return;
+                }
                 closePanel();
-                if (live) { goChannel(base + at); return; }
                 // Épisode entamé : il reprend où il s'est arrêté ; celui en cours continue.
                 if (at != player.getCurrentMediaItemIndex()) player.seekTo(at, at < resumes.length ? resumes[at] * 1000L : 0);
                 player.play();
                 showControls(true);
             };
-            View r = pics ? episodeRow(i, i == now, go) : row(titleAt(i), i == now, go);
+            View r = live ? channelRow(i, i == now, go) : pics ? episodeRow(i, i == now, go) : row(titleAt(i), i == now, go);
             if (i == now) current = r;
         }
         if (current != null) {
@@ -1812,6 +1842,62 @@ public class PlayerActivity extends AppCompatActivity {
             it.remove();
             loadStill((String) w[1], (ImageView) w[2]);
         }
+    }
+
+    /** Ligne de chaîne : numéro, nom et programme en cours s'il est connu ; point rouge sur la chaîne regardée. */
+    private View channelRow(int i, boolean selected, Runnable action) {
+        String t = titleAt(i), num = "";
+        int cut = t.indexOf(" · ");
+        if (cut > 0 && t.substring(0, cut).matches("\\d+")) { num = t.substring(0, cut); t = t.substring(cut + 3); }
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(8), dp(9), dp(16), dp(9));
+        r.setMinimumHeight(dp(56));
+        r.setBackground(episodeVeil());
+        TextView n = text(14, 0x99FFFFFF, true);
+        n.setShadowLayer(0, 0, 0, 0);
+        n.setText(num);
+        n.setGravity(Gravity.END);
+        n.setMinWidth(dp(40));
+        r.addView(n, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        TextView tt = text(phone ? 15 : 17, selected ? Color.WHITE : 0xD6FFFFFF, true);
+        tt.setShadowLayer(0, 0, 0, 0);
+        tt.setText(t);
+        tt.setSingleLine(true);
+        tt.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        col.addView(tt);
+        Object[] p = programme(i);
+        if (p != null) {
+            TextView st = text(13, 0xB3FFFFFF, false);
+            st.setShadowLayer(0, 0, 0, 0);
+            st.setText((String) p[2]);
+            st.setSingleLine(true);
+            st.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            st.setPadding(0, dp(2), 0, 0);
+            col.addView(st);
+        }
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1f);
+        cp.leftMargin = dp(14);
+        cp.rightMargin = dp(12);
+        r.addView(col, cp);
+        if (selected) {
+            View dot = new View(this);
+            GradientDrawable d = new GradientDrawable();
+            d.setShape(GradientDrawable.OVAL);
+            d.setColor(RED);
+            dot.setBackground(d);
+            r.addView(dot, new LinearLayout.LayoutParams(dp(8), dp(8)));
+        }
+        r.setOnFocusChangeListener((v, on) -> tt.setTextColor(on || selected ? Color.WHITE : 0xD6FFFFFF));
+        r.setFocusable(true);
+        r.setClickable(true);
+        r.setOnClickListener(v -> action.run());
+        target.addView(r);
+        panelRows.add(r);
+        return r;
     }
 
     /** Ligne d'épisode : grande vignette qui apparaît en fondu, numéro, titre et saison. */
@@ -2001,10 +2087,11 @@ public class PlayerActivity extends AppCompatActivity {
         // Télévision : on revient sur le bouton d'où l'on vient (« Épisodes », « Autres… »), pas sur le bouton Retour.
         View from = panelFrom;
         panelFrom = null;
-        if (tvVod && from != null && from.isAttachedToWindow() && from.isFocusable()) {
+        if (tvLive && from != null) tvNav = true;
+        if (!phone && from != null && from.isAttachedToWindow() && from.isFocusable()) {
             showControls(true);
             from.requestFocus();
-        } else if (tvVod && wasAv && otherPill != null && otherPill.isFocusable()) {
+        } else if (!phone && wasAv && otherPill != null && otherPill.isFocusable()) {
             showControls(true);
             otherPill.requestFocus();
         }
@@ -2607,19 +2694,84 @@ public class PlayerActivity extends AppCompatActivity {
         int v = show ? View.VISIBLE : View.GONE;
         top.setVisibility(v);
         bottom.setVisibility(v);
-        if (!tvVod && !tvLive) centerRow.setVisibility(v);
+        if (phone) centerRow.setVisibility(v);
         if (lum != null) lum.setVisibility(v);
         handler.removeCallbacks(autoHide);
+        if (!show) tvNav = false;
         if (show) {
+            // Direct : sans la main aux boutons, aucun n'est sélectionné (les flèches changent de chaîne).
+            if (tvLive && !tvNav) root.requestFocus();
             // Télécommande : à chaque réapparition des commandes, la sélection revient sur lecture / pause (et non sur retour).
             if (!wasShown && !phone && !tvLive && playIcon != null && playIcon.isFocusable()) playIcon.requestFocus();
             refresh();
-            handler.postDelayed(autoHide, 3500);
+            handler.postDelayed(autoHide, tvNav ? 6000 : 3500); // direct : boutons parcourus, on laisse le temps de choisir (ensuite haut / bas changent de chaîne)
         }
     }
 
-    private static void setIfChanged(TextView t, String s) {
-        if (!s.contentEquals(t.getText())) t.setText(s);
+    private static void setIfChanged(TextView t, CharSequence s) {
+        if (!android.text.TextUtils.equals(s, t.getText())) t.setText(s);
+    }
+
+    private static CharSequence badgeText(boolean behind) {
+        if (behind) return "Revenir au direct";
+        android.text.SpannableString t = new android.text.SpannableString("●  En direct");
+        t.setSpan(new android.text.style.ForegroundColorSpan(RED), 0, 1, 0);
+        return t;
+    }
+
+    /** Programme en cours de la chaîne n° i de la liste : { début, fin (ms), titre }, ou null s'il est inconnu ou terminé. */
+    private Object[] programme(int i) {
+        String raw = i >= 0 && i < progs.length && progs[i] != null ? progs[i] : "";
+        String[] f = raw.split("\\|", 3);
+        if (f.length < 3 || f[2].isEmpty()) return null;
+        try {
+            long a = Long.parseLong(f[0]) * 1000L, b = Long.parseLong(f[1]) * 1000L, now = System.currentTimeMillis();
+            return b > a && now >= a && now < b ? new Object[] {a, b, f[2]} : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** Programme reçu de l'application pendant la lecture (n° dans la liste). */
+    static void setProgramme(int i, String value) {
+        PlayerActivity a = showing.get();
+        if (a == null) return;
+        a.runOnUiThread(() -> {
+            if (i < 0 || i >= a.progs.length || value == null) return;
+            a.progs[i] = value;
+            if (a.player != null && a.live) a.refresh();
+        });
+    }
+
+    /** Direct : programme en cours sous le nom de la chaîne ; sur télévision, la barre va de son début à sa fin. */
+    private void liveInfo() {
+        int ix = player.getCurrentMediaItemIndex();
+        Object[] p = programme(ix);
+        long now = System.currentTimeMillis();
+        if (ix != progAskCh) { progAskCh = ix; progAskAt = now + 700; } // on s'arrête sur la chaîne avant de demander : pas un appel par chaîne survolée
+        if (p == null && progAskAt > 0 && now >= progAskAt) {
+            progAskAt = now + 300000;
+            NativePlayerPlugin.wantProgramme(ix);
+        }
+        String name = p == null ? "" : (String) p[2];
+        setIfChanged(epiView, name);
+        epiView.setVisibility(name.isEmpty() ? View.GONE : View.VISIBLE);
+        if (phone) return;
+        long lag = Math.max(0, liveLag());
+        timeView.setVisibility(p == null ? View.GONE : View.VISIBLE);
+        durView.setVisibility(p == null ? View.GONE : View.VISIBLE);
+        if (p == null) { // sans programme : la barre est au bout, elle ne recule qu'avec le retard sur le direct
+            bar.buffered = 1f;
+            bar.frac = Math.max(0f, 1f - lag / 300000f);
+        } else {
+            long a = (Long) p[0], b = (Long) p[1];
+            java.text.SimpleDateFormat hm = new java.text.SimpleDateFormat("HH:mm", Locale.FRANCE);
+            setIfChanged(timeView, hm.format(new java.util.Date(a)));
+            setIfChanged(durView, hm.format(new java.util.Date(b)));
+            bar.buffered = (now - a) / (float) (b - a);
+            bar.frac = Math.max(0f, (now - lag - a) / (float) (b - a));
+        }
+        bar.invalidate();
     }
 
     private void refresh() {
@@ -2631,6 +2783,7 @@ public class PlayerActivity extends AppCompatActivity {
         boolean loading = player.getPlaybackState() == Player.STATE_BUFFERING && !liveScrub;
         spinner.setVisibility(loading ? View.VISIBLE : View.GONE);
         CharSequence title = player.getMediaMetadata().title;
+        if (live) liveInfo();
         if (tvVod) {
             int ix = player.getCurrentMediaItemIndex();
             String hd = heads != null && ix < heads.length && heads[ix] != null ? heads[ix] : "";
@@ -2654,12 +2807,16 @@ public class PlayerActivity extends AppCompatActivity {
         if (live) {
             long lag = liveLag();
             boolean behind = lag > 4000;
-            liveBadge.setText(behind ? "↦ REVENIR AU DIRECT  (−" + timeText(lag, C.TIME_UNSET) + ")" : "● EN DIRECT");
-            liveBadge.setTextColor(behind ? Color.WHITE : RED);
-            if (liveRew != null) liveRew.setVisibility(lag >= 0 ? View.VISIBLE : View.GONE);
-            if (liveFwd != null) liveFwd.setVisibility(behind ? View.VISIBLE : View.GONE);
+            setIfChanged(liveBadge, badgeText(behind));
+            if (tvLive && liveBadge.isFocusable() != behind) {
+                boolean had = liveBadge.isFocused();
+                liveBadge.setFocusable(behind);
+                if (had && !behind) playIcon.requestFocus();
+            }
+            if (liveRew != null) liveRew.setVisibility(lag >= 0 ? View.VISIBLE : View.INVISIBLE);
+            if (liveFwd != null) liveFwd.setVisibility(behind ? View.VISIBLE : View.INVISIBLE);
         }
-        if (tvVod && controls) buildPills();
+        if (!phone && controls) buildPills();
         updateNext();
         updateIntro();
     }
@@ -2674,6 +2831,7 @@ public class PlayerActivity extends AppCompatActivity {
         phone = !isTv();
         index = saved != null ? saved.getInt("index") : getIntent().getIntExtra("index", 0);
         position = saved != null ? saved.getLong("position") : (long) (getIntent().getDoubleExtra("position", 0) * 1000);
+        showing = new java.lang.ref.WeakReference<>(this);
         buildUi();
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), root);
@@ -3088,9 +3246,9 @@ public class PlayerActivity extends AppCompatActivity {
             if (down && rep0 == 0) endScrub(true);
             return true;
         }
+        if (tvLive && dpad) return liveKey(event, code, down, rep0, foc);
         if (!phone && controls && dpad && foc != null && foc != root && isCtl(foc)) {
             if (down) showControls(true);
-            if (tvLive && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) return channel(code == KeyEvent.KEYCODE_DPAD_UP, down);
             if (foc == bar || (foc == playIcon && !live)) {
                 boolean lr = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
                 if (lr) {
@@ -3116,14 +3274,6 @@ public class PlayerActivity extends AppCompatActivity {
                 showControls(true);
                 View t = code == KeyEvent.KEYCODE_DPAD_UP ? playIcon : (tvTool != null ? tvTool : bar);
                 t.requestFocus();
-            }
-            return true;
-        }
-        // Direct sur télévision : OK ou gauche / droite affichent les trois icônes (audio et sous-titres, réglages, remplir) et y placent la sélection.
-        if (tvLive && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
-            if (down && rep0 == 0) {
-                showControls(true);
-                if (tvTool != null) tvTool.requestFocus();
             }
             return true;
         }
@@ -3190,6 +3340,52 @@ public class PlayerActivity extends AppCompatActivity {
             default:
                 return super.dispatchKeyEvent(event);
         }
+    }
+
+    /**
+     * Direct sur télévision. Sans bouton sélectionné : haut / bas changent de chaîne ; OK, gauche ou droite donnent la main aux boutons, sur lecture / pause.
+     * Ensuite : gauche / droite dans une rangée, haut / bas d'une rangée à l'autre (icônes du haut, lecture, pastilles), OK valide, Retour rend la main.
+     * Sur lecture / pause, gauche / droite reculent et avancent de 10 s, comme pour un film.
+     */
+    private boolean liveKey(KeyEvent event, int code, boolean down, int rep, View foc) {
+        boolean up = code == KeyEvent.KEYCODE_DPAD_UP, dn = code == KeyEvent.KEYCODE_DPAD_DOWN;
+        boolean left = code == KeyEvent.KEYCODE_DPAD_LEFT, right = code == KeyEvent.KEYCODE_DPAD_RIGHT;
+        if (!controls || !tvNav) {
+            if (up || dn) return channel(up, down);
+            if (down && rep == 0) {
+                tvNav = true;
+                showControls(true);
+                playIcon.requestFocus();
+            }
+            return true;
+        }
+        if (foc == null || foc == root || !isCtl(foc)) { playIcon.requestFocus(); foc = playIcon; }
+        if (down) showControls(true);
+        if (!up && !dn && !left && !right) return super.dispatchKeyEvent(event); // OK
+        if (!down) return true;
+        android.view.ViewGroup rowIn = (android.view.ViewGroup) foc.getParent();
+        View to = null;
+        if (left || right) {
+            if (foc == playIcon) {
+                if (rep % 4 == 0 && (left || behindLive())) liveSkip(left ? -10000 : 10000);
+                return true;
+            }
+            to = nextIn(rowIn, rowIn.indexOfChild(foc) + (left ? -1 : 1), left ? -1 : 1);
+        } else if (foc == playIcon) {
+            android.view.ViewGroup in = up ? topIcons : pills;
+            to = nextIn(in, 0, 1);
+        } else if (rowIn == pills ? up : dn) to = playIcon;
+        if (to != null) to.requestFocus();
+        return true;
+    }
+
+    /** Premier bouton sélectionnable d'une rangée, à partir de `at` dans le sens `step`. */
+    private static View nextIn(android.view.ViewGroup row, int at, int step) {
+        for (int i = at; i >= 0 && i < row.getChildCount(); i += step) {
+            View v = row.getChildAt(i);
+            if (v.isFocusable() && v.getVisibility() == View.VISIBLE) return v;
+        }
+        return null;
     }
 
     private void remember() {

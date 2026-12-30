@@ -206,6 +206,7 @@ function playOnce(bin, o, launch) {
       const sendTitles = () => {
         if (!o.ui) return;
         send('script-message-to', 'potimarron', 'flux-titles', JSON.stringify(urls.map((_, i) => String(titles[i] || ''))));
+        if (o.live) send('script-message-to', 'potimarron', 'flux-progs', JSON.stringify(urls.map((_, i) => String((Array.isArray(o.progs) && o.progs[i]) || ''))));
         // Film / série : nom de la série et « S1 : E2 « titre » » de chaque élément (en-tête du lecteur).
         if (!o.live) {
           const clean = (a) => urls.map((_, i) => String((Array.isArray(a) && a[i]) || ''));

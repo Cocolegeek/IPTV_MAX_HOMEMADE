@@ -1,6 +1,6 @@
 -- Interface du lecteur Potimarron TV (mpv) : barre façon YouTube, panneau « Audio et sous-titres », vitesse, format de l'image.
 -- Script maison, sans aucune dépendance : il remplace l'interface de base de mpv (--osc=no).
--- Options : --script-opts=potimarron-live=yes|no (direct : pas de barre de progression ni de saut dans le temps),
+-- Options : --script-opts=potimarron-live=yes|no (direct : la barre est le programme en cours),
 --           potimarron-autonext=yes|no (série : enchaîne seul l'épisode suivant ; sinon la carte « Épisode suivant » attend un clic),
 --           potimarron-marks = repères exacts de TheIntroDB, « début intro:fin intro:début résumé:fin résumé:début générique » (secondes, -1 = absent) par élément, séparés par « | ».
 --           potimarron-skipil / skipis / skipcr = durée et début de l'intro, avance du générique de fin, appris pour la série (0 ou -1 = pas encore).
@@ -473,6 +473,7 @@ local function open_episodes(parent)
     items[#items + 1] = { label = ep_title(i), check = i == S.idx, fn = function() close_menu(); if at ~= S.idx then goto_index(at, true) end end } -- un épisode entamé reprend où il s'est arrêté
   end
   open_menu(o.live and 'Chaînes' or 'Épisodes', items, parent, S.idx + 1)
+  if o.live then S.menu.kind = 'chans' end
   if not o.live and (S.epis[S.idx + 1] or '') ~= '' then
     S.menu.kind = 'eps'
     S.menu.pcts = {} -- figé à l'ouverture : la vignette en cours n'est pas refaite sans arrêt
@@ -481,7 +482,8 @@ local function open_episodes(parent)
 end
 -- Chaîne en plusieurs qualités : on change seulement de flux, la chaîne reste la même (l'application recharge l'adresse).
 local function has_qualities() return o.live and S.vlabels and #S.vlabels > 1 end
-local function toggle_menu() if S.menu then close_menu() else open_langs(1, nil, 'set') end end
+-- Direct sans choix de qualité : la roue ouvre les pistes, jamais un panneau vide.
+local function toggle_menu() if S.menu then close_menu() else open_langs(1, nil, (o.live and not has_qualities()) and 'av' or 'set') end end
 local function toggle_av() if S.menu then close_menu() else open_langs(1, nil, 'av') end end
 
 -- ---------- actions ----------
@@ -495,7 +497,7 @@ local function live_range()
 end
 -- Heure réelle (secondes Unix) de l'image affichée : départ du replay + position, ou heure actuelle moins le retard sur le direct.
 -- L'application (desktop/mpv.js) fournit le programme en cours (flux-epg), le replay du serveur (flux-replay) et s'il existe pour cette chaîne (flux-arch).
-S.replay, S.arch, S.win = 0, false, nil
+S.replay, S.arch, S.win, S.progs = 0, false, nil, {}
 local function behind_s() return (S.replay or 0) > 0 and 0 or math.max(0, (S.lag or 0) - (S.lag_base or 0)) end
 local function wall_now()
   if (S.replay or 0) > 0 then return S.replay + (S.pos or 0) end
@@ -503,9 +505,17 @@ local function wall_now()
 end
 local function behind() return o.live and ((S.replay or 0) > 0 or behind_s() > 4) end
 -- Fenêtre de la barre : le programme en cours ; sans programme, la dernière heure si la chaîne a un replay.
-local function live_window()
+local function programme()
   local t = os.time()
   if S.win and S.win.start <= t and S.win['end'] > t then return S.win end
+  local w = S.progs[S.idx + 1] -- en attendant la réponse du serveur : ce que l'application savait déjà
+  if w and w.start <= t and w['end'] > t then return w end
+  return nil
+end
+local function live_window()
+  local t = os.time()
+  local w = programme()
+  if w then return w end
   if S.arch then return { start = t - 3600, ['end'] = t } end
   return nil
 end
@@ -521,8 +531,8 @@ local function go_live()
   activity(); redraw()
 end
 -- Aller à l'heure T : dans la mémoire du lecteur si possible, sinon replay du serveur ; T proche de maintenant = retour au direct.
-local function seek_wall(T)
-  if T >= os.time() - 12 then return go_live() end
+local function seek_wall(T, back) -- back : on recule (-10 s depuis le direct ne doit pas ramener au direct)
+  if not back and T >= os.time() - 12 then return go_live() end
   local r, pos = live_range(), S.pos
   if r and pos then
     local target = pos + (T - wall_now())
@@ -544,7 +554,7 @@ local function seek_live(d)
   if not S.pos then return end
   local t = wall_now() + d
   hud('seek', (d > 0 and '+' or '−') .. math.abs(d) .. ' s', d > 0 and 0.78 or 0.22, 0.7)
-  seek_wall(t)
+  seek_wall(t, d < 0)
 end
 local function span(n) -- durée lisible : « 45 s », « 2 min 30 s », « 1 h 05 »
   n = math.abs(n)
@@ -625,152 +635,21 @@ local function button(cx, cy, size, icon, fn, tag, a1, a2_)
   region(cx - r, cy - r, cx + r, cy + r, fn, tag)
 end
 
-local function draw_top()
-  local s, W = S.s, S.W
-  gradient(0, 118 * s, true, 0.55)
-  fill(circ(44 * s, 50 * s, 23 * s), '000000', 0.42)
-  button(44 * s, 50 * s, 46 * s, 'back', function() mp.commandv('quit') end, 'back')
-  local title = S.title ~= '' and S.title or mp.get_property('media-title') or ''
-  text(title, 84 * s, 50 * s, 25 * s, WHITE, 1, 4, true, { 70 * s, 0, W - 60 * s, 110 * s })
-end
-
-local function draw_bottom()
-  local s, W, H = S.s, S.W, S.H
-  gradient(H - 170 * s, H, false, 0.6)
-  local live = o.live
-  local bx1, bx2, by = 32 * s, W - 32 * s, H - 96 * s
-  local win = live and live_window() or nil
-  if not live or win then
-    local hover = over(bx1 - 10 * s, by - 20 * s, bx2 + 10 * s, by + 20 * s) or S.drag ~= nil
-    local th = (hover and 6 or 3.5) * s
-    local dur, pos
-    if live then dur = win['end'] - win.start; pos = S.drag or (wall_now() - win.start)
-    else dur = S.dur or 0; pos = S.drag or shown_pos() or 0 end
-    local frac = dur > 0 and clamp(pos / dur, 0, 1) or 0
-    fill(rrect(bx1, by - th / 2, bx2, by + th / 2, th / 2), WHITE, 0.28)
-    if live then
-      -- à droite de l'heure actuelle : pas encore diffusé
-      local nf = clamp((os.time() - win.start) / dur, 0, 1)
-      if nf < 1 then fill(rrect(bx1 + (bx2 - bx1) * nf, by - th / 2, bx2, by + th / 2, th / 2), '000000', 0.5) end
-      if S.win and S.win.title and S.win.title ~= '' and win == S.win then
-        text(S.win.title, bx1, by - 24 * s, 16 * s, WHITE, 0.9, 1, true, { bx1, by - 50 * s, bx2 - 160 * s, by - 10 * s })
-        text(os.date('%H:%M', win.start) .. ' – ' .. os.date('%H:%M', win['end']), bx2, by - 24 * s, 15 * s, WHITE, 0.7, 3, false)
-      end
-    elseif S.buf and dur > 0 then
-      fill(rrect(bx1, by - th / 2, bx1 + (bx2 - bx1) * clamp(S.buf / dur, 0, 1), by + th / 2, th / 2), WHITE, 0.42)
-    end
-    if frac > 0 then fill(rrect(bx1, by - th / 2, bx1 + (bx2 - bx1) * frac, by + th / 2, th / 2), RED, 1) end
-    if hover or live then
-      fill(circ(bx1 + (bx2 - bx1) * frac, by, (hover and 8.5 or 6) * s), RED, 1)
-    end
-    if hover then
-      local tx = S.drag and (bx1 + (bx2 - bx1) * frac) or S.mx
-      local tf = clamp((tx - bx1) / (bx2 - bx1), 0, 1)
-      local tt
-      if live then tt = (win.start + tf * dur >= os.time() - 12) and 'Direct' or os.date('%H:%M', math.floor(win.start + tf * dur)) else tt = fmt(tf * dur) end
-      local w = (#tt * 9 + 22) * s
-      local px = clamp(tx, bx1 + w / 2, bx2 - w / 2)
-      fill(rrect(px - w / 2, by - 58 * s, px + w / 2, by - 30 * s, 8 * s), '000000', 0.78)
-      text(tt, px, by - 44 * s, 17 * s, WHITE, 1, 5, true)
-    end
-    region(bx1 - 10 * s, by - 20 * s, bx2 + 10 * s, by + 20 * s, nil, 'seek', { x1 = bx1, x2 = bx2 })
-  end
-
-  -- Commandes en pastilles translucides posées sur l'image (façon YouTube) : lecture · précédent / suivant · volume · temps ... épisodes · réglages · plein écran.
-  local cy, size = H - 46 * s, 46 * s
-  local gap = 10 * s
-  local function pill(x1, x2) fill(rrect(x1, cy - size / 2, x2, cy + size / 2, size / 2), '000000', 0.42) end
-  local x = 32 * s
-  pill(x, x + size)
-  button(x + size / 2, cy, size, S.pause and 'play' or 'pause', toggle_pause, 'pp')
-  x = x + size + gap
-  if live and (S.lag or S.arch) then
-    -- direct différé : reculer / avancer de 10 s (seulement dans ce qui est gardé en mémoire)
-    local w1 = 64 * s
-    pill(x, x + w1)
-    if over(x, cy - size / 2, x + w1, cy + size / 2) then fill(rrect(x, cy - size / 2, x + w1, cy + size / 2, size / 2), WHITE, 0.17) end
-    text('−10 s', x + w1 / 2, cy, 15 * s, WHITE, 1, 5, true)
-    region(x, cy - size / 2, x + w1, cy + size / 2, function() seek_rel(-10) end, 'rew')
-    x = x + w1 + gap
-    if behind() then
-      pill(x, x + w1)
-      if over(x, cy - size / 2, x + w1, cy + size / 2) then fill(rrect(x, cy - size / 2, x + w1, cy + size / 2, size / 2), WHITE, 0.17) end
-      text('+10 s', x + w1 / 2, cy, 15 * s, WHITE, 1, 5, true)
-      region(x, cy - size / 2, x + w1, cy + size / 2, function() seek_rel(10) end, 'fwd')
-      x = x + w1 + gap
-    end
-  end
-  if S.count > 1 then
-    pill(x, x + size * 2)
-    button(x + size / 2, cy, size, 'prev', function() channel(-1) end, 'prev')
-    button(x + size * 1.5, cy, size, 'next', function() learn_early(); channel(1) end, 'next')
-    x = x + size * 2 + gap
-  end
-  -- volume : la pastille ne bouge pas ; un curseur vertical apparaît au-dessus au survol ou après un réglage
-  local vl = S.mute and 0 or S.vol
-  local vh, vtop = 150 * s, cy - size / 2 - 8 * s - 150 * s
-  -- Le curseur s'ouvre quand la souris est SUR le bouton volume (pas sur la barre de lecture qu'il surplombe) ; une fois ouvert, il reste tant qu'elle est sur lui.
-  local on_btn = over(x - 4 * s, cy - size / 2 - 4 * s, x + size + 4 * s, cy + size / 2 + 4 * s)
-  local on_zone = over(x - 4 * s, vtop - 6 * s, x + size + 4 * s, cy + size / 2)
-  local vopen = on_btn or (S.vopen and on_zone) or S.vdrag or now() < S.vol_until
-  S.vopen = vopen
-  pill(x, x + size)
-  button(x + size / 2, cy, size, 'volume', function() mp.commandv('cycle', 'mute') end, 'mute', vl, S.mute)
-  if vopen then
-    local pw = size
-    fill(rrect(x, vtop, x + pw, vtop + vh, pw / 2), '000000', 0.55)
-    local vy1, vy2, vx = vtop + 18 * s, vtop + vh - 18 * s, x + pw / 2
-    local pct = clamp(vl / 100, 0, 1)
-    fill(rrect(vx - 2 * s, vy1, vx + 2 * s, vy2, 2 * s), WHITE, 0.3)
-    fill(rrect(vx - 2 * s, vy2 - (vy2 - vy1) * pct, vx + 2 * s, vy2, 2 * s), WHITE, 1)
-    fill(circ(vx, vy2 - (vy2 - vy1) * pct, 6.5 * s), WHITE, 1)
-    region(x, vtop, x + pw, vtop + vh, nil, 'vol', { y1 = vy1, y2 = vy2 })
-  end
-  local vw = size
-  x = x + vw + gap
-  if live and behind() then
-    local label = 'Revenir au direct  −' .. fmt(S.lag - (S.lag_base or 0))
-    local tw = (#label * 8.2 + 44) * s
-    pill(x, x + tw)
-    if over(x, cy - size / 2, x + tw, cy + size / 2) then fill(rrect(x, cy - size / 2, x + tw, cy + size / 2, size / 2), WHITE, 0.17) end
-    text('↦', x + 20 * s, cy, 18 * s, WHITE, 1, 5, true)
-    text(label, x + 36 * s, cy, 15 * s, WHITE, 1, 4, true)
-    region(x, cy - size / 2, x + tw, cy + size / 2, go_live, 'golive')
-  elseif live then
-    pill(x, x + 136 * s)
-    fill(circ(x + 26 * s, cy, 5 * s), RED, 1)
-    text('EN DIRECT', x + 42 * s, cy, 15 * s, WHITE, 1, 4, true)
-  else
-    local label = fmt(S.drag or shown_pos()) .. ' / ' .. fmt(S.dur or 0)
-    local tw = (#label * 8.8 + 34) * s
-    pill(x, x + tw)
-    text(label, x + tw / 2, cy, 15.5 * s, WHITE, 1, 5, false)
-  end
-  -- à droite : épisodes (séries), réglages (une seule roue : qualité, sous-titres, audio), plein écran
-  local rx = W - 32 * s
-  pill(rx - size, rx)
-  button(rx - size / 2, cy, size, 'fullscreen', toggle_fs, 'fs', nil, S.fs)
-  rx = rx - size - gap
-  pill(rx - size * 2, rx)
-  button(rx - size / 2, cy, size, 'gear', toggle_menu, 'gear')
-  button(rx - size * 1.5, cy, size, 'aspect', cycle_aspect, 'aspect')
-  rx = rx - size * 2 - gap
-  -- « Audio et sous-titres » : la bulle seule, sans libellé
-  local ccw = size
-  pill(rx - ccw, rx)
-  if over(rx - ccw, cy - size / 2, rx, cy + size / 2) then fill(rrect(rx - ccw, cy - size / 2, rx, cy + size / 2, size / 2), WHITE, 0.17) end
-  ICON.cc(rx - ccw + size / 2, cy, size * 0.6, WHITE, 1)
-  region(rx - ccw, cy - size / 2, rx, cy + size / 2, toggle_av, 'cc')
-  rx = rx - ccw - gap
-  if S.count > 1 then
-    pill(rx - size, rx)
-    button(rx - size / 2, cy, size, 'list', function() open_episodes(nil) end, 'eps')
-  end
-end
-
-
--- ---------- film / série : commandes façon Netflix (le direct garde la barre ci-dessus) ----------
+-- ---------- commandes façon Netflix : films, séries et direct, même mise en page ----------
 local function text_w(str, size) return (select(2, tostring(str):gsub('[^\128-\191]', '')) * 0.5 + 0.3) * size end
+
+-- Texte coupé proprement (« … ») à une largeur donnée.
+local function fit(str, size, width)
+  if text_w(str, size) <= width then return str end
+  local out, n, max = '', 0, math.max(1, math.floor((width / size - 0.3) / 0.5) - 1)
+  for ch in tostring(str):gmatch('[%z\1-\127\194-\244][\128-\191]*') do
+    if n >= max then break end
+    out = out .. ch; n = n + 1
+  end
+  return (out:gsub('[%s,:%-]+$', '')) .. '…'
+end
+-- Majuscules, lettres accentuées comprises (string.upper ne connaît que l'ASCII).
+local function upper(str) return (string.upper(str):gsub('\195([\160-\190])', function(c) return c == '\183' and '\195\183' or '\195' .. string.char(c:byte() - 32) end)) end
 
 local function is_fr(lang) lang = (lang or ''):lower(); return lang == 'fr' or lang == 'fra' or lang == 'fre' end
 local function sub_is_on() return mp.get_property_bool('sub-visibility') ~= false and (mp.get_property('sid') or 'no') ~= 'no' end
@@ -821,7 +700,8 @@ local function av_apply(op)
   else mp.set_property('sid', 'no') end
 end
 
-local function draw_top_vod()
+local learn_early -- définie plus bas (repères du générique)
+local function draw_top()
   local s, W = S.s, S.W
   gradient(0, 170 * s, true, 0.62)
   local m, sz = 48 * s, 58 * s
@@ -834,20 +714,32 @@ local function draw_top_vod()
     button(cx, cy, sz, icon, fn, tag)
   end
   ib(1, 'back', function() mp.commandv('quit') end, 'back', 'Retour')
-  ib(2, 'replay', function() seek_rel(-10) end, 'rew10', 'Reculer de 10 s')
-  if S.count > 1 and S.idx < S.count - 1 then ib(3, 'next', function() learn_early(); channel(1) end, 'nextep', 'Épisode suivant') end
-  text(string.upper(label or 'Options'), m + 6 * s, cy + sz / 2 + 22 * s, 17 * s, WHITE, 0.85, 4, true)
+  if o.live then
+    -- direct : chaîne précédente, suivante, puis -10 s, présent seulement si la chaîne permet de reculer (en dernier : rien ne se décale)
+    local n = 2
+    if S.count > 1 then
+      ib(2, 'prev', function() channel(-1) end, 'prev', 'Chaîne précédente')
+      ib(3, 'next', function() channel(1) end, 'next', 'Chaîne suivante')
+      n = 4
+    end
+    if S.lag or S.arch then ib(n, 'replay', function() seek_rel(-10) end, 'rew10', 'Reculer de 10 s') end
+  else ib(2, 'replay', function() seek_rel(-10) end, 'rew10', 'Reculer de 10 s') end
+  if not o.live and S.count > 1 and S.idx < S.count - 1 then ib(3, 'next', function() learn_early(); channel(1) end, 'nextep', 'Épisode suivant') end
+  text(upper(label or 'Options'), m + 6 * s, cy + sz / 2 + 22 * s, 17 * s, WHITE, 0.85, 4, true)
   -- titre à droite : la série (ou le film) puis « S1 : E2 « titre » »
   local head = S.heads[S.idx + 1] or ''
   local epi = S.epis[S.idx + 1] or ''
+  if o.live then local w = programme(); epi = w and w.title or '' end -- direct : le programme en cours sous le nom de la chaîne
   local title = head ~= '' and head or (S.title ~= '' and S.title or mp.get_property('media-title') or '')
   local x = W - m
-  local clip = { 3 * m + 3 * sz, 0, W, 170 * s }
+  local clip = { (o.live and 4 or 3) * (m + sz), 0, W, 170 * s }
+  local room = (x - clip[1]) * 0.94
+  title, epi = fit(title, 36 * s, room), fit(epi, 25 * s, room)
   text(title, x, cy - (epi ~= '' and 14 or 0) * s, 34 * s, WHITE, 1, 6, true, clip)
   if epi ~= '' then text(epi, x, cy + 24 * s, 25 * s, WHITE, 0.85, 6, false, clip) end
 end
 
-local function draw_bottom_vod()
+local function draw_bottom()
   local s, W, H = S.s, S.W, S.H
   gradient(H - 260 * s, H, false, 0.72)
   local m = 48 * s
@@ -858,28 +750,38 @@ local function draw_bottom_vod()
   button(m + psz / 2, by, psz, S.pause and 'play' or 'pause', toggle_pause, 'pp')
   local fsz = 23 * s
   local tx = m + psz + 20 * s
+  local live, win = o.live, o.live and live_window() or nil
   local dur = S.dur or 0
   local pos = S.drag or shown_pos() or 0
-  text(fmt(pos), tx, by, fsz, WHITE, 1, 4, false)
   local bx1, bx2 = tx + 96 * s, W - m - 96 * s
-  local hover = over(bx1 - 10 * s, by - 24 * s, bx2 + 10 * s, by + 24 * s) or S.drag ~= nil
+  if live then
+    -- direct : la barre est le programme en cours, entre ses deux heures ; sans programme, elle est pleine et ne recule qu'avec le retard
+    if win then
+      dur = win['end'] - win.start; pos = S.drag or (wall_now() - win.start)
+      text(os.date('%H:%M', win.start), tx, by, fsz, WHITE, 1, 4, true)
+      text(os.date('%H:%M', win['end']), W - m, by, fsz, WHITE, 1, 6, false)
+    else dur, pos, bx1, bx2 = 300, 300 - behind_s(), tx, W - m end
+  else text(fmt(pos), tx, by, fsz, WHITE, 1, 4, false) end
+  local hover = (not live or win) and over(bx1 - 10 * s, by - 24 * s, bx2 + 10 * s, by + 24 * s) or S.drag ~= nil
   local th = (hover and 9 or 6) * s
   local frac = dur > 0 and clamp(pos / dur, 0, 1) or 0
   fill(rrect(bx1, by - th / 2, bx2, by + th / 2, th / 2), WHITE, 0.28)
-  if S.buf and dur > 0 then fill(rrect(bx1, by - th / 2, bx1 + (bx2 - bx1) * clamp(S.buf / dur, 0, 1), by + th / 2, th / 2), WHITE, 0.42) end
+  if live then fill(rrect(bx1, by - th / 2, bx1 + (bx2 - bx1) * (win and clamp((os.time() - win.start) / dur, 0, 1) or 1), by + th / 2, th / 2), WHITE, 0.42) -- jusqu'à maintenant
+  elseif S.buf and dur > 0 then fill(rrect(bx1, by - th / 2, bx1 + (bx2 - bx1) * clamp(S.buf / dur, 0, 1), by + th / 2, th / 2), WHITE, 0.42) end
   if frac > 0 then fill(rrect(bx1, by - th / 2, bx1 + (bx2 - bx1) * frac, by + th / 2, th / 2), RED, 1) end
   fill(circ(bx1 + (bx2 - bx1) * frac, by, (hover and 12 or 9) * s), RED, 1)
-  text(fmt(math.max(0, dur - pos)), W - m, by, fsz, WHITE, 1, 6, false)
+  if not live then text(fmt(math.max(0, dur - pos)), W - m, by, fsz, WHITE, 1, 6, false) end
   if hover then
     local px0 = S.drag and (bx1 + (bx2 - bx1) * frac) or S.mx
     local tf = clamp((px0 - bx1) / (bx2 - bx1), 0, 1)
     local tt = fmt(tf * dur)
+    if live then local at = math.floor(win.start + tf * dur); tt = at >= os.time() - 12 and 'Direct' or os.date('%H:%M', at) end
     local w = text_w(tt, 21 * s) + 28 * s
     local px = clamp(px0, bx1 + w / 2, bx2 - w / 2)
     fill(rrect(px - w / 2, by - 76 * s, px + w / 2, by - 36 * s, 10 * s), '000000', 0.78)
     text(tt, px, by - 56 * s, 21 * s, WHITE, 1, 5, true)
   end
-  region(bx1 - 10 * s, by - 24 * s, bx2 + 10 * s, by + 24 * s, nil, 'seek', { x1 = bx1, x2 = bx2 })
+  if not live or win then region(bx1 - 10 * s, by - 24 * s, bx2 + 10 * s, by + 24 * s, nil, 'seek', { x1 = bx1, x2 = bx2 }) end
 
   -- ligne 2 : choix de langue en pastilles · épisodes ... volume · image · réglages · plein écran
   local cy, h = H - 52 * s, 52 * s
@@ -924,21 +826,38 @@ local function draw_bottom_vod()
     fill(circ(vx, vy2 - (vy2 - vy1) * pct, 8 * s), WHITE, 1)
     region(vx - pw / 2, vtop, vx + pw / 2, vtop + vh, nil, 'vol', { y1 = vy1, y2 = vy2 })
   end
-  if S.count > 1 then round('list', function() open_episodes(nil) end, 'eps') end
+  if S.count > 1 and not live then round('list', function() open_episodes(nil) end, 'eps') end
   local limit = rx - 8 * s
   local x = m + psz + 20 * s
+  if live then
+    -- première pastille, de largeur fixe : « En direct » (repère) ou « Revenir au direct » (bouton) ; puis la liste des chaînes
+    local w = 210 * s
+    fill(rrect(x, cy - h / 2, x + w, cy + h / 2, h / 2), '000000', 0.45)
+    if behind() then
+      if over(x, cy - h / 2, x + w, cy + h / 2) then fill(rrect(x, cy - h / 2, x + w, cy + h / 2, h / 2), WHITE, 0.2) end
+      text('Revenir au direct', x + w / 2, cy, 20 * s, WHITE, 1, 5, true)
+      region(x, cy - h / 2, x + w, cy + h / 2, go_live, 'golive')
+    else
+      fill(circ(x + 52 * s, cy, 5.5 * s), RED, 1)
+      text('En direct', x + 70 * s, cy, 20 * s, WHITE, 1, 4, true)
+      region(x, cy - h / 2, x + w, cy + h / 2, nil, 'live')
+    end
+    x = x + w + 14 * s
+    if S.count > 1 then x = pill_btn(x, 'Chaînes', false, function() open_episodes(nil) end, 'eps') end
+  end
   local opts, has_av = av_options()
-  local other_w = text_w('Autres…', 20 * s) + 40 * s
+  local other = live and #opts < 2 and 'Audio et sous-titres' or 'Autres…'
+  local other_w = text_w(other, 20 * s) + 40 * s
   if has_av then
     if #opts > 1 then
-      for i = 1, math.min(3, #opts) do
+      for i = 1, math.min(live and 2 or 3, #opts) do
         local o_ = opts[i]
         -- « Autres… » garde sa place : une pastille de langue ne s'ajoute que s'il en reste après elle
         if x + text_w(o_.label, 20 * s) + 40 * s + (o_.active and 28 * s or 0) + 14 * s + other_w > limit then break end
         x = pill_btn(x, o_.label, o_.active, function() av_apply(o_) end, 'av' .. i)
       end
     end
-    if x + other_w <= limit then x = pill_btn(x, 'Autres…', false, toggle_av, 'cc') end
+    if x + other_w <= limit then x = pill_btn(x, other, false, toggle_av, 'cc') end
   end
 end
 
@@ -1117,7 +1036,7 @@ local function next_dismiss()
 end
 local function next_play() S.next_manual = -1; mp.set_property('keep-open', 'no'); S.np_at = -1; goto_index(S.idx + 1) end
 -- Épisode suivant demandé avant la fin sans la carte : le reste est considéré comme le générique de fin.
-local function learn_early()
+function learn_early()
   if not o.live and not next_due() and (S.dur or 0) - (S.pos or 0) > 20 then learn('cr', S.dur - S.pos) end
 end
 local function draw_intro()
@@ -1461,6 +1380,62 @@ local function draw_eps()
   end
 end
 
+-- Panneau « Chaînes » : même habillage que « Épisodes » ; numéro, nom, programme en cours s'il est connu, point rouge sur la chaîne regardée.
+local function draw_chans()
+  local s, W, H = S.s, S.W, S.H
+  local m = S.menu
+  local pw = math.min(W, 460 * s)
+  local x1, x2 = math.floor(W - pw), W
+  region(0, 0, x1, H, close_menu, 'mclose')
+  local steps = 24
+  local band = math.floor(150 * s / steps)
+  for k = 0, steps - 1 do
+    fill(rect(x1 - (steps - k) * band, 0, x1 - (steps - k - 1) * band, H), '0C0D12', 0.9 * ((k + 0.5) / steps) ^ 1.6)
+  end
+  fill(rect(x1, 0, x2, H), '0C0D12', 0.9)
+  region(x1, 0, x2, H, function() end, 'menu')
+  local pad, hy = 22 * s, 46 * s
+  if over(x1 + pad - 6 * s, hy - 22 * s, x1 + pad + 38 * s, hy + 22 * s) then fill(circ(x1 + pad + 16 * s, hy, 21 * s), WHITE, 0.14) end
+  ICON.back(x1 + pad + 16 * s, hy, 24 * s, WHITE, 1)
+  region(x1 + pad - 6 * s, hy - 22 * s, x1 + pad + 38 * s, hy + 22 * s, menu_back, 'mback')
+  text(m.title, x1 + pad + 50 * s, hy, 23 * s, WHITE, 1, 4, true)
+  local top, rowh = 84 * s, 62 * s
+  local vis = math.max(1, math.min(#m.items, math.floor((H - top - 14 * s) / rowh)))
+  if not m.placed then m.placed = true; m.scroll = m.sel - 1 - math.floor(vis / 3) end -- la chaîne regardée s'ouvre au tiers du panneau
+  m.scroll = clamp(m.scroll or 0, 0, math.max(0, #m.items - vis))
+  if m.sel < m.scroll + 1 then m.scroll = m.sel - 1 elseif m.sel > m.scroll + vis then m.scroll = m.sel - vis end
+  m.vis = vis
+  -- la souris choisit quand elle bouge ; au clavier, une souris immobile ne reprend pas la main
+  if m.mx ~= S.mx or m.my ~= S.my then
+    for r = 1, vis do if over(x1, top + (r - 1) * rowh, x2, top + r * rowh) then m.sel = m.scroll + r end end
+    m.mx, m.my = S.mx, S.my
+  end
+  local t = os.time()
+  for r = 1, vis do
+    local i = m.scroll + r
+    local it = m.items[i]
+    local ry1 = top + (r - 1) * rowh
+    local ry2, mid, on = ry1 + rowh, ry1 + rowh / 2, m.sel == i
+    if on then veil(x1 + pad - 10 * s, ry1 + 2 * s, x2 - pad + 4 * s, ry2 - 2 * s, 13 * s) end
+    local num, name = it.label:match('^(%d+) · (.*)$')
+    text(num or '', x1 + pad + 44 * s, mid, 16 * s, 'B8BCC8', 0.85, 6, true)
+    local lx, rx = x1 + pad + 62 * s, x2 - pad - 26 * s
+    local clip = { lx, ry1, rx, ry2 }
+    local w = i == S.idx + 1 and programme() or S.progs[i]
+    local prog = w and w.start <= t and w['end'] > t and w.title or ''
+    text(fit(name or it.label, 19 * s, rx - lx), lx, prog ~= '' and mid - 11 * s or mid, 19 * s, WHITE, (on or it.check) and 1 or 0.84, 4, true, clip)
+    if prog ~= '' then text(fit(prog, 15 * s, rx - lx), lx, mid + 13 * s, 15 * s, on and 'E2E4EA' or 'B8BCC8', 1, 4, false, clip) end
+    if it.check then fill(circ(x2 - pad - 12 * s, mid, 4.5 * s), RED, 1) end
+    region(x1, ry1, x2, ry2, it.fn, 'item')
+  end
+  if #m.items > vis then
+    local track = vis * rowh - 8 * s
+    local bh = math.max(30 * s, track * vis / #m.items)
+    local sy = top + 4 * s + (track - bh) * m.scroll / (#m.items - vis)
+    fill(rrect(x2 - 9 * s, sy, x2 - 6 * s, sy + bh, 1.5 * s), WHITE, 0.35)
+  end
+end
+
 local function layout()
   local W, H = mp.get_osd_size()
   if not W or W <= 0 then W, H = 1280, 720 end
@@ -1473,13 +1448,13 @@ function redraw()
   S.regions = {}
   -- Panneau Audio et sous-titres ouvert : la vidéo seule derrière, sans barres (comme sur Netflix)
   if S.visible and not (S.menu and S.menu.kind) then
-    if o.live then draw_top(); draw_bottom() else draw_top_vod(); draw_bottom_vod() end
+    draw_top(); draw_bottom()
   end
   draw_center()
   draw_intro()
   draw_next()
   draw_number()
-  if S.menu then if S.menu.kind == 'langs' then draw_langs() elseif S.menu.kind == 'eps' then draw_eps() else draw_menu() end end
+  if S.menu then if S.menu.kind == 'langs' then draw_langs() elseif S.menu.kind == 'eps' then draw_eps() elseif S.menu.kind == 'chans' then draw_chans() else draw_menu() end end
   show_pics()
   if #out == 0 then
     if S.shown then ov:remove(); S.shown = false end
@@ -1582,7 +1557,7 @@ local function on_wheel(d)
   if m and m.kind == 'langs' then
     m.top = clamp(m.top + d, 1, math.max(1, #m.rows)); redraw(); return
   end
-  if m and m.kind == 'eps' then
+  if m and (m.kind == 'eps' or m.kind == 'chans') then
     m.scroll = clamp((m.scroll or 0) + d, 0, math.max(0, #m.items - (m.vis or 1)))
     m.sel = clamp(m.sel, m.scroll + 1, m.scroll + (m.vis or 1)); redraw(); return
   end
@@ -1740,6 +1715,16 @@ end)
 mp.register_script_message('flux-epg', function(json)
   local t = (json and json ~= '') and utils.parse_json(json) or nil
   if type(t) == 'table' and tonumber(t.start) and tonumber(t['end']) then S.win = { start = tonumber(t.start), ['end'] = tonumber(t['end']), title = t.title or '' } else S.win = nil end
+  redraw()
+end)
+-- Direct : programmes déjà connus de l'application, « début|fin|titre » par chaîne de la liste.
+mp.register_script_message('flux-progs', function(json)
+  local t = utils.parse_json(json)
+  S.progs = {}
+  for i, v in ipairs(type(t) == 'table' and t or {}) do
+    local a, b, n = tostring(v):match('^(%d+)|(%d+)|(.*)$')
+    S.progs[i] = a and { start = tonumber(a), ['end'] = tonumber(b), title = n } or false
+  end
   redraw()
 end)
 mp.register_script_message('flux-arch', function(v) S.arch = (v == '1'); redraw() end)

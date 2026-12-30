@@ -32,6 +32,21 @@ public class NativePlayerPlugin extends Plugin {
         p.notifyListeners("progress", out);
     }
 
+    /** Direct : la chaîne n° index est regardée et son programme en cours n'est pas connu ; la page répond par `programme`. */
+    static void wantProgramme(int index) {
+        NativePlayerPlugin p = current.get();
+        if (p == null) return;
+        JSObject out = new JSObject();
+        out.put("index", index);
+        p.notifyListeners("wantProgramme", out);
+    }
+
+    @PluginMethod
+    public void programme(PluginCall call) {
+        PlayerActivity.setProgramme(call.getInt("index", -1), call.getString("value", ""));
+        call.resolve();
+    }
+
     /** Retour depuis l'accueil : l'application passe en arrière-plan sans être détruite (reprise instantanée, comme les autres applications). */
     /** Bande-annonce ouverte ou fermée. TV : la télécommande pilote les commandes de YouTube (MainActivity.dispatchKeyEvent). Téléphone, tablette : paysage, comme le lecteur. */
     @PluginMethod
@@ -68,6 +83,8 @@ public class NativePlayerPlugin extends Plugin {
             if (heads != null) intent.putExtra("heads", heads.<String>toList().toArray(new String[0]));
             JSArray epis = call.getArray("epis");
             if (epis != null) intent.putExtra("epis", epis.<String>toList().toArray(new String[0]));
+            JSArray progs = call.getArray("progs");
+            if (progs != null) intent.putExtra("progs", progs.<String>toList().toArray(new String[0]));
             JSArray stills = call.getArray("stills");
             if (stills != null) intent.putExtra("stills", stills.<String>toList().toArray(new String[0]));
             intent.putExtra("pcts", call.getString("pcts", ""));

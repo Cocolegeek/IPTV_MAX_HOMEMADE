@@ -4,13 +4,13 @@ import { settings, kv } from './store.js';
 import { enrich, cleanTitle, nice, episodeStills, episodePlots } from './tmdb.js';
 import { capLive } from './channels.js';
 import { pickVariant } from './quality.js';
-import { isNative, isTv, isPhone, playNative, onNativeProgress } from './native.js';
+import { isNative, isTv, isPhone, playNative, onNativeProgress, onWantProgramme } from './native.js';
 import { createPlayer } from './player.js';
 import { focus, toMenu, current } from './nav.js';
 import { $, h } from './dom.js';
 import { TI } from './icons.js';
 import { lv } from './livetime.js';
-import { pushRecent, liveFlat, liveRecent, epgNow } from './livetv.js';
+import { pushRecent, liveFlat, liveRecent, epgNow, epgPeek } from './livetv.js';
 import { markEp, epPct, epResume, prog, keysOf } from './library.js';
 import { skGet, learnSkip } from './skip.js';
 import { loadMarks, pack } from './introdb.js';
@@ -135,6 +135,9 @@ onNativeProgress((p) => {
   if (S.playing && it && p.position > 5) markEp(it, p.position, p.duration);
   if (S.playing && it && it.type !== 'live' && p.position > 5 && p.duration - p.position >= 90) saveProgress(it, p.position, p.duration, null, true);
 });
+// Direct : programme en cours d'une chaîne pour le lecteur, « début|fin|titre » (secondes), '' si inconnu.
+const progOf = (e) => (e && e.title && e.end > e.start ? Math.floor(e.start) + '|' + Math.floor(e.end) + '|' + e.title : '');
+onWantProgramme(async (i) => { const it = progList && progList[i]; return S.playing && it && it.type === 'live' ? progOf(await epgNow(it).catch(() => null)) : ''; });
 async function playOnDevice(q, i, resume) {
   stopPreview();
   if (S.playing) return;
@@ -183,6 +186,7 @@ async function playOnDevice(q, i, resume) {
       // Télévision : nom de la série en haut à droite, « S1 : E1 « titre » » dessous.
       heads: list.map((x) => (x.type === 'ep' && x.parent ? titleOf(x.parent) : '')),
       epis: list.map((x) => (x.type === 'ep' ? `S${x.season} : E${x.num}${x.ept ? ` « ${x.ept} »` : ''}` : '')),
+      progs: isLive ? list.map((x) => progOf(epgPeek(x))) : [], // programmes déjà connus, sans appel au serveur ; le lecteur demande celui qui manque
       // Replay (catch-up) : jours d'archive de chaque chaîne et fuseau du serveur, pour reculer au-delà de la mémoire du lecteur.
       arch: list.map((x) => (x.type === 'live' ? (src(x).arch || 0) : 0)), tz: list.some((x) => x.type === 'live' && src(x).arch > 0) ? await api.serverTz(S.acct) : '',
       index: i - from, position: resume || 0, live: isLive,

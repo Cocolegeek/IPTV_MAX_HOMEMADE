@@ -232,6 +232,52 @@ async function episodesShots() {
   sheet('EPISODES', /^episodes-.*\.png$/, 960, 540, '1x4', 5);
 }
 
+// Direct : bandeau, changement de chaîne, parcours complet des boutons à la télécommande (ou au doigt), liste des chaînes, retour au direct (DIRECT dans le journal).
+async function liveShots(engine) {
+  let n = 0;
+  const snap = async (name, ms = 700) => { await sleep(ms); shot(`shots/direct-${engine}-${String(++n).padStart(2, '0')}-${name}.png`); };
+  try {
+    await setup(engine);
+    await ev("document.querySelector('.tab[data-tab=\"live\"]').click()");
+    const card = "[...document.querySelectorAll('.card, .cr')].find((c) => c._item && c._item.name === 'Banc sport 1')";
+    await waitFor(`!!(${card})`);
+    await ev(`(${card}).click()`);
+    if (support === 'tv') {
+      await sleep(2500); await snap('ouverture', 0);
+      await sleep(8000);
+      key(20); await snap('zap-bas', 2500); // chaîne suivante, bandeau sans bouton choisi
+      key(19); await sleep(6000); await snap('masque', 0);
+      key(23); await snap('ok-lecture');
+      key(20); await snap('bas-pastilles');
+      key(22); await snap('droite');
+      key(19); key(19); await snap('icones-haut');
+      key(22); await snap('haut-droite');
+      key(20); key(21); await sleep(1500); key(21); await snap('recul', 1200);
+      key(20); await snap('revenir-choisi');
+      key(23); await snap('direct-repris', 1500);
+      key(20); key(23); await snap('liste-chaines', 1500);
+      key(20); key(20); key(23); await snap('chaine-choisie', 4000);
+      key(23); key(20); for (let i = 0; i < 4; i++) key(22);
+      key(23); await snap('reglages', 1200);
+      key(4); await snap('retour-reglages');
+    } else {
+      await sleep(3500); await snap('ouverture', 0);
+      await sleep(6000); showControls(); await snap('commandes');
+      const png = adb('exec-out', 'screencap', '-p'); // rangée du bas : direct, verrou, chaînes, audio (l'écran bouge sans arrêt, uiautomator ne répond pas)
+      adb('shell', 'input', 'tap', String(Math.round(png.readUInt32BE(16) * 0.64)), String(Math.round(png.readUInt32BE(20) * 0.918))); await snap('liste-chaines', 1500);
+      key(4); await snap('fermee', 1200);
+    }
+    console.log(`direct ${engine} : au premier plan ${inPlayer() ? 'lecteur' : front()}`);
+  } catch (e) { console.log(`direct ${engine} : ${e.message.slice(0, 120)}`); diag('direct ' + engine); }
+  await home();
+}
+if (process.env.SEUL === 'direct') { // essai court : « [direct] » dans le message du commit
+  await liveShots('exo');
+  if (support === 'phone') await liveShots('vlc');
+  sheet('DIRECT', /^direct-.*\.png$/, 800, 450, support === 'tv' ? '3x5' : '2x4', 4);
+  ws.close(); server.kill(); await new Promise((ok) => process.stdout.write('\n', ok)); await sleep(1500); process.exit(0);
+}
+
 const FILMS = ['Banc MP4 standard', 'Banc MKV deux langues', 'Banc MKV dernière génération', 'Banc AVI ancien', 'Banc WMV ancien'];
 await episodesShots();
 if (process.env.SEUL === 'episodes') { ws.close(); server.kill(); await new Promise((ok) => process.stdout.write('\n', ok)); await sleep(1500); process.exit(0); } // essai court : « [panneau] » dans le message du commit
@@ -339,6 +385,7 @@ async function endShots() {
   }
 }
 await endShots();
+await liveShots('exo');
 ws.close();
 server.kill();
 
@@ -362,6 +409,7 @@ sheet('PLANCHE', /^\d.*\.png$/, 384, 216, '4x4', 7);
 // Seconde planche : une ligne par moteur (ExoPlayer en haut, VLC en bas), mêmes écrans dans le même ordre.
 sheet('VISUEL', /^ui-.*-[ab]-.*\.png$/, 640, 360, '4x2', 5);
 // Troisième planche : polices des sous-titres (ExoPlayer en haut, VLC en bas ; ordre : gras-haut, mono, sans, serif).
+sheet('DIRECT', /^direct-.*\.png$/, 800, 450, support === 'tv' ? '3x5' : '2x4', 4);
 sheet('FIN', /^fin-.*\.png$/, 640, 360, '3x4', 6);
 sheet('POLICE', /^ui-.*-police-.*\.png$/, 640, 360, '4x2', 5);
 process.exitCode = results.every((r) => r.ok) ? 0 : 1; // sans process.exit : la fin du journal (planche) serait coupée

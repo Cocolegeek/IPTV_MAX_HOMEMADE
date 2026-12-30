@@ -18,6 +18,8 @@ const userAgent = 'VLC/3.0.20 LibVLC/3.0.20';
 export const playNative = (options) => player.play({ ...options, userAgent });
 // Position envoyée pendant la lecture par le lecteur natif : { index, position, duration }.
 export const onNativeProgress = (cb) => { if (desktop) { if (desktop.onProgress) desktop.onProgress(cb); } else if (Capacitor.isNativePlatform()) player.addListener('progress', cb); };
+// Direct sur Android : le lecteur demande le programme en cours d'une chaîne ({ index }), `cb` renvoie « début|fin|titre » ou ''. L'ordinateur le lit lui-même (desktop/mpv.js).
+export const onWantProgramme = (cb) => { if (!desktop && Capacitor.isNativePlatform()) player.addListener('wantProgramme', async (p) => { const value = await cb(p.index); if (value) player.programme({ index: p.index, value }).catch(() => {}); }); };
 
 // Bande-annonce : l'image remplit l'écran d'elle-même. Téléphone et tablette : paysage ; ordinateur : plein écran ; TV : télécommande traduite pour YouTube.
 export function trailerScreen(on, el) {

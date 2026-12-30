@@ -2,7 +2,7 @@
 //   node tools/testbed/server.mjs            puis, dans l'application : serveur http://<adresse>:8765, identifiant demo, mot de passe demo
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, basename } from 'node:path';
 
@@ -19,6 +19,20 @@ export const MOVIES = [
   { id: 105, name: 'Banc WMV ancien', ext: 'wmv', v: ['wmv2'], a: ['wmav2'] },
   { id: 106, name: 'Banc fichier absent', ext: 'mp4', missing: true },
 ];
+
+// Chaînes : nom et programme en cours ('' = chaîne sans guide).
+export const CHANNELS = [['Chaîne d’essai', 'Le journal du soir'], ['Banc sport 1', 'Football : Brighton - Arsenal, Premier League'], ['Banc sport 2', ''], ['Banc cinéma', 'Un long métrage au titre particulièrement étendu pour vérifier la coupure du texte à l’écran'], ['Banc découverte', 'Les grands fonds'], ['Banc info', 'Édition spéciale']];
+// Vrai direct : liste HLS glissante (la chaîne d'essai garde sa liste complète), segments repris en boucle.
+function sliding() {
+  const src = readFileSync(join(DIR, 'live.m3u8'), 'utf8').split('\n');
+  const segs = [];
+  src.forEach((l, i) => { const m = /^#EXTINF:([\d.]+)/.exec(l); if (m) segs.push([+m[1], src[i + 1]]); });
+  if (segs.length > 1 && segs[segs.length - 1][0] < segs[0][0]) segs.pop(); // dernier segment écourté
+  const len = segs[0][0], last = Math.floor(Date.now() / 1000 / len), n = 15, first = last - n + 1; // 15 segments : de quoi reculer
+  let out = `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:${Math.ceil(Math.max(...segs.map((x) => x[0])))}\n#EXT-X-MEDIA-SEQUENCE:${first}\n#EXT-X-DISCONTINUITY-SEQUENCE:${Math.floor((first - 1) / segs.length)}\n`;
+  for (let k = first; k <= last; k++) { const g = segs[k % segs.length]; out += (k % segs.length === 0 ? '#EXT-X-DISCONTINUITY\n' : '') + `#EXTINF:${g[0]},\n${g[1]}\n`; }
+  return out;
+}
 
 function ff(args) { execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...args], { stdio: 'inherit' }); }
 function source(seconds, audios) {
@@ -58,7 +72,7 @@ function api(q, host) {
     case 'get_live_categories': return [cat('1', 'Essais')];
     case 'get_vod_categories': return [cat('2', 'Formats')];
     case 'get_series_categories': return [cat('3', 'Essais')];
-    case 'get_live_streams': return [{ stream_id: 1, name: 'Chaîne d’essai', category_id: '1' }];
+    case 'get_live_streams': return CHANNELS.map((c, i) => ({ stream_id: i + 1, name: c[0], category_id: '1' }));
     case 'get_vod_streams': return MOVIES.map((m, i) => ({ stream_id: m.id, name: m.name, category_id: '2', container_extension: m.ext, added: String(now() - i * 60) }));
     case 'get_series': return [{ series_id: 201, name: 'Banc série', category_id: '3', last_modified: String(now()) }, { series_id: 202, name: 'Banc série sous-titres', category_id: '3', last_modified: String(now()) }, { series_id: 203, name: 'Banc vignettes', category_id: '3', last_modified: String(now()) }];
     case 'get_series_info': {
@@ -66,7 +80,9 @@ function api(q, host) {
       if (q.get('series_id') === '203') return { info: {}, episodes: { 1: Array.from({ length: 12 }, (_, i) => ({ id: 300 + i, title: ['Le départ', 'Une rencontre inattendue', '1893', 'Le cœur de la ville', 'Science et fiction', 'Un titre d’épisode vraiment très long pour voir la coupure'][i % 6], episode_num: i + 1, container_extension: 'mp4', info: { duration: '00:45:00', plot: i === 2 ? '' : 'Un résumé d’essai assez long pour occuper plus de deux lignes, afin de vérifier que le texte est bien coupé proprement à la fin.', movie_image: i === 3 ? '' : `http://${host}/vue/${i}.jpg` } })) } };
       const sub = q.get('series_id') === '202'; return { info: {}, episodes: { 1: [1, 2].map((n) => ({ id: (sub ? 400 : 300) + n, title: `Épisode ${n}`, episode_num: n, container_extension: sub ? 'mkv' : 'mp4', info: {} })) } }; }
     case 'get_vod_info': return { info: {} };
-    case 'get_short_epg': return { epg_listings: [] };
+    case 'get_short_epg': {
+      const t = (CHANNELS[+q.get('stream_id') - 1] || [])[1]; // programme commencé il y a 40 min, encore 65 min ; une chaîne sans guide
+      return { epg_listings: t ? [{ title: Buffer.from(t).toString('base64'), description: '', start_timestamp: String(now() - 2400), stop_timestamp: String(now() + 3900) }] : [] }; }
     default: return { user_info: { auth: 1, status: 'Active', username: 'demo' }, server_info: { timezone: 'Europe/Paris' } };
   }
 }
@@ -104,6 +120,7 @@ export function start() {
     if (kind === 'vue') return send(req, res, join(DIR, basename(u.pathname)));
     if (kind === 'movie') return send(req, res, join(DIR, basename(name)));
     if (kind === 'series') return send(req, res, join(DIR, /\.mkv$/.test(name) ? '102.mkv' : '101.mp4'));
+    if (kind === 'live' && /^[2-9]\.m3u8$/.test(name)) { res.writeHead(200, { 'content-type': TYPES.m3u8, 'cache-control': 'no-store', 'access-control-allow-origin': '*' }); return res.end(sliding()); }
     if (kind === 'live') return send(req, res, join(DIR, name.endsWith('.ts') ? 'live.ts' : 'live.m3u8'));
     // Segments HLS de la chaîne (chemins relatifs à la liste).
     if (/seg\d+\.ts$/.test(u.pathname)) return send(req, res, join(DIR, basename(u.pathname)));

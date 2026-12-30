@@ -51,7 +51,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         env:
-          SEUL: ${{ contains(github.event.head_commit.message, '[panneau]') && 'episodes' || '' }}
+          SEUL: ${{ contains(github.event.head_commit.message, '[panneau]') && 'episodes' || contains(github.event.head_commit.message, '[direct]') && 'direct' || '' }}
         with:
           api-level: 30
           target: ${{ matrix.target }}
