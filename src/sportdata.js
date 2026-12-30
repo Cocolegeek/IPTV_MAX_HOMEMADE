@@ -202,7 +202,7 @@ const GUIDE = [
   ['UK', /^sky sports (main events?|football|premier league|action|nfl|mix|tennis|f1|arena)$|^sky sports$|^tnt sports \d$/], ['US', /^nba tv$|^nfl network$|^nhl network$|^nfl red ?zone$/],
   ['FR', /^(tf1|france [23]|m6|w9|tmc)$/],
 ];
-const TTL = 6 * H, EMPTY_TTL = 24 * H;
+const TTL = 12 * H, EMPTY_TTL = 48 * H;
 const sig = () => { let n = 7; const s = (S.acct && S.acct.server + '|' + S.acct.user) || ''; for (let i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) | 0; return n; };
 const NOISE = /^\s*(termin[ée]e?|[àa] venir|avant.match|apr[èe]s.match|entre deux)\b|highlights|r[ée]sum[ée]|\breplay\b|rediff|\bextra\b|showtime|\bgold\b|classic/i;
 const LIVE_RE = /^\s*(live|en direct|direct)\s*[:\-–]\s*/i;
@@ -223,7 +223,7 @@ function flatten() {
   guide.flat = [];
   Object.keys(guide.ch).forEach((k) => { const e = ix.get(k); if (e) guide.ch[k].l.forEach((p) => guide.flat.push({ ch: e, s: p[0] * 1000, e: p[1] * 1000, title: p[2], desc: p[3] || '' })); });
 }
-// Lit le guide des chaînes de sport, deux chaînes à la fois ; `step` est appelé quand de nouveaux programmes arrivent, `hold` dit d'attendre (lecture en cours).
+// Lit le guide des chaînes de sport, les chaînes une par une (file de `quiet`) ; `step` est appelé quand de nouveaux programmes arrivent, `hold` dit d'attendre (lecture en cours).
 const RETRY = 30 * 60e3;
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 export function scanGuide(step, hold = () => false) {
@@ -238,14 +238,16 @@ export function scanGuide(step, hold = () => false) {
   const now = Date.now(), todo = [], g = guide;
   // Serveur qui refuse le guide : on n'insiste pas avant une demi-heure.
   if (now - g.ko < RETRY) return Promise.resolve();
-  GUIDE.forEach(([cc, re]) => index().forEach((e) => { if (e.cc !== cc || !re.test(e.base) || todo.indexOf(e) >= 0) return; const c = g.ch[e.k]; if (!c || now - c.at > (c.l.length || c.n ? TTL : EMPTY_TTL)) todo.push(e); }));
+  // Chaînes déjà décrites par le guide libre : rien à demander au fournisseur.
+  guideState(); const free = new Set(extra.cat === S.cat ? extra.list.filter((p) => !p.unsure).map((p) => p.ch.k) : []);
+  GUIDE.forEach(([cc, re]) => index().forEach((e) => { if (e.cc !== cc || !re.test(e.base) || free.has(e.k) || todo.indexOf(e) >= 0) return; const c = g.ch[e.k]; if (!c || now - c.at > (c.l.length || c.n ? TTL : EMPTY_TTL)) todo.push(e); }));
   if (!todo.length) return Promise.resolve();
   const steps = step ? [step] : [], tell = () => steps.forEach((f) => { try { f(); } catch { /* vue fermée */ } });
   const mine = () => g === guide && S.acct === acct && sig() === id, save = () => { if (mine()) kv.set('sportGuide', { sig: id, ch: g.ch, ko: g.ko }); };
   let i = 0, bad = 0, done = 0;
   const one = async (e) => {
-    // Toutes les versions n'ont pas de guide : la HD d'abord, puis deux autres au plus.
-    const ids = e.vars.slice().sort((a, b) => /\bHD\b/.test(b.name) - /\bHD\b/.test(a.name)).slice(0, 3);
+    // Toutes les versions n'ont pas de guide : la HD d'abord, puis une autre au plus.
+    const ids = e.vars.slice().sort((a, b) => /\bHD\b/.test(b.name) - /\bHD\b/.test(a.name)).slice(0, 2);
     let l = null;
     for (let n = 0; n < ids.length && !(l && l.length) && bad < 3 && mine(); n++) { const r = await api.epgDays(acct, ids[n].id); if (r) { l = r; bad = 0; } else bad++; }
     if (!l || !mine()) return; // serveur muet : on réessaiera, sans retenir « pas de guide »

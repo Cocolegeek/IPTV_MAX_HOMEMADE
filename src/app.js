@@ -171,15 +171,7 @@ function warmUp() {
   // Pendant l'animation de démarrage : tout ce qui rend la suite instantanée est préparé en arrière-plan, par petites touches.
   // 1) Moteurs de lecture du navigateur (version web) : le premier clic sur Lecture n'attend plus leur téléchargement.
   if (!isNative) setTimeout(() => { import('hls.js').catch(() => {}); import('mpegts.js').catch(() => {}); }, 1200);
-  // 2) Programmes en cours des chaînes les plus regardées (récentes, nationales) : les cartes du Direct s'affichent déjà complètes.
-  setTimeout(() => {
-    if (!S.cat || !S.cat.live) return;
-    const seen = new Set(), list = [];
-    const add = (x) => { if (x && !seen.has(x)) { seen.add(x); list.push(x); } };
-    liveRecent().forEach(add);
-    liveFlat().slice(0, 40).forEach(add);
-    list.slice(0, 48).forEach((x) => epgNow(x));
-  }, 2500);
+  // 2) Programmes en cours : demandés page par page, pour ce qui est à l'écran, jamais d'avance (le serveur du fournisseur supporte mal les rafales).
   setTimeout(() => { refreshDiscover().catch(() => {}); }, 12000); // tendances et suggestions de l'accueil, prêtes pour la prochaine ouverture
   // 3) Fiches TMDB (affiche, langue, résumé) des premiers titres de Films et de Séries.
   setTimeout(() => {
@@ -199,8 +191,8 @@ function preloadWarm(report, budget, minMs) {
     let enN = 0, enDone = 0, idx = 0, tit = 0; // idx / tit : 0 = pas commencé, 1 = en cours, 2 = fini
     const seen = new Set(), chans = [];
     const add = (x) => { if (x && !seen.has(x)) { seen.add(x); chans.push(x); } };
-    if (S.cat && S.cat.live) { liveRecent().forEach(add); liveFlat().slice(0, 30).forEach(add); }
-    chans.slice(0, 18).forEach((x) => { epgN++; epgNow(x).then(() => { epgDone++; }, () => { epgDone++; }); });
+    if (S.cat && S.cat.live) { liveRecent().forEach(add); liveFlat().slice(0, 10).forEach(add); }
+    chans.slice(0, 6).forEach((x) => { epgN++; epgNow(x).then(() => { epgDone++; }, () => { epgDone++; }); });
     const hdBg = (u) => (u && !S.st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
     // Les premières affiches de chaque onglet, à tour de rôle (si le temps manque, chaque onglet en a eu sa part).
     const collect = () => {

@@ -292,8 +292,8 @@ export function sportRows(host, { full, strip, find, after }) {
     if (!list) { await loadKept(); if (my !== tab || !alive()) return; if (!list && my !== 'autres') { const kept = join(ids.map((s) => peekMatches(s, my ? span : 2))); list = kept.length || !ids.length ? kept : null; if (list) draw(); } }
     try { const got = await Promise.all(ids.map((s) => matches(s, span).catch(() => null))); if (ids.length && got.every((r) => !r)) throw new Error('matchs'); const l = join(got); if (my !== tab || !alive()) return; list = l; failed = false; } catch { if (my !== tab || !alive()) return; if (my === 'autres') list = list || []; else failed = !list; }
     draw();
-    Promise.all([loadTv(), loadRuns()]).then(() => { if (alive()) soonDraw(); });
-    scanGuide(soonDraw, busyPlaying).then(() => { if (alive()) { draw(); first = false; } });
+    // Le guide libre d'abord ; celui du fournisseur ensuite, dans Sport seulement et pour les chaînes que l'autre ne décrit pas.
+    Promise.all([loadTv(), loadRuns()]).then(() => { if (!alive()) return; soonDraw(); return full ? scanGuide(soonDraw, busyPlaying) : null; }).then(() => { if (alive()) { draw(); first = false; } });
   }
   const tick = () => { if (dead) return; if (end.parentNode === host && document.contains(host) && !busyPlaying()) load(); timer = setTimeout(tick, 45e3); };
   host.addEventListener('focusitem', (e) => { if (!alive()) return; const c = e.target; if (c !== auto) first = false; });

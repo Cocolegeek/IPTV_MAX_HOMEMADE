@@ -116,7 +116,7 @@ const results = [];
 let nb = 0;
 // Ouvre la carte `name` de l'onglet `tab`, lance la lecture, observe, puis revient à l'accueil.
 async function play(engine, tab, name, want, moving) {
-  const card = `[...document.querySelectorAll('.card')].find((c) => c._item && c._item.name === ${JSON.stringify(name)})`;
+  const card = `[...document.querySelectorAll('.card, .cr')].find((c) => c._item && c._item.name === ${JSON.stringify(name)})`;
   const tag = `${String(++nb).padStart(2, '0')}-${engine}`;
   const r = { engine, name, want: want.join(' puis '), got: '', image: '', ok: false };
   results.push(r);

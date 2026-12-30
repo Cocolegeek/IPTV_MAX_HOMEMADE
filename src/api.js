@@ -129,7 +129,8 @@ export async function loadCatalog(a, onProgress = () => {}) {
 
 // Appels d'arrière-plan (programme en cours, fiches pour les bannières) : un seul à la fois, espacés, et suspendus 10 minutes
 // si le serveur coupe la connexion. Un serveur IPTV qui reçoit trop de requêtes d'un coup peut bloquer l'adresse IP un moment.
-// Les programmes des chaînes affichées (`soon`) passent devant le reste (guide sport, fiches), avec une pause plus courte.
+// Les programmes des chaînes affichées (`soon`) passent devant le reste (guide sport, fiches), avec une pause plus courte. Au plus 2,5 appels par seconde (30 déc. : 486 appels en 100 s
+// ont peut-être fait bloquer l'adresse chez le fournisseur) : ne pas réduire ces pauses.
 const bgQ = [];
 let bgOn = false;
 let bgPause = 0;
@@ -137,7 +138,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 async function bgRun() {
   if (bgOn) return;
   bgOn = true;
-  for (let j; (j = bgQ.shift());) { await j.run(); await pause(j.soon ? 150 : 350); }
+  for (let j; (j = bgQ.shift());) { await j.run(); await pause(j.soon ? 400 : 1200); }
   bgOn = false;
 }
 function quiet(fn, soon) {

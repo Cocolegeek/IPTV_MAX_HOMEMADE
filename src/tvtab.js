@@ -9,7 +9,7 @@ import { hm } from './format.js';
 import { isTv } from './native.js';
 import { playerOpen } from './playback.js';
 import { armPreview, stopPreview, snapsReady, applySnap } from './preview.js';
-import { liveGroups, liveFlat, liveRecent, epgNow, epgAlts } from './livetv.js';
+import { liveGroups, liveFlat, liveRecent, epgNow, epgDrop, epgAlts } from './livetv.js';
 import { brandRows, eventInfo, capLive, isHome } from './channels.js';
 import { byCat, fresh, seen, getImage, wireCards, titleOf2, likeButton, rowEl } from './rows.js';
 import { tint } from './heroui.js';
@@ -47,7 +47,7 @@ export function chRow(it, opts = {}) {
   const lg = $('.cr-l', c); lg.setAttribute('data-n', name.slice(0, 14));
   if (!isTv) { const b = likeButton(it); b.removeAttribute('data-f'); b.tabIndex = -1; b.className = 'cr-h' + (isLiked(it) ? ' on' : ''); c.appendChild(b); }
   drawRow(c);
-  lazy(c, () => { logo(lg, it); if (!eventInfo(it)) epgNow(it).then(() => { c._asked = true; drawRow(c); }); });
+  lazy(c, () => { logo(lg, it); if (!eventInfo(it)) epgNow(it, 'tv').then(() => { c._asked = true; drawRow(c); }); });
   return c;
 }
 function drawRow(c) {
@@ -114,7 +114,7 @@ function lead(it) {
     shown = title; art.classList.remove('prog'); art.style.backgroundImage = '';
     if (p || ev) programArt(title).then((x) => { const u = x && (x.backdrop || x.poster); if (u && shown === title) getImage(u, pic, null, true); }, () => {});
   };
-  el._draw(); if (!eventInfo(it)) epgNow(it).then(() => el._draw());
+  el._draw(); if (!eventInfo(it)) epgNow(it, 'tv').then(() => el._draw());
   return el;
 }
 
@@ -152,7 +152,7 @@ function guideRow(it, from) {
     if (had) focus(sc.firstChild, false, touch());
   };
   r._fill();
-  lazy(r, () => { logo(lg, it); epgNow(it).then(() => { r._asked = true; r._fill(); }); });
+  lazy(r, () => { logo(lg, it); epgNow(it, 'tv').then(() => { r._asked = true; r._fill(); }); });
   return r;
 }
 
@@ -291,7 +291,7 @@ export function buildTv(pane) {
   const firstRow = () => host.querySelector('.cr, .tvf .btn, .card') || host.querySelector('.gc, .mrow [data-f], .spt.sel, [data-f]');
   const paint = () => {
     const v = view(); if (sport) { sport.stop(); sport = null; }
-    side.stop(); host.innerHTML = ''; queue = []; pinned = []; top1 = null; big = wide(); pane.classList.toggle('sm', !big); tint(null);
+    epgDrop('tv'); side.stop(); host.innerHTML = ''; queue = []; pinned = []; top1 = null; big = wide(); pane.classList.toggle('sm', !big); tint(null);
     VIEWS.forEach(([id]) => pane.classList.toggle('v-' + id, id === v)); pane.classList.toggle('sp', v === 'sport');
     head.querySelectorAll('.g').forEach((b) => { const on = b.dataset.v === v; b.classList.toggle('sel', on); b.setAttribute('aria-selected', on); });
     draw[v]();
@@ -339,11 +339,11 @@ export function buildTv(pane) {
   const tick = setInterval(() => {
     if (!pane.isConnected || document.hidden || playerOpen()) return;
     const H = innerHeight;
-    pane.querySelectorAll('.cr').forEach((c) => { if (!c._load && c.offsetParent) { const r = c.getBoundingClientRect(); if (r.bottom < -H || r.top > 2 * H) return; if (listOf(c._item) === undefined) epgNow(c._item).then(() => drawRow(c)); else drawRow(c); } });
+    pane.querySelectorAll('.cr').forEach((c) => { if (!c._load && c.offsetParent) { const r = c.getBoundingClientRect(); if (r.bottom < -H || r.top > 2 * H) return; if (listOf(c._item) === undefined) epgNow(c._item, 'tv').then(() => drawRow(c)); else drawRow(c); } });
     side.refresh(); if (top1 && top1.isConnected) top1._draw();
   }, 30e3);
   pane._pin = repin;
-  pane._stop = () => { if (sport) sport.stop(); side.stop(); clearInterval(tick); if (m0) m0.removeEventListener('scroll', onScroll); removeEventListener('resize', onSize); };
+  pane._stop = () => { epgDrop('tv'); if (sport) sport.stop(); side.stop(); clearInterval(tick); if (m0) m0.removeEventListener('scroll', onScroll); removeEventListener('resize', onSize); };
   pane._entry = firstRow;
   paint();
   return firstRow();

@@ -547,3 +547,10 @@ Demande de Corentin : « la 3.4 pour l'onglet TV était bien de fou sur pc mais 
 - Corrigé : une chaîne « à confirmer » choisie après une mise à jour des liens donnait une file vide (`watch` compare maintenant les chaînes par id).
 - Lisibilité : textes d'au moins 1rem avec la barre latérale (sauf `.phone`), zones à toucher de 44 px, en-tête horaire du guide collant.
 - Vérifié dans Chromium simulé (TV, PC, portable, tablette, téléphone, téléphone couché), pas sur appareil réel ni avec de vrais flux.
+
+## 30 déc. 2026 : moins d'appels au serveur du fournisseur
+Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appels en 100 s mesurés avec le préchargement, retiré en 3.12). Mesuré ensuite sur faux serveur : la 3.12 faisait encore 90 appels dans les 15 premières secondes, 18 après ce lot ; parcours complet de l'onglet TV sur téléphone (82 s) : 83 appels au lieu d'environ 230.
+- `quiet` : pauses de 400 ms (programmes affichés) et 1,2 s (reste). `warmUp` ne demande plus 48 programmes d'avance ; `preloadWarm` 6 au lieu de 18.
+- `epgAlts` : une seule autre version, la HD d'abord (c'est elle qui porte le guide). `epgDrop('tv')` abandonne les demandes d'une vue quittée.
+- `scanGuide` : seulement dans Sport, 12 h de validité, sans les chaînes déjà décrites par le guide libre XML TV Fr.
+- Banc Android (`tools/testbed/android.mjs`) : une chaîne est une `.cr` sur TV, plus une `.card`.

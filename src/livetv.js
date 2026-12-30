@@ -112,12 +112,14 @@ export function pushRecent(it) {
 // Programme en cours d'une chaîne : titre sous le nom, et affiche du film ou de la série si elle est trouvée.
 const epgMem = new Map();
 const sibKey = (n) => norm(chName({ name: n }).replace(/\s*[(\[][^)\]]*[)\]]?/g, ' ')).replace(/\b(4k|uhd|fhd|hd|sd|hdr|hevc|raw|vip|exclus|\+)\b/g, ' ').replace(/\s+/g, ' ').trim();
-// Identifiants des autres versions de la même chaîne (qualités regroupées, ou même nom sans 4K / HDR / FHD…), 3 au plus.
+// Identifiants des autres versions de la même chaîne (qualités regroupées, ou même nom sans 4K / HDR / FHD…).
+const HD = /\bHD\b/;
 export function epgAlts(it) {
   const out = (it.vars || []).map((v) => v.id).filter((i) => i !== it.id);
-  if (!S.sib || S.sib.cat !== S.cat) { const m = new Map(); S.cat.live.forEach((x) => { const k = sibKey(x.name); if (k) { if (!m.has(k)) m.set(k, []); m.get(k).push(x.id); } }); S.sib = { cat: S.cat, m }; }
+  if (!S.sib || S.sib.cat !== S.cat) { const m = new Map(), hd = new Set(); S.cat.live.forEach((x) => { const k = sibKey(x.name); if (k) { if (!m.has(k)) m.set(k, []); m.get(k).push(x.id); (x.vars || []).forEach((v) => { if (m.get(k).indexOf(v.id) < 0) m.get(k).push(v.id); }); if (HD.test(x.name)) hd.add(x.id); (x.vars || []).forEach((v) => { if (HD.test(v.name || '')) hd.add(v.id); }); } }); S.sib = { cat: S.cat, m, hd }; }
   (S.sib.m.get(sibKey(it.name)) || []).forEach((i) => { if (i !== it.id && out.indexOf(i) < 0) out.push(i); });
-  return out.slice(0, 3);
+  // La version HD d'abord (c'est elle qui porte le guide), et une seule : chaque essai est un appel de plus au serveur.
+  return out.sort((a, b) => S.sib.hd.has(b) - S.sib.hd.has(a)).slice(0, 1);
 }
 // Demandes en attente, par lots (une page affichée = un lot) : le dernier lot d'abord, dans l'ordre de l'écran.
 const epgWait = [];
@@ -137,10 +139,12 @@ export function epgPeek(it) {
   if (v) epgMem.set(it.id, v); else epgMem.delete(it.id);
   return v;
 }
-export function epgNow(it) {
+// Une page quittée n'a plus besoin de ses programmes : ses demandes encore en attente sont abandonnées (`tag` : page qui demande).
+export function epgDrop(tag) { for (let i = epgWait.length - 1; i >= 0; i--) if (epgWait[i].tag === tag) epgWait.splice(i, 1)[0].drop(); }
+export function epgNow(it, tag) {
   const hit = epgPeek(it);
   if (hit !== undefined) return Promise.resolve(hit);
-  if (epgLive.has(it.id)) { const w = epgWait.findIndex((x) => x.id === it.id); if (w >= 0) { const x = epgWait.splice(w, 1)[0]; x.lot = lotNow(); epgWait.push(x); } return epgLive.get(it.id); } // déjà demandé (écran de chargement, puis préparation d'arrière-plan) : jamais deux appels pour la même chaîne
+  if (epgLive.has(it.id)) { const w = epgWait.findIndex((x) => x.id === it.id); if (w >= 0) { const x = epgWait.splice(w, 1)[0]; x.lot = lotNow(); if (x.tag !== tag) x.tag = undefined; epgWait.push(x); } return epgLive.get(it.id); } // déjà demandé (écran de chargement, puis préparation d'arrière-plan) : jamais deux appels pour la même chaîne
   const p = new Promise((resolve) => {
     const go = async () => {
       S.epgBusy++;
@@ -152,9 +156,9 @@ export function epgNow(it) {
         if (v) epgMem.set(it.id, v);
       } finally { S.epgBusy--; resolve(v); if (epgWait.length) nextWait().go(); }
     };
-    if (S.epgBusy < 2) go(); else epgWait.push({ id: it.id, go, lot: lotNow() });
+    if (S.epgBusy < 2) go(); else epgWait.push({ id: it.id, go, lot: lotNow(), tag, drop: () => { epgLive.delete(it.id); resolve(null); } });
   });
-  epgLive.set(it.id, p); p.then(() => epgLive.delete(it.id));
+  epgLive.set(it.id, p); p.then(() => { if (epgLive.get(it.id) === p) epgLive.delete(it.id); });
   return p;
 }
 export async function liveNow(c, it) {
@@ -167,7 +171,7 @@ export async function liveNow(c, it) {
     (c._txt || c).appendChild(m);
     return;
   }
-  const e = await epgNow(it);
+  const e = await epgNow(it, c.closest('.p-live') ? 'tv' : undefined);
   if (!e || !c.isConnected) return;
   const now = document.createElement('div');
   now.className = 'cap now';
