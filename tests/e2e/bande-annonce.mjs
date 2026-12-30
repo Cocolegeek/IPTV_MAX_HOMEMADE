@@ -75,6 +75,18 @@ for (let i = 0; i < 12; i++) { a = (await etat()) || {}; if (a.t > 0.5) break; a
 await voir('ouverture'); await photo('ouverture');
 console.log('messages :', await ev('(window.__ytlog || []).slice(-12).join(" ")'));
 ok(await ev("document.activeElement.tagName === 'IFRAME'"), 'le lecteur YouTube a les commandes');
+if (mode === 'android-tv' && !(a.t > 0.5)) { // la télécommande arrive traduite dans la page de YouTube (vérifiable même si la vidéo est refusée à la machine)
+  await inYt("window.__k = []; addEventListener('keydown', (e) => __k.push((e.shiftKey ? 'Maj+' : '') + (e.key === ' ' ? 'Espace' : e.key)), true); 1");
+  const foc = []; const f = async () => foc.push(((await etat()) || {}).focus);
+  await press('Down'); await sleep(500); await f(); await press('Down'); await sleep(500); await f(); await press('Up'); await sleep(500); await f();
+  await press('Right'); await sleep(300); await press('Left'); await sleep(300);
+  const k = await inYt("__k.join(' ')"); console.log('sélection :', foc.join(' > '), '| touches :', k);
+  ok(/^Tab Tab Maj\+Tab ArrowRight ArrowLeft$/.test(k || ''), 'la télécommande arrive au lecteur YouTube (bas, bas, haut, droite, gauche)');
+  await ev("document.querySelector('.tr-frame').focus(); 1");
+  await inYt("addEventListener('keydown', (e) => { if (e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); } }, true); 1");
+  await press('Enter'); await sleep(500);
+  ok(/Espace$/.test((await inYt("__k.join(' ')")) || ''), 'OK arrive au lecteur YouTube comme Espace');
+}
 if (!(a.t > 0.5)) console.log('NON VÉRIFIÉ : la vidéo ne démarre pas sur cette machine ; pause, avance et « Passer » non essayés');
 else {
   ok(true, 'la vidéo joue');
