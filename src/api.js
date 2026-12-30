@@ -109,6 +109,24 @@ export async function login(a) {
   return info;
 }
 
+/**
+ * Écran de connexion : `login`, puis la même adresse en http si https échoue (beaucoup de fournisseurs ne servent que http, avec un lien donné en https).
+ * `a.server` devient l'adresse qui a marché. Un refus du compte lui-même (identifiants, abonnement) est une vraie réponse : pas de second essai.
+ */
+export async function connect(a, onHttp = () => {}, patience = 15000) {
+  if (!/^https:/i.test(a.server)) return login(a);
+  const answered = (e) => e.account || /^Identifiants refusés/.test(e.message);
+  const first = login(a);
+  try { return await Promise.race([first, new Promise((_, no) => setTimeout(() => no(new Error('lent')), patience))]); } catch (e) { if (answered(e)) throw e; }
+  onHttp();
+  const b = { ...a, server: a.server.replace(/^https:/i, 'http:') };
+  let info;
+  try { info = await login(b); } catch (e) { if (answered(e)) throw e; return first; } // les deux échouent : c'est la cause de l'adresse saisie qui compte
+  first.catch(() => {});
+  a.server = b.server;
+  return info;
+}
+
 const group = (cats, items) => {
   const names = {};
   (cats || []).forEach((c) => (names[c.category_id] = c.category_name));

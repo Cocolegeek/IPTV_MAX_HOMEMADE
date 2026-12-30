@@ -186,6 +186,16 @@ try {
   await sleep(100000);
   check('serveur qui coupe ou refuse : trois demandes puis la file s’arrête', asked.join() === '/m901.mp4,/m901.mp4,/m901.mp4', asked.join(' '));
   harsh.closeAllConnections(); harsh.close();
+  // Adresse donnée en https alors que le serveur ne parle que http : la connexion bascule seule.
+  await ev("localStorage.removeItem('acct'); location.reload()"); await sleep(3000);
+  await waitFor("!!document.querySelector('#go')", 60000);
+  await ev(`document.querySelector('#srv').value = '${SERVER.replace('http:', 'https:')}'; document.querySelector('#usr').value = 'demo'; document.querySelector('#pwd').value = 'demo'; document.querySelector('#go').click()`);
+  await waitFor("!!document.querySelector('.tab')", 90000);
+  const kept = await ev("JSON.parse(localStorage.getItem('acct')).server");
+  check('https refusé : connecté en http', kept === SERVER, kept);
+  await waitFor("getComputedStyle(document.querySelector('.ph-dl')).display !== 'none'", 20000); await sleep(4000);
+  await ev("document.querySelector('.ph-dl').click()");
+  await waitFor("!!document.querySelector('.dl-art.done')", 20000);
   // Hors connexion : le serveur s'arrête, la lecture doit venir du fichier.
   server.kill(); dead = true; await sleep(1500);
   adb('logcat', '-c');
@@ -203,6 +213,9 @@ try {
   await waitFor("!!document.querySelector('.login .err')", 90000);
   const why = await ev("document.querySelector('.login .err').textContent");
   check('serveur éteint : cause affichée', /\(ConnectException\)/.test(why) && !/10\.0\.2\.2|demo/.test(why), why);
+  await ev("document.querySelector('.dl-open').click()");
+  await waitFor("!!document.querySelector('.dl-login') && !!document.querySelector('.dl-art.done')", 20000);
+  check('téléchargements ouverts depuis l’écran de connexion', true);
   await ev("localStorage.setItem('acct', window.name)");
   // Réseau coupé, application relancée : seuls Téléchargements et Réglages restent.
   adb('shell', 'svc', 'wifi', 'disable'); adb('shell', 'svc', 'data', 'disable');

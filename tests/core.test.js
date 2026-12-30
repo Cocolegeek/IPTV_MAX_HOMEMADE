@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { parseAccount, netCause } from '../src/api.js';
+import { describe, it, expect, vi } from 'vitest';
+import { parseAccount, netCause, connect } from '../src/api.js';
 import { qualityOf, baseName, groupLive } from '../src/quality.js';
 import { norm } from '../src/search.js';
 import { serverStamp, replayUrl } from '../src/catchup.js';
@@ -15,6 +15,42 @@ describe('parseAccount', () => {
   it('refuse une adresse vide ou invalide', () => {
     expect(parseAccount('', 'u', 'p').server).toBe('');
     expect(parseAccount('http://', 'u', 'p').server).toBe('');
+  });
+});
+
+describe('connexion : http quand https échoue', () => {
+  const ok = { user_info: { auth: 1, status: 'Active' }, server_info: {} };
+  // `rep` : par protocole, une réponse JSON, un statut HTTP, une panne, ou jamais de réponse.
+  const go = async (rep, server = 'https://srv.tld') => {
+    const seen = [];
+    vi.stubGlobal('fetch', (u) => {
+      const real = decodeURIComponent(String(u).replace(/^.*[?&]u=/, '')), k = /^https:/.test(real) ? 'https' : 'http', r = rep[k];
+      seen.push(real.replace(/\/player_api.*/, ''));
+      if (r === 'muet') return new Promise(() => {});
+      if (r === 'panne') return Promise.reject(new TypeError('Failed to fetch'));
+      if (typeof r === 'number') return Promise.resolve({ ok: false, status: r, text: async () => '' });
+      return Promise.resolve({ ok: true, status: 200, json: async () => r });
+    });
+    const a = { server, user: 'u', pass: 'p' };
+    let err = '';
+    try { await connect(a, undefined, 50); } catch (e) { err = e.message; }
+    vi.unstubAllGlobals();
+    return { server: a.server, seen, err };
+  };
+  it('https en panne, muet ou en erreur : l’adresse devient http, port gardé', async () => {
+    for (const https of ['panne', 'muet', 404, 502]) expect(await go({ https, http: ok })).toEqual({ server: 'http://srv.tld', seen: ['https://srv.tld', 'http://srv.tld'], err: '' });
+    expect((await go({ https: 'panne', http: ok }, 'https://srv.tld:8443')).server).toBe('http://srv.tld:8443');
+  });
+  it('https qui marche, ou qui refuse le compte : http jamais essayé', async () => {
+    expect((await go({ https: ok, http: ok })).seen).toEqual(['https://srv.tld']);
+    const r = await go({ https: { user_info: { auth: 0 } }, http: ok });
+    expect(r.seen).toEqual(['https://srv.tld']);
+    expect(r.err).toMatch(/Identifiants refusés/);
+  });
+  it('les deux en panne : la cause de l’adresse saisie, adresse inchangée ; http n’essaie jamais https', async () => {
+    const r = await go({ https: 502, http: 'panne' });
+    expect(r.err).toMatch(/502/); expect(r.server).toBe('https://srv.tld');
+    expect((await go({ https: ok, http: 'panne' }, 'http://srv.tld')).seen).toEqual(['http://srv.tld']);
   });
 });
 

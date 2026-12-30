@@ -3,7 +3,7 @@ import * as dl from './downloads.js';
 import * as api from './api.js';
 import { h, esc } from './dom.js';
 import { S } from './state.js';
-import { app } from './app.js';
+import { app, downloadsOnly, leaveDownloads } from './app.js';
 import { focus, current } from './nav.js';
 import { progOf, epResume } from './library.js';
 import { details } from './tmdb.js';
@@ -153,6 +153,7 @@ export function downloadsPane(pane) {
   pane.innerHTML = '<section class="dl-page"><h1>Téléchargements</h1><div class="dl-store hidden"><div class="dl-meter"><i></i></div><small></small></div>' + (dl.hasWifiChoice ? '<button data-f class="dl-wifi" role="switch"><span>Télécharger en Wi-Fi seulement</span><i></i></button>' : '') + '<div class="dl-grid"></div></section>';
   const wf = pane.querySelector('.dl-wifi');
   if (wf) { const paint = () => { wf.classList.toggle('on', dl.wifiOnly()); wf.setAttribute('aria-checked', String(dl.wifiOnly())); }; wf.onclick = () => { dl.setWifiOnly(!dl.wifiOnly()); paint(); }; paint(); }
+  if (downloadsOnly()) { const b = h('<button data-f class="btn dl-login">Se connecter</button>'); b.onclick = leaveDownloads; pane.querySelector('h1').insertAdjacentElement('afterend', b); }
   const store = pane.querySelector('.dl-store'), grid = pane.querySelector('.dl-grid');
   let free = 0, sig = null, cards = [];
   const refree = () => dl.freeSpace().then((f) => { free = f; draw(); });

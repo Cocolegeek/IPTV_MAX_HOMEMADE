@@ -70,7 +70,12 @@ if (window.matchMedia && matchMedia('(pointer:coarse)').matches && !isTv) {
 // ---------- écran de connexion ----------
 const isLink = (s) => /\/(get|player_api)\.php\?/i.test(s);
 S.pasted = ''; // lien saisi, enregistré seulement si la connexion réussit
+// Serveur en panne ou compte déconnecté : ce qui est déjà téléchargé reste accessible depuis les écrans de connexion.
+const dlDone = () => (canDownload ? dlAll().filter((r) => r.state === 'done').length : 0);
+const dlButton = () => (dlDone() ? `<button data-f class="btn dl-open">Mes téléchargements (${dlDone()})</button>` : '');
+const dlWire = (v) => { const b = $('.dl-open', v); if (b) b.onclick = () => offlineBoot(true); };
 export function loginView(err, typed) {
+  offlineMode = false; document.documentElement.classList.remove('offline');
   app.innerHTML = '';
   const val = typed || S.acct || (m3u.get() ? api.parseAccount(m3u.get()) : {});
   // Un proxy personnalisé reste visible ; l'URL par défaut n'est pas mémorisée, pour suivre ses changements.
@@ -84,6 +89,7 @@ export function loginView(err, typed) {
     <div class="pw"><input data-f id="pwd" placeholder="Mot de passe" type="password" value="${esc(val.pass)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"><button data-f class="eye" id="eye" aria-label="Afficher le mot de passe" aria-pressed="false">${EYE}</button></div>
     <button data-f class="btn primary" id="go">Se connecter</button>
     ${account.get() ? '<button data-f class="btn" id="back">Annuler</button>' : ''}
+    ${dlButton()}
     ${isNative || api.defaultProxy() || custom ? '' : '<button data-f class="btn" id="adv">Options avancées</button>'}
     <p class="ver">Version ${versionLabel()}${window.fluxDesktop ? ' · ' + (/Mac/.test(navigator.userAgent) ? 'Mac' : /Linux/.test(navigator.userAgent) ? 'Linux' : 'Windows') : ''}</p>
     ${isNative || (api.defaultProxy() && !custom) ? '' : `<input data-f id="prx" class="${custom ? '' : 'hidden'}" placeholder="URL du proxy" value="${esc(custom)}" autocapitalize="off" autocomplete="off">`}
@@ -103,6 +109,7 @@ export function loginView(err, typed) {
   const eye = $('#eye', v), pwd = $('#pwd', v);
   eye.onclick = () => { const show = pwd.type === 'password'; pwd.type = show ? 'text' : 'password'; eye.classList.toggle('on', show); eye.setAttribute('aria-pressed', show ? 'true' : 'false'); };
   const back = $('#back', v); if (back) back.onclick = () => location.reload();
+  dlWire(v);
   const adv = $('#adv', v);
   if (adv) adv.onclick = () => { $('#prx', v).classList.remove('hidden'); adv.remove(); focus($('#prx', v)); };
   $('#go', v).onclick = async () => {
@@ -119,7 +126,9 @@ export function loginView(err, typed) {
     $('#go', v).textContent = 'Connexion…';
     $('#go', v).disabled = true;
     try {
-      await api.login(a);
+      const typedServer = a.server;
+      await api.connect(a, () => { const go = $('#go', v); if (go) go.textContent = 'Essai en http…'; });
+      if (a.server !== typedServer && S.pasted) S.pasted = S.pasted.replace(/^https:/i, 'http:');
       // Le lien n'est gardé que s'il correspond au compte qui vient de se connecter.
       const matches = (link) => { const l = api.parseAccount(link); return l.server === a.server && l.user === a.user && l.pass === a.pass; };
       if (S.pasted && matches(S.pasted)) m3u.set(S.pasted);
@@ -136,8 +145,9 @@ export function loginView(err, typed) {
 function failView(e) {
   app.innerHTML = '';
   const v = h(`<div class="view login"><div class="login-card fail"><div class="brand">${logoMark()}</div><h2>${e.account ? 'Abonnement indisponible' : 'Connexion impossible'}</h2><p class="sub" role="alert">${esc(e.message)}</p>
-    <button data-f class="btn primary">Réessayer</button><button data-f class="btn">Modifier mes accès</button></div></div>`);
+    <button data-f class="btn primary">Réessayer</button><button data-f class="btn">Modifier mes accès</button>${dlButton()}</div></div>`);
   const [again, edit] = v.querySelectorAll('.btn');
+  dlWire(v);
   again.onclick = () => boot();
   edit.onclick = () => loginView('', S.acct);
   app.appendChild(v);
@@ -322,16 +332,28 @@ function dlBadge() {
   if (!dlBadge.sub) dlBadge.sub = onDownloads(on);
 }
 // Sans réseau : seuls les téléchargements et les réglages restent ouverts (le catalogue gardé sert aux suites de lecture, pas à l'affichage).
+// `chosen` : ouvert depuis un écran de connexion, avec du réseau ; « Se connecter » y ramène.
 let offlineMode = false;
-async function offlineBoot() {
-  offlineMode = true;
+async function offlineBoot(chosen) {
+  offlineMode = chosen ? 'chosen' : true;
+  if (!S.acct) S.acct = { server: '', user: '', pass: '' };
   document.documentElement.classList.add('offline');
   const cached = await idbGet(ckey());
   S.cat = cached && cached.live && cached.movies && cached.series ? cached : { live: [], movies: [], series: [] };
   app.innerHTML = '';
+  for (const k in panes) dropPane(k);
   shell(); showTab('downloads', true);
 }
-if (canDownload) addEventListener('online', () => { if (!offlineMode) return; offlineMode = false; document.documentElement.classList.remove('offline'); for (const k in panes) dropPane(k); boot(); });
+/** Quitte « Mes téléchargements » ouvert depuis un écran de connexion. Renvoie false si ce n'est pas le cas. */
+export function leaveDownloads() {
+  if (offlineMode !== 'chosen') return false;
+  for (const k in panes) dropPane(k);
+  const typed = S.acct && S.acct.server ? S.acct : undefined;
+  S.acct = account.get(); loginView('', typed);
+  return true;
+}
+export const downloadsOnly = () => offlineMode === 'chosen';
+if (canDownload) addEventListener('online', () => { if (offlineMode !== true) return; offlineMode = false; document.documentElement.classList.remove('offline'); for (const k in panes) dropPane(k); boot(); });
 function shell() {
   app.innerHTML = `<div class="amb"></div><header class="phbar"><button class="ph-mark" aria-label="Accueil">${logoMark()}</button><h1 id="phtitle"></h1><button data-f class="ph-dl" aria-label="Téléchargements">${tabIcon('downloads')}<i></i></button><button data-f class="ph-set" aria-label="Réglages">${tabIcon('settings')}</button></header><header class="topbar">
     <button data-f class="logo" aria-label="Accueil">${logoMark()}<span class="wm">${wordmark()}</span></button>

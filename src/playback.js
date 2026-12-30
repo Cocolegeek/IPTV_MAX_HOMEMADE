@@ -19,7 +19,7 @@ import { index } from './searchui.js';
 import { touchUi, barDrag, holdFast, tchTap, tchTools, tchInit } from './touchui.js';
 import { episodesPanel, qualityPanel, showOsd, onTime, skipIntro, introSeeked, introReset } from './playerpanels.js';
 import { afterPlayback } from './endscreen.js';
-import { app, panes, showTab, setCat, catSel } from './app.js';
+import { app, panes, showTab, setCat, catSel, leaveDownloads } from './app.js';
 import { trouble, busyLine } from './subscription.js';
 import { confirmPop } from './ui.js';
 import * as dls from './downloads.js';
@@ -320,6 +320,7 @@ export const goBack = () => {
   if (ls && ls.value) { ls.value = ''; ls.dispatchEvent(new Event('input')); const fr = S.findRet; S.findRet = null; if (fr) { ls.blur(); return ls.closest('.p-live')._toMatch(fr); } if (!document.documentElement.classList.contains('touch')) focus(ls); else ls.blur(); return; }
   // Au doigt, dans l'onglet TV : Retour défait d'abord le thème ou la catégorie, puis la vue.
   const lp = S.tab === 'live' && document.documentElement.classList.contains('touch') && $('#main .p-live'); if (lp && lp._back && lp._back()) return;
+  if (S.tab === 'downloads' && leaveDownloads()) return; // téléchargements ouverts depuis l'écran de connexion
   // Téléphone : comme toute appli Android, Retour depuis un autre onglet ramène à l'accueil, puis depuis l'accueil quitte l'appli.
   if (!isTv && (matchMedia('(max-width:640px)').matches || (isPhone && !window.fluxDesktop))) { // téléphone, y compris en paysage
     if (!$('.topbar')) return 'exit';

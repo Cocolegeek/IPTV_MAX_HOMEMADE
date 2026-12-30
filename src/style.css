@@ -2143,6 +2143,7 @@ html.side:not(.phone) .ml .ml-s span.lg,html.side:not(.phone) .mt:not(.ml):not(.
 /* Onglet Téléchargements */
 .dl-page{padding:5.5rem 4vw 2rem}
 .dl-page h1{margin:0 0 .8rem;font-size:1.7rem}
+.dl-login{margin:0 0 1.1rem}
 .dl-meter{height:.35rem;border-radius:.2rem;background:rgba(255,255,255,.12);overflow:hidden}
 .dl-meter i{display:block;height:100%;background:#ee1c25}
 .dl-store small{display:block;margin:.45rem 0 1.2rem;color:var(--mut)}

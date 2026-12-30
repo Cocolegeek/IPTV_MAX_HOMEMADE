@@ -562,4 +562,6 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - Reprise automatique (`resumeHeld`) : un seul appel de connexion d'abord ; rien sur l'écran de connexion d'un autre abonnement, ni si le serveur ne répond pas (nouvel essai au plus toutes les 10 min).
 - Changement d'adresse du serveur, même abonnement : favoris, reprises et téléchargements gardés (essayé dans Chromium) ; un téléchargement commencé continue sur la nouvelle adresse (`fresh`).
 - Android : l'intercepteur de Capacitor avale les erreurs des `fetch`, `netCause` ne servait donc à rien. À la connexion, un second appel (`CapacitorHttp.request`) donne la classe de l'exception ou le statut.
-- Non fait : depuis l'écran de connexion, aucun accès aux films déjà téléchargés quand le serveur est mort et le catalogue effacé.
+- Résolu chez Corentin (09 h 18) : adresse du serveur changée par le fournisseur, la nouvelle ne passe qu'en http.
+- `api.connect` (écran de connexion seulement) : https en échec ou muet 15 s → même adresse en http, qui est alors gardée ; un refus du compte ne déclenche pas de second essai ; si les deux échouent, la cause affichée est celle de l'adresse saisie.
+- « Mes téléchargements (n) » sur les écrans « Connecte ton abonnement » et « Connexion impossible » : page Téléchargements et Réglages seuls, « Se connecter » ou Retour y ramène (`leaveDownloads`).
