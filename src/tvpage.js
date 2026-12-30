@@ -16,7 +16,8 @@ import { outsideClose, toast } from './ui.js';
 import { loadTv } from './tvguide.js';
 import { SPORTS, matches, peekMatches, loadKept, loadRuns, scanGuide, guideState, linkMatch, otherLives, tennisTies, tennisShows, athleteShows, isLive, isSoon, isBig, langOf, nick, nickName, US } from './sportdata.js';
 
-import { teams, isTeam, isFav, favSports, toggleTeam, leagueTeams, LEAGUES, athletes, addAthlete, KINDS } from './teams.js';
+import { teams, isTeam, isFav, favSports, toggleTeam, leagueTeams, LEAGUES, athletes, toggleAthlete, isAthlete } from './teams.js';
+import { findAthletes } from './athletes.js';
 import { HEART } from './library.js';
 import { matchInfo } from './matchinfo.js';
 
@@ -109,10 +110,10 @@ const heartOf = (m, x) => (isTeam(m.sport, x) ? `<b class="fv">${HEART}</b>` : '
 const sure1 = (m) => (m.links && m.links[0] && m.links[0].sure ? 1 : 0);
 // Bouton d'une équipe : écusson, nom, cœur plein si elle est suivie.
 function teamOpt(sport, x) {
-  const b = h(`<button data-f class="opt tm"><i class="mt-tl"></i><span>${esc(x.n)}</span>${HEART}</button>`);
-  const draw = () => { const on = isTeam(sport, x); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+  const ath = !!x.a || !!x.kind, b = h(`<button data-f class="opt tm"><i class="mt-tl${ath ? ' ph' : ''}"></i><span>${esc(x.n)}${x.d ? `<small>${esc(x.d)}</small>` : ''}</span>${HEART}</button>`);
+  const draw = () => { const on = ath ? isAthlete(x) : isTeam(sport, x); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); };
   crest($('.mt-tl', b), x, 100); draw();
-  b.onclick = () => { toggleTeam(sport, x); draw(); };
+  b.onclick = () => { if (ath) toggleAthlete(x); else toggleTeam(sport, x); draw(); };
   return b;
 }
 /** Choix des équipes : celles déjà suivies, puis un championnat à ouvrir. */
@@ -120,22 +121,31 @@ export function pickTeams() {
   const last = current(), box = h('<div class="modal pickopt pop mtpick mp mp-teams"><div class="cp-in"><div class="cp-head"><h2></h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><p class="mtp-s"></p><div class="cp-list scroll-y"></div></div></div>');
   const list = $('.cp-list', box), close = () => { box.remove(); if (last && last.isConnected) focus(last); };
   let turn = 0;
-  const page = (title, sub) => { turn++; $('h2', box).textContent = title; $('.mtp-s', box).textContent = sub; list.innerHTML = ''; list.scrollTop = 0; };
+  const page = (title, sub) => { turn++; $('h2', box).textContent = title; $('.mtp-s', box).hidden = false; $('.mtp-s', box).textContent = sub; list.innerHTML = ''; list.scrollTop = 0; };
   const home = (from) => {
     page('Mes équipes', 'Leurs matchs passent en premier, sur tous tes appareils.'); box._close = close;
     const mine = Object.values(teams()).sort((a, b) => a.n.localeCompare(b.n, 'fr'));
     if (mine.length) { list.appendChild(h('<h3 class="mtp-h">Suivies</h3>')); mine.forEach((t) => list.appendChild(teamOpt(t.sport, t))); }
     list.appendChild(h('<h3 class="mtp-h">Ajouter</h3>'));
     let to = null;
-    const ab = h('<button data-f class="opt"><span>Un sportif<small>Joueur, cycliste, nageur…</small></span><b class="ml-go">›</b></button>'); ab.onclick = athlete; list.appendChild(ab);
+    const ab = h('<button data-f class="opt"><span>Sportifs</span><b class="ml-go">›</b></button>'); ab.onclick = athlete; list.appendChild(ab);
     LEAGUES.forEach((lg) => { const b = h(`<button data-f class="opt"><span>${esc(lg.name)}</span><b class="ml-go">›</b></button>`); b.onclick = () => league(lg); list.appendChild(b); if (from === lg) to = b; });
     focus(to || $('.opt', list));
   };
   const athlete = () => {
-    page('Un sportif', 'Écris son prénom et son nom, puis choisis son sport.'); box._close = () => home();
-    const q = h('<input data-f class="cp-q" maxlength="40" placeholder="Prénom et nom" aria-label="Prénom et nom" autocapitalize="words" autocorrect="off" spellcheck="false" autocomplete="off">'), msg = h('<p class="mtp-s" role="alert"></p>');
-    list.appendChild(q); list.appendChild(msg);
-    KINDS.forEach((kd) => { const b = h(`<button data-f class="opt"><span>${esc(kd.name)}</span></button>`); b.onclick = () => { if (!addAthlete(q.value, kd.id)) { msg.textContent = 'Écris son prénom et son nom.'; focus(q); return; } toast(q.value.trim() + ' : ajouté à tes équipes'); home(); }; list.appendChild(b); });
+    page('Sportifs', ''); box._close = () => home(); $('.mtp-s', box).hidden = true;
+    const q = h('<input data-f class="cp-q" maxlength="40" placeholder="Rechercher un sportif" aria-label="Rechercher un sportif" type="search" enterkeyhint="search" autocapitalize="words" autocorrect="off" spellcheck="false" autocomplete="off">'), res = h('<div></div>');
+    list.appendChild(q); list.appendChild(res); let tm = 0, seq = 0;
+    const say = (t) => { res.innerHTML = ''; if (t) res.appendChild(h(`<p class="mtp-s">${esc(t)}</p>`)); };
+    const run = async () => {
+      const me = ++seq, v = q.value.trim(); if (v.length < 2) { say(''); return; }
+      let l; try { l = await findAthletes(v); } catch { if (me === seq && box.isConnected) say('Recherche indisponible'); return; }
+      if (me !== seq || !box.isConnected) return;
+      res.innerHTML = ''; if (!l.length) { say('Aucun sportif trouvé'); return; }
+      l.forEach((a) => res.appendChild(teamOpt(a.kind === 'tennis' ? 'tennis' : 'autres', a)));
+    };
+    q.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(run, 220); });
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(tm); run(); } });
     focus(q);
   };
   const league = async (lg) => {

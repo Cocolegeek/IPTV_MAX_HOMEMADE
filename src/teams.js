@@ -18,14 +18,6 @@ export const isTeam = (sport, x) => !!teams()[teamKey(sport, x)] || tennisFan(sp
 export const isFav = (m, t = teams()) => !!(t[teamKey(m.sport, m.home)] || t[teamKey(m.sport, m.away)] || tennisFan(m.sport, m.home, t) || tennisFan(m.sport, m.away, t));
 // Seuls les sports lus par l'API des matchs : un cycliste ou un nageur n'y a pas de rencontre, il se retrouve dans le guide.
 export const favSports = () => Object.values(teams()).map((t) => t.sport).filter((s, i, a) => a.indexOf(s) === i && SPORTS.some((x) => x.id === s));
-export const KINDS = [{ id: 'tennis', name: 'Tennis' }, { id: 'cyclisme', name: 'Cyclisme' }, { id: 'natation', name: 'Natation' }, { id: 'autre', name: 'Autre sport' }];
-/** Ajoute un sportif ; rend sa clé, ou '' si le nom est trop court. */
-export function addAthlete(name, kind) {
-  const n = String(name || '').replace(/\s+/g, ' ').trim(); if (toks(n).length < 2) return '';
-  const sport = kind === 'tennis' ? 'tennis' : 'autres', t = teams(), k = teamKey(sport, { en: n });
-  t[k] = { at: Date.now(), sport, a: 1, kind, n, en: n, s: n, logo: '', c: '#3a4152' };
-  kv.set('teams', t); document.dispatchEvent(new Event('teams')); return k;
-}
 /** Ajoute ou retire une équipe ; rend vrai si elle est maintenant favorite. */
 export function toggleTeam(sport, x) {
   const t = teams(), k = teamKey(sport, x), on = !t[k];
@@ -34,6 +26,13 @@ export function toggleTeam(sport, x) {
   document.dispatchEvent(new Event('teams'));
   return on;
 }
+/** Ajoute ou retire un sportif (résultat de `findAthletes`) ; rend vrai s'il est maintenant suivi. */
+export function toggleAthlete(a) {
+  const sport = a.kind === 'tennis' ? 'tennis' : 'autres', t = teams(), k = teamKey(sport, a), on = !t[k];
+  if (on) t[k] = { at: Date.now(), sport, a: 1, kind: a.kind, n: a.n, en: a.en, s: a.s, d: a.d, logo: a.logo, c: a.c }; else delete t[k];
+  kv.set('teams', t); document.dispatchEvent(new Event('teams')); return on;
+}
+export const isAthlete = (a) => !!teams()[teamKey(a.kind === 'tennis' ? 'tennis' : 'autres', a)];
 
 // Listes proposées. Top 14 : lu dans la journée en cours, la liste d'ESPN n'est pas à jour.
 export const LEAGUES = [

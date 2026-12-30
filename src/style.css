@@ -2337,3 +2337,5 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
   .d-main .actions>.d-sec .dl-b{width:10.2rem}
   .d-main .actions>.d-sec .btn{padding:.7rem .9rem}
 }
+
+.mt-tl.ph{background-size:cover;background-origin:padding-box;background-position:center top}.mtpick .tm .mt-tl.ph{padding:0}.mtpick .cp-q{margin-bottom:.6rem}
