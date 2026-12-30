@@ -135,16 +135,16 @@ export function pickTeams() {
   const athlete = () => {
     page('Sportifs', ''); box._close = () => home(); $('.mtp-s', box).hidden = true;
     const q = h('<input data-f class="cp-q" maxlength="40" placeholder="Rechercher un sportif" aria-label="Rechercher un sportif" type="search" enterkeyhint="search" autocapitalize="words" autocorrect="off" spellcheck="false" autocomplete="off">'), res = h('<div></div>');
-    list.appendChild(q); list.appendChild(res); let tm = 0, seq = 0;
+    list.appendChild(q); list.appendChild(res); let tm = 0, seq = 0, ctl = null;
     const say = (t) => { res.innerHTML = ''; if (t) res.appendChild(h(`<p class="mtp-s">${esc(t)}</p>`)); };
     const run = async () => {
       const me = ++seq, v = q.value.trim(); if (v.length < 2) { say(''); return; }
-      let l; try { l = await findAthletes(v); } catch { if (me === seq && box.isConnected) say('Recherche indisponible'); return; }
+      if (ctl) ctl.abort(); ctl = new AbortController(); let l; try { l = await findAthletes(v, ctl.signal); } catch { if (me === seq && box.isConnected) say('Recherche indisponible'); return; }
       if (me !== seq || !box.isConnected) return;
       res.innerHTML = ''; if (!l.length) { say('Aucun sportif trouvé'); return; }
       l.forEach((a) => res.appendChild(teamOpt(a.kind === 'tennis' ? 'tennis' : 'autres', a)));
     };
-    q.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(run, 220); });
+    q.addEventListener('input', () => { clearTimeout(tm); seq++; tm = setTimeout(run, 350); if (ctl) ctl.abort(); });
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(tm); run(); } });
     focus(q);
   };

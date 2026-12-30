@@ -20,7 +20,12 @@ export function rank(list, q) {
   return list.map((a, i) => [a, score(a), i]).filter((x) => x[1] < 4 * w.length).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]);
 }
 const params = (extra) => new URLSearchParams({ action: 'query', prop: 'pageimages|description', piprop: 'thumbnail', pithumbsize: '160', format: 'json', formatversion: '2', origin: '*', ...extra });
-const get = async (extra, signal) => { const r = await fetch(API + '?' + params(extra), { signal }); if (!r.ok) throw new Error('recherche'); return r.json(); };
+// Au plus 8 s d'attente ; une nouvelle frappe annule la requête précédente (`signal`).
+const get = async (extra, signal) => {
+  const ctl = new AbortController(), stop = () => ctl.abort(), t = setTimeout(stop, 8000);
+  if (signal) { if (signal.aborted) stop(); else signal.addEventListener('abort', stop); }
+  try { const r = await fetch(API + '?' + params(extra), { signal: ctl.signal }); if (!r.ok) throw new Error('recherche'); return await r.json(); } finally { clearTimeout(t); if (signal) signal.removeEventListener('abort', stop); }
+};
 const memo = new Map();
 /** Sportifs qui correspondent à ce qui est tapé (début de nom, puis recherche tolérante aux fautes). Échoue si le réseau ne répond pas. */
 export async function findAthletes(q, signal) {

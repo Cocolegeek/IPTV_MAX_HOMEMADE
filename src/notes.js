@@ -2,7 +2,7 @@
 // Règle (Corentin, 30/12/2026) : seulement ce qui change l'usage, en phrases courtes ; jamais les corrections, retouches ou réglages de détail.
 // `v` : version où tout le bloc est disponible. Ajouter en tête, avec le numéro de la prochaine version ; compléter le bloc s'il est du même jour.
 export const NOTES = [
-  { v: '3.37', d: '2026-12-30', items: [
+  { v: '3.39', d: '2026-12-30', items: [
     'Sportifs : tape quelques lettres, choisis dans la liste (avec photo) et touche pour suivre. Tous les sports, même avec une faute de frappe.',
   ] },
   { v: '3.36', d: '2026-12-30', items: [
