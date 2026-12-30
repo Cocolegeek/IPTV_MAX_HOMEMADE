@@ -315,6 +315,7 @@ export const goBack = () => {
   const cp = $('.modal.catpick'); if (cp) return cp._close();
   const en = $('.modal.endnext'); if (en) return en._close();
   const dm = document.querySelectorAll('.modal.detail'), m = dm[dm.length - 1]; if (m) return m._back ? m._back() : m._close(); // la fiche ou l'acteur du dessus : Retour revient à la précédente s'il y en a une
+  const sp = $('#main .settings'); if (sp && sp._back && sp._back()) return; // Réglages : de la sous-page à la première page
   // Recherche de chaînes remplie : Retour l'efface avant de quitter l'onglet.
   const ls = $('#main .lsbar input');
   if (ls && ls.value) { ls.value = ''; ls.dispatchEvent(new Event('input')); const fr = S.findRet; S.findRet = null; if (fr) { ls.blur(); return ls.closest('.p-live')._toMatch(fr); } if (!document.documentElement.classList.contains('touch')) focus(ls); else ls.blur(); return; }

@@ -57,14 +57,14 @@ const ric = (k) => (k && IC[k] ? '<i class="ric">' + IC[k] + '</i>' : '');
 const yesNo = (v) => (v ? 'Oui' : 'Non');
 const OPT = {
   // kind : 'switch' = oui/non (interrupteur) ; 'seg' = quelques valeurs courtes côte à côte ; 'pick' = liste de choix longs.
-  audioMode: { kind: 'pick', ic: 'lang', label: 'Langue et sous-titres', vals: ['auto', 'vf', 'vo', 'vostfr'], fmt: (v) => ({ auto: 'Auto', vf: 'Toujours en français', vo: 'Version originale', vostfr: 'VO + sous-titres français' }[v]), sub: (v) => ({ auto: 'La VO est sous-titrée en français si la langue d’origine n’est pas le français', vf: 'Audio français quand il existe', vo: 'Audio d’origine, sans sous-titres', vostfr: 'Audio d’origine avec sous-titres français' }[v]) },
+  audioMode: { kind: 'pick', ic: 'lang', label: 'Langue et sous-titres', vals: ['auto', 'vf', 'vo', 'vostfr'], fmt: (v) => ({ auto: 'Auto', vf: 'Toujours en français', vo: 'Version originale', vostfr: 'VO + sous-titres français' }[v]), sub: (v) => ({ auto: 'La VO est sous-titrée en français si la langue d’origine n’est pas le français' }[v] || '') },
   subSize: { kind: 'seg', label: 'Taille', vals: ['s', 'm', 'l', 'xl'], fmt: (v) => ({ s: 'Petite', m: 'Normale', l: 'Grande', xl: 'Très grande' }[v]), seg: (v) => ({ s: 'Petite', m: 'Normale', l: 'Grande', xl: 'Géante' }[v]) },
   subColor: { kind: 'seg', label: 'Couleur', vals: ['white', 'yellow', 'cyan', 'green'], fmt: (v) => ({ white: 'Blanc', yellow: 'Jaune', cyan: 'Cyan', green: 'Vert' }[v]) },
   subFont: { kind: 'seg', label: 'Police', vals: ['sans', 'serif', 'mono'], fmt: (v) => ({ sans: 'Moderne', serif: 'Classique', mono: 'Machine' }[v]) },
   subBg: { kind: 'seg', label: 'Fond', vals: ['outline', 'shadow', 'box'], fmt: (v) => ({ outline: 'Contour', shadow: 'Ombre', box: 'Bandeau' }[v]) },
   subBold: { kind: 'seg', label: 'Épaisseur', vals: [false, true], fmt: (v) => (v ? 'Grasse' : 'Normale') },
   subPos: { kind: 'seg', label: 'Position', vals: ['low', 'mid', 'high'], fmt: (v) => ({ low: 'Basse', mid: 'Normale', high: 'Haute' }[v]) },
-  autoNext: { kind: 'switch', ic: 'next', label: 'Épisode suivant automatique', hint: 'Lance la suite à la fin d’un épisode' },
+  autoNext: { kind: 'switch', ic: 'next', label: 'Épisode suivant automatique' },
   maxQuality: { kind: 'seg', ic: 'hd', label: 'Qualité maximale', vals: [0, 480, 720, 1080, 2160], fmt: (v) => (v ? v + 'p' : 'Auto'), seg: (v) => (v === 2160 ? '4K' : v ? v + 'p' : 'Auto') },
   // Une seule option pour l'animation de démarrage et son son.
   intro: {
@@ -75,13 +75,13 @@ const OPT = {
   uiSize: { kind: 'seg', ic: 'text', label: 'Taille du texte', vals: ['m', 'l', 'xl'], fmt: (v) => ({ m: 'Normale', l: 'Grande', xl: 'Très grande' }[v]) },
   menu: { kind: 'seg', ic: 'menu', label: 'Menu', vals: ['auto', 'top', 'side'], fmt: (v) => ({ auto: 'Auto', top: 'Barre du haut', side: 'Barre latérale' }[v]), seg: (v) => ({ auto: 'Auto', top: 'En haut', side: 'Sur le côté' }[v]) },
   menuLand: { kind: 'seg', ic: 'menu', label: 'Menu en paysage', vals: ['top', 'side'], fmt: (v) => ({ top: 'Barre du haut', side: 'Barre latérale' }[v]), seg: (v) => ({ top: 'En haut', side: 'Sur le côté' }[v]), get: () => (S.st.menu === 'top' ? 'top' : 'side'), set: (v) => { S.st.menu = v; } },
-  lowPower: { kind: 'switch', ic: 'motion', label: 'Animations réduites', hint: 'Pour les appareils lents' },
+  lowPower: { kind: 'switch', ic: 'motion', label: 'Animations réduites' },
   buffer: { kind: 'seg', ic: 'buf', label: 'Mémoire tampon', vals: [0, 10, 20, 30, 60, 90], fmt: (v) => (v ? v + ' s' : 'Auto') },
   liveFormat: { kind: 'seg', ic: 'live', label: 'Format du direct', vals: ['auto', 'm3u8', 'ts'], fmt: (v) => ({ auto: 'Auto', ts: 'MPEG-TS', m3u8: 'HLS' }[v]) },
-  livePreview: { kind: 'switch', ic: 'eye', label: 'Aperçu des chaînes', hint: 'Utilise une 2ᵉ connexion : à couper si ton abonnement n’en permet qu’une' },
-  thumbs: { kind: 'switch', ic: 'img', label: 'Aperçus pendant l’avance', hint: 'Utilise une 2ᵉ connexion : à activer si ton abonnement le permet' },
-  engine: { kind: 'seg', ic: 'eng', label: 'Moteur vidéo', hint: 'VLC lit certains flux que ExoPlayer refuse', vals: ['exo', 'vlc'], fmt: (v) => ({ exo: 'ExoPlayer', vlc: 'VLC' }[v]) },
-  sync: { kind: 'switch', ic: 'sync', label: 'Synchroniser mes appareils', hint: 'Reprise, favoris et équipes identiques partout. Tes identifiants ne sont pas partagés' },
+  livePreview: { kind: 'switch', ic: 'eye', label: 'Aperçu des chaînes', hint: 'Utilise une 2ᵉ connexion' },
+  thumbs: { kind: 'switch', ic: 'img', label: 'Aperçus pendant l’avance', hint: 'Utilise une 2ᵉ connexion' },
+  engine: { kind: 'seg', ic: 'eng', label: 'Moteur vidéo', vals: ['exo', 'vlc'], fmt: (v) => ({ exo: 'ExoPlayer', vlc: 'VLC' }[v]) },
+  sync: { kind: 'switch', ic: 'sync', label: 'Synchroniser mes appareils' },
   aspect: { kind: 'seg', label: 'Format de l’image', vals: ['contain', 'cover', 'fill'], fmt: (v) => ({ contain: 'Ajusté', cover: 'Remplir', fill: 'Étiré' }[v]) },
 };
 // Enregistre une valeur de réglage et prévient l'appelant.
@@ -136,7 +136,7 @@ function chooseOpt(key, done, from) {
   const last = from || current();
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
   o.vals.forEach((v) => {
-    const b = h(`<button data-f class="opt choice${get() === v ? ' on' : ''}" role="radio"><span>${esc(o.fmt(v))}${o.sub ? '<small>' + esc(o.sub(v)) + '</small>' : ''}</span><i class="tick"></i></button>`);
+    const b = h(`<button data-f class="opt choice${get() === v ? ' on' : ''}" role="radio"><span>${esc(o.fmt(v))}${o.sub && o.sub(v) ? '<small>' + esc(o.sub(v)) + '</small>' : ''}</span><i class="tick"></i></button>`);
     b.onclick = () => { applyOpt(key, v); done(); m._close(); };
     list.appendChild(b);
   });
@@ -258,25 +258,7 @@ function subPreview() {
   window.addEventListener('resize', onResize);
   return { el, draw };
 }
-// Fenêtre « Plus de détails » : tous les réglages des sous-titres, sous le même aperçu, qui ne défile pas.
 const SUB_KEYS = ['subSize', 'subFont', 'subColor', 'subBg', 'subBold', 'subPos'];
-function subDlg(from, done) {
-  const m = h('<div class="modal pickopt subdlg pop"><div class="cp-in"><div class="cp-head"><h2>Sous-titres</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="sd-b"><div class="sd-pv"></div><div class="cp-list scroll-y sec-box"></div></div></div></div>');
-  const list = $('.cp-list', m), pv = subPreview();
-  $('.sd-pv', m).appendChild(pv.el);
-  const rows = SUB_KEYS.map((k) => list.appendChild(optButton(k, pv.draw)));
-  list.appendChild(actionRow('Rétablir l’apparence d’origine', '', () => {
-    SUB_KEYS.forEach((k) => applyOpt(k, defaults[k]));
-    rows.forEach((r) => r._draw());
-    pv.draw();
-  }, 'sd-reset'));
-  m._close = () => { m.remove(); done(); if (from.isConnected) focus(from); };
-  $('.d-close', m).onclick = m._close;
-  app.appendChild(m);
-  pv.draw();
-  outsideClose(m);
-  focus($('.segb.on', list));
-}
 // « Mon abonnement » : redemande son état au serveur (date de fin, connexions utilisées).
 async function checkAccount(b) {
   const val = b.querySelector('b');
@@ -284,70 +266,95 @@ async function checkAccount(b) {
   try { toast(useLine(await login(S.acct)), 4000); } catch (e) { toast(e.message, 6000); }
   val.textContent = infoLine();
 }
+// Réglages en rubriques : une première page courte (une ligne par sujet), puis une sous-page par rubrique. Retour remonte d'un niveau (goBack, `_back`).
+const BACK = '<svg viewBox="0 0 10 16" width="11" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg>';
 export function settingsView(main) {
-  // Une carte par sujet. Ne figure ici que ce qui relève d'un choix personnel ; le reste a une bonne valeur par défaut et se range sous « Avancé ».
   const demo = !!(S.acct && S.acct.demo);
-  const v = h('<section class="settings bgpage"><h1>Réglages</h1></section>');
-  v.appendChild(updateCard());
-  const section = (title) => { const d = h(`<div class="sec-box"><h2 class="sec">${title}</h2></div>`); v.appendChild(d); return d; };
-  const lect = section('Lecture');
-  ['audioMode', 'maxQuality', 'autoNext'].forEach((k) => lect.appendChild(optButton(k)));
-  // Sous-titres : seulement là où l'application les affiche elle-même (Android et Windows).
-  if (isNative || window.fluxDesktop) {
-    const sb = section('Sous-titres');
-    const pv = subPreview();
-    sb.appendChild(pv.el);
-    const size = sb.appendChild(optButton('subSize', pv.draw));
-    sb.appendChild(actionRow('Plus de détails', '›', (b) => subDlg(b, () => { size._draw(); pv.draw(); })));
-  }
-  const aff = section('Affichage');
-  ['uiSize', 'intro'].concat([isPhone ? 'menuLand' : 'menu']).concat(['lowPower']).forEach((k) => aff.appendChild(optButton(k)));
-  if (S.acct && !demo) {
-    const acc = section('Compte');
-    {
-      acc.appendChild(actionRow('Profils', esc(currentProfile().name), profilesView, '', 'user'));
-      acc.appendChild(actionRow('Abonnement', esc(infoLine()), checkAccount, '', 'card'));
-      if (syncAvailable()) acc.appendChild(optButton('sync'));
-      acc.appendChild(actionRow('Actualiser le catalogue', '', (b) => {
-        const m = kv.get('catAt', {}); delete m[ckey()]; kv.set('catAt', m);
-        b.querySelector('b').textContent = 'En cours…';
-        refreshCatalog().then(() => { b.querySelector('b').textContent = S.pending ? 'Prêt au prochain onglet' : 'Déjà à jour'; });
-      }, '', 'refresh'));
-    }
-  }
-  // Version, mises à jour, nouveautés, licences.
-  const ab = section('Application');
-  if (isNative || window.fluxDesktop) {
-    const up = actionRow('Mises à jour', '', () => (updPhase() === 'idle' ? checkNow() : startUpdate()), 'upd-row', 'down');
-    ab.appendChild(up);
-    S.upRow = up;
-  } else {
-    S.upRow = null;
-    ab.appendChild(h(`<div class="opt ctl hasic info-row">${ric('down')}<span>Version</span><b>${esc(versionLabel())} · mise à jour automatique</b></div>`));
-  }
-  ab.appendChild(actionRow('Nouveautés', justUpdated() ? '<i class="new-dot">Nouveau</i>' : '›', whatsNewView, '', 'spark'));
-  ab.appendChild(actionRow('À propos et licences', '›', aboutView, '', 'info'));
-  S.upCard && S.upCard.paint();
-  // Réglages techniques : repliés par défaut pour garder l'écran net.
-  const adv = section('');
-  const advBody = h('<div class="adv hidden"></div>');
-  ['buffer', 'liveFormat', 'livePreview'].concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => advBody.appendChild(optButton(k)));
-  advBody.appendChild(actionRow('Vider le cache', 'Catalogue et affiches', (b) => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); idbSet('spfeeds', null); epg.clear(); b.querySelector('b').textContent = 'Cache vidé'; }, '', 'cache'));
-  const toggle = actionRow('Avancé', '<em class="chev">' + CHEV + '</em>', (b) => {
-    const open = advBody.classList.toggle('hidden') === false;
-    b.classList.toggle('open', open); b.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open) focus($('.segb.on', advBody) || $('[data-f]', advBody), true);
-  }, 'adv-toggle', 'tune');
-  toggle.setAttribute('aria-expanded', 'false');
-  adv.appendChild(toggle);
-  adv.appendChild(advBody);
-  // Sortie : seule, en bas, séparée du reste.
-  const host = S.acct && S.acct.server ? String(S.acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '';
-  const out = section('');
-  out.appendChild(actionRow('Se déconnecter', esc(demo ? 'Mode démonstration' : host), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { epg.clear(); idbSet(ckey(), null); account.clear(); kv.set('acctInfo', null); S.acct = null; loginView(); }), 'danger', 'out'));
-  v.appendChild(h('<p class="set-foot">Potimarron TV · ' + esc(versionLabel()) + '</p>'));
+  const full = isNative || !!window.fluxDesktop;
+  const v = h('<section class="settings bgpage"></section>');
   main.appendChild(v);
-  focus($('.upc-go:not(.hidden)', v) || $('[data-f]:not(.hidden)', v), false);
+  let page = ''; // sous-page ouverte ('' : première page)
+  const toTop = () => { const m = $('#main'); if (m) m.scrollTop = 0; };
+  const section = (box, title) => { const d = h(`<div class="sec-box"><h2 class="sec">${title}</h2></div>`); box.appendChild(d); return d; };
+  const host = () => (S.acct && S.acct.server ? String(S.acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '');
+  // ----- sous-pages -----
+  const pages = {
+    lecture: ['Lecture', (b) => { const s = section(b, ''); ['audioMode', 'maxQuality', 'autoNext'].forEach((k) => s.appendChild(optButton(k))); }],
+    soustitres: ['Sous-titres', (b) => {
+      const s = section(b, ''), pv = subPreview();
+      s.appendChild(pv.el);
+      const rows = SUB_KEYS.map((k) => s.appendChild(optButton(k, pv.draw)));
+      s.appendChild(actionRow('Rétablir l’apparence d’origine', '', () => { SUB_KEYS.forEach((k) => applyOpt(k, defaults[k])); rows.forEach((r) => r._draw()); pv.draw(); }, 'sd-reset'));
+    }],
+    apparence: ['Apparence', (b) => { const s = section(b, ''); ['uiSize', 'intro'].concat([isPhone ? 'menuLand' : 'menu']).concat(['lowPower']).forEach((k) => s.appendChild(optButton(k))); }],
+    compte: ['Compte', (b) => {
+      const s = section(b, '');
+      s.appendChild(actionRow('Profils', esc(currentProfile().name), profilesView, '', 'user'));
+      s.appendChild(actionRow('Abonnement', esc(infoLine()), checkAccount, '', 'card'));
+      if (syncAvailable()) s.appendChild(optButton('sync'));
+      s.appendChild(actionRow('Actualiser le catalogue', '', (r) => {
+        const m = kv.get('catAt', {}); delete m[ckey()]; kv.set('catAt', m);
+        r.querySelector('b').textContent = 'En cours…';
+        refreshCatalog().then(() => { r.querySelector('b').textContent = S.pending ? 'Prêt au prochain onglet' : 'Déjà à jour'; });
+      }, '', 'refresh'));
+    }],
+    application: ['Application', (b) => {
+      b.appendChild(updateCard()); // visible seulement s'il y a une version (progression, autorisation, erreur)
+      const s = section(b, '');
+      if (full) {
+        const up = actionRow('Mises à jour', '', () => (updPhase() === 'idle' ? checkNow() : startUpdate()), 'upd-row', 'down');
+        s.appendChild(up); S.upRow = up;
+      } else {
+        S.upRow = null;
+        s.appendChild(h(`<div class="opt ctl hasic info-row">${ric('down')}<span>Version</span><b>${esc(versionLabel())}</b></div>`));
+      }
+      s.appendChild(actionRow('Nouveautés', justUpdated() ? '<i class="new-dot">Nouveau</i>' : '›', whatsNewView, '', 'spark'));
+      s.appendChild(actionRow('À propos et licences', '›', aboutView, '', 'info'));
+      S.upCard && S.upCard.paint();
+    }],
+    avance: ['Avancé', (b) => {
+      const s = section(b, '');
+      ['buffer', 'liveFormat', 'livePreview'].concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => s.appendChild(optButton(k)));
+      const c = section(b, '');
+      c.appendChild(actionRow('Vider le cache', '', (r) => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); idbSet('spfeeds', null); epg.clear(); r.querySelector('b').textContent = 'Cache vidé'; }, '', 'cache'));
+    }],
+  };
+  const ICON = { lecture: 'play', soustitres: 'text', apparence: 'eye', compte: 'user', application: 'info', avance: 'tune' };
+  const order = ['lecture'].concat(full ? ['soustitres'] : [], ['apparence'], S.acct && !demo ? ['compte'] : [], ['application', 'avance']);
+  function root(focusKey) {
+    page = ''; S.upRow = null;
+    v.innerHTML = '<h1>Réglages</h1>';
+    v.appendChild(updateCard());
+    const list = section(v, '');
+    order.forEach((k) => {
+      const r = actionRow(pages[k][0], k === 'compte' ? esc(currentProfile().name) : '', () => open(k), 'rub', ICON[k]);
+      r.dataset.k = k;
+      const val = r.querySelector('b'); val.insertAdjacentHTML('beforeend', '<em class="chev">' + CHEV + '</em>');
+      list.appendChild(r);
+    });
+    const out = section(v, '');
+    out.appendChild(actionRow('Se déconnecter', esc(demo ? 'Mode démonstration' : host()), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { epg.clear(); idbSet(ckey(), null); account.clear(); kv.set('acctInfo', null); S.acct = null; loginView(); }), 'danger', 'out'));
+    S.upCard && S.upCard.paint();
+    toTop();
+    const back = focusKey && $('[data-k="' + focusKey + '"]', v);
+    focus(back || $('.upc-go:not(.hidden)', v) || $('[data-f]:not(.hidden)', v), false);
+  }
+  function open(k) {
+    page = k;
+    v.innerHTML = '';
+    S.upCard = null;
+    const head = h(`<header class="set-head"><button data-f class="set-back" aria-label="Retour">${BACK}</button><h1></h1></header>`);
+    $('h1', head).textContent = pages[k][0];
+    $('.set-back', head).onclick = () => v._back();
+    v.appendChild(head);
+    pages[k][1](v);
+    toTop();
+    const first = $('.sec-box .opt', v);
+    focus($('.upc-go:not(.hidden)', v) || (first && (first.matches('[data-f]') ? first : $('.segb.on', first) || $('[data-f]', first))) || $('.sec-box [data-f]', v) || $('.set-back', v), false);
+  }
+  // Retour : de la sous-page à la première page ; vrai si quelque chose a été fait.
+  v._back = () => { if (!page) return false; root(page); return true; };
+  root();
 }
 // Touche Menu (télécommande) : réglages du lecteur = qualité de l'image, format, sous-titres activés ou non ; « Audio et sous-titres » ouvre le choix des pistes.
 export function panel() {
@@ -432,12 +439,12 @@ function updateCard() {
     const ph = updPhase(), tgt = ver(updTarget()), cur = buildLabel(), web = !isNative && !S.desk && !S.updInfo;
     el.className = 'upc ph-' + ph;
     let title = '', s = '', i = '', goL = '', chkL = '', pct = -1;
-    if (ph === 'available') { title = 'Version ' + tgt + ' disponible'; s = 'Tu as la ' + cur; goL = 'Mettre à jour'; i = window.fluxDesktop ? 'Le téléchargement se fait en arrière-plan : tu peux continuer à regarder. L’installation a lieu quand tu choisis de redémarrer.' : 'Le téléchargement dure moins d’une minute, puis Android te demande de confirmer l’installation.'; }
+    if (ph === 'available') { title = 'Version ' + tgt + ' disponible'; s = 'Tu as la ' + cur; goL = 'Mettre à jour'; }
     else if (ph === 'downloading') {
       const p = S.desk && S.desk.state === 'downloading' ? S.desk.percent || 0 : S.updPct, l = S.desk && S.desk.state === 'downloading' ? S.desk.loaded : S.updLoaded, tt = S.desk && S.desk.state === 'downloading' ? S.desk.total : S.updTotal;
       pct = p; title = 'Téléchargement de la ' + tgt; s = 'Tu as la ' + cur; goL = 'Téléchargement… ' + p + ' %';
-      i = tt > 0 ? mo(l) + ' sur ' + mo(tt) + ' Mo' : p + ' %'; if (window.fluxDesktop) i += ' · Tu peux quitter cet écran, ça continue.';
-    } else if (ph === 'ready') { pct = 100; title = 'Version ' + tgt + ' prête'; s = 'Tu as la ' + cur; goL = 'Redémarrer et installer'; i = 'L’application se ferme et se relance en quelques secondes. Sinon, elle s’installera à ta prochaine fermeture.'; }
+      i = tt > 0 ? mo(l) + ' sur ' + mo(tt) + ' Mo' : p + ' %';
+    } else if (ph === 'ready') { pct = 100; title = 'Version ' + tgt + ' prête'; s = 'Tu as la ' + cur; goL = 'Redémarrer et installer'; }
     else if (ph === 'perm') { title = 'Autorisation nécessaire'; s = 'Version ' + tgt; goL = 'Réessayer'; i = 'Android vient d’ouvrir ses réglages : autorise Potimarron TV à installer des applications (« Autoriser depuis cette source »), puis reviens ici avec Retour et choisis « Réessayer ».'; }
     else if (ph === 'error') { title = 'Mise à jour impossible'; s = 'Version ' + tgt; goL = 'Réessayer'; i = S.updErr || (S.desk && S.desk.error ? updError(S.desk.error) : ''); }
     else {

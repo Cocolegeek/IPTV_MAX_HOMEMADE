@@ -1,6 +1,13 @@
 <!-- Journal détaillé de toutes les sessions (≈150 Ko). Ne pas le lire en entier : chercher avec `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`. Le résumé à jour est MEMORY.md. -->
 # État du projet (au 5 décembre 2026)
 
+- **Réglages en rubriques (30 déc., demande utilisateur : « épuré puis plusieurs clics pour les paramètres détaillés »)** :
+  - *Structure* : objet `pages` dans `settingsView` ; `open(k)` remplace le contenu de la section, `root(k)` revient à la première page avec le focus sur la rubrique quittée. La fenêtre « Plus de détails » (`subDlg`) et le repli « Avancé » n'existent plus.
+  - *Sous-titres* : les six réglages sur la page, aperçu collé en haut (`position:sticky`, sauf écran de moins de 560 px de haut) ; `nav.js` garde la ligne choisie sous l'aperçu.
+  - *Mise à jour* : la carte figure sur la première page et dans Application (progression, autorisation, erreur).
+  - *Textes retirés* : aides des réglages, pied de page avec la version, explications de la carte de mise à jour (sauf autorisation Android et erreurs).
+  - *Vérifié* : audit par un sous-agent, puis essai Chromium avec faux compte et faux pont Electron (téléphone, paysage, tablette, PC, TV) : focus, Retour, débordements, erreurs JS. Pas vu sur appareil réel.
+
 - **Onglet TV refondu, sport en direct (29 déc., demande utilisateur : « refonte globale, audacieuse, hyper clean, sur tout support »)** :
   - *Données* (`src/sportdata.js`) : API publique ESPN sans clé (`site.api.espn.com`, non officielle, une requête par jour américain, plages de dates refusées) : foot, NBA, rugby, NFL, NHL. Guide du fournisseur par `api.epgDays` (`get_simple_data_table`, 4 à 5 jours), lu 2 chaînes à la fois, gardé 6 h (`sportGuide`), en pause pendant une lecture, arrêté 30 min après 3 refus.
   - *Liaison* (`linkMatch`) : affiche dans le titre du guide, sinon League Pass de l'équipe, diffuseur américain, compétition annoncée sans affiche, détenteur des droits. `sure` seulement si un seul match est possible ; autres sports, équipes féminines ou jeunes, magazines et rediffusions écartés (`KIND`, `TEAM2`, `TALK`). Sports américains : surnom seulement, jamais la ville.

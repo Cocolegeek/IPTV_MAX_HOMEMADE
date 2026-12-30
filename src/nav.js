@@ -78,7 +78,7 @@ export function focus(el, smooth = true, still = false) {
     else if (r + m > vr) scrollAxis(row, 'x', r + m - row.clientWidth, smooth);
   }
   const box = el.closest('.scroll-y');
-  if (box && (box.closest('.subdlg') || (box.classList.contains('d-card') && getComputedStyle(box).position === 'relative'))) {
+  if (box && (box.classList.contains('d-card') && getComputedStyle(box).position === 'relative')) {
     // Aperçu PC (fenêtre centrée) : on fait défiler la fenêtre elle-même pour garder l'élément sélectionné visible.
     const br = box.getBoundingClientRect(), r = el.getBoundingClientRect(), d = ahead(box, 'y');
     if (r.top - d < br.top + 24 || r.bottom - d > br.bottom - 24) scrollAxis(box, 'y', Math.max(0, box.scrollTop + r.top - br.top - box.clientHeight * 0.35), smooth);
@@ -97,7 +97,12 @@ export function focus(el, smooth = true, still = false) {
       // Première rangée visible (même en partie) : la page reste en haut, ni flèches ni clic ne la font descendre.
     } else if (box.classList.contains('d-card') && top > 0 && r.bottom + top < H - 50) {
       scrollAxis(box, 'y', 0, smooth);
-    } else if (r.top < 130 || r.bottom > H - 50) scrollAxis(box, 'y', top + r.top - H * 0.5, smooth);
+    } else {
+      // Réglages des sous-titres : l'aperçu reste collé en haut, la ligne choisie ne doit jamais passer dessous.
+      const pv = el.closest('.settings') && box.querySelector('.settings .subpv'), pr = pv && getComputedStyle(pv).position === 'sticky' ? pv.getBoundingClientRect() : null;
+      const lim = pr ? (parseFloat(getComputedStyle(pv).top) || 0) + pr.height + 12 : 130;
+      if (r.top < lim || r.bottom > H - 50) scrollAxis(box, 'y', top + r.top - Math.max(lim, H * 0.5), smooth);
+    }
   }
   el.dispatchEvent(new CustomEvent('focusitem', { bubbles: true }));
 }
@@ -288,7 +293,7 @@ function move(dir) {
   if (cur && cur.isConnected && cur.offsetParent !== null && !scope.querySelector('.modal') && rowMove(dir)) return;
   if (scope === document) { const lm = liveMove(dir); if (lm) return focus(lm); }
   // Réglages : haut / bas passent à la ligne voisine, sur le choix déjà coché (sinon les choix alignés à droite étaient sautés).
-  const form = cur && cur.isConnected && (dir === 'up' || dir === 'down') && cur.closest && cur.closest('.settings, .panel, .subdlg');
+  const form = cur && cur.isConnected && (dir === 'up' || dir === 'down') && cur.closest && cur.closest('.settings, .panel');
   if (form) {
     const lineOf = (e) => e.closest('.opt') || e;
     const items = [...form.querySelectorAll(sel)].filter((e) => e.offsetParent !== null);
