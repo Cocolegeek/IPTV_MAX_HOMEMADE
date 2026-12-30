@@ -147,14 +147,23 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      # La version que l'on vient de compléter, pas « la dernière » : une plus récente a pu sortir entre-temps, encore sans fichiers Linux.
-      - run: gh release download "$TAG" -p latest-linux.yml -D publie --repo "$GITHUB_REPOSITORY"
+      # L'application interroge « la dernière version » : si une plus récente vient de sortir sans ses fichiers Linux, il n'y a rien à essayer ; l'exécution suivante, qui la complète, fera l'essai.
+      - id: pret
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.version.outputs.tag }}
-      - uses: actions/download-artifact@v4
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > r.json
+          if jq -e '[.assets[].name] | index("latest-linux.yml")' r.json > /dev/null; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Essai de mise à jour reporté : $(jq -r .tag_name r.json) n'a pas encore ses fichiers Linux."; fi
+      - if: steps.pret.outputs.ok == 'true'
+        run: gh release download "$(jq -r .tag_name r.json)" -p latest-linux.yml -D publie --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: steps.pret.outputs.ok == 'true'
+        uses: actions/download-artifact@v4
         with: { name: ancien-linux, path: ancien }
-      - run: |
+      - if: steps.pret.outputs.ok == 'true'
+        run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb ffmpeg > /dev/null
           xvfb-run -a -s "-screen 0 1280x720x24" node tests/e2e/ordinateur.mjs maj ancien/PotimarronTV-linux.AppImage publie/latest-linux.yml
       - uses: actions/upload-artifact@v4
