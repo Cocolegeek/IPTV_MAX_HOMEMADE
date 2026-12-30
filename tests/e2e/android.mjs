@@ -10,6 +10,10 @@ const KEYS = { up: '19', down: '20', left: '21', right: '22', ok: '23', back: '4
 
 adb('install', '-r', 'android/app/build/outputs/apk/debug/app-debug.apk');
 adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity');
+// Émulateur à peine démarré : Android applique ses habillages système et recrée l'écran ouvert (l'essai parlerait à une page morte). On laisse passer, puis on relance.
+await sleep(10000);
+adb('shell', 'am', 'force-stop', PKG);
+adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity');
 
 async function connect() {
   for (let i = 0; i < 60; i++) {
