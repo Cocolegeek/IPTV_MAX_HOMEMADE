@@ -2299,3 +2299,12 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
 .modal.trailer{z-index:40;background:#000;box-sizing:border-box;padding:0 max(env(safe-area-inset-left),env(safe-area-inset-right))} /* encoche : même marge des deux côtés, l'image reste au centre */
 .tr-frame{display:block;width:100%;height:100%;border:0}
 .modal.trailer.out{opacity:0;-webkit-transition:opacity .25s;transition:opacity .25s}
+
+/* Fiche sur écran moyen (téléphone large, tablette portrait) : Lecture seule sur sa ligne, favori, téléchargement et bande-annonce dessous, qui passent à la ligne au besoin */
+@media (min-width:641px) and (max-width:900px){
+  .d-main .actions{-webkit-flex-wrap:wrap;flex-wrap:wrap}
+  .d-main .actions .btn.primary{-webkit-box-flex:1;flex:1 1 100%}
+  .d-main .actions>.d-sec{-webkit-box-flex:1;flex:1 1 100%;-webkit-flex-wrap:wrap;flex-wrap:wrap;margin-top:.8rem}
+  .d-main .actions>.d-sec .btn{margin:0 .6rem .6rem 0;padding:.7rem 1.3rem}
+  .d-main .actions>.d-sec .like{width:3.1rem;padding:0!important}
+}
