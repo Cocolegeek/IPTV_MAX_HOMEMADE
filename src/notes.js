@@ -2,6 +2,9 @@
 // Règle (Corentin, 30/12/2026) : seulement ce qui change l'usage, en phrases courtes ; jamais les corrections, retouches ou réglages de détail.
 // `v` : version où tout le bloc est disponible. Ajouter en tête, avec le numéro de la prochaine version ; compléter le bloc s'il est du même jour.
 export const NOTES = [
+  { v: '3.25', d: '2026-12-30', items: [
+    'Tu peux suivre des sportifs en plus de tes équipes : joueurs de tennis, cyclistes, nageurs… Leurs matchs et leurs passages à la télé sont réunis dans Mes équipes.',
+  ] },
   { v: '3.24', d: '2026-12-30', items: [
     'Les bandes-annonces se lancent dans l\'appli, sans passer par YouTube, avec les commandes de YouTube ; Retour revient à la fiche.',
   ] },

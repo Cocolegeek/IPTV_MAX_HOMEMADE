@@ -323,6 +323,15 @@ export function tennisTies(progs = guideState().list, now = Date.now()) {
   out.forEach((m) => progs.forEach((p) => { if (p.ch.cc !== 'FR' || p.s > m.t + 45 * 60e3 || p.e < m.t + 60 * 60e3) return; const c = GENERIC.find(([re]) => re.test(title(p))); if (c && c[1] === m.comp && !m.fix.some((x) => x.k === p.ch.k)) m.fix.push({ k: p.ch.k, item: p.ch.item, cc: 'FR', sure: false, why: 'compet', at: p.s }); }));
   return out;
 }
+/** Programmes à venir qui nomment un sportif suivi (titre ou résumé) : le cyclisme et la natation n'ont pas de matchs dans l'API. */
+export function athleteShows(names, progs = guideState().list, now = Date.now()) {
+  const who = names.map((n) => [n, norm(n).split(' ').filter(Boolean)]).filter((x) => x[1].length > 1), seen = {};
+  if (!who.length) return [];
+  return progs.filter((p) => p.e > now && p.s < now + 8 * DAY && !TALK.test(title(p))).sort((a, b) => a.s - b.s || (b.ch.cc === 'FR') - (a.ch.cc === 'FR')).filter((p) => {
+    const z = full(p), w = who.find((x) => x[1].every((t) => has(z, t))), k = norm(p.title) + p.s; if (!w || seen[k]) return false;
+    seen[k] = 1; p.name = title(p).indexOf(w[1].join(' ')) >= 0 ? p.title : p.title + ' · ' + w[0]; return true;
+  });
+}
 // Tennis annoncé par une chaîne française sans dire qui joue (« Tennis : United Cup ») ; ni rediffusion d'une édition passée, ni programme déjà couvert par une rencontre.
 export function tennisShows(ties, progs = guideState().list, now = Date.now()) {
   const seen = [];

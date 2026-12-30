@@ -14,9 +14,9 @@ import { open, rowHints } from './detailui.js';
 import { play, playerOpen } from './playback.js';
 import { outsideClose, toast } from './ui.js';
 import { loadTv } from './tvguide.js';
-import { SPORTS, matches, peekMatches, loadKept, loadRuns, scanGuide, guideState, linkMatch, otherLives, tennisTies, tennisShows, isLive, isSoon, isBig, langOf, nick, nickName, US } from './sportdata.js';
+import { SPORTS, matches, peekMatches, loadKept, loadRuns, scanGuide, guideState, linkMatch, otherLives, tennisTies, tennisShows, athleteShows, isLive, isSoon, isBig, langOf, nick, nickName, US } from './sportdata.js';
 
-import { teams, isTeam, isFav, favSports, toggleTeam, leagueTeams, LEAGUES } from './teams.js';
+import { teams, isTeam, isFav, favSports, toggleTeam, leagueTeams, LEAGUES, athletes, addAthlete, KINDS } from './teams.js';
 import { HEART } from './library.js';
 import { matchInfo } from './matchinfo.js';
 
@@ -127,8 +127,16 @@ export function pickTeams() {
     if (mine.length) { list.appendChild(h('<h3 class="mtp-h">Suivies</h3>')); mine.forEach((t) => list.appendChild(teamOpt(t.sport, t))); }
     list.appendChild(h('<h3 class="mtp-h">Ajouter</h3>'));
     let to = null;
+    const ab = h('<button data-f class="opt"><span>Un sportif<small>Joueur, cycliste, nageur…</small></span><b class="ml-go">›</b></button>'); ab.onclick = athlete; list.appendChild(ab);
     LEAGUES.forEach((lg) => { const b = h(`<button data-f class="opt"><span>${esc(lg.name)}</span><b class="ml-go">›</b></button>`); b.onclick = () => league(lg); list.appendChild(b); if (from === lg) to = b; });
     focus(to || $('.opt', list));
+  };
+  const athlete = () => {
+    page('Un sportif', 'Écris son prénom et son nom, puis choisis son sport.'); box._close = () => home();
+    const q = h('<input data-f class="cp-q" maxlength="40" placeholder="Prénom et nom" aria-label="Prénom et nom" autocapitalize="words" autocorrect="off" spellcheck="false" autocomplete="off">'), msg = h('<p class="mtp-s" role="alert"></p>');
+    list.appendChild(q); list.appendChild(msg);
+    KINDS.forEach((kd) => { const b = h(`<button data-f class="opt"><span>${esc(kd.name)}</span></button>`); b.onclick = () => { if (!addAthlete(q.value, kd.id)) { msg.textContent = 'Écris son prénom et son nom.'; focus(q); return; } toast(q.value.trim() + ' : ajouté à tes équipes'); home(); }; list.appendChild(b); });
+    focus(q);
   };
   const league = async (lg) => {
     page(lg.name, 'Touche une équipe pour la suivre ou la retirer.'); box._close = () => home(lg);
@@ -277,6 +285,9 @@ export function sportRows(host, { full, strip, find, after }) {
     if (full && tab === 'tennis') { const more = want.length ? ' · à la télé' : '', by = [];
       tennisShows(ties).slice(0, 14).forEach((p) => { const k = tvDay(p.s) + (night(p.s) ? 1 : 0); let d = by.find((x) => x.k === k); if (!d) by.push(d = { k, t: p.s, l: [] }); d.l.push(p); });
       by.forEach((d) => { const r = row('t' + d.k, partOf(d.t) + more); fill(r, d.l.map((p) => other(p, true))); want.push(r); }); }
+    if (full && tab === 'fav') { const by = [], more = ' · tes sportifs';
+      athleteShows(athletes(mt).map((x) => x.en)).slice(0, 20).forEach((p) => { const k = tvDay(p.s) + (night(p.s) ? 1 : 0); let d = by.find((x) => x.k === k); if (!d) by.push(d = { k, t: p.s, l: [] }); d.l.push(p); });
+      by.forEach((d) => { const r = row('s' + d.k, partOf(d.t) + more); fill(r, d.l.map((p) => other(p, true))); want.push(r); }); }
     const wait = g.busy && Date.now() - since < 45e3 && (all.length || tab === 'autres' || tab === 'tennis');
     const none = wait ? 'Recherche dans le guide de tes chaînes…' : tab === 'autres' ? 'Aucun autre direct annoncé par tes chaînes.' : all.length ? 'Aucun match annoncé sur tes chaînes dans les prochains jours.' : 'Aucun match prévu dans les prochains jours.', empty = full && !want.length;
     if (empty) want.push(msg('rien', tab === 'fav' ? (Object.keys(mt).length ? 'Aucun match de tes équipes dans les prochains jours.' : 'Choisis tes équipes : leurs matchs seront réunis ici et passeront en premier partout.') : none));

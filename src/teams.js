@@ -2,15 +2,30 @@
 import { kv } from './store.js';
 import { idbGet, idbSet } from './cache.js';
 import { norm } from './search.js';
-import { ESPN, side } from './sportdata.js';
+import { ESPN, side, SPORTS } from './sportdata.js';
 
 export const teams = () => kv.get('teams', {});
 // Même équipe, mêmes lettres : ESPN écrit « Bordeaux » ou « Bordeaux Begles » selon l'adresse.
 export const teamKey = (sport, x) => sport + '|' + norm(x.en).replace(/ begles$/, '');
-export const isTeam = (sport, x) => !!teams()[teamKey(sport, x)];
-/** Le match concerne-t-il une équipe favorite ? */
-export const isFav = (m, t = teams()) => !!(t[teamKey(m.sport, m.home)] || t[teamKey(m.sport, m.away)]);
-export const favSports = () => Object.values(teams()).map((t) => t.sport).filter((s, i, a) => a.indexOf(s) === i);
+// Sportifs suivis (joueur de tennis, cycliste, nageur…) : rangés avec les équipes, `a` les distingue.
+export const athletes = (t = teams()) => Object.values(t).filter((x) => x.a);
+const toks = (s) => norm(s).split(' ').filter(Boolean);
+/** « Moise Kouame » et « Moïse Kouamé » : mêmes mots, accents et ordre mis à part ; au moins deux mots. */
+export const sameName = (a, b) => { const x = toks(a), y = toks(b), s = x.length <= y.length ? x : y, l = s === x ? y : x; return s.length >= 2 && s.every((w) => l.indexOf(w) >= 0); };
+const tennisFan = (sport, x, t) => sport === 'tennis' && athletes(t).some((a) => a.sport === 'tennis' && sameName(a.en, x.en));
+export const isTeam = (sport, x) => !!teams()[teamKey(sport, x)] || tennisFan(sport, x, teams());
+/** Le match concerne-t-il une équipe ou un joueur favori ? */
+export const isFav = (m, t = teams()) => !!(t[teamKey(m.sport, m.home)] || t[teamKey(m.sport, m.away)] || tennisFan(m.sport, m.home, t) || tennisFan(m.sport, m.away, t));
+// Seuls les sports lus par l'API des matchs : un cycliste ou un nageur n'y a pas de rencontre, il se retrouve dans le guide.
+export const favSports = () => Object.values(teams()).map((t) => t.sport).filter((s, i, a) => a.indexOf(s) === i && SPORTS.some((x) => x.id === s));
+export const KINDS = [{ id: 'tennis', name: 'Tennis' }, { id: 'cyclisme', name: 'Cyclisme' }, { id: 'natation', name: 'Natation' }, { id: 'autre', name: 'Autre sport' }];
+/** Ajoute un sportif ; rend sa clé, ou '' si le nom est trop court. */
+export function addAthlete(name, kind) {
+  const n = String(name || '').replace(/\s+/g, ' ').trim(); if (toks(n).length < 2) return '';
+  const sport = kind === 'tennis' ? 'tennis' : 'autres', t = teams(), k = teamKey(sport, { en: n });
+  t[k] = { at: Date.now(), sport, a: 1, kind, n, en: n, s: n, logo: '', c: '#3a4152' };
+  kv.set('teams', t); document.dispatchEvent(new Event('teams')); return k;
+}
 /** Ajoute ou retire une équipe ; rend vrai si elle est maintenant favorite. */
 export function toggleTeam(sport, x) {
   const t = teams(), k = teamKey(sport, x), on = !t[k];
