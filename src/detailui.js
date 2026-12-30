@@ -301,10 +301,11 @@ function plotMore(m, sel) {
 // Aucun bouton de l'appli : Retour (ou Échap) ferme ; intégration refusée ou hors ligne : ouverture dans YouTube, comme avant.
 // `p` : à augmenter à chaque changement de trailer.html (Android garde les pages en cache sans revenir les vérifier).
 const TRAILER_PAGE = 'https://cocolegeek.github.io/IPTV_MAX_HOMEMADE/trailer.html';
-export function trailerPlay(key, from) {
+export function trailerPlay(key, from, bg) {
   const yt = () => window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(key), '_blank', 'noopener');
   const m = h(`<div class="modal trailer"><iframe class="tr-frame" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="tr-load"><i></i></div></div>`);
   const fr = $('.tr-frame', m);
+  if (bg) $('.tr-load', m).style.backgroundImage = `linear-gradient(rgba(5,5,7,.55),rgba(5,5,7,.8)),${bg}`; // l'image du film reste derrière l'animation
   let alive = false, done = false;
   const keep = (e) => { if (!m.contains(e.target)) fr.focus(); }; // la sélection ne passe jamais derrière le lecteur
   const close = () => {
@@ -343,7 +344,7 @@ function trailerButton(m, key) {
   const box = $('.d-sec', m);
   if (!box || $('.trailer', box)) return;
   const b = h(`<button data-f class="btn trailer">${I_TRAILER}<span class="lb">Bande-annonce</span></button>`);
-  b.onclick = () => trailerPlay(key, b);
+  b.onclick = () => { const g = $('.d-bg', m); trailerPlay(key, b, g && g.style.backgroundImage); };
   box.appendChild(b);
 }
 const initials = (n) => String(n).split(/[\s-]+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
