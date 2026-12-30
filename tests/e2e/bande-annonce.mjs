@@ -3,15 +3,16 @@
 //   node tests/e2e/bande-annonce.mjs android-tv|android-phone   APK debug sur émulateur (touches par adb, page pilotée par le débogage de la WebView)
 //   node tests/e2e/bande-annonce.mjs electron   logiciel de bureau (desktop/app doit contenir la page construite ; xvfb-run sous Linux)
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const { chromium, _electron } = createRequire(import.meta.url)('playwright');
 const mode = process.argv[2] || 'web';
+const { chromium, _electron } = mode.startsWith('android') ? {} : createRequire(import.meta.url)('playwright');
 mkdirSync('shots', { recursive: true });
-let page, close = async () => {}, server, ev, press, shot;
+let page, close = async () => {}, server, ev, press, shot, inYt;
 const droid = mode.startsWith('android');
+const tap = async () => { const [w, h] = execFileSync('adb', ['shell', 'wm', 'size']).toString().match(/(\d+)x(\d+)/).slice(1).map(Number); execFileSync('adb', ['shell', 'input', 'tap', String(w >> 1), String(h >> 1)]); };
 if (droid) {
   const PKG = 'com.cocolegeek.flux';
   const adb = (...a) => execFileSync('adb', a, { maxBuffer: 64 * 1024 * 1024 });
@@ -27,13 +28,15 @@ if (droid) {
       if (t) { ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('WebView')); }); }
     } catch { ws = null; await sleep(1000); }
   }
-  let id = 0; const waiting = new Map();
-  ws.onmessage = (m) => { const d = JSON.parse(m.data); const w = waiting.get(d.id); if (w) { waiting.delete(d.id); w(d); } };
-  ev = (expression) => new Promise((ok, no) => {
+  let id = 0, ctx = []; const waiting = new Map();
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.method === 'Runtime.executionContextCreated') ctx.push(d.params.context); if (d.method === 'Runtime.executionContextDestroyed') ctx = ctx.filter((c) => c.id !== d.params.executionContextId); const w = waiting.get(d.id); if (w) { waiting.delete(d.id); w(d); } };
+  ev = (expression, contextId) => new Promise((ok, no) => {
     const n = ++id; const timer = setTimeout(() => no(new Error('pas de réponse')), 10000);
     waiting.set(n, (d) => { clearTimeout(timer); if (d.error || (d.result && d.result.exceptionDetails)) return no(new Error('erreur page')); ok(d.result.result.value); });
-    ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
+    ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, returnByValue: true, ...(contextId ? { contextId } : {}) } }));
   });
+  ws.send(JSON.stringify({ id: ++id, method: 'Runtime.enable' }));
+  inYt = async (js) => { const c = ctx.filter((x) => /youtube/.test(x.origin)).pop(); return c ? ev(js, c.id) : null; };
   press = async (k) => { adb('shell', 'input', 'keyevent', { Enter: '23', Escape: '4', Back: '4', Right: '22', Left: '21', Up: '19', Down: '20' }[k]); };
   shot = async (n) => writeFileSync(`shots/bande-annonce-${mode}-${n}.png`, adb('exec-out', 'screencap', '-p'));
   await sleep(3000);
@@ -56,28 +59,46 @@ if (droid) {
   await page.goto('http://localhost:4181/?demo=1');
   await sleep(2000);
 }
-if (!droid) { ev = (js) => page.evaluate(js); press = (k) => page.keyboard.press(k); shot = (n) => page.screenshot({ path: `shots/bande-annonce-${mode}-${n}.png` }); }
+if (!droid) { inYt = async (js) => { const f = page.frames().find((x) => /youtube/.test(x.url())); return f ? f.evaluate(js) : null; }; ev = (js) => page.evaluate(js); press = mode === 'electron' && process.platform === 'linux' ? async (k) => { execFileSync('xdotool', ['key', { ' ': 'space', ArrowRight: 'Right' }[k] || k]); } : (k) => page.keyboard.press(k); shot = (n) => page.screenshot({ path: `shots/bande-annonce-${mode}-${n}.png` }); }
 const wait = async (what, s, js) => { for (const t = Date.now() + s * 1000; Date.now() < t; await sleep(400)) { if (await ev(js).catch(() => false)) return true; } console.log('ÉCHEC :', what); return false; };
 let bad = 0; const ok = (b, m) => { console.log(b ? 'OK    :' : 'ÉCHEC :', m); if (!b) bad++; };
-await ev("window.open = (u) => { window.__opened = u; }; window.__opened = ''; window.__ytlog = []");
-await ev("window.potiTrailer('aqz-KE-bpKQ', null)");
+const etat = () => inYt(`(function () { var p = document.querySelector('.html5-video-player'), v = document.querySelector('video'), a = document.activeElement, e = document.querySelector('.ytp-error-content, .ytp-error');
+  return JSON.stringify({ mode: p ? (p.className.match(/\b(\w+-mode|ad-\w+)\b/g) || []).join(' ') : 'aucun lecteur', t: v ? Math.round(v.currentTime * 10) / 10 : -1, pause: v ? v.paused : null, focus: a ? (a.getAttribute('aria-label') || a.className || a.tagName).slice(0, 60) : '', erreur: e ? e.innerText.slice(0, 200) : '', texte: p ? '' : document.body.innerText.slice(0, 200), ua: navigator.userAgent.slice(0, 60) }); })()`).then((x) => x && JSON.parse(x), (e) => ({ illisible: e.message.slice(0, 150) }));
+const voir = async (quoi) => { const x = await etat(); console.log('ÉTAT  :', quoi, JSON.stringify(x)); return x || {}; };
+// Capture réduite, écrite dans le journal (les artefacts ne sont pas toujours accessibles).
+const photo = async (n) => { try { await shot(n); const f = `shots/bande-annonce-${mode}-${n}`; execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', f + '.png', '-vf', 'scale=-2:400', '-q:v', '9', f + '.jpg']); console.log(`PHOTO:${mode}-${n}:` + readFileSync(f + '.jpg').toString('base64')); } catch (e) { console.log('photo impossible', n, e.message.slice(0, 100)); } };
+await ev("window.open = (u) => { window.__opened = u; }; window.__opened = ''; window.__ytlog = []; 1");
+await ev("window.potiTrailer('aqz-KE-bpKQ', null); 1");
 ok(await wait('démarrage', 45, "!!document.querySelector('.modal.trailer[data-ok]')"), 'le lecteur répond');
-await sleep(6000);
-await shot('lecture');
-console.log('messages du lecteur :', await ev('(window.__ytlog || []).slice(-25).join(" ")'));
-console.log('focus :', await ev("document.activeElement ? document.activeElement.tagName + '.' + document.activeElement.className : '-'"));
-await press('Enter'); // touche OK / Entrée : le lecteur YouTube la reçoit-il (pause) ?
-await sleep(3000);
-await shot('apres-ok');
-console.log('messages après OK :', await ev('(window.__ytlog || []).slice(-25).join(" ")'));
+let a = {};
+for (let i = 0; i < 12; i++) { a = (await etat()) || {}; if (a.t > 0.5) break; await sleep(1500); }
+await voir('ouverture'); await photo('ouverture');
+console.log('messages :', await ev('(window.__ytlog || []).slice(-12).join(" ")'));
+ok(await ev("document.activeElement.tagName === 'IFRAME'"), 'le lecteur YouTube a les commandes');
+if (!(a.t > 0.5)) console.log('NON VÉRIFIÉ : la vidéo ne démarre pas sur cette machine ; pause, avance et « Passer » non essayés');
+else {
+  ok(true, 'la vidéo joue');
+  if (mode !== 'android-phone') {
+    const b = mode === 'android-tv' ? 'Enter' : ' ';
+    await press(b); await sleep(1200); const p1 = await voir('après OK'); ok(p1.pause === true, 'OK met en pause'); await photo('pause');
+    await press(b); await sleep(1200); const p2 = await voir('après OK'); ok(p2.pause === false, 'OK relance');
+    await press(droid ? 'Right' : 'ArrowRight'); await sleep(1200); const p3 = await voir('après Droite'); ok(p3.t > p2.t + 3, 'Droite avance');
+    if (droid) {
+      const vus = []; for (let i = 0; i < 5; i++) { await press('Down'); await sleep(400); vus.push((await etat()).focus); }
+      console.log('sélection avec Bas :', vus.join(' > ')); await photo('commandes');
+      ok(new Set(vus).size > 2, 'Bas parcourt les commandes de YouTube');
+    }
+  } else { await tap(); await sleep(800); await photo('toucher'); await voir('après un toucher'); }
+}
 await press(droid ? 'Back' : 'Escape');
-if (mode === 'web') await ev("document.querySelector('.modal.trailer')._close()"); // Chromium seul : Échap dans le lecteur n'atteint pas la page (seul le logiciel de bureau le capte) ; on vérifie la fermeture elle-même
-ok(await wait('fermeture', 6, "!document.querySelector('.modal.trailer')"), mode === 'web' ? 'la fermeture retire la bande-annonce' : (droid ? 'Retour ferme la bande-annonce' : 'Échap ferme la bande-annonce, même avec le lecteur au clavier'));
+if (mode === 'web') await ev("document.querySelector('.modal.trailer')._close()"); // Échap dans le lecteur : seul le logiciel de bureau le capte
+ok(await wait('fermeture', 6, "!document.querySelector('.modal.trailer')"), mode === 'web' ? 'fermeture' : 'Retour / Échap ferme, même quand le lecteur a les commandes');
 await sleep(500);
 ok(await ev("!document.querySelector('.tr-frame')"), 'le lecteur est retiré (son coupé)');
+if (droid) ok(/flux/.test(execFileSync('adb', ['shell', 'dumpsys window | grep mCurrentFocus']).toString()), "Retour n'a pas quitté l'appli");
 // Vidéo inexistante : doit se replier sur YouTube.
-await ev("window.potiTrailer('zzzzzzzzzzz', null)");
-ok(await wait('secours', 25, "!!window.__opened"), 'vidéo refusée : ouverture dans YouTube (' + await ev('window.__opened') + ')');
+await ev("window.potiTrailer('zzzzzzzzzzz', null); 1");
+ok(await wait('secours', 25, "!!window.__opened"), 'vidéo refusée : ouverture dans YouTube');
 ok(!(await ev("!!document.querySelector('.modal.trailer')")), 'le lecteur est fermé après le secours');
 await close();
 try { if (server) process.kill(-server.pid); } catch {}

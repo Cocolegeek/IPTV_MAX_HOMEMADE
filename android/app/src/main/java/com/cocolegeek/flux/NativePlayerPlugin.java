@@ -33,6 +33,13 @@ public class NativePlayerPlugin extends Plugin {
     }
 
     /** Retour depuis l'accueil : l'application passe en arrière-plan sans être détruite (reprise instantanée, comme les autres applications). */
+    /** Bande-annonce ouverte ou fermée : sur TV, la télécommande pilote alors les commandes de YouTube (voir MainActivity.dispatchKeyEvent). */
+    @PluginMethod
+    public void trailerKeys(PluginCall call) {
+        MainActivity.trailerKeys = Boolean.TRUE.equals(call.getBoolean("on", false));
+        call.resolve();
+    }
+
     @PluginMethod
     public void minimize(PluginCall call) {
         getActivity().moveTaskToBack(true);

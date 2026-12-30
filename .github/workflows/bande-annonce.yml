@@ -4,7 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tests/e2e/bande-annonce.mjs', 'src/detailui.js', 'public/trailer.html', '.github/workflows/bande-annonce.yml']
+    paths: ['tests/e2e/bande-annonce.mjs', 'src/detailui.js', 'android/app/src/main/java/com/cocolegeek/flux/MainActivity.java', 'desktop/main.js', 'public/trailer.html', '.github/workflows/bande-annonce.yml']
+concurrency:
+  group: bande-annonce
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -18,6 +21,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm i --no-save playwright@1.56.1
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
       - run: node tests/e2e/bande-annonce.mjs web
         env: { CHANNEL: chrome }
       - uses: actions/upload-artifact@v4
@@ -36,7 +40,8 @@ jobs:
       - run: npm ci
         working-directory: desktop
       - run: npm i --no-save playwright@1.56.1
-      - run: xvfb-run -a node tests/e2e/bande-annonce.mjs electron
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg xdotool xvfb openbox > /dev/null
+      - run: xvfb-run -a sh -c 'openbox & sleep 1; node tests/e2e/bande-annonce.mjs electron'
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: captures-bande-annonce-linux, path: shots }
@@ -73,6 +78,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30

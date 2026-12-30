@@ -18,6 +18,9 @@ export const playNative = (options) => player.play({ ...options, userAgent });
 // Position envoyée pendant la lecture par le lecteur natif : { index, position, duration }.
 export const onNativeProgress = (cb) => { if (desktop) { if (desktop.onProgress) desktop.onProgress(cb); } else if (Capacitor.isNativePlatform()) player.addListener('progress', cb); };
 
+// Bande-annonce sur TV Android : la télécommande est traduite pour le lecteur YouTube (MainActivity.java).
+export const trailerKeys = (on) => { if (isTv && !desktop && Capacitor.isNativePlatform()) player.trailerKeys({ on }).catch(() => {}); };
+
 // Quitter = passer l'app en arrière-plan (moveTaskToBack) : elle reste en mémoire et reprend là où elle était, sans redémarrer.
 const leave = () => player.minimize().catch(() => App.exitApp());
 
