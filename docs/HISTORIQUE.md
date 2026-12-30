@@ -1,7 +1,7 @@
 <!-- Journal détaillé de toutes les sessions (≈150 Ko). Ne pas le lire en entier : chercher avec `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`. Le résumé à jour est MEMORY.md. -->
 # État du projet (au 5 décembre 2026)
 
-- **Page Télécharger (30 déc.)** : grille des fonctions de 6 à 12 tuiles (matchs en direct, guide TV, hors connexion, passer l'intro, sous-titres sur mesure, profils). Comparatif inchangé : pas de source officielle sur les concurrents pour ces fonctions.
+- **Page Télécharger (30 déc.)** : grille des fonctions de 6 à 12 tuiles (matchs en direct, guide TV, hors connexion, passer l'intro, sous-titres sur mesure, profils). Comparatif : ligne « Films hors connexion » (30 déc. : non mentionné sur les fiches TiviMate, XCIPTV et Smarters ; IBO non consulté). « Enregistrement » reste à Non : l'appli n'enregistre pas le direct.
 
 - **Réglages TV façon Google TV (30 déc., demande utilisateur : « copie la navigation Google TV, simple à la télécommande »)** :
   - *Principe* : `tvSettings` (`src/settingstv.js`) reprend les mêmes `pages` ; niveaux 0 rubriques, 1 rubrique, 2 valeurs. La colonne de droite suit la ligne choisie (`focusitem`) et passe à gauche quand on entre. `nav.js` donne les flèches à `v._key` ; `goBack` appelle `v._back`.
