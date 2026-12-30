@@ -219,7 +219,13 @@ jobs:
           # Étiquette « v3.k.N » : les anciennes applications ne lisent que le dernier nombre (N, qui croît toujours) ; le titre montre « 3.k ».
           VERSION: v${{ needs.version.outputs.label }}.${{ needs.version.outputs.build }}
           LABEL: ${{ needs.version.outputs.label }}
-        run: gh release create "$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Potimarron TV $LABEL" --notes-file notes.md --latest
+        # GitHub refuse (403) de poser une étiquette sur un commit dont les fichiers de .github/workflows ne sont plus ceux de main
+        # (un autre commit les a changés pendant la construction) : l'étiquette va alors sur le dernier commit de main.
+        run: |
+          CIBLE="$GITHUB_SHA"
+          git fetch -q origin main
+          if ! git diff --quiet "$GITHUB_SHA" origin/main -- .github/workflows; then CIBLE=$(git rev-parse origin/main); echo "Étiquette posée sur $CIBLE (workflows modifiés depuis)."; fi
+          gh release create "$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$CIBLE" --title "Potimarron TV $LABEL" --notes-file notes.md --latest
       - name: Noter le détail dans le dépôt
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
