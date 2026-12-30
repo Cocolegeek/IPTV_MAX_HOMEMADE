@@ -1,6 +1,6 @@
 // Téléchargements hors connexion (téléphone, tablette, ordinateur) : films et épisodes gardés dans l'application.
 // Le fichier est écrit par le plugin natif `Downloader` (ou desktop/downloads.js) ; ici : liste, progression, pause pendant une lecture, suppression.
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { account, kv } from './store.js';
 import { login, streamUrl } from './api.js';
 import { isTv } from './native.js';
@@ -9,7 +9,7 @@ const desk = window.fluxDesktop && window.fluxDesktop.downloads; // ordinateur :
 const phone = Capacitor.getPlatform() === 'android' && !isTv;
 export const canDownload = phone || !!desk;
 export const hasWifiChoice = phone;
-const deskApi = () => { const o = { addListener: (_n, cb) => desk.on(cb) }; ['start', 'pause', 'pauseAll', 'remove', 'list'].forEach((n) => { o[n] = (a) => desk.call(n, a); }); return o; };
+const deskApi = () => { const o = { addListener: (_n, cb) => desk.on(cb) }; ['start', 'pause', 'pauseAll', 'remove', 'list', 'size'].forEach((n) => { o[n] = (a) => desk.call(n, a); }); return o; };
 const dl = desk ? deskApi() : phone ? registerPlugin('Downloader') : null;
 const UA = 'VLC/3.0.20 LibVLC/3.0.20';
 const subs = new Set();
@@ -118,4 +118,12 @@ if (dl) dl.list().then((r) => {
 }, () => {});
 
 export const size = (b) => (b >= 1e9 ? (b / 1e9).toFixed(b < 1e10 ? 1 : 0).replace('.', ',').replace(',0', '') + ' Go' : Math.max(1, Math.round(b / 1e6)) + ' Mo');
+/** Taille annoncée par le serveur (en-têtes seulement, rien n'est téléchargé) ; 0 si elle manque. */
+export async function headSize(url) {
+  if (desk) return dl.size({ url });
+  if (!phone) return 0;
+  const r = await CapacitorHttp.request({ method: 'HEAD', url, headers: { 'User-Agent': UA, 'Accept-Encoding': 'identity' }, responseType: 'text', connectTimeout: 8000, readTimeout: 8000 });
+  const k = Object.keys(r.headers || {}).filter((x) => x.toLowerCase() === 'content-length')[0];
+  return r.status === 200 && k ? +r.headers[k] || 0 : 0;
+}
 export const freeSpace = () => (dl ? dl.list().then((r) => r.free || 0, () => 0) : Promise.resolve(0));

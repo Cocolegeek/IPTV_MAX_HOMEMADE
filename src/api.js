@@ -188,7 +188,7 @@ export async function seriesInfo(a, id, bg) {
   const j = await maybeQuiet(bg, () => call(a, 'get_series_info', '&series_id=' + id));
   const seasons = {};
   Object.entries(j.episodes || {}).forEach(([s, eps]) => {
-    seasons[s] = eps.map((e) => ({ id: e.id, title: e.title, num: e.episode_num, ext: e.container_extension || 'mp4', plot: e.info && e.info.plot, img: e.info && e.info.movie_image, dur: e.info && e.info.duration }));
+    seasons[s] = eps.map((e) => ({ id: e.id, title: e.title, num: e.episode_num, ext: e.container_extension || 'mp4', plot: e.info && e.info.plot, img: e.info && e.info.movie_image, dur: e.info && e.info.duration, ...(e.info && +e.info.bitrate > 0 ? { bitrate: +e.info.bitrate, duration_secs: +e.info.duration_secs || 0 } : {}) }));
   });
   return { seasons, info: j.info || {} };
 }

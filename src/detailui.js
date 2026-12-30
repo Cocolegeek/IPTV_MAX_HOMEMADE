@@ -1,5 +1,6 @@
 // Fiche d’un film ou d’une série, acteurs, saisons, titres proches.
-import { dlButton, seasonButton, downloadMany } from './downloadsui.js';
+import { dlButton, seasonButton, downloadMany, launch, fileUrl } from './downloadsui.js';
+import { fileSize, sumSizes, sizeLabel } from './dlsize.js';
 import * as api from './api.js';
 import { details, collection, person, cleanTitle, nice, episodeStills } from './tmdb.js';
 import { createIndex, norm } from './search.js';
@@ -71,7 +72,7 @@ export async function similarTo(it) {
   }
   return { items: out, backdrop: d && d.backdrop };
 }
-export const episodesOf = (series, info, s) => info.seasons[s].map((x) => ({ type: 'ep', id: x.id, ext: x.ext, name: `${series.name} · S${s}E${x.num}`, key: 'ep' + x.id, parent: series, season: s, num: x.num, ept: epName(x.title, series.name, x.num), img: x.img || '', plot: x.plot || '', dur: x.dur || '' }));
+export const episodesOf = (series, info, s) => info.seasons[s].map((x) => ({ type: 'ep', id: x.id, ext: x.ext, name: `${series.name} · S${s}E${x.num}`, key: 'ep' + x.id, parent: series, season: s, num: x.num, ept: epName(x.title, series.name, x.num), img: x.img || '', ...(x.bitrate ? { bitrate: x.bitrate, duration_secs: x.duration_secs, duration: x.dur } : {}), plot: x.plot || '', dur: x.dur || '' }));
 const sagaName = (n) => String(n || '').replace(/\s*[-–]?\s*[([]?(saga|collection)[)\]]?\s*$/i, '').replace(/^(saga|collection)\s*/i, '').trim();
 // « Le Seigneur des anneaux : Le Retour du roi » → « Le Retour du roi » sous l'affiche (le nom de la saga est déjà le titre de la rangée) ; « Shrek 2 » reste entier.
 export function sagaTitle(title, name) {
@@ -399,8 +400,12 @@ export async function open(it, card) {
   const sec = h('<div class="d-sec"></div>'), like = likeButton(it);
   like.appendChild(h('<span class="lb">Favori</span>'));
   sec.appendChild(like);
-  let db = null;
-  if (it.type === 'movie') { db = dlButton(it, false); if (db) { db.classList.add('chip'); sec.appendChild(db); } }
+  let db = null, setVerUi = () => {};
+  const many = it.vars && it.vars.length > 1;
+  // Film en plusieurs versions : le bouton demande laquelle, avec sa taille ; la fiche (et la lecture) passent sur la version téléchargée.
+  const askFilm = (b) => askVersion(it.vars, chosen(it).id, (v) => fileSize('m' + v.id, () => (String(v.id) === String(it.id) ? infoP : api.vodInfo(S.acct, v.id)), fileUrl(it, v)),
+    (id) => { rememberQ(it, id); setVerUi(id); b._draw(); launch(it); }, b);
+  if (it.type === 'movie') { db = dlButton(it, false, many ? askFilm : null); if (db) { db.classList.add('chip'); sec.appendChild(db); } }
   if (narrow()) $('.d-main', m).appendChild(sec); else act.appendChild(sec);
   const mainBtn = (label, run) => {
     const old = $('.btn.primary', act), b = h(`<button data-f class="btn primary">${I_PLAY}<span>${esc(label)}</span></button>`);
@@ -413,7 +418,7 @@ export async function open(it, card) {
     const pr = progOf(it);
     focus(mainBtn(pr && pr.t > 30 ? 'Reprendre à ' + fmt(pr.t) : 'Lecture', () => { leaveFor(m); play(it, [it], 0, pr && pr.t); }), false, onTouch());
     // Plusieurs versions du film : celle qui va démarrer est écrite, et se change ici (le lecteur retient le même choix).
-    verField(m, it.vars, () => chosen(it).id, (id) => { rememberQ(it, id); if (db) db._draw(); }); // le téléchargement suit la version choisie
+    setVerUi = verField(m, it.vars, () => chosen(it).id, (id) => { rememberQ(it, id); if (db) db._draw(); }); // le téléchargement suit la version choisie
   } else {
     let want = false; // Lecture touchée avant l'arrivée des épisodes : l'épisode part dès que la liste est là
     const wait0 = warm ? null : mainBtn('Lecture', () => { want = true; const b = $('.btn.primary', act); if (b) { b.classList.add('wait'); const l = $('span', b); if (l) l.textContent = 'Chargement…'; } });
@@ -434,18 +439,33 @@ export async function open(it, card) {
       return got;
     };
     if (!Object.keys(info.seasons).length) { info = await refill(info); }
+    const infos = new Map(); // versions déjà demandées pour connaître leur taille
+    const infoOf = async (id) => { if (String(id) === String(verId(it))) return info; if (!infos.has(id)) infos.set(id, await api.seriesInfo(S.acct, id).catch(noInfo)); return infos.get(id); };
     const switchVer = async (id) => {
       setVer(it, id);
       const n = ++turn;
       act.classList.add('wait'); // les boutons gardent leur place pendant le chargement de l'autre version
       $('#eps', m).innerHTML = '<div class="sk ep-sk"></div><div class="sk ep-sk"></div><div class="sk ep-sk"></div>';
-      const got = await api.seriesInfo(S.acct, id).catch(noInfo);
+      const kept = infos.get(id), got = kept && Object.keys(kept.seasons).length ? kept : await api.seriesInfo(S.acct, id).catch(noInfo);
       if (!m.parentNode || n !== turn) return;
       info = got;
       act.classList.remove('wait');
       render(true);
     };
-    verField(m, it.vars, () => verId(it), switchVer);
+    setVerUi = verField(m, it.vars, () => verId(it), switchVer);
+    // Série en plusieurs versions : `take(info)` rend les épisodes voulus dans une version donnée.
+    const askSeries = (take, b) => askVersion(it.vars, verId(it), async (v) => {
+      const eps = take(await infoOf(v.id));
+      return !eps.length ? 'Indisponible' : sumSizes(eps) || (eps.length === 1 ? fileSize('e' + eps[0].id, async () => null, fileUrl(eps[0])) : null);
+    }, async (id) => {
+      if (String(id) !== String(verId(it))) {
+        setVerUi(id); await switchVer(id);
+        if (!m.parentNode) return;
+        if (!$('.focus', m)) focus($('.ver-pick', m) || $('.d-close', m), false);
+      }
+      const eps = take(info);
+      if (eps.length) downloadMany(eps); else toast('Indisponible dans cette version');
+    }, b);
     const render = (changed) => {
       const seasons = Object.keys(info.seasons);
       m.querySelectorAll('.sn-bar, .ep-head').forEach((e) => e.remove());
@@ -471,7 +491,10 @@ export async function open(it, card) {
         const every = seasons.reduce((n, x) => n + info.seasons[x].length, 0);
         const opts = [['s', 'Saison ' + shown, nEp(info.seasons[shown].length)]];
         if (seasons.length > 1) opts.push(['all', 'Toute la série', seasons.length + ' saisons, ' + nEp(every)]);
-        chooseSheet('Télécharger', opts, '', (v) => downloadMany(v === 'all' ? seasons.reduce((q, x) => q.concat(queueOf(x)), []) : queueOf(shown)), from);
+        const cur = shown, take = (v) => (inf) => (v === 'all' ? Object.keys(inf.seasons) : inf.seasons[cur] ? [cur] : []).reduce((q, x) => q.concat(episodesOf(it, inf, x)), []);
+        if (!many) opts.forEach((o) => { o[3] = sizeLabel(sumSizes(take(o[0])(info))); });
+        // La feuille des versions s'ouvre une fois celle-ci refermée (sinon le focus repartirait derrière elle).
+        chooseSheet('Télécharger', opts, '', (v) => (many ? setTimeout(() => askSeries(take(v), from), 0) : downloadMany(take(v)(info))), from);
       }) : null;
       const showSeason = (s) => {
         shown = s; if (dlB) dlB.paint();
@@ -479,7 +502,7 @@ export async function open(it, card) {
         const thumbs = [];
         info.seasons[s].forEach((e) => {
           const row = h(`<div data-f class="ep"><div class="eth"><div class="n">${esc(e.num)}</div>${epBar(epPct(it, s, e.num))}</div><div class="et"><b>${esc(epName(e.title, it.name, e.num))}</b><small>${esc(clock(e.dur))}</small><div class="pl">${esc(e.plot || '')}</div></div></div>`);
-          { const eo = queueOf(s)[info.seasons[s].indexOf(e)], db = dlButton(eo, true); if (db) $('.et', row).parentNode.appendChild(db); }
+          { const eo = queueOf(s)[info.seasons[s].indexOf(e)], db = dlButton(eo, true, many ? (b) => askSeries((inf) => (inf.seasons[s] ? episodesOf(it, inf, s) : []).filter((x) => String(x.num) === String(e.num)).slice(0, 1), b) : null); if (db) $('.et', row).parentNode.appendChild(db); }
           row.onclick = () => { const q = queueOf(s), at = info.seasons[s].indexOf(e); const from = epResume(it, s, e.num); leaveFor(m, true); play(q[at], q, at, from); };
           row._ep = s + '/' + e.num;
           const th = $('.eth', row);
@@ -554,32 +577,46 @@ function field(cls, label, value, aria) {
 }
 function verField(m, vars, cur, pick) {
   const box = $('.d-ver', m);
-  if (!vars || vars.length < 2) { box.remove(); return; }
+  if (!vars || vars.length < 2) { box.remove(); return () => {}; }
   const now = () => vars.filter((v) => String(v.id) === String(cur()))[0] || vars[0];
-  // Même définition côte à côte dans la liste (4K, puis Full HD…), en gardant l'ordre de préférence.
-  const heads = [], cutAt = (v) => String(v.label).split(' · ');
-  vars.forEach((v) => { const k = cutAt(v)[0]; if (heads.indexOf(k) < 0) heads.push(k); });
-  const list = [].concat(...heads.map((k) => vars.filter((v) => cutAt(v)[0] === k))).map((v) => [v.id, cutAt(v)[0], cutAt(v).slice(1).join(' · ')]);
   const b = field('ver-pick', 'Version', now().label, 'Version : ' + now().label);
-  b.onclick = () => chooseSheet('Version', list, now().id, (id) => {
-    const v = vars.filter((x) => String(x.id) === String(id))[0];
+  const show = (v) => { $('b', b).textContent = v.label; b.setAttribute('aria-label', 'Version : ' + v.label); };
+  const byId = (id) => vars.filter((x) => String(x.id) === String(id))[0];
+  b.onclick = () => chooseSheet('Version', verRows(vars), now().id, (id) => {
+    const v = byId(id);
     if (!v || v.id === now().id) return;
-    $('b', b).textContent = v.label; b.setAttribute('aria-label', 'Version : ' + v.label);
-    pick(v.id);
+    show(v); pick(v.id);
   }, b);
   box.appendChild(b);
+  return (id) => { const v = byId(id); if (v) show(v); };
+}
+// Lignes [identifiant, définition, détail]. Même définition côte à côte (4K, puis Full HD…), en gardant l'ordre de préférence.
+function verRows(vars) {
+  const heads = [], cutAt = (v) => String(v.label).split(' · ');
+  vars.forEach((v) => { const k = cutAt(v)[0]; if (heads.indexOf(k) < 0) heads.push(k); });
+  return [].concat(...heads.map((k) => vars.filter((v) => cutAt(v)[0] === k))).map((v) => [v.id, cutAt(v)[0], cutAt(v).slice(1).join(' · ')]);
+}
+// Choix de la version à télécharger : les tailles arrivent l'une après l'autre (`sizeOf(version)` : taille, texte ou null) ; on peut choisir sans attendre.
+async function askVersion(vars, cur, sizeOf, pick, from) {
+  const rows = verRows(vars), sheet = chooseSheet('Télécharger', rows.map((r) => r.concat('…')), cur, pick, from);
+  for (const [id] of rows) {
+    if (sheet._out || !sheet.isConnected) return;
+    const s = await sizeOf(vars.filter((v) => v.id === id)[0]).catch(() => null);
+    sheet._size(id, typeof s === 'string' ? s : sizeLabel(s) || 'Taille inconnue');
+  }
 }
 // Liste des saisons d'une série.
 function chooseSeason(list, cur, pick, from) {
   chooseSheet('Saison', list.map(([v, n]) => [v, 'Saison ' + v, n + ' épisode' + (n > 1 ? 's' : '')]), cur, pick, from);
 }
-// Feuille de choix (saisons, versions) : [valeur, titre, détail].
+// Feuille de choix (saisons, versions) : [valeur, titre, détail, taille].
 function chooseSheet(title, list, cur, pick, from) {
   const m = h(`<div class="modal seasons"><div class="sn-bg"></div><div class="sn-sheet" role="listbox"><h3>${title}</h3><div class="sn-list scroll-y"></div></div></div>`);
   const box = $('.sn-list', m), last = from || current();
-  list.forEach(([v, label, sub]) => {
+  list.forEach(([v, label, sub, sz]) => {
     const on = String(v) === String(cur);
-    const b = h(`<button data-f class="sn-item${on ? ' on' : ''}" role="option" aria-selected="${on}"><span>${esc(label)}</span><small>${esc(sub)}</small>${on ? I_CHECK : ''}</button>`);
+    const b = h(`<button data-f class="sn-item${on ? ' on' : ''}" role="option" aria-selected="${on}"><span>${esc(label)}</span><small>${esc(sub)}</small>${sz != null ? `<em>${esc(sz)}</em>` : ''}${on ? I_CHECK : ''}</button>`);
+    b._v = v;
     b.onclick = () => { pick(v); m._close(); };
     box.appendChild(b);
   });
@@ -600,4 +637,6 @@ function chooseSheet(title, list, cur, pick, from) {
   const sel = $('.sn-item.on', m) || $('.sn-item', m);
   focus(sel, false);
   box.scrollTop = Math.max(0, sel.offsetTop - (box.clientHeight - sel.offsetHeight) / 2);
+  m._size = (v, t) => Array.prototype.forEach.call(box.children, (b) => { if (b._v === v) $('em', b).textContent = t; });
+  return m;
 }

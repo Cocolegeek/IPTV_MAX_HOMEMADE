@@ -593,3 +593,8 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - Pastille « Nouveau » : seulement si une note n'a pas été lue (`seenNotes`), plus à chaque version ; elle s'éteint à l'ouverture.
 - Croix des fenêtres décalée au tactile (`top` et `right` hérités avec `position:relative`) : corrigé pour toutes les fenêtres à en-tête.
 - Fiche film : le bouton Télécharger se met à jour quand on change de version (le fichier téléchargé suivait déjà la version choisie).
+
+## 30 déc. (16 h) : choix de la qualité au téléchargement
+- Plusieurs versions : « Télécharger » (film, épisode, saison, série) ouvre une feuille avec la taille de chacune (`askVersion` dans `detailui.js`, `src/dlsize.js`). Une seule version : départ direct, comme avant. La fiche passe sur la version choisie, sinon la lecture hors connexion ne la retrouverait pas.
+- Taille « ≈ » : débit × durée de la fiche du serveur, sans connexion vidéo. Sans débit : une requête HEAD par version, l'une après l'autre, jamais pendant un téléchargement, arrêt au premier refus (« Taille inconnue »). Tailles gardées (`dlSize`).
+- Essayé dans Chromium avec un faux serveur (téléphone et ordinateur), HEAD testé côté ordinateur (`tests/downloads.test.js`) ; HEAD Android (CapacitorHttp) jamais essayé.

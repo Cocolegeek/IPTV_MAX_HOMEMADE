@@ -120,9 +120,9 @@
     "semantic_hash": ""
   },
   "desktop/main.js": {
-    "mtime": 1798632048.322962,
-    "seen": 1798632278.2235062,
-    "ast_hash": "a295c397cc6bdc00f9f6378035cba704",
+    "mtime": 1798642989.8638864,
+    "seen": 1798643156.070956,
+    "ast_hash": "ead265a6f321e3bb43162433d5a01594",
     "semantic_hash": ""
   },
   "desktop/mpv-ui/potimarron.lua": {
@@ -174,9 +174,9 @@
     "semantic_hash": ""
   },
   "src/api.js": {
-    "mtime": 1798632048.338962,
-    "seen": 1798632278.2235234,
-    "ast_hash": "c81dabf7f7653332e4f602572683c6eb",
+    "mtime": 1798642989.8633265,
+    "seen": 1798643156.0709767,
+    "ast_hash": "c1b206df2084217f680d96f3e4ec94ec",
     "semantic_hash": ""
   },
   "src/app.js": {
@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "src/style.css": {
-    "mtime": 1798642281.4745948,
-    "seen": 1798642344.4598815,
-    "ast_hash": "1bdc1ca38f7afd7644f2e24e65778974",
+    "mtime": 1798642989.8671503,
+    "seen": 1798643156.0710576,
+    "ast_hash": "1ce08a37d55995d76563a1b89b8d4f7f",
     "semantic_hash": ""
   },
   "src/tmdb.js": {
@@ -732,9 +732,9 @@
     "semantic_hash": ""
   },
   "docs/HISTORIQUE.md": {
-    "mtime": 1798642342.181957,
-    "seen": 1798642344.4599369,
-    "ast_hash": "7171f0f539c92218d79fddeef3a3a2ae",
+    "mtime": 1798643152.9829576,
+    "seen": 1798643156.0711536,
+    "ast_hash": "989598f50d3d7714dbd45f8ef21e5a62",
     "semantic_hash": ""
   },
   ".github/dependabot.yml": {
@@ -798,9 +798,9 @@
     "semantic_hash": ""
   },
   "src/detailui.js": {
-    "mtime": 1798642281.4726627,
-    "seen": 1798642344.4598384,
-    "ast_hash": "742acc3716235710ef19a17d639ee9dc",
+    "mtime": 1798643087.4042444,
+    "seen": 1798643156.0709872,
+    "ast_hash": "ee125d9876c28559de771746ccae87c0",
     "semantic_hash": ""
   },
   "src/dom.js": {
@@ -1362,15 +1362,15 @@
     "semantic_hash": ""
   },
   "src/downloads.js": {
-    "mtime": 1798632048.338962,
-    "seen": 1798632278.223536,
-    "ast_hash": "8166a8b614e3c6d9570481d5018e4fc4",
+    "mtime": 1798642989.8636518,
+    "seen": 1798643156.070994,
+    "ast_hash": "e1d7ca8057ea921e727aedfa14c6c0b6",
     "semantic_hash": ""
   },
   "src/downloadsui.js": {
-    "mtime": 1798642281.4735906,
-    "seen": 1798642344.4598432,
-    "ast_hash": "b558bb07c55469ebb9a75994017521e2",
+    "mtime": 1798642989.8644416,
+    "seen": 1798643156.0709956,
+    "ast_hash": "7afd0e0be3199c91030c1baffc137b7b",
     "semantic_hash": ""
   },
   "src/epg.js": {
@@ -1422,15 +1422,15 @@
     "semantic_hash": ""
   },
   "desktop/downloads.js": {
-    "mtime": 1798632048.322962,
-    "seen": 1798632278.2235034,
-    "ast_hash": "86fa379364e1509939b5e54c6036ffc1",
+    "mtime": 1798642989.8641112,
+    "seen": 1798643156.070952,
+    "ast_hash": "54bd20acc9c930e290c954e055b8bbd3",
     "semantic_hash": ""
   },
   "tests/downloads.test.js": {
-    "mtime": 1798632048.342962,
-    "seen": 1798632278.2235894,
-    "ast_hash": "29d612c8963b30178c6d05b23b61b04b",
+    "mtime": 1798643042.1768847,
+    "seen": 1798643156.0710814,
+    "ast_hash": "82f664746369d34058a647d3f96b175e",
     "semantic_hash": ""
   },
   "tools/testbed/charge.mjs": {
@@ -1446,9 +1446,15 @@
     "semantic_hash": ""
   },
   "src/notes.js": {
-    "mtime": 1798642281.414142,
-    "seen": 1798642344.4598618,
-    "ast_hash": "52ec042294983942fba6b9ce36282722",
+    "mtime": 1798643152.9829576,
+    "seen": 1798643156.0710258,
+    "ast_hash": "a9fdfef9d340cc7968dc45750fe6b2e4",
+    "semantic_hash": ""
+  },
+  "src/dlsize.js": {
+    "mtime": 1798642989.8211563,
+    "seen": 1798643156.0709903,
+    "ast_hash": "19bdc1303e6705f98152f38dd4ee9ce2",
     "semantic_hash": ""
   },
   "desktop/package-lock.json": {

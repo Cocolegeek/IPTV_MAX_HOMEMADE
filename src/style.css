@@ -896,6 +896,9 @@ html.side input.focus,html.side input:focus{box-shadow:none}
 .sn-list{position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:.2rem .6rem .7rem}
 .sn-item{display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;-webkit-box-pack:justify;justify-content:space-between;width:100%;padding:.95rem 1rem;border-radius:.75rem;text-align:left;font-size:1.05rem;font-weight:600;color:#c9ccd6}
 .sn-item small{-webkit-box-flex:1;flex:1 1 auto;margin-left:.7rem;font-size:.92rem;font-weight:500;color:var(--mut)}
+.sn-item em{-webkit-box-flex:0;flex:0 0 auto;margin-left:.8rem;font-style:normal;font-size:.92rem;font-weight:500;color:var(--mut);white-space:nowrap}
+.sn-item.focus em{color:#444}
+html.touch .sn-item.focus em{color:var(--mut)}
 .sn-item .i-line{flex:0 0 auto;width:1.35rem;height:1.35rem;margin-left:1rem;color:inherit;stroke-width:2.6}
 .sn-item.on{color:#fff;background:rgba(255,255,255,.07)}
 .sn-item.focus,.sn-item.focus:hover{background:#fff;color:#000}

@@ -44,7 +44,7 @@ const downloads = () => dls || (dls = require('./downloads')(path.join(app.getPa
 }));
 ipcMain.handle('flux:dl', async (event, name, arg) => {
   if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
-  if (!['start', 'pause', 'pauseAll', 'remove', 'list'].includes(name)) throw new Error('Appel refusé');
+  if (!['start', 'pause', 'pauseAll', 'remove', 'list', 'size'].includes(name)) throw new Error('Appel refusé');
   return downloads().api[name](arg || {});
 });
 

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { pack } from '../src/introdb.js';
+import { estimate, sumSizes, sizeLabel } from '../src/dlsize.js';
 
 const create = createRequire(import.meta.url)('../desktop/downloads.js');
 const FILM = Buffer.from(Array.from({ length: 400000 }, (_, i) => (i * 7) % 251));
@@ -118,4 +119,24 @@ test('réseau perdu : on attend son retour, sans rien demander ni échouer', asy
 test('repères d’intro gardés avec l’épisode : transmis au lecteur sans réseau', () => {
   const ep = { type: 'ep', season: 1, num: 2, parent: { tid: 85552 }, marks: { is: 12, ie: 74.5, cs: 3100 } };
   expect(pack([ep, { ...ep, num: 3, marks: null }])).toBe('12:74.5:-1:-1:3100|-1:-1:-1:-1:-1');
+});
+
+test('taille avant de télécharger : en-têtes seulement, redirection suivie, refus sans insister', async () => {
+  expect(await dl.api.size({ url: base + 'film.mp4' })).toBe(FILM.length);
+  expect(await dl.api.size({ url: base + 'ailleurs.mp4' })).toBe(FILM.length);
+  const n = asked.length;
+  expect(await dl.api.size({ url: base + 'refus.mp4' })).toBe(0);
+  expect(asked.length).toBe(n + 1);
+  expect(await dl.api.size({ url: 'file:///etc/hosts' })).toBe(0);
+});
+
+test('taille calculée avec le débit et la durée de la fiche', () => {
+  expect(estimate({ bitrate: 8000, duration_secs: 7200 })).toBe(7.2e9);
+  expect(estimate({ bitrate: '8000', duration: '02:00:00' })).toBe(7.2e9);
+  expect(estimate({ bitrate: 8000000, duration_secs: 7200 })).toBe(7.2e9); // serveur qui donne des bit/s
+  expect(estimate({ bitrate: 0, duration_secs: 7200 })).toBe(0);
+  expect(estimate(null)).toBe(0);
+  expect(sumSizes([{ bitrate: 4000, duration_secs: 2000 }, { bitrate: 4000, duration_secs: 2000 }, {}])).toEqual({ b: 3e9, about: 1 });
+  expect(sumSizes([{}, {}])).toBe(null);
+  expect(sizeLabel({ b: 7.2e9, about: 1 })).toBe('≈ 7,2 Go');
 });

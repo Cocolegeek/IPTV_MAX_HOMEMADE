@@ -55,6 +55,14 @@ function enqueue(x) {
 }
 const lowSpace = () => dl.freeSpace().then((free) => { if (free && free < 1.5e9) toast('Il reste peu de place sur l’appareil', 3500); });
 const demo = () => { if (!(S.acct && S.acct.demo)) return false; toast('Téléchargement indisponible en démo'); return true; };
+/** Lance le téléchargement choisi dans la feuille des versions (ou le reprend) ; déjà là : on le dit seulement. */
+export function launch(x0) {
+  const st = state(kx(x0));
+  if (st === 'done' || st === 'run' || st === 'wait') return toast('Déjà téléchargé ou en cours');
+  toggle(x0);
+}
+/** Adresse du fichier d'un film (version `v`) ou d'un épisode. */
+export const fileUrl = (x, v) => urlOf(v ? { ...x, id: v.id, ext: v.ext || x.ext, vars: null } : x);
 function toggle(x0) {
   const x = kx(x0), st = state(x);
   if (st === 'run' || st === 'wait') return dl.pause(x);
@@ -92,8 +100,8 @@ export function seasonButton(eps, onTap) {
   return b;
 }
 
-/** `compact` : seulement l'icône (ligne d'épisode). */
-export function dlButton(x, compact) {
+/** `compact` : seulement l'icône (ligne d'épisode). `ask(bouton)` : ouvre le choix de la version quand rien n'est encore téléchargé. */
+export function dlButton(x, compact, ask) {
   if (!dl.canDownload) return null;
   const b = h(`<button ${compact ? '' : 'data-f '}class="btn dl-b${compact ? ' compact' : ''}" aria-label="Télécharger"></button>`);
   const draw = () => {
@@ -105,7 +113,7 @@ export function dlButton(x, compact) {
     if (!b.isConnected && b._seen) off();
   };
   const off = dl.onDownloads(draw);
-  b.onclick = (e) => { e.stopPropagation(); toggle(x); };
+  b.onclick = (e) => { e.stopPropagation(); if (ask && !state(kx(x))) ask(b); else toggle(x); };
   b._draw = draw;
   draw();
   setTimeout(() => { b._seen = true; }, 0);

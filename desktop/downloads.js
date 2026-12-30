@@ -24,19 +24,20 @@ module.exports = function createDownloads(dir, { emit, finished, userAgent, onli
   const sizeOf = (f) => { try { return fs.statSync(f).size; } catch { return 0; } };
   const tell = (j, state, more) => emit({ key: j.key, state, done: j.done, total: j.total, title: j.title, ...more });
 
-  function open(url, headers, j, hops = 0) {
+  function open(url, headers, j, hops = 0, method = 'GET') {
     return new Promise((ok, no) => {
-      const req = (url.startsWith('https:') ? https : http).get(url, { headers, timeout: 30000, agent: false }, (res) => { // agent: false = connexion fermée dès la fin (une seule par abonnement)
+      const req = (url.startsWith('https:') ? https : http).request(url, { method, headers, timeout: j ? 30000 : 8000, agent: false }, (res) => { // agent: false = connexion fermée dès la fin (une seule par abonnement)
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 6) {
           res.destroy();
           const next = new URL(res.headers.location, url).toString();
-          return /^https?:\/\//i.test(next) ? ok(open(next, headers, j, hops + 1)) : no(new Error('redirection'));
+          return /^https?:\/\//i.test(next) ? ok(open(next, headers, j, hops + 1, method)) : no(new Error('redirection'));
         }
         ok(res);
       });
       if (j) j.abort = () => req.destroy(new Error('arrêt'));
       req.on('timeout', () => req.destroy(new Error('délai')));
       req.on('error', no);
+      req.end();
     });
   }
   // Une connexion, depuis l'endroit atteint. Renvoie '' (fini ou mis en pause) ou un refus définitif ; une coupure lève une exception.
@@ -153,6 +154,13 @@ module.exports = function createDownloads(dir, { emit, finished, userAgent, onli
       for (let i = 0; i < 100 && jobs.has(key); i++) await sleep(100);
       fs.readdirSync(dir).filter((f) => f.startsWith(safe(key) + '.')).forEach((f) => fs.rmSync(path.join(dir, f), { force: true }));
       fs.rmSync(path.join(posters, safe(key) + '.img'), { force: true });
+    },
+    /** Taille annoncée par le serveur : en-têtes seulement (HEAD), 0 si elle manque. */
+    async size({ url }) {
+      if (!/^https?:\/\//i.test(url || '')) return 0;
+      const res = await open(url, { 'User-Agent': userAgent, Accept: '*/*' }, null, 0, 'HEAD');
+      res.destroy();
+      return res.statusCode === 200 ? +res.headers['content-length'] || 0 : 0;
     },
     async list() {
       const files = fs.readdirSync(dir, { withFileTypes: true }).filter((f) => f.isFile()).map((f) => ({ name: f.name, size: sizeOf(path.join(dir, f.name)), part: f.name.endsWith('.part'), path: path.join(dir, f.name) }));

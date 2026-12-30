@@ -2,6 +2,9 @@
 // Règle (Corentin, 30/12/2026) : seulement ce qui change l'usage, en phrases courtes ; jamais les corrections, retouches ou réglages de détail.
 // `v` : version où tout le bloc est disponible. Ajouter en tête, avec le numéro de la prochaine version ; compléter le bloc s'il est du même jour.
 export const NOTES = [
+  { v: '3.21', d: '2026-12-30', items: [
+    'Télécharger propose le choix de la qualité, avec la taille de chaque version.',
+  ] },
   { v: '3.19', d: '2026-12-30', items: [
     'Réglages plus simples : une page par sujet et, sur TV, deux colonnes faciles à parcourir à la télécommande.',
   ] },
