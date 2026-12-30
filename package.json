@@ -10,7 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@capacitor/android": "^7.6.11",
+    "@capacitor/android": "^9.1.0",
     "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.6.11",
     "hls.js": "1.5.17",
