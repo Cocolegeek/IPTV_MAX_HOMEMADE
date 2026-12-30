@@ -23,6 +23,7 @@ import { avPanel } from './playerpanels.js';
 import { syncStart, syncAvailable } from './sync.js';
 import { currentProfile } from './profiles.js';
 import { profilesView } from './profilesui.js';
+import { tvSettings, choiceRow } from './settingstv.js';
 
 // ---------- réglages ----------
 // Icônes de ligne : traits fins, une seule couleur (celle du texte), dans une pastille.
@@ -96,7 +97,8 @@ function applyOpt(key, val, onChange) {
   onChange && onChange(key);
 }
 // Un réglage = le contrôle qui lui convient : interrupteur, sélecteur à segments ou liste de choix.
-function optButton(key, onChange) {
+// `list` (télévision) : jamais de choix côte à côte, la ligne ouvre la liste des valeurs dans la colonne de droite (settingstv.js).
+function optButton(key, onChange, list) {
   const o = OPT[key];
   const get = o.get || (() => S.st[key]);
   const label = `${ric(o.ic)}<span>${o.label}${o.hint ? '<small>' + o.hint + '</small>' : ''}</span>`;
@@ -107,7 +109,7 @@ function optButton(key, onChange) {
     b.onclick = () => { applyOpt(key, !get(), onChange); draw(); };
     return b;
   }
-  if (o.kind === 'seg') {
+  if (o.kind === 'seg' && !list) {
     const row = h(`<div class="opt ctl${o.ic ? ' hasic' : ''}">${label}<div class="seg" role="radiogroup"></div></div>`);
     const seg = $('.seg', row), btns = [];
     const draw = () => btns.forEach((x) => { const on = x._v === get(); x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); });
@@ -125,7 +127,8 @@ function optButton(key, onChange) {
   const b = h(`<button data-f class="opt pick${o.ic ? ' hasic' : ''}">${label}<b></b><em class="chev">${CHEV}</em></button>`);
   const draw = () => ($('b', b).textContent = o.fmt(get()));
   draw();
-  b.onclick = () => chooseOpt(key, () => { draw(); onChange && onChange(key); }, b);
+  b._draw = draw;
+  if (list) { b._key = key; b._change = onChange; b.onclick = () => b.closest('.tvset')._enter(b); } else b.onclick = () => chooseOpt(key, () => { draw(); onChange && onChange(key); }, b);
   return b;
 }
 // Liste de choix en plein écran (réglages à valeurs longues) : coche sur la valeur actuelle, Retour pour fermer.
@@ -136,7 +139,7 @@ function chooseOpt(key, done, from) {
   const last = from || current();
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
   o.vals.forEach((v) => {
-    const b = h(`<button data-f class="opt choice${get() === v ? ' on' : ''}" role="radio"><span>${esc(o.fmt(v))}${o.sub && o.sub(v) ? '<small>' + esc(o.sub(v)) + '</small>' : ''}</span><i class="tick"></i></button>`);
+    const b = choiceRow(o.fmt(v), o.sub && o.sub(v), get() === v);
     b.onclick = () => { applyOpt(key, v); done(); m._close(); };
     list.appendChild(b);
   });
@@ -277,21 +280,22 @@ export function settingsView(main) {
   const toTop = () => { const m = $('#main'); if (m) m.scrollTop = 0; };
   const section = (box, title) => { const d = h(`<div class="sec-box"><h2 class="sec">${title}</h2></div>`); box.appendChild(d); return d; };
   const host = () => (S.acct && S.acct.server ? String(S.acct.server).replace(/^https?:\/\//i, '').replace(/[\/?#].*$/, '') : '');
+  const opt = (k, cb) => optButton(k, cb, isTv);
   // ----- sous-pages -----
   const pages = {
-    lecture: ['Lecture', (b) => { const s = section(b, ''); ['audioMode', 'maxQuality', 'autoNext'].forEach((k) => s.appendChild(optButton(k))); }],
+    lecture: ['Lecture', (b) => { const s = section(b, ''); ['audioMode', 'maxQuality', 'autoNext'].forEach((k) => s.appendChild(opt(k))); }],
     soustitres: ['Sous-titres', (b) => {
       const s = section(b, ''), pv = subPreview();
       s.appendChild(pv.el);
-      const rows = SUB_KEYS.map((k) => s.appendChild(optButton(k, pv.draw)));
+      const rows = SUB_KEYS.map((k) => s.appendChild(opt(k, pv.draw)));
       s.appendChild(actionRow('Rétablir l’apparence d’origine', '', () => { SUB_KEYS.forEach((k) => applyOpt(k, defaults[k])); rows.forEach((r) => r._draw()); pv.draw(); }, 'sd-reset'));
     }],
-    apparence: ['Apparence', (b) => { const s = section(b, ''); ['uiSize', 'intro'].concat([isPhone ? 'menuLand' : 'menu']).concat(['lowPower']).forEach((k) => s.appendChild(optButton(k))); }],
+    apparence: ['Apparence', (b) => { const s = section(b, ''); ['uiSize', 'intro'].concat([isPhone ? 'menuLand' : 'menu']).concat(['lowPower']).forEach((k) => s.appendChild(opt(k))); }],
     compte: ['Compte', (b) => {
       const s = section(b, '');
       s.appendChild(actionRow('Profils', esc(currentProfile().name), profilesView, '', 'user'));
       s.appendChild(actionRow('Abonnement', esc(infoLine()), checkAccount, '', 'card'));
-      if (syncAvailable()) s.appendChild(optButton('sync'));
+      if (syncAvailable()) s.appendChild(opt('sync'));
       s.appendChild(actionRow('Actualiser le catalogue', '', (r) => {
         const m = kv.get('catAt', {}); delete m[ckey()]; kv.set('catAt', m);
         r.querySelector('b').textContent = 'En cours…';
@@ -314,26 +318,42 @@ export function settingsView(main) {
     }],
     avance: ['Avancé', (b) => {
       const s = section(b, '');
-      ['buffer', 'liveFormat', 'livePreview'].concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => s.appendChild(optButton(k)));
+      ['buffer', 'liveFormat', 'livePreview'].concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => s.appendChild(opt(k)));
       const c = section(b, '');
       c.appendChild(actionRow('Vider le cache', '', (r) => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); idbSet('spfeeds', null); epg.clear(); r.querySelector('b').textContent = 'Cache vidé'; }, '', 'cache'));
     }],
   };
   const ICON = { lecture: 'play', soustitres: 'text', apparence: 'eye', compte: 'user', application: 'info', avance: 'tune' };
   const order = ['lecture'].concat(full ? ['soustitres'] : [], ['apparence'], S.acct && !demo ? ['compte'] : [], ['application', 'avance']);
-  function root(focusKey) {
-    page = ''; S.upRow = null;
-    v.innerHTML = '<h1>Réglages</h1>';
-    v.appendChild(updateCard());
-    const list = section(v, '');
+  function rootRows(box, go) {
+    const list = section(box, '');
     order.forEach((k) => {
-      const r = actionRow(pages[k][0], k === 'compte' ? esc(currentProfile().name) : '', () => open(k), 'rub', ICON[k]);
+      const r = actionRow(pages[k][0], k === 'compte' ? esc(currentProfile().name) : '', () => go(k, r), 'rub', ICON[k]);
       r.dataset.k = k;
       const val = r.querySelector('b'); val.insertAdjacentHTML('beforeend', '<em class="chev">' + CHEV + '</em>');
       list.appendChild(r);
     });
-    const out = section(v, '');
+    const out = section(box, '');
     out.appendChild(actionRow('Se déconnecter', esc(demo ? 'Mode démonstration' : host()), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { epg.clear(); idbSet(ckey(), null); account.clear(); kv.set('acctInfo', null); S.acct = null; loginView(); }), 'danger', 'out'));
+  }
+  if (isTv) {
+    // Valeurs d'un réglage : la coche suit le choix, l'aperçu des sous-titres aussi ; on reste dans la liste, Retour en sort.
+    const choices = (row, p) => {
+      const o = OPT[row._key], get = o.get || (() => S.st[row._key]), s = section(p, '');
+      const l = o.vals.map((val) => {
+        const b = choiceRow(o.fmt(val), o.sub && o.sub(val), get() === val);
+        if (row._key === 'subColor') { const d = h('<i class="cdot"></i>'); d.style.background = SUB_RGB[val]; const t = $('span', b); t.insertBefore(d, t.firstChild); }
+        b.onclick = () => { applyOpt(row._key, val, row._change); row._draw(); l.forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); };
+        return s.appendChild(b);
+      });
+    };
+    return tvSettings(v, { rootRows: (box) => rootRows(box, (k, r) => v._enter(r)), pages, choices });
+  }
+  function root(focusKey) {
+    page = ''; S.upRow = null;
+    v.innerHTML = '<h1>Réglages</h1>';
+    v.appendChild(updateCard());
+    rootRows(v, open);
     S.upCard && S.upCard.paint();
     toTop();
     const back = focusKey && $('[data-k="' + focusKey + '"]', v);

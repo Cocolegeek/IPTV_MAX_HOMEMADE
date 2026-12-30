@@ -1194,7 +1194,6 @@ html.touch .nextup button{height:2.4rem;line-height:2.4rem;font-size:.9rem}
 .cdot{display:inline-block;width:.7rem;height:.7rem;border-radius:50%;margin-right:.45rem;vertical-align:baseline;box-shadow:0 0 0 1px rgba(255,255,255,.35)}
 .segb.focus .cdot{box-shadow:0 0 0 1px rgba(0,0,0,.4)}
 @media (max-width:600px){
-  .settings{padding-top:4.8rem}
   .opt.ctl .seg{display:flex;width:100%;margin:.7rem 0 0}
   .segb{-webkit-flex:1 1 0;flex:1 1 0;min-width:0;padding:.75rem .2rem;min-height:2.75rem}
 }
@@ -2248,8 +2247,45 @@ html.side:not(.phone) .ml .ml-s span.lg,html.side:not(.phone) .mt:not(.ml):not(.
 /* L'aperçu des sous-titres reste visible pendant qu'on règle les lignes du dessous. */
 .settings .subpv{position:-webkit-sticky;position:sticky;top:5.2rem;z-index:3}
 html.side .settings .subpv{top:.8rem}
-@media (max-width:640px){.settings .subpv{top:calc(4.6rem + env(safe-area-inset-top,0px))}}
+@media (max-width:640px){.settings .subpv{top:calc(.9rem + env(safe-area-inset-top,0px))}}
 @media (max-height:560px){.settings .subpv{position:relative;top:0}}
 .sd-reset b{display:none}
+/* Téléphone : « Rechercher », « Réglages » et ses sous-pages ont leur titre sur la ligne de la roue crantée (44 px, voir .ph-set). */
+@media (max-width:640px){
+  html:not(.side) .settings,html:not(.side) .search{padding-top:calc(.9rem + env(safe-area-inset-top,0px))}
+  html:not(.side) .settings>h1,html:not(.side) .settings .set-head,html:not(.side) .search .s-title{height:44px;margin:0 3.6rem 1rem 0;line-height:44px}
+  html:not(.side) .settings h1{font-size:2rem;line-height:44px;letter-spacing:-.02em}
+  .settings .sec-box:first-of-type .sec:empty{margin-top:0}
+  .settings .sec-box:not(:first-of-type) .sec:empty{margin-top:2rem}
+}
 /* Téléphone : le sélecteur prend toute la largeur de la ligne, sans toucher l'icône au-dessus. */
 @media (max-width:600px){.settings .opt.ctl.hasic .seg{max-width:none;margin-top:1.05rem}}
+/* ===== Réglages sur télévision : deux colonnes (settingstv.js) ===== */
+.settings.tvset{display:-webkit-flex;display:flex;max-width:none;height:100vh;margin:0;padding:0;overflow:hidden;-webkit-animation:none;animation:none}
+html:not(.side) .settings.tvset{box-sizing:border-box;padding-top:5rem}
+.scol{-webkit-flex:0 0 50%;flex:0 0 50%;width:50%;height:100%;box-sizing:border-box;padding:2.6rem 3rem 3rem;overflow-y:auto;overflow-x:hidden}
+.scol::-webkit-scrollbar{display:none}
+.scolr{background:rgba(255,255,255,.035);pointer-events:none}
+.tvset .scol h1{margin:0 0 .4rem;font-size:2.2rem;line-height:3rem}
+.tvset .sec-box:first-of-type .sec:empty{margin-top:1.2rem}
+.tvset .sec-box:not(:first-of-type) .sec:empty{margin-top:1.4rem}
+/* La colonne qui n'a pas la main est en retrait. */
+.tvset:not(.deep) .scolr>*{opacity:.5}
+.tvset.deep .scol:not(.scolr) .opt{opacity:.45}
+.tvset.deep .scol:not(.scolr) .opt.at{opacity:1;background:rgba(255,255,255,.16)}
+/* Valeur sous le nom du réglage, comme sur Google TV. */
+.tvset .opt.pick{display:block;padding-top:.8rem;padding-bottom:.8rem}
+.tvset .opt.pick b{display:block;max-width:none;margin:.15rem 0 0;font-size:1rem;font-weight:500;text-align:left}
+.tvset .opt.pick .chev{display:none}
+.tvset .opt .ric{top:50%;-webkit-transform:translateY(-50%);transform:translateY(-50%)}
+.tvset .opt.choice .cdot{display:inline-block}
+.tvset .opt.choice span{display:block}
+.tvset .opt.choice small{display:block;margin-top:.25rem;font-size:.95rem}
+html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem;height:.6rem;border-radius:50%;background:var(--acc)}
+@-webkit-keyframes tvIn{from{opacity:.4;-webkit-transform:translateX(4rem)}}
+@keyframes tvIn{from{opacity:.4;transform:translateX(4rem)}}
+@-webkit-keyframes tvOut{from{opacity:.4;-webkit-transform:translateX(-4rem)}}
+@keyframes tvOut{from{opacity:.4;transform:translateX(-4rem)}}
+.scol.fromr{-webkit-animation:tvIn .2s ease-out;animation:tvIn .2s ease-out}
+.scol.froml{-webkit-animation:tvOut .2s ease-out;animation:tvOut .2s ease-out}
+.low .scol{-webkit-animation:none;animation:none}

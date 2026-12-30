@@ -204,9 +204,9 @@
     "semantic_hash": ""
   },
   "src/nav.js": {
-    "mtime": 1798632112.9806411,
-    "seen": 1798632278.2235568,
-    "ast_hash": "172a5b75dd7ae3ed20cf58a16af3c9a2",
+    "mtime": 1798635972.4651096,
+    "seen": 1798636227.0763285,
+    "ast_hash": "5b64011487864609e5974abee047ef76",
     "semantic_hash": ""
   },
   "src/player.js": {
@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "src/style.css": {
-    "mtime": 1798632237.3327205,
-    "seen": 1798632278.223575,
-    "ast_hash": "e444baf0317a6160d29b36fd95de8b85",
+    "mtime": 1798636210.536805,
+    "seen": 1798636227.0763469,
+    "ast_hash": "f6d0823125943432270bc5fec29e1572",
     "semantic_hash": ""
   },
   "src/tmdb.js": {
@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "MEMORY.md": {
-    "mtime": 1798632275.1661658,
-    "seen": 1798632278.2236295,
-    "ast_hash": "7dee36a7831b9b1e07f4b0b4edf4d858",
+    "mtime": 1798636223.13373,
+    "seen": 1798636227.0764325,
+    "ast_hash": "a6bd5dc37a7c2b05121d7db3bca3ece9",
     "semantic_hash": ""
   },
   "NOTICE.md": {
@@ -732,9 +732,9 @@
     "semantic_hash": ""
   },
   "docs/HISTORIQUE.md": {
-    "mtime": 1798632275.167084,
-    "seen": 1798632278.2236328,
-    "ast_hash": "f316eb00e08cb47b681e55f67ee3f18d",
+    "mtime": 1798636223.1778247,
+    "seen": 1798636227.076435,
+    "ast_hash": "dd21b8cb901dab62b2b4ec49ba3181aa",
     "semantic_hash": ""
   },
   ".github/dependabot.yml": {
@@ -870,9 +870,9 @@
     "semantic_hash": ""
   },
   "src/settingsui.js": {
-    "mtime": 1798632207.3452523,
-    "seen": 1798632278.2235696,
-    "ast_hash": "6f9409bfe1cd445993509995d721b336",
+    "mtime": 1798635972.4644442,
+    "seen": 1798636227.0763423,
+    "ast_hash": "98afeb964e189c02b60bfabac26f17a2",
     "semantic_hash": ""
   },
   "src/skip.js": {
@@ -1437,6 +1437,12 @@
     "mtime": 1798632048.342962,
     "seen": 1798632278.2236214,
     "ast_hash": "3eee56a9c26a8019070b382a526fb3fa",
+    "semantic_hash": ""
+  },
+  "src/settingstv.js": {
+    "mtime": 1798636049.0418298,
+    "seen": 1798636227.076341,
+    "ast_hash": "59b4462168d4e14a60587a04e35137bb",
     "semantic_hash": ""
   },
   "desktop/package-lock.json": {

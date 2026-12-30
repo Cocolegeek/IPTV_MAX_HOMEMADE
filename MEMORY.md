@@ -3,6 +3,7 @@
 Résumé court, à lire en premier. Le journal détaillé de toutes les sessions est dans `docs/HISTORIQUE.md` (≈150 Ko : ne pas le lire en entier ; `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`). Le graphe du code est dans `graphify-out/` (voir CLAUDE.md). À la fin d'un lot de travail : ajouter le détail dans `docs/HISTORIQUE.md` et ne mettre ici que le résumé.
 
 ## Où on en est
+- 30 déc. (suite) : Réglages sur TV façon Google TV (`src/settingstv.js`) : deux colonnes, haut/bas, OK ou droite pour entrer, Retour ou gauche pour revenir ; jamais de choix côte à côte. Téléphone : titres « Rechercher » et « Réglages » sur la ligne de la roue. Vu en Chromium seulement. Version web abandonnée par l'utilisateur : seules les applis comptent.
 - 30 déc. : Réglages en rubriques (`settingsView`, `src/settingsui.js`) : première page courte (Lecture, Sous-titres, Apparence, Compte, Application, Avancé, Se déconnecter), une sous-page chacune ; Retour remonte à la rubrique quittée (`_back`, `goBack`). Phrases d'aide retirées, sauf « Utilise une 2ᵉ connexion ». Vu en Chromium seulement.
 - 30 déc. : onglet TV au téléphone : plus de phrases d'aide (appui long, OK long) ; chaîne à la une en carrousel (5 programmes : récentes, favorites, principales), glisser + points comme Accueil. PC inchangé. Vu en Chromium seulement.
 - 30 déc. : Menu : latéral par défaut sur TV et sur téléphone en paysage (rail d'icônes replié), barre du haut sur PC ; réglage « Menu en paysage » sur téléphone ; portrait inchangé. Vu en Chromium seulement.

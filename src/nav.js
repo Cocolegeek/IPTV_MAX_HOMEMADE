@@ -442,9 +442,12 @@ addEventListener('keydown', (e) => {
     keyNav = true; held = !!e.repeat;
     const before = cur;
     let undone = false;
-    try { undone = goBackTrail(k) || pairBack(k); if (!undone) move(k); } finally { keyNav = false; held = false; }
+    // Réglages sur télévision : ils gèrent eux-mêmes leurs flèches (settingstv.js).
+    const tv = cur && cur.isConnected && cur.closest && !document.querySelector('.modal:not(.hidden)') && cur.closest('.tvset');
+    try { undone = (tv && tv._key(k)) || goBackTrail(k) || pairBack(k); if (!undone) move(k); } finally { keyNav = false; held = false; }
     if (!undone && cur && before && cur !== before && !document.documentElement.classList.contains('side') && inRail(cur) !== inRail(before)) railPair = inRail(cur) ? { p: before, t: cur } : { p: cur, t: before };
-    if (!undone && cur && before && cur !== before) {
+    if (tv) trail = [];
+    else if (!undone && cur && before && cur !== before) {
       if (inRail(cur) || inRail(before)) trail = [];
       else { trail.push({ from: before, to: cur, dir: k }); if (trail.length > 40) trail.shift(); }
     }

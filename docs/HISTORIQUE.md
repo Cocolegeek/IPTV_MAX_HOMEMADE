@@ -1,6 +1,12 @@
 <!-- Journal détaillé de toutes les sessions (≈150 Ko). Ne pas le lire en entier : chercher avec `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`. Le résumé à jour est MEMORY.md. -->
 # État du projet (au 5 décembre 2026)
 
+- **Réglages TV façon Google TV (30 déc., demande utilisateur : « copie la navigation Google TV, simple à la télécommande »)** :
+  - *Principe* : `tvSettings` (`src/settingstv.js`) reprend les mêmes `pages` ; niveaux 0 rubriques, 1 rubrique, 2 valeurs. La colonne de droite suit la ligne choisie (`focusitem`) et passe à gauche quand on entre. `nav.js` donne les flèches à `v._key` ; `goBack` appelle `v._back`.
+  - *Valeurs* : `optButton(key, cb, true)` fait une ligne qui ouvre une liste à coche ; on y reste après OK, l'aperçu des sous-titres suit. La carte de mise à jour est dans Application, un point rouge la signale.
+  - *Essai* : menu latéral ouvert dans les captures = souris de Playwright en (0,0) sur le menu ; l'écarter avant de photographier.
+  - *Téléphone* : une règle `.settings{padding-top:4.8rem}` ignorait l'encoche ; titres des Réglages et de la Recherche calés sur la roue (44 px).
+
 - **Réglages en rubriques (30 déc., demande utilisateur : « épuré puis plusieurs clics pour les paramètres détaillés »)** :
   - *Structure* : objet `pages` dans `settingsView` ; `open(k)` remplace le contenu de la section, `root(k)` revient à la première page avec le focus sur la rubrique quittée. La fenêtre « Plus de détails » (`subDlg`) et le repli « Avancé » n'existent plus.
   - *Sous-titres* : les six réglages sur la page, aperçu collé en haut (`position:sticky`, sauf écran de moins de 560 px de haut) ; `nav.js` garde la ligne choisie sous l'aperçu.
