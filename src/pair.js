@@ -2,15 +2,26 @@
 // Le QR code porte l'adresse locale avec un jeton à usage unique ; rien ne passe par un service extérieur.
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import qrcode from 'qrcode-generator';
+import { markUrl } from './pumpkin.js';
 
 const plugin = Capacitor.getPlatform() === 'android' ? registerPlugin('Pair') : null;
 export const canPair = !!plugin;
 
 // Démarre l'attente ; onData({ server, user, pass }) à la réception. Renvoie { svg, url, stop }.
-export async function pairStart(onData) {
-  const { url } = await plugin.start();
-  const handle = await plugin.addListener('pair', (d) => { if (stop.done) return; stop(); onData(d); });
-  const stop = () => { stop.done = true; try { handle.remove(); } catch (e) { /* déjà retiré */ } plugin.stop().catch(() => {}); };
+// Le logo est donné au petit serveur pour que la page du téléphone ait la même image que la télé (rien n'est chargé depuis l'extérieur).
+const logo = async () => {
+  try {
+    const b = await (await fetch(markUrl)).blob();
+    return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => ok(''); r.readAsDataURL(b); });
+  } catch (e) { return ''; }
+};
+
+// onPhone() : le téléphone a ouvert la page ; onData({ server, user, pass }) : accès reçus.
+export async function pairStart(onData, onPhone) {
+  const { url } = await plugin.start({ logo: await logo() });
+  const hs = [await plugin.addListener('phone', () => { if (!stop.done && onPhone) onPhone(); }), await plugin.addListener('pair', (d) => { if (stop.done) return; stop.done = true; clean(); onData(d); })];
+  const clean = () => { hs.forEach((h) => { try { h.remove(); } catch (e) { /* déjà retiré */ } }); plugin.stop().catch(() => {}); };
+  const stop = () => { stop.done = true; clean(); };
   const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
   const n = qr.getModuleCount();
   let d = '';

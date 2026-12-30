@@ -195,6 +195,8 @@ function tvLogin(v, showPw) {
   if (phone) {
     let job = null;
     const keys = () => [...kb.children];
+    // Attente : le QR code d'abord ; téléphone connecté → « En attente » ; accès reçus → « Connexion… ».
+    const state = (st) => { const q = $('.qr', kb); if (!q) return; q.className = 'qr ' + st; $('.qr-st b', q).textContent = st === 'phone' ? 'En attente' : 'Connexion…'; };
     const close = () => { if (job) { job.stop(); job = null; } const q = $('.qr', kb); if (q) q.remove(); keys().forEach((k) => k.classList.remove('hidden')); };
     phone.onclick = async () => {
       if (job) { close(); return; }
@@ -203,11 +205,11 @@ function tvLogin(v, showPw) {
           job = null;
           hid(flds[0]).value = d.server; hid(flds[1]).value = d.user; hid(flds[2]).value = d.pass;
           hid(flds[0]).dispatchEvent(new Event('change'));
-          close(); paintAll(); $('#go', v).click();
-        });
+          state('go'); paintAll(); $('#go', v).click();
+        }, () => state('phone'));
         job = j;
         keys().forEach((k) => k.classList.add('hidden'));
-        kb.appendChild(h(`<div class="qr" data-u="${esc(j.url)}"><div class="qr-img">${j.svg}</div></div>`));
+        kb.appendChild(h(`<div class="qr" data-u="${esc(j.url)}"><div class="qr-img">${j.svg}</div><div class="qr-st"><i class="ring"></i><b></b></div></div>`));
         phone.textContent = 'Utiliser le clavier';
       } catch (e) { phone.textContent = 'Pas de réseau local'; }
     };

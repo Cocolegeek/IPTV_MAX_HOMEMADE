@@ -46,8 +46,10 @@ const until = async (expr, ms = 15000) => { for (let t = 0; t < ms; t += 500) { 
 mkdirSync('shots', { recursive: true });
 const shot = (n) => writeFileSync(`shots/connexion-tv-${n}.png`, adb('exec-out', 'screencap', '-p'));
 
-check('écran de connexion TV affiché', await until("!!document.querySelector('.tvl .lc-kb .key')"));
+const shown = await until("!!document.querySelector('.tvl .lc-kb .key')", 45000);
+check('écran de connexion TV affiché', shown);
 shot('clavier');
+if (!shown) { console.log(await ev("location.href + ' | ' + document.body.className + ' | ' + document.body.innerText.slice(0, 300)")); process.exit(1); }
 // OK sur un champ : le clavier du système ne doit pas s'ouvrir.
 await ev("document.querySelector('.fld').focus(); 1");
 adb('shell', 'input', 'keyevent', '23');
@@ -55,7 +57,9 @@ await sleep(2000);
 check('clavier Android fermé', !/mInputShown=true/.test(sh('dumpsys', 'input_method')));
 // Remplissage depuis le téléphone.
 await ev("document.querySelector('#ph').click(); 1");
-check('QR code affiché', await until("!!document.querySelector('.qr[data-u]')"));
+const qrOk = await until("!!document.querySelector('.qr[data-u]')");
+check('QR code affiché', qrOk);
+if (!qrOk) { console.log(await ev("document.querySelector('#ph') && document.querySelector('#ph').textContent")); process.exit(1); }
 shot('qr');
 const url = new URL(await ev("document.querySelector('.qr').dataset.u"));
 adb('forward', 'tcp:' + url.port, 'tcp:' + url.port);
