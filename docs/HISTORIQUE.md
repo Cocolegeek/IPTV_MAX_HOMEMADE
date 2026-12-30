@@ -580,3 +580,8 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - Résolu chez Corentin (09 h 18) : adresse du serveur changée par le fournisseur, la nouvelle ne passe qu'en http.
 - `api.connect` (écran de connexion seulement) : https en échec ou muet 15 s → même adresse en http, qui est alors gardée ; un refus du compte ne déclenche pas de second essai ; si les deux échouent, la cause affichée est celle de l'adresse saisie.
 - « Mes téléchargements (n) » sur les écrans « Connecte ton abonnement » et « Connexion impossible » : page Téléchargements et Réglages seuls, « Se connecter » ou Retour y ramène (`leaveDownloads`).
+
+## 30 déc. (15 h) : page Télécharger, un seul tableau
+- Demande de Corentin : les fonctions les plus « cool » de l'appli dans le comparatif, tuiles retirées (doublon). Section `#fonctions` et styles `.feats` supprimés.
+- Règle : ✓ ou ✗ seulement si une source le dit, tiret (« Non indiqué ») sinon. Sources : TiviMate, guide utilisateur (pas d'enregistrement de VOD, sauvegarde et restauration manuelles) et setuptivimate.com (taille, couleur, fond des sous-titres) ; XCIPTV, fiche Google Play (pubs, rattrapage, synchronisation) ; IBO, genovatv.net (rattrapage, Xtream) ; Smarters, genovatv.net (pubs, retirables sur iPhone, iPad et Apple TV) et clubic.com (multi-utilisateur).
+- Désaccord : iptvsenpai.com dit XCIPTV sans pub, la fiche Google Play dit « contient des annonces » ; la fiche officielle est retenue.

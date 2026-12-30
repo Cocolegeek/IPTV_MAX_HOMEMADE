@@ -294,13 +294,6 @@
 .land{max-width:72rem;margin:5rem auto 0}
 .land h2{margin-bottom:1.75rem;font-size:1.75rem;font-weight:700;letter-spacing:-.02em}
 .lead{max-width:36rem;margin:-.75rem 0 1.75rem;color:var(--mut)}
-.feats{display:flex;flex-wrap:wrap;margin:0 -.5rem;list-style:none}
-.feats li{width:100%;padding:0 .5rem 1rem}
-.feats li>*{display:block}
-.feats li{position:relative}
-.feats h3{margin-bottom:.4rem;font-size:1.0625rem;font-weight:700}
-.feats p{color:var(--mut);font-size:.9375rem;line-height:1.55}
-.feats li{padding:1.25rem 1.25rem 1.4rem;margin:0 .5rem 1rem;width:calc(100% - 1rem);border-radius:1.1rem;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));box-shadow:inset 0 0 0 1px var(--line)}
 .tbl{overflow-x:auto;border-radius:1.1rem;box-shadow:inset 0 0 0 1px var(--line);background:rgba(255,255,255,.025)}
 table{width:100%;min-width:30rem;border-collapse:collapse;font-size:.9375rem}
 th,td{padding:.9rem 1rem;text-align:left;border-top:1px solid var(--line);font-weight:500}
@@ -314,11 +307,9 @@ thead .me{color:#fff}
 .js .rv.in{opacity:1;transform:none}
 @media (min-width:700px){
   .land h2{font-size:2.25rem}
-  .feats li{width:calc(50% - 1rem)}
   th,td{padding:1.05rem 1.5rem}
   table{font-size:1rem}
 }
-@media (min-width:1000px){.feats li{width:calc(33.333% - 1rem)}}
 @media (max-width:520px){table{min-width:0;font-size:.8125rem}th,td{padding:.75rem .5rem}}
 @media (prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none;transition:none}}
 .foot{margin-top:4rem}
@@ -368,10 +359,6 @@ thead .me{color:#fff}
 .wd .hbg{background-position:50% 20%}
 
 /* Fonctions : pastilles visuelles */
-.feats{margin:0 -.35rem;justify-content:center}
-.feats li,.feats li:nth-child(n){display:flex;flex-direction:column;align-items:center;justify-content:center;width:calc(50% - .7rem);height:7rem;margin:0 .35rem .7rem;padding:0 .75rem;text-align:center;font-weight:700;font-size:.9375rem;border-radius:1.1rem}
-.feats svg{margin-bottom:.7rem;color:var(--red2)}
-@media (min-width:700px){.feats li,.feats li:nth-child(n){width:calc(16.666% - .7rem);height:8.5rem}}
 .tl{width:2.25rem;height:2.25rem;margin:0 auto;border-radius:.6rem;object-fit:contain}
 thead th{padding-top:1.1rem;padding-bottom:1.1rem}
 /* Proportions fidèles : logo discret, pastille alignée sur le texte */
@@ -439,10 +426,6 @@ td{font-size:.8125rem;line-height:1.3}
   .list{margin:0}
   .land{margin-top:2.5rem}
   .land h2{font-size:1.6rem;margin-bottom:1.25rem}
-  .feats{margin:0 -.3rem}
-  .feats li,.feats li:nth-child(n){width:calc(33.333% - .6rem);height:6.25rem;margin:0 .3rem .6rem}
-  .feats span{font-size:.8125rem}
-  .feats li,.feats li:nth-child(n){padding:0 .5rem}
   .tbl{margin:0 -.5rem}
 }
 @media (min-width:700px){
@@ -596,3 +579,5 @@ td{font-size:.8125rem;line-height:1.3}
   #fonctions{margin-top:3.5rem}
   .card[data-os=tv] .stage{margin-top:0}
 }
+@media (min-width:800px){.tbl th:first-child{width:14rem;white-space:nowrap}.tbl .me{left:14rem}}
+@media (max-width:399px){.tbl .tn{font-size:.625rem}}
