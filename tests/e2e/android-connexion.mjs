@@ -46,35 +46,38 @@ const until = async (expr, ms = 15000) => { for (let t = 0; t < ms; t += 500) { 
 mkdirSync('shots', { recursive: true });
 const shot = (n) => writeFileSync(`shots/connexion-tv-${n}.png`, adb('exec-out', 'screencap', '-p'));
 
-const shown = await until("!!document.querySelector('.tvl .lc-kb .key')", 45000);
-check('écran de connexion TV affiché', shown);
-shot('clavier');
-if (!shown) { console.log(await ev("location.href + ' | ' + document.body.className + ' | ' + document.body.innerText.slice(0, 300)")); process.exit(1); }
-// OK sur un champ : le clavier du système ne doit pas s'ouvrir.
-await ev("document.querySelector('.fld').focus(); 1");
-adb('shell', 'input', 'keyevent', '23');
-await sleep(2000);
-check('clavier Android fermé', !/mInputShown=true/.test(sh('dumpsys', 'input_method')));
-// Remplissage depuis le téléphone.
-await ev("document.querySelector('#ph').click(); 1");
-const qrOk = await until("!!document.querySelector('.qr[data-u]')");
-check('QR code affiché', qrOk);
-if (!qrOk) { console.log(await ev("document.querySelector('#ph') && document.querySelector('#ph').textContent")); process.exit(1); }
+// Le QR code d'abord, sans rien toucher.
+const qrOk = await until("!!document.querySelector('.tvl.tel .qr[data-u]')", 45000);
+check('QR code affiché à l’ouverture', qrOk);
+await sleep(1000);
 shot('qr');
+if (!qrOk) { console.log(await ev("location.href + ' | ' + navigator.userAgent + ' | ' + navigator.maxTouchPoints + ' | ' + document.body.innerHTML.replace(/<svg.*?<\\/svg>/g, '').slice(0, 1500)")); process.exit(1); }
+const key = (n) => adb('shell', 'input', 'keyevent', n);
 const url = new URL(await ev("document.querySelector('.qr').dataset.u"));
 adb('forward', 'tcp:' + url.port, 'tcp:' + url.port);
-const base = 'http://127.0.0.1:' + url.port;
-const t = url.searchParams.get('t');
+const base = 'http://127.0.0.1:' + url.port, t = '?t=' + url.searchParams.get('t');
 check('mauvais jeton refusé', (await fetch(base + '/?t=faux')).status === 403);
-check('page du téléphone servie', (await (await fetch(base + '/?t=' + t)).text()).includes('Envoyer'));
+check('page du téléphone servie', (await (await fetch(base + '/' + t)).text()).includes('Envoyer à la télé'));
+check('télé en attente', await until("!!document.querySelector('.qr.on')"));
+shot('attente');
 const body = new URLSearchParams({ server: 'http://127.0.0.1:9', user: 'essai', pass: 'mot&de=passe' });
-const r = await fetch(base + '/s?t=' + t, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body });
+const r = await fetch(base + '/s' + t, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body });
 check('envoi accepté', r.status === 200);
-check('connexion lancée avec les accès reçus', await until("(document.querySelector('#usr')||{}).value === 'essai' && (document.querySelector('#pwd')||{}).value === 'mot&de=passe'"));
-await sleep(1500);
-shot('apres-envoi');
+check('accès reçus tels quels', await until("['srv', 'usr', 'pwd'].map((i) => document.getElementById(i).value).join(' ') === 'http://127.0.0.1:9 essai mot&de=passe'"));
+let st = {};
+for (let i = 0; i < 40 && st.s !== 'err'; i++) { await sleep(500); st = await (await fetch(base + '/st' + t)).json(); }
+check('échec expliqué au téléphone', st.s === 'err' && st.m.length > 5);
+// OK = « Utiliser le clavier », puis OK sur le premier champ : le clavier du système ne doit pas s'ouvrir.
+key('23'); await sleep(1000);
+check('clavier intégré', await ev("!document.querySelector('.tvl.tel') && document.activeElement.dataset.id === 'srv'"));
+key('23'); await sleep(1500);
+check('clavier Android fermé', !/mInputShown=true/.test(sh('dumpsys', 'input_method')));
+check('sélection sur le clavier intégré', await ev("document.activeElement.classList.contains('key')"));
+shot('clavier');
 let closed = false;
-try { await fetch(base + '/?t=' + t); } catch { closed = true; }
-check('jeton à usage unique (serveur fermé)', closed);
+try { await fetch(base + '/' + t); } catch { closed = true; }
+check('QR code quitté : serveur fermé', closed);
+key('4');
+check('Retour ramène au QR code', await until("!!document.querySelector('.tvl.tel .qr[data-u]')"));
 ws.close();
 process.exit(fails.length ? 1 : 0);

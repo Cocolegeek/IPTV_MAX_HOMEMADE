@@ -1,0 +1,126 @@
+<!doctype html>
+<!-- Page ouverte sur le téléphone par le QR code de l'écran de connexion TV. Servie par la télé (PairPlugin.java), sans rien charger de l'extérieur. -->
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b0c11">
+<title>Potimarron TV</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:1.25rem;color:#fff;font:16px/1.4 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:radial-gradient(80% 50% at 15% 0%,rgba(238,28,37,.26),transparent 70%),radial-gradient(70% 50% at 95% 100%,rgba(238,28,37,.18),transparent 70%),#0b0c11}
+.card{width:100%;max-width:24rem;padding:2rem 1.5rem;border-radius:1.4rem;background:rgba(22,23,32,.86);border:1px solid rgba(255,255,255,.08);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.brand{text-align:center;margin-bottom:1.5rem}
+.brand img{width:4.2rem;height:4.2rem;display:block;margin:0 auto .8rem}
+.wm{display:inline-flex;align-items:center;font-weight:700;letter-spacing:.12em;font-size:1.2rem}
+.wm i{font-style:normal;margin-left:.55em;padding:.3em .55em;border-radius:.42em;background:linear-gradient(135deg,#ff4b3a,#c10f1a);font-size:.6em;letter-spacing:.1em}
+.body{position:relative;min-height:19.4rem}
+.seg{position:relative;display:flex;padding:.25rem;margin-bottom:.9rem;border-radius:.95rem;background:rgba(255,255,255,.07)}
+.seg:before{content:"";position:absolute;top:.25rem;bottom:.25rem;left:.25rem;width:calc(50% - .25rem);border-radius:.7rem;background:rgba(255,255,255,.17);transition:transform .22s ease}
+.m3u .seg:before{transform:translateX(100%)}
+.seg button{position:relative;flex:1;height:2.6rem;border:0;background:none;color:#9a9ca6;font:inherit;font-weight:600;transition:color .2s}
+.seg button[aria-selected=true]{color:#fff}
+.fields{height:11.4rem}
+.f{position:relative;margin-bottom:.75rem}
+input,textarea{display:block;width:100%;height:3.3rem;padding:0 1.1rem;border-radius:.8rem;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:#fff;font:inherit;outline:0;transition:border-color .15s,background .15s;-webkit-appearance:none}
+textarea{height:11.4rem;padding:.9rem 1.1rem;resize:none;word-break:break-all;line-height:1.5}
+::placeholder{color:#8b8d99;opacity:1}
+input:focus,textarea:focus{border-color:rgba(255,255,255,.8);background:rgba(255,255,255,.11)}
+.bad{border-color:#ff6b6b!important}
+#pw{padding-right:3.4rem}
+.eye{position:absolute;top:0;right:0;width:3.3rem;height:3.3rem;border:0;background:none;color:#9a9ca6;display:flex;align-items:center;justify-content:center}
+.eye svg{width:1.4rem;height:1.4rem}.eye .bar{opacity:0}.eye.on{color:#fff}.eye.on .bar{opacity:1}
+.go{display:block;width:100%;height:3.4rem;margin-top:.9rem;border:0;border-radius:.8rem;background:#ee1c25;color:#fff;font:inherit;font-weight:700;transition:transform .1s}
+.go:active{transform:scale(.98)}
+.err{min-height:1.4rem;margin:.8rem 0 0;color:#ff9b9b;font-size:.92rem;text-align:center}
+#lk,.m3u #ids{display:none}.m3u #lk{display:block}
+.st{position:absolute;top:0;right:0;bottom:0;left:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:1.25rem;font-weight:600}
+.busy .st,.done .st,.dead .st{display:flex}
+.busy form,.done form,.dead form{visibility:hidden}
+.ic{width:4.4rem;height:4.4rem;margin-bottom:1.2rem;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.busy .ic{border:4px solid rgba(255,255,255,.16);border-top-color:#fff;animation:sp .9s linear infinite}
+.done .ic{background:rgba(60,200,120,.16);animation:pop .35s ease}
+.dead .ic{background:rgba(255,107,107,.14)}
+.ic svg{display:none;width:2.1rem;height:2.1rem;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.done .ok{display:block;stroke:#3cc878}.dead .ko{display:block;stroke:#ff8080}
+@keyframes sp{to{transform:rotate(360deg)}}@keyframes pop{from{transform:scale(.6);opacity:0}}
+</style></head><body>
+<main class="card" id="card">
+<div class="brand"><img src="%L%" alt="" onerror="this.style.display='none'"><span class="wm">POTIMARRON<i>TV</i></span></div>
+<div class="body">
+<form id="fm" novalidate>
+<div class="seg" role="tablist"><button type="button" id="m1" role="tab">Identifiants</button><button type="button" id="m2" role="tab">Lien M3U</button></div>
+<div class="fields">
+<div id="ids">
+<div class="f"><input id="sv" placeholder="URL du serveur" aria-label="URL du serveur" inputmode="url" enterkeyhint="next" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></div>
+<div class="f"><input id="us" placeholder="Nom d'utilisateur" aria-label="Nom d'utilisateur" enterkeyhint="next" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></div>
+<div class="f"><input id="pw" placeholder="Mot de passe" aria-label="Mot de passe" type="password" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"><button type="button" class="eye" id="ey" aria-label="Afficher le mot de passe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><path class="bar" d="M3 3l18 18"/></svg></button></div>
+</div>
+<textarea id="lk" placeholder="Lien M3U" aria-label="Lien M3U" inputmode="url" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></textarea>
+</div>
+<button class="go">Envoyer à la télé</button>
+<p class="err" id="er" role="alert"></p>
+</form>
+<div class="st" role="status"><div class="ic"><svg class="ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><svg class="ko" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></div><span id="tx"></span></div>
+</div></main>
+<script>
+var $ = function (i) { return document.getElementById(i); };
+var card = $('card'), sv = $('sv'), us = $('us'), pw = $('pw'), lk = $('lk'), er = $('er'), T = '?t=%T%';
+var m3u = false, st = '', misses = 0;
+var LINK = /\/(get|player_api)\.php\?/i;
+function draw() { card.className = 'card' + (m3u ? ' m3u' : '') + (st ? ' ' + st : ''); }
+function clean() { er.textContent = ''; [sv, us, pw, lk].forEach(function (i) { i.classList.remove('bad'); }); }
+function show(s, text) { st = s; $('tx').textContent = text || ''; draw(); }
+function dec(x) { try { return decodeURIComponent(x.replace(/\+/g, ' ')); } catch (e) { return x; } }
+function mode(on) {
+  // Un lien collé côté Identifiants passe côté Lien M3U ; au retour, il est découpé en trois champs.
+  if (on && LINK.test(sv.value)) { lk.value = sv.value.trim(); sv.value = ''; }
+  if (!on && LINK.test(lk.value)) {
+    var l = lk.value.trim(), h = l.match(/^(?:https?:\/\/)?[^\/?#]+/i), u = l.match(/[?&]username=([^&#]*)/i), p = l.match(/[?&]password=([^&#]*)/i);
+    if (h && u && p) { sv.value = h[0]; us.value = dec(u[1]); pw.value = dec(p[1]); }
+  }
+  m3u = on; clean(); draw();
+  $('m1').setAttribute('aria-selected', !on); $('m2').setAttribute('aria-selected', on);
+}
+$('m1').onclick = function () { if (m3u) mode(false); };
+$('m2').onclick = function () { if (!m3u) mode(true); };
+[sv, us, pw, lk].forEach(function (i) { i.addEventListener('input', function () { clean(); if (i === sv && LINK.test(sv.value)) { mode(true); lk.focus(); } }); });
+$('ey').onclick = function () { var s = pw.type === 'password'; pw.type = s ? 'text' : 'password'; this.classList.toggle('on', s); };
+sv.onkeydown = us.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); (this === sv ? us : pw).focus(); } };
+lk.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } };
+$('fm').onsubmit = function (e) { e.preventDefault(); send(); };
+function send() {
+  if (st) return;
+  clean();
+  var bad = m3u ? (LINK.test(lk.value) ? [] : [lk]) : [sv, us, pw].filter(function (i) { return !i.value.trim(); });
+  if (bad.length) {
+    bad.forEach(function (i) { i.classList.add('bad'); }); bad[0].focus();
+    er.textContent = !m3u ? 'Remplis les trois champs' : lk.value.trim() ? 'Ce lien M3U n’est pas valable' : 'Colle ton lien M3U';
+    return;
+  }
+  if (document.activeElement) document.activeElement.blur();
+  var e = encodeURIComponent;
+  show('busy', 'Connexion…');
+  req('POST', '/s' + T, m3u ? 'server=' + e(lk.value.trim()) : 'server=' + e(sv.value.trim()) + '&user=' + e(us.value.trim()) + '&pass=' + e(pw.value), function (code) {
+    if (code !== 200) fail('La télé ne répond pas');
+  });
+}
+function fail(m) { show(''); er.textContent = m; }
+function req(how, url, body, cb) {
+  var x = new XMLHttpRequest(); x.open(how, url); x.timeout = 6000;
+  if (body) x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+  x.onloadend = function () { cb(x.status, x.responseText); };
+  x.send(body || null);
+}
+// La télé dit où elle en est ; ces appels lui disent aussi que le téléphone est toujours là.
+function poll() {
+  if (st === 'done' || st === 'dead') return;
+  req('GET', '/st' + T, null, function (code, text) {
+    if (code === 200) {
+      misses = 0;
+      var r = {}; try { r = JSON.parse(text); } catch (e) { /* réponse coupée */ }
+      if (r.s === 'ok') return show('done', 'Télé connectée');
+      if (r.s === 'err' && st === 'busy') fail(r.m || 'Connexion impossible');
+    } else if (code === 403 || ++misses > 3) return show('dead', 'QR code expiré');
+    setTimeout(poll, st === 'busy' ? 700 : 2500);
+  });
+}
+mode(false); poll();
+</script></body></html>

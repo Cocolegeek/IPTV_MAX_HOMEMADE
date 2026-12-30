@@ -1,5 +1,7 @@
 package com.cocolegeek.flux;
 
+import android.os.Handler;
+import android.os.Looper;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -20,20 +22,37 @@ import java.security.SecureRandom;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Remplissage de l'écran de connexion depuis un téléphone : petit serveur HTTP sur le réseau local, ouvert seulement
- * pendant cet écran. Le QR code porte un jeton à usage unique ; une seule réponse est acceptée, puis le serveur se ferme.
- * Rien ne passe par un service extérieur et rien n'est écrit dans les journaux.
+ * tant que le QR code est affiché. Le QR code porte un jeton propre à cet affichage : il ne vaut plus rien dès que la
+ * connexion réussit ou que l'écran est quitté. Rien ne passe par un service extérieur, rien n'est écrit dans les journaux.
  */
 @CapacitorPlugin(name = "Pair")
 public class PairPlugin extends Plugin {
-    private static final String PAGE = "<!doctype html><html lang=fr><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><meta name=referrer content=no-referrer><meta name=theme-color content='#0b0c11'><title>Potimarron TV</title><style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1.25rem;color:#fff;font:16px/1.4 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:radial-gradient(80% 50% at 15% 0%,rgba(238,28,37,.28),transparent 70%),radial-gradient(70% 50% at 95% 100%,rgba(238,28,37,.2),transparent 70%),#0b0c11}.card{width:100%;max-width:24rem;padding:2rem 1.5rem;border-radius:1.2rem;background:rgba(22,23,32,.86);border:1px solid rgba(255,255,255,.08);box-shadow:0 20px 60px rgba(0,0,0,.5)}.brand{text-align:center;margin-bottom:1.6rem}.brand img{width:4.2rem;height:4.2rem;display:block;margin:0 auto .8rem}.wm{display:inline-flex;align-items:center;font-weight:700;letter-spacing:.12em;font-size:1.2rem}.wm i{font-style:normal;margin-left:.55em;padding:.3em .55em;border-radius:.42em;background:linear-gradient(135deg,#ff4b3a,#c10f1a);font-size:.6em;letter-spacing:.1em}.sub{margin:.5rem 0 0;color:#9a9ca6;font-size:.95rem}.f{position:relative;margin-bottom:.75rem}input{display:block;width:100%;height:3.3rem;padding:0 1.1rem;border-radius:.8rem;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:#fff;font:inherit;outline:0;transition:border-color .15s,background .15s}input::placeholder{color:#8b8d99}input:focus{border-color:rgba(255,255,255,.8);background:rgba(255,255,255,.11)}.f input.pw{padding-right:3.4rem}.eye{position:absolute;top:0;right:0;width:3.3rem;height:3.3rem;border:0;background:none;color:#9a9ca6;display:flex;align-items:center;justify-content:center}.eye svg{width:1.4rem;height:1.4rem}.eye .bar{opacity:0}.eye.on .bar{opacity:1}.eye.on{color:#fff}button.go{display:block;width:100%;height:3.4rem;margin-top:1.1rem;border:0;border-radius:.8rem;background:linear-gradient(135deg,#ff3a46,#d3111b);color:#fff;font:inherit;font-weight:700;box-shadow:0 .5rem 1.4rem rgba(238,28,37,.35);transition:transform .1s,opacity .2s}button.go:active{transform:scale(.98)}button.go:disabled{opacity:.6}.ok{text-align:center}.ok .c{width:4.2rem;height:4.2rem;margin:0 auto 1.1rem;border-radius:50%;background:rgba(60,200,120,.16);display:flex;align-items:center;justify-content:center}.ok svg{width:2rem;height:2rem;stroke:#3cc878;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.ok h1{margin:0;font-size:1.3rem}</style></head><body><form class=card method=post action='/s?t=%T%' onsubmit=\"var b=this.querySelector('button.go');b.disabled=true;b.textContent='Envoi…'\"><div class=brand><img src='%L%' alt=''><span class=wm>POTIMARRON<i>TV</i></span><p class=sub>Connecte ton abonnement IPTV</p></div><div class=f><input name=server placeholder='URL du serveur ou lien M3U' inputmode=url autocapitalize=off autocorrect=off spellcheck=false autocomplete=off required></div><div class=f><input name=user placeholder=\"Nom d'utilisateur\" autocapitalize=off autocorrect=off spellcheck=false autocomplete=off required></div><div class=f><input class=pw id=pw name=pass placeholder='Mot de passe' type=password autocapitalize=off autocorrect=off spellcheck=false autocomplete=off required><button type=button class=eye aria-label='Afficher le mot de passe' onclick=\"var i=document.getElementById('pw'),s=i.type=='password';i.type=s?'text':'password';this.classList.toggle('on',s)\"><svg viewBox='0 0 24 24' fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z'/><circle cx=12 cy=12 r=3 /><path class=bar d='M3 3l18 18'/></svg></button></div><button class=go>Envoyer à la télé</button></form></body></html>";
-    private static final String DONE = "<!doctype html><html lang=fr><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><meta name=referrer content=no-referrer><meta name=theme-color content='#0b0c11'><title>Potimarron TV</title><style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1.25rem;color:#fff;font:16px/1.4 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:radial-gradient(80% 50% at 15% 0%,rgba(238,28,37,.28),transparent 70%),radial-gradient(70% 50% at 95% 100%,rgba(238,28,37,.2),transparent 70%),#0b0c11}.card{width:100%;max-width:24rem;padding:2rem 1.5rem;border-radius:1.2rem;background:rgba(22,23,32,.86);border:1px solid rgba(255,255,255,.08);box-shadow:0 20px 60px rgba(0,0,0,.5)}.brand{text-align:center;margin-bottom:1.6rem}.brand img{width:4.2rem;height:4.2rem;display:block;margin:0 auto .8rem}.wm{display:inline-flex;align-items:center;font-weight:700;letter-spacing:.12em;font-size:1.2rem}.wm i{font-style:normal;margin-left:.55em;padding:.3em .55em;border-radius:.42em;background:linear-gradient(135deg,#ff4b3a,#c10f1a);font-size:.6em;letter-spacing:.1em}.sub{margin:.5rem 0 0;color:#9a9ca6;font-size:.95rem}.f{position:relative;margin-bottom:.75rem}input{display:block;width:100%;height:3.3rem;padding:0 1.1rem;border-radius:.8rem;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:#fff;font:inherit;outline:0;transition:border-color .15s,background .15s}input::placeholder{color:#8b8d99}input:focus{border-color:rgba(255,255,255,.8);background:rgba(255,255,255,.11)}.f input.pw{padding-right:3.4rem}.eye{position:absolute;top:0;right:0;width:3.3rem;height:3.3rem;border:0;background:none;color:#9a9ca6;display:flex;align-items:center;justify-content:center}.eye svg{width:1.4rem;height:1.4rem}.eye .bar{opacity:0}.eye.on .bar{opacity:1}.eye.on{color:#fff}button.go{display:block;width:100%;height:3.4rem;margin-top:1.1rem;border:0;border-radius:.8rem;background:linear-gradient(135deg,#ff3a46,#d3111b);color:#fff;font:inherit;font-weight:700;box-shadow:0 .5rem 1.4rem rgba(238,28,37,.35);transition:transform .1s,opacity .2s}button.go:active{transform:scale(.98)}button.go:disabled{opacity:.6}.ok{text-align:center}.ok .c{width:4.2rem;height:4.2rem;margin:0 auto 1.1rem;border-radius:50%;background:rgba(60,200,120,.16);display:flex;align-items:center;justify-content:center}.ok svg{width:2rem;height:2rem;stroke:#3cc878;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.ok h1{margin:0;font-size:1.3rem}</style></head><body><div class='card ok'><div class=c><svg viewBox='0 0 24 24'><path d='M5 12.5l4.5 4.5L19 7.5'/></svg></div><h1>C'est envoyé</h1><p class=sub>Regarde ta télé.</p></div></body></html>";
+    private String pageCache;
+
+    private String page() throws Exception {
+        if (pageCache == null) {
+            InputStream is = getContext().getAssets().open("pair.html");
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+            is.close();
+            pageCache = new String(bo.toByteArray(), StandardCharsets.UTF_8);
+        }
+        return pageCache;
+    }
 
     private volatile ServerSocket server;
     private volatile String token;
     private volatile String logo = "";
+    /** État lu par la page du téléphone : "" (rien), "wait" (accès reçus), "err" (refusés, avec la cause), "ok" (connecté). */
+    private volatile String state = "", cause = "";
+    private final Handler main = new Handler(Looper.getMainLooper());
 
     @PluginMethod
     public synchronized void start(PluginCall call) {
@@ -44,6 +63,8 @@ public class PairPlugin extends Plugin {
             StringBuilder sb = new StringBuilder();
             for (byte b : raw) sb.append(String.format("%02x", b));
             token = sb.toString();
+            state = "";
+            cause = "";
             String l = call.getString("logo");
             logo = l != null && l.startsWith("data:image/") && l.length() < 60000 ? l : "";
             String ip = localIp();
@@ -63,6 +84,18 @@ public class PairPlugin extends Plugin {
     @PluginMethod
     public synchronized void stop(PluginCall call) {
         stopServer();
+        call.resolve();
+    }
+
+    /** Résultat de la connexion, affiché sur le téléphone. Réussie : le serveur se ferme dès que le téléphone l'a lu, ou après 8 s. */
+    @PluginMethod
+    public void status(PluginCall call) {
+        cause = call.getString("message", "");
+        state = call.getString("state", "");
+        if ("ok".equals(state)) {
+            final ServerSocket s = server;
+            main.postDelayed(() -> { if (server == s) stopServer(); }, 8000);
+        }
         call.resolve();
     }
 
@@ -86,15 +119,23 @@ public class PairPlugin extends Plugin {
         return null;
     }
 
+    /** Un fil par connexion : les navigateurs en ouvrent d'avance sans rien envoyer, elles ne doivent pas bloquer les autres. */
     private void serve(ServerSocket s) {
+        ExecutorService pool = Executors.newFixedThreadPool(8);
         while (server == s) {
-            try (Socket c = s.accept()) {
-                c.setSoTimeout(4000);
-                if (handle(c)) { stopServer(); return; }
+            try {
+                final Socket c = s.accept();
+                pool.execute(() -> {
+                    try (Socket k = c) {
+                        k.setSoTimeout(4000);
+                        if (handle(k) && server == s) stopServer();
+                    } catch (Exception e) { /* connexion coupée */ }
+                });
             } catch (Exception e) {
-                if (server != s) return;
+                break;
             }
         }
+        pool.shutdown();
     }
 
     private static boolean sameToken(String a, String b) {
@@ -111,7 +152,7 @@ public class PairPlugin extends Plugin {
         return m;
     }
 
-    /** Traite une requête ; vrai quand les accès ont été reçus (le serveur se ferme alors). */
+    /** Traite une requête ; vrai quand tout est fini (le téléphone sait que la télé est connectée). */
     private boolean handle(Socket c) throws Exception {
         InputStream in = c.getInputStream();
         ByteArrayOutputStream head = new ByteArrayOutputStream();
@@ -130,9 +171,17 @@ public class PairPlugin extends Plugin {
         if (qi >= 0) { query = path.substring(qi + 1); path = path.substring(0, qi); }
         String t = form(query).get("t");
         if (!sameToken(t, token)) { reply(c, 403, "text/plain; charset=utf-8", "Lien expiré"); return false; }
-        if ("GET".equals(first[0]) && "/".equals(path)) { reply(c, 200, "text/html; charset=utf-8", PAGE.replace("%T%", t).replace("%L%", logo));
+        if ("GET".equals(first[0]) && "/".equals(path)) {
+            reply(c, 200, "text/html; charset=utf-8", page().replace("%T%", t).replace("%L%", logo));
             notifyListeners("phone", new JSObject());
-            return false; }
+            return false;
+        }
+        if ("GET".equals(first[0]) && "/st".equals(path)) {
+            String now = state;
+            reply(c, 200, "application/json; charset=utf-8", new JSObject().put("s", now).put("m", cause).toString());
+            notifyListeners("phone", new JSObject());
+            return "ok".equals(now);
+        }
         if ("POST".equals(first[0]) && "/s".equals(path)) {
             int len = 0;
             for (String l : lines) if (l.toLowerCase().startsWith("content-length:")) len = Integer.parseInt(l.substring(15).trim());
@@ -142,10 +191,11 @@ public class PairPlugin extends Plugin {
             while (got < len && (n = in.read(body, got, len - got)) > 0) got += n;
             Map<String, String> f = form(new String(body, 0, got, StandardCharsets.UTF_8));
             String sv = f.get("server"), us = f.get("user"), pw = f.get("pass");
-            if (sv == null || us == null || pw == null) { reply(c, 400, "text/plain; charset=utf-8", "Demande refusée"); return false; }
-            reply(c, 200, "text/html; charset=utf-8", DONE);
-            notifyListeners("pair", new JSObject().put("server", sv.trim()).put("user", us.trim()).put("pass", pw));
-            return true;
+            if (sv == null || sv.trim().isEmpty()) { reply(c, 400, "text/plain; charset=utf-8", "Demande refusée"); return false; }
+            state = "wait";
+            reply(c, 200, "text/plain; charset=utf-8", "ok");
+            notifyListeners("pair", new JSObject().put("server", sv.trim()).put("user", us == null ? "" : us.trim()).put("pass", pw == null ? "" : pw));
+            return false;
         }
         reply(c, 404, "text/plain; charset=utf-8", "Introuvable");
         return false;

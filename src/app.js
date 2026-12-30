@@ -71,6 +71,8 @@ if (window.matchMedia && matchMedia('(pointer:coarse)').matches && !isTv) {
 
 // ---------- écran de connexion ----------
 const isLink = (s) => /\/(get|player_api)\.php\?/i.test(s);
+let tvKeys = false; // écran TV : clavier choisi (sinon le QR code d'abord), gardé si la connexion échoue
+let tvM3u = false; // écran TV : mode « Lien M3U » gardé si la connexion échoue
 S.pasted = ''; // lien saisi, enregistré seulement si la connexion réussit
 // Serveur en panne ou compte déconnecté : ce qui est déjà téléchargé reste accessible depuis les écrans de connexion.
 const dlDone = () => (canDownload ? dlAll().filter((r) => r.state === 'done').length : 0);
@@ -83,7 +85,7 @@ export function loginView(err, typed) {
   // Un proxy personnalisé reste visible ; l'URL par défaut n'est pas mémorisée, pour suivre ses changements.
   const custom = val.proxy && val.proxy !== api.defaultProxy() ? val.proxy : '';
   const fld = (id, ph, type, value, extra) => isTv
-    ? `<input type="hidden" id="${id}" value="${esc(value)}"><div class="fwrap"><button data-f class="fld" data-id="${id}" data-ph="${esc(ph)}"><span class="ft"></span></button>${extra || ''}</div>`
+    ? `<input type="hidden" id="${id}" value="${esc(value)}"><div class="fwrap${id === 'srv' ? '' : ' alt'}"><button data-f class="fld" data-id="${id}" data-ph="${esc(ph)}"><span class="ft"></span></button>${extra || ''}</div>`
     : null;
   const eyeBtn = `<button data-f class="eye" id="eye" aria-label="Afficher le mot de passe" aria-pressed="false">${EYE}</button>`;
   const fields = isTv
@@ -94,11 +96,12 @@ export function loginView(err, typed) {
   const v = h(`<div class="view login${isTv ? ' tvl' : ''}"><div class="login-card">
     <div class="lc-form">
     <div class="brand">${logoMark()}<h1 class="wm">${wordmark()}</h1></div>
-    <p class="sub">Connecte ton abonnement IPTV</p>
-    ${err ? `<p class="err">${esc(err)}</p>` : ''}
+    ${isTv && err ? `<p class="sub err" role="alert">${esc(err)}</p>` : '<p class="sub">Connecte ton abonnement IPTV</p>'}
+    ${isTv ? `<div class="seg" role="tablist"><button data-f class="${tvM3u ? '' : 'on'}" id="t1" role="tab">Identifiants</button><button data-f class="${tvM3u ? 'on' : ''}" id="t2" role="tab">Lien M3U</button></div>` : ''}
+    ${err && !isTv ? `<p class="err">${esc(err)}</p>` : ''}
     ${fields}
     <button data-f class="btn primary" id="go">Se connecter</button>
-    ${isTv && canPair ? '<button data-f class="btn" id="ph">Remplir depuis le téléphone</button>' : ''}
+    ${isTv && canPair ? '<button data-f class="btn" id="ph">Utiliser le téléphone</button><button data-f class="btn" id="tk">Utiliser le clavier</button>' : ''}
     ${account.get() ? '<button data-f class="btn" id="back">Annuler</button>' : ''}
     ${dlButton()}
     ${isNative || api.defaultProxy() || custom ? '' : '<button data-f class="btn" id="adv">Options avancées</button>'}
@@ -131,17 +134,22 @@ export function loginView(err, typed) {
   dlWire(v);
   const adv = $('#adv', v);
   if (adv) adv.onclick = () => { $('#prx', v).classList.remove('hidden'); adv.remove(); focus($('#prx', v)); };
+  // Accès envoyés par le téléphone (`_pair`, tvLogin) : l'échec s'affiche là-bas et la télé reste en attente.
+  // Après un échec, les champs gardent exactement ce qui a été tapé (rien d'ajouté à l'adresse, lien M3U entier).
+  let raw = {};
+  const fail = (m, a) => { if (v._pair) v._pair('err', m); else loginView(m, { ...a, ...raw }); };
   $('#go', v).onclick = async () => {
     // Accès caché pour les essais personnels : « demo » dans le champ serveur ouvre la démo avec une vraie playlist M3U (rien n'est enregistré).
-    if (srv.value.trim().toLowerCase() === 'demo') { S.acct = { demo: true, m3u: api.DEMO_M3U }; return boot(); }
+    if (srv.value.trim().toLowerCase() === 'demo') { if (v._pair) v._pair('ok'); S.acct = { demo: true, m3u: api.DEMO_M3U }; return boot(); }
     if (isLink(srv.value)) S.pasted = srv.value.trim();
-    const a = api.parseAccount($('#srv', v).value, $('#usr', v).value, $('#pwd', v).value);
+    raw = { server: srv.value.trim(), user: $('#usr', v).value, pass: $('#pwd', v).value };
+    const a = api.parseAccount(raw.server, raw.user, raw.pass);
     const prx = $('#prx', v);
     a.proxy = prx ? prx.value.trim() : '';
     if (a.proxy === api.defaultProxy()) a.proxy = '';
-    if (!a.server || !a.user || !a.pass) return loginView('Renseigne l’URL, le nom d’utilisateur et le mot de passe.', a);
+    if (!a.server || !a.user || !a.pass) return fail(isTv && tvM3u ? 'Ce lien M3U n’est pas valable' : isTv ? 'Remplis les trois champs' : 'Renseigne l’URL, le nom d’utilisateur et le mot de passe.', a);
     api.setProxy(a.proxy || api.defaultProxy());
-    if (!isNative && location.protocol === 'https:' && a.server.startsWith('http:') && !(a.proxy || api.defaultProxy())) return loginView('Ce serveur est en http : renseigne un proxy dans les options avancées.', a);
+    if (!isNative && location.protocol === 'https:' && a.server.startsWith('http:') && !(a.proxy || api.defaultProxy())) return fail('Ce serveur est en http : renseigne un proxy dans les options avancées.', a);
     $('#go', v).textContent = 'Connexion…';
     $('#go', v).disabled = true;
     try {
@@ -152,12 +160,13 @@ export function loginView(err, typed) {
       const matches = (link) => { const l = api.parseAccount(link); return l.server === a.server && l.user === a.user && l.pass === a.pass; };
       if (S.pasted && matches(S.pasted)) m3u.set(S.pasted);
       else if (m3u.get() && !matches(m3u.get())) m3u.set('');
+      if (v._pair) v._pair('ok');
       S.acct = a; account.set(a); boot(true);
-    } catch (e) { loginView(e.message, a); }
+    } catch (e) { fail(e.message, a); }
   };
   // Entrée dans un champ = Se connecter (sur la télé, OK sert à ouvrir le clavier).
   if (!isTv) v.addEventListener('keydown', (e) => { if (e.keyCode === 13 && e.target.tagName === 'INPUT' && !$('#go', v).disabled) { e.preventDefault(); $('#go', v).click(); } });
-  focus(isTv ? $('.fld', v) : $('#srv', v));
+  focus(isTv ? (v.classList.contains('tel') ? $('#tk', v) : $('.fld', v)) : $('#srv', v));
 }
 
 // Télévision : pas de clavier Android (il cache le formulaire) mais un clavier intégré, toujours visible à droite, pensé pour une adresse, un nom et un mot de passe.
@@ -171,59 +180,88 @@ function tvLogin(v, showPw) {
     b.classList.toggle('ph', !t);
   };
   const paintAll = () => { flds.forEach(paint); flds.forEach((b) => b.classList.toggle('act', b === act)); };
-  const set = (b, t) => { hid(b).value = t; paint(b); if (b.dataset.id === 'srv') hid(b).dispatchEvent(new Event('change')); };
-  const add = (t) => { const i = hid(act); if (i.value.length < 400) set(act, i.value + t); };
+  const set = (b, t) => { hid(b).value = t; paint(b); };
+  // Deux modes : « Identifiants » (serveur, nom, mot de passe) ou « Lien M3U » (un seul champ). Un lien M3U complet tapé côté Identifiants bascule seul ; le retour aux identifiants le découpe.
+  const t1 = $('#t1', v), t2 = $('#t2', v), srvF = flds[0];
+  const mode = (m3u) => {
+    if (!m3u && isLink(hid(srvF).value)) hid(srvF).dispatchEvent(new Event('change'));
+    tvM3u = m3u; v.classList.toggle('m3u', m3u);
+    t1.classList.toggle('on', !m3u); t2.classList.toggle('on', m3u);
+    srvF.dataset.ph = m3u ? 'Lien M3U' : 'URL du serveur';
+    if (m3u && act !== srvF) act = srvF;
+    paintAll();
+  };
+  t1.onclick = () => mode(false); t2.onclick = () => mode(true);
+  const add = (t) => { const i = hid(act); if (i.value.length < 400) { set(act, i.value + t); if (act === srvF && !tvM3u && isLink(hid(srvF).value)) mode(true); } };
   const pick = (b) => { act = b; paintAll(); };
-  let closeQr = () => {};
-  flds.forEach((b) => { b.onclick = () => { closeQr(); pick(b); focus($('.key', kb)); }; b.addEventListener('focus', () => pick(b)); });
+  flds.forEach((b) => { b.onclick = () => { pick(b); focus($('.key', kb)); }; b.addEventListener('focus', () => pick(b)); });
   const key = (label, cls, fn, w) => { const b = h(`<button data-f class="key ${cls || ''}"${w ? ` style="flex-grow:${w}"` : ''}>${label}</button>`); b.onclick = fn; kb.appendChild(b); return b; };
   const rows = ['1234567890', 'azertyuiop', 'qsdfghjklm', 'wxcvbn:/._', '-@?&=+!#$%'];
-  const letters = [];
-  rows.forEach((row) => { [...row].forEach((c) => { const b = key(c, '', () => { add(shift && /[a-z]/.test(c) ? c.toUpperCase() : c); if (shift) setShift(false); }); if (/[a-z]/.test(c)) letters.push([b, c]); }); });
+  // Maj : capitales, et une deuxième série de signes (mots de passe).
+  const more = { '-': '*', '@': '~', '?': ',', '&': ';', '=': "'", '+': '"', '!': '(', '#': ')', '$': '[', '%': ']' };
+  const up = (c) => more[c] || c.toUpperCase();
+  const caps = [];
+  rows.forEach((row) => [...row].forEach((c) => { caps.push([key(esc(c), '', () => { add(shift ? up(c) : c); if (shift) setShift(false); }), c]); }));
   const sh = key('Maj', 'fn', () => setShift(!shift), 2);
-  const setShift = (on) => { shift = on; sh.classList.toggle('on', on); letters.forEach(([b, c]) => { b.textContent = on ? c.toUpperCase() : c; }); };
+  const setShift = (on) => { shift = on; sh.classList.toggle('on', on); caps.forEach(([b, c]) => { b.textContent = on ? up(c) : c; }); };
   key('http://', 'fn', () => add('http://'), 3);
   key('.com', 'fn', () => add('.com'), 2);
   key('⌫', 'fn', () => set(act, hid(act).value.slice(0, -1)), 2);
   key('✕', 'fn', () => set(act, ''), 1);
-  const next = key('Suivant', 'fn ok', () => {
+  key('Suivant', 'fn ok', () => {
     const i = flds.indexOf(act);
-    if (i < flds.length - 1) { pick(flds[i + 1]); focus(flds[i + 1], false); } else focus($('#go', v));
+    if (!tvM3u && i < flds.length - 1) { pick(flds[i + 1]); focus(flds[i + 1], false); } else focus($('#go', v));
   }, 5);
   // Depuis le téléphone : le QR code remplace le clavier ; les accès reçus remplissent les champs et la connexion part seule.
   const phone = $('#ph', v);
   if (phone) {
-    let job = null;
-    const keys = () => [...kb.children];
-    // Attente : le QR code d'abord ; téléphone connecté → « En attente » ; accès reçus → « Connexion… ».
-    const state = (st) => { const q = $('.qr', kb); if (!q) return; q.className = 'qr ' + st; $('.qr-st b', q).textContent = st === 'phone' ? 'En attente' : 'Connexion…'; };
-    const close = () => { if (job) { job.stop(); job = null; } const q = $('.qr', kb); if (q) q.remove(); keys().forEach((k) => k.classList.remove('hidden')); };
-    phone.onclick = async () => {
-      if (job) { close(); return; }
-      try {
-        const j = await pairStart((d) => {
-          job = null;
-          hid(flds[0]).value = d.server; hid(flds[1]).value = d.user; hid(flds[2]).value = d.pass;
-          hid(flds[0]).dispatchEvent(new Event('change'));
-          state('go'); paintAll(); $('#go', v).click();
-        }, () => state('phone'));
-        job = j;
-        keys().forEach((k) => k.classList.add('hidden'));
-        kb.appendChild(h(`<div class="qr" data-u="${esc(j.url)}"><div class="qr-img">${j.svg}</div><div class="qr-st"><i class="ring"></i><b></b></div></div>`));
-        phone.textContent = 'Utiliser le clavier';
-      } catch (e) { phone.textContent = 'Pas de réseau local'; }
+    const go = $('#go', v), typing = $('#tk', v);
+    let job = null, busy = false, away = 0, turn = 0;
+    // QR code ; téléphone sur la page → « En attente » (le QR code revient s'il s'en va) ; accès reçus → « Connexion… ».
+    const state = (cls, text) => { const q = $('.qr', kb); if (q) { q.className = 'qr ' + cls; $('.qr-st b', q).textContent = text || ''; } };
+    const seen = () => { if (busy) return; state('on', 'En attente du téléphone'); clearTimeout(away); away = setTimeout(() => { if (!busy) state(''); }, 9000); };
+    const stop = () => { turn++; if (job) job.stop(); job = null; busy = false; v._pair = null; clearTimeout(away); const q = $('.qr', kb); if (q) q.remove(); };
+    const got = (d) => {
+      if (go.disabled) return;
+      hid(flds[0]).value = d.server; hid(flds[1]).value = d.user; hid(flds[2]).value = d.pass;
+      mode(isLink(d.server));
+      busy = true; state('on', 'Connexion…');
+      v._pair = (st, m) => {
+        if (job) job.status(st, m);
+        busy = false; v._pair = null;
+        if (st === 'ok') { job = null; return; }
+        go.disabled = false; go.textContent = 'Se connecter'; seen();
+      };
+      go.click();
     };
-    new MutationObserver(() => { if (!v.isConnected) { if (job) job.stop(); } }).observe(app, { childList: true });
-    closeQr = close;
+    typing.onclick = () => { stop(); tvKeys = true; v.classList.remove('tel'); focus(flds[0]); };
+    phone.onclick = async () => {
+      stop();
+      const mine = turn;
+      tvKeys = false; v.classList.add('tel');
+      if (v.isConnected && current() && v.contains(current())) focus(typing);
+      try {
+        const j = await pairStart(got, seen);
+        if (!v.isConnected || mine !== turn) return j.stop();
+        job = j;
+        kb.appendChild(h(`<div class="qr" data-u="${esc(j.url)}"><div class="qr-img">${j.svg}</div><b class="qr-l">Scanne avec ton téléphone</b><div class="qr-st"><i class="ring"></i><b></b></div></div>`));
+      } catch (e) { if (v.isConnected && mine === turn) { typing.click(); phone.classList.add('hidden'); } } // pas de réseau local : le clavier seul
+    };
+    const mo = new MutationObserver(() => { if (!v.isConnected) { mo.disconnect(); stop(); } });
+    mo.observe(app, { childList: true });
+    if (!tvKeys) phone.onclick();
   }
   // Clavier physique ou télécommande à touches : les caractères s'ajoutent directement.
   const onKey = (e) => {
     if (!v.isConnected) return document.removeEventListener('keydown', onKey);
-    if (e.ctrlKey || e.metaKey || e.altKey || e.key === undefined || e.key.length !== 1 || /\s/.test(e.key)) return;
-    e.preventDefault(); add(e.key);
+    if (v.classList.contains('tel') || e.ctrlKey || e.metaKey || e.altKey || !e.key || /INPUT/.test(e.target.tagName)) return;
+    const del = e.key === 'Backspace' && hid(act).value;
+    if (!del && (e.key.length !== 1 || /\s/.test(e.key))) return;
+    e.preventDefault(); e.stopPropagation(); // « m » et « r » ouvriraient le menu
+    if (del) set(act, hid(act).value.slice(0, -1)); else add(e.key);
   };
   document.addEventListener('keydown', onKey);
-  paintAll();
+  mode(tvM3u);
   return paintAll;
 }
 

@@ -616,3 +616,11 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - `amount` (`src/downloads.js`) : « 540 Mo sur 1,2 Go ». Page Téléchargements : état et pourcentage sur l'affiche, Mo reçus et total dessous ; pour une série, ceux de l'épisode en cours.
 - `progressLine` (`src/downloadsui.js`), rendue par `dlButton` dans `b.line` : placée sous la rangée de boutons de la fiche, dans la ligne de l'épisode et dans la fiche d'un film gardé. La rangée de boutons ne change pas. Total inconnu (en file d'attente) : pas de barre, aucun appel de plus au serveur.
 - Notification Android : même texte, avec le pourcentage.
+
+## 30 déc. (20 h 30) : connexion sur TV
+- Demandes de Corentin : page pénible à remplir sur TV (le clavier Android cachait le formulaire), très propre, sélecteur identifiants ou lien M3U, téléphone en premier, adresse gardée comme tapée. PC et téléphone : écran inchangé.
+- `loginView` / `tvLogin` (`src/app.js`), `src/pair.js`, `PairPlugin.java`, `android/app/src/main/assets/pair.html`. QR code à l'ouverture ; « Utiliser le clavier » montre le formulaire et le clavier intégré (Maj donne aussi une 2ᵉ série de signes) ; Retour ramène au QR code. Champs = `button` + `input hidden` : jamais de clavier du système.
+- Serveur HTTP local ouvert seulement pendant le QR code, jeton propre à l'affichage. `/st` : état lu par le téléphone (attente, refus avec la cause, connecté) et signe de présence (le QR code revient après 9 s sans nouvelles). Échange en clair sur le Wi-Fi local, rien par un tiers, rien dans les journaux.
+- Navigation : `nav.js`, colonne formulaire et colonne clavier séparées en haut / bas ; gauche au bord du clavier = champ en cours. Les boutons ne bougent pas entre les deux modes.
+- Adresse : aucun code n'ajoute de « s » à http (test dans `core.test.js`) ; sans préfixe, http. Après un échec, le champ garde le texte tapé. Le repli https vers http (83f271c) reste.
+- Essais : vrai `PairPlugin.java` compilé avec de fausses classes Android, télé et téléphone dans Chromium, faux serveur Xtream (43 points). Émulateur : `tests/e2e/android-connexion.mjs`.

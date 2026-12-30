@@ -6,6 +6,13 @@ import { amount } from '../src/downloads.js';
 import { serverStamp, replayUrl } from '../src/catchup.js';
 
 describe('parseAccount', () => {
+  it('garde http ou https comme tapé, http si rien n’est indiqué', () => {
+    ['http://srv.tld', 'http://srv.tld:8443', 'https://srv.tld', 'https://srv.tld:80'].forEach((u) => {
+      expect(parseAccount(u, 'u', 'p').server).toBe(u);
+      expect(parseAccount(u + '/get.php?username=a&password=b', '', '').server).toBe(u);
+    });
+    expect(parseAccount('srv.tld:443', 'u', 'p').server).toBe('http://srv.tld:443');
+  });
   it('ajoute http et retire le / final', () => {
     expect(parseAccount('exemple.com:8080/', 'u', 'p')).toEqual({ server: 'http://exemple.com:8080', user: 'u', pass: 'p' });
   });

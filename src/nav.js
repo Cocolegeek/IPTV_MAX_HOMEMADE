@@ -292,6 +292,21 @@ function move(dir) {
   if (scope !== document && cur && !scope.contains(cur) && !inRail(cur)) { const f = [...scope.querySelectorAll(sel)].find((e) => e.offsetParent !== null); if (f) focus(f, false); return; }
   if (cur && cur.isConnected && cur.offsetParent !== null && !scope.querySelector('.modal') && rowMove(dir)) return;
   if (scope === document) { const lm = liveMove(dir); if (lm) return focus(lm); }
+  // Connexion TV : haut / bas restent dans leur colonne (formulaire ou clavier), ligne par ligne ; le sélecteur s'aborde par le mode choisi.
+  // Gauche au bord du clavier : retour au champ en cours de saisie.
+  const lcol = scope === document && cur && cur.isConnected && cur.closest && cur.closest('.tvl .lc-form, .tvl .lc-kb');
+  if (lcol) {
+    const midY = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+    const y = midY(cur), all = [...lcol.querySelectorAll(sel)].filter((e) => e.offsetParent !== null);
+    if (dir === 'up' || dir === 'down') {
+      const s = dir === 'down' ? 1 : -1, next = all.filter((e) => (midY(e) - y) * s > 8);
+      if (!next.length) return;
+      const y1 = Math.min(...next.map((e) => (midY(e) - y) * s));
+      const line = next.filter((e) => (midY(e) - y) * s < y1 + 8);
+      return focus(line.find((e) => e.parentNode.classList.contains('seg') && e.classList.contains('on')) || closestX(line, centerX(cur)));
+    }
+    if (dir === 'left' && lcol.classList.contains('lc-kb') && !all.some((e) => Math.abs(midY(e) - y) < 8 && centerX(e) < centerX(cur) - 8)) return focus(document.querySelector('.tvl .fld.act'));
+  }
   // Réglages : haut / bas passent à la ligne voisine, sur le choix déjà coché (sinon les choix alignés à droite étaient sautés).
   const form = cur && cur.isConnected && (dir === 'up' || dir === 'down') && cur.closest && cur.closest('.settings, .panel');
   if (form) {

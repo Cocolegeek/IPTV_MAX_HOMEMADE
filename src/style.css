@@ -2351,10 +2351,10 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
 
 /* Connexion sur télévision : formulaire à gauche, clavier intégré à droite (le clavier du système cacherait le formulaire). */
 .login.tvl .login-card{max-width:70rem;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;padding:2rem}
-.tvl .lc-form{-webkit-flex:0 0 25rem;flex:0 0 25rem;margin-right:2rem}
+.tvl .lc-form{-webkit-flex:0 0 25rem;flex:0 0 25rem;width:25rem;min-width:0;margin-right:2rem}
 .tvl .lc-kb{-webkit-flex:1;flex:1;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;margin:-.15rem}
 .tvl .fwrap{position:relative;margin-bottom:.75rem}
-.tvl .fld{color:#fff;display:block;width:100%;text-align:left;min-height:3.1rem;padding:.85rem 1.1rem;border-radius:.5rem;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:1rem;overflow:hidden;white-space:nowrap}
+.tvl .fld{color:#fff;display:block;width:100%;text-align:left;height:3.2rem;padding:.85rem 1.1rem;border-radius:.5rem;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:1rem;overflow:hidden;white-space:nowrap}
 .tvl .fld .ft{display:block;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .tvl .fld.ph .ft{color:var(--mut)}
 .tvl .fld.act{border-color:rgba(255,255,255,.6)}
@@ -2364,15 +2364,34 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
 .tvl .key.fn{background:rgba(255,255,255,.14);font-size:.98rem}
 .tvl .key.fn.on{background:rgba(255,255,255,.4)}
 .tvl .key.focus{background:#fff;color:#0b0c11;-webkit-transform:scale(1.07);transform:scale(1.07);z-index:2;position:relative;box-shadow:0 .3rem 1rem rgba(0,0,0,.45)}
-.tvl .key.hidden{display:none}
-.tvl .qr{width:100%;display:-webkit-flex;display:flex;-webkit-justify-content:center;justify-content:center}
-.tvl .qr-img{width:17rem;height:17rem;border-radius:.8rem;overflow:hidden;background:#fff}
+.tvl .lc-kb{position:relative;min-height:18rem}
+.tvl .qr{position:absolute;top:0;right:0;bottom:0;left:0;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center}
+.tvl .qr-img{width:17rem;height:17rem;border-radius:1rem;overflow:hidden;background:#fff;-webkit-transition:opacity .25s;transition:opacity .25s}
 .tvl .qr-img svg{display:block;width:100%;height:100%}
-.tvl .qr{-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:center;align-items:center}
-.tvl .qr-st{display:none;-webkit-align-items:center;align-items:center;margin-top:1.1rem;font-size:1.15rem;font-weight:600}
-.tvl .qr.phone .qr-st,.tvl .qr.go .qr-st{display:-webkit-flex;display:flex}
-.tvl .qr.phone .qr-img,.tvl .qr.go .qr-img{opacity:.18;-webkit-filter:blur(2px);filter:blur(2px);-webkit-transition:opacity .3s;transition:opacity .3s}
-.tvl .qr.phone,.tvl .qr.go{position:relative}
-.tvl .qr.phone .qr-st,.tvl .qr.go .qr-st{position:absolute;top:50%;margin-top:-1.4rem}
-.tvl .qr-st .ring{width:1.5rem;height:1.5rem;margin-right:.8rem;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;-webkit-animation:qrspin .9s linear infinite;animation:qrspin .9s linear infinite}
+.tvl .qr-st{position:absolute;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:center;align-items:center;font-size:1.25rem;opacity:0;-webkit-transition:opacity .25s;transition:opacity .25s}
+.tvl .qr-st b{font-weight:600}
+.tvl .qr.on .qr-img{opacity:0}
+.tvl .qr.on .qr-st{opacity:1}
+.tvl .qr-st .ring{width:3.6rem;height:3.6rem;margin-bottom:1.2rem;border-radius:50%;border:4px solid rgba(255,255,255,.16);border-top-color:#fff}
+.tvl .qr.on .ring{-webkit-animation:qrspin .9s linear infinite;animation:qrspin .9s linear infinite}
 @-webkit-keyframes qrspin{to{-webkit-transform:rotate(360deg)}}@keyframes qrspin{to{transform:rotate(360deg)}}
+.tvl .seg{display:-webkit-flex;display:flex;width:100%;max-width:none;margin:0 0 1rem;padding:.25rem;border-radius:.8rem;background:rgba(255,255,255,.07)}
+.tvl .seg button{-webkit-flex:1;flex:1;height:2.6rem;border-radius:.6rem;background:none;color:var(--mut);font-weight:600;font-size:.98rem}
+.tvl .seg button.on{background:rgba(255,255,255,.16);color:#fff}
+.tvl .seg button.focus{background:#fff;color:#0b0c11;box-shadow:0 .2rem .8rem rgba(0,0,0,.4)}
+.tvl.m3u .alt{display:none}
+/* Lien M3U : un seul champ, de la hauteur des trois autres (les boutons ne bougent pas), le lien s'affiche en entier. */
+.tvl.m3u .fld{height:11.1rem;padding-right:1.1rem;white-space:normal;vertical-align:top}
+.tvl.m3u .fld .ft{max-height:9.4rem;word-break:break-all;line-height:1.5}
+.tvl.m3u .fld{display:-webkit-flex;display:flex;-webkit-align-items:flex-start;align-items:flex-start}
+.tvl .sub{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;min-height:2.9rem;margin:.2rem 0 .8rem;line-height:1.4}
+.tvl .sub.err{color:#ff8f8f}
+/* Le téléphone d'abord : QR code seul à droite, formulaire et clavier rangés. */
+.tvl.tel .key,.tvl.tel .seg,.tvl.tel .fwrap,.tvl.tel #go,.tvl.tel #ph,.tvl:not(.tel) #tk{display:none}
+.tvl.tel .login-card{min-height:35.5rem}
+.tvl.tel .lc-kb{min-height:22rem}
+.tvl.tel .brand{margin-bottom:.6rem}
+.tvl.tel .sub{margin-bottom:1.6rem}
+.tvl .qr{-webkit-flex-direction:column;flex-direction:column}
+.tvl .qr-l{margin-top:1.2rem;font-size:1.15rem;font-weight:600}
+.tvl .qr.on .qr-l{opacity:0}
