@@ -96,6 +96,10 @@ function createWindow() {
   // Bande-annonce : ouverte dans le navigateur de l'ordinateur ; toute autre adresse reste refusée.
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]+$/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('flux://app/')) e.preventDefault(); });
+  // Bande-annonce : Échap doit fermer même quand le lecteur YouTube (une page à part dans la fenêtre) a le clavier ; l'événement clavier est vu ici avant lui.
+  win.webContents.on('before-input-event', (e, i) => {
+    if (i.type === 'keyDown' && i.key === 'Escape' && !i.isAutoRepeat) win.webContents.executeJavaScript("(function(){var t=document.querySelector('.modal.trailer');if(t&&t._close){t._close();return true}return false})()", true).catch(() => {});
+  });
   // Bouton « précédent » de la souris et Alt+Gauche : comme Échap.
   const goBack = () => ['keyDown', 'keyUp'].forEach((type) => win.webContents.sendInputEvent({ type, keyCode: 'Escape' }));
   win.on('app-command', (e, cmd) => { if (cmd === 'browser-backward') goBack(); });

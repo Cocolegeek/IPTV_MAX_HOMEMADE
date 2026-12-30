@@ -296,11 +296,11 @@ function plotMore(m, sel) {
 }
 // Bande-annonce (YouTube, par TMDB) : lecteur officiel intégré dans l'appli, avec ses propres commandes (toucher, souris, clavier, télécommande).
 // Il passe par une petite page du site (public/trailer.html) : le lecteur YouTube exige une page https qui l'identifie (sinon erreur 153).
-// Retour (ou le petit ✕ discret en haut à droite) ferme ; intégration refusée ou hors ligne : ouverture dans YouTube, comme avant.
+// Aucun bouton de l'appli : Retour (ou Échap) ferme ; intégration refusée ou hors ligne : ouverture dans YouTube, comme avant.
 const TRAILER_PAGE = 'https://cocolegeek.github.io/IPTV_MAX_HOMEMADE/trailer.html';
 export function trailerPlay(key, from) {
   const yt = () => window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(key), '_blank', 'noopener');
-  const m = h(`<div class="modal trailer"><iframe class="tr-frame" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe><button data-f class="tr-x" aria-label="Fermer">✕</button></div>`);
+  const m = h(`<div class="modal trailer"><iframe class="tr-frame" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`);
   const fr = $('.tr-frame', m);
   let alive = false, done = false;
   const close = () => {
@@ -323,7 +323,6 @@ export function trailerPlay(key, from) {
   };
   addEventListener('message', onMsg);
   const wait = setTimeout(() => { if (!alive) fail(); }, 12000);
-  $('.tr-x', m).onclick = close;
   m._close = close;
   fr.onload = () => { try { fr.focus(); } catch (e) {} }; // le lecteur reçoit tout de suite la télécommande et le clavier
   fr.src = TRAILER_PAGE + '?v=' + encodeURIComponent(key);

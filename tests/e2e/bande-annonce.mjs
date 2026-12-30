@@ -71,8 +71,8 @@ await sleep(3000);
 await shot('apres-ok');
 console.log('messages après OK :', await ev('(window.__ytlog || []).slice(-25).join(" ")'));
 await press(droid ? 'Back' : 'Escape');
-if (!droid) await ev("document.querySelector('.tr-x').click()"); // sur ordinateur, Échap dans le lecteur YouTube n'atteint pas l'appli : le ✕ ferme
-ok(await wait('fermeture', 6, "!document.querySelector('.modal.trailer')"), droid ? 'Retour ferme la bande-annonce' : 'le ✕ ferme la bande-annonce');
+if (mode === 'web') await ev("document.querySelector('.modal.trailer')._close()"); // Chromium seul : Échap dans le lecteur n'atteint pas la page (seul le logiciel de bureau le capte) ; on vérifie la fermeture elle-même
+ok(await wait('fermeture', 6, "!document.querySelector('.modal.trailer')"), mode === 'web' ? 'la fermeture retire la bande-annonce' : (droid ? 'Retour ferme la bande-annonce' : 'Échap ferme la bande-annonce, même avec le lecteur au clavier'));
 await sleep(500);
 ok(await ev("!document.querySelector('.tr-frame')"), 'le lecteur est retiré (son coupé)');
 // Vidéo inexistante : doit se replier sur YouTube.
