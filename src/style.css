@@ -2317,7 +2317,7 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
 .modal.trailer.out{opacity:0;-webkit-transition:opacity .25s;transition:opacity .25s}
 
 /* Fiche sur écran moyen (téléphone large, tablette portrait) : Lecture seule sur sa ligne, favori, téléchargement et bande-annonce dessous, qui passent à la ligne au besoin */
-@media (min-width:641px) and (max-width:900px){
+@media (max-width:900px){
   .d-main .actions{-webkit-flex-wrap:wrap;flex-wrap:wrap}
   .d-main .actions .btn.primary{-webkit-box-flex:1;flex:1 1 100%}
   .d-main .actions>.d-sec{-webkit-box-flex:1;flex:1 1 100%;-webkit-flex-wrap:wrap;flex-wrap:wrap;margin-top:.8rem}
@@ -2332,4 +2332,9 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
   .d-main>.d-sec .btn.like,.d-main>.d-sec .btn.trailer{width:4.6rem;-webkit-box-sizing:border-box;box-sizing:border-box}
   .d-main>.d-sec .dl-b{width:6.2rem;padding-left:.2rem;padding-right:.2rem}
   .d-main>.d-sec .dl-b .lb{max-width:100%}
+}
+@media (max-width:640px){
+  .d-main .actions>.d-sec .btn{height:3.2rem;border-radius:.9rem}
+  .d-main .actions>.d-sec .dl-b{width:10.2rem}
+  .d-main .actions>.d-sec .btn{padding:.7rem .9rem}
 }
