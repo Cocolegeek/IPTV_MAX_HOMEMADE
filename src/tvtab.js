@@ -79,7 +79,7 @@ function sidePanel() {
   const show = (c) => {
     of = c; const it = c._item;
     // Une image neuve par chaîne : l'aperçu de la précédente finit dans la sienne, hors de l'écran.
-    el.innerHTML = '<div class="art tvp-a"><i class="tvp-l"></i></div>' + (touch() && !isTv ? '<div class="tvf-b"><button data-f class="btn primary">▶ Regarder</button><button data-f class="btn">Programme</button></div>' : '') + '<div class="tvp-i"></div>' + (isTv ? '<p class="tvp-k"><b>OK</b> regarder<b>OK long</b> programme<i> et favori</i></p>' : '');
+    el.innerHTML = '<div class="art tvp-a"><i class="tvp-l"></i></div>' + (touch() && !isTv ? '<div class="tvf-b"><button data-f class="btn primary">▶ Regarder</button><button data-f class="btn">Programme</button></div>' : '') + '<div class="tvp-i"></div>';
     if (touch() && !isTv) { const b = el.querySelectorAll('.tvf-b button'); b[0].onclick = () => open(it, c); b[1].onclick = () => guideMenu(c); }
     const art = c._art = $('.tvp-a', el), lg = $('.tvp-l', el); logo(lg, it); lg.setAttribute('data-n', c._name);
     const title = info(c); c._draw = () => { if (of === c) info(c); };
@@ -99,22 +99,34 @@ function sidePanel() {
 
 // ---------- affiche en tête (téléphone, tablette debout) ----------
 /** La chaîne la plus utile, présentée comme le film à la une des autres onglets. */
-function lead(it) {
-  const el = h(`<section class="tvf"><div class="tvf-a"><i class="tvp-l"></i></div><div class="tvf-t"><h1></h1><p></p><div class="cr-b"><i></i></div><div class="tvf-b"><button data-f class="btn primary">▶ Regarder</button><button data-f class="btn">Programme</button></div></div></section>`);
-  const name = titleOf2(it), art = $('.tvf-a', el), lg = $('.tvp-l', el), b = el.querySelectorAll('button'); let shown = null;
-  lg.setAttribute('data-n', name); logo(lg, it); tint(null);
+function lead(list) {
+  const el = h(`<section class="tvf"><div class="tvf-a"><i class="tvp-l"></i></div><div class="tvf-t"><h1></h1><p></p><div class="cr-b"><i></i></div><div class="tvf-b"><button data-f class="btn primary">▶ Regarder</button><button data-f class="btn">Programme</button></div></div><div class="tvf-d"></div></section>`);
+  const art = $('.tvf-a', el), lg = $('.tvp-l', el), b = el.querySelectorAll('button'), dots = $('.tvf-d', el); let i = 0, it = list[0], name = '', shown = null;
   art.onclick = () => b[0].click();
-  b[0].onclick = () => open(it, b[0]); b[1]._item = it; b[1].onclick = () => guideMenu(b[1]);
-  const pic = (u) => { if (el.isConnected) { art.style.backgroundImage = url(u); art.classList.add('prog'); tint(u); } };
+  b[0].onclick = () => open(it, b[0]); b[1].onclick = () => guideMenu(b[1]);
+  const pic = (u, k) => { if (el.isConnected && shown === k) { art.style.backgroundImage = url(u); art.classList.add('prog'); if (i === list.indexOf(it)) tint(u); } };
   el._draw = () => {
     const ev = eventInfo(it), l = ev ? null : listOf(it), p = l && l.find((x) => x.start <= secs() && x.end > secs()), title = ev || (p && p.title) || name;
     $('h1', el).textContent = title; $('p', el).textContent = title === name ? 'En direct' : name + (p ? ' · jusqu’à ' + hm(p.end) : '');
     $('.cr-b', el).style.display = p ? '' : 'none'; if (p) $('.cr-b i', el).style.width = pctOf(p) + '%';
     if (title === shown) return;
     shown = title; art.classList.remove('prog'); art.style.backgroundImage = '';
-    if (p || ev) programArt(title).then((x) => { const u = x && (x.backdrop || x.poster); if (u && shown === title) getImage(u, pic, null, true); }, () => {});
+    if (p || ev) programArt(title).then((x) => { const u = x && (x.backdrop || x.poster); if (u && shown === title) getImage(u, (y) => pic(y, title), null, true); }, () => {});
   };
-  el._draw(); if (!eventInfo(it)) epgNow(it, 'tv').then(() => el._draw());
+  const set = (n) => {
+    i = (n + list.length) % list.length; it = list[i]; name = titleOf2(it); shown = null; b[1]._item = it;
+    lg.setAttribute('data-n', name); logo(lg, it); tint(null);
+    dots.innerHTML = list.length > 1 ? list.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('') : '';
+    el._draw(); if (!eventInfo(it)) epgNow(it, 'tv').then(() => { if (list[i] === it) el._draw(); });
+  };
+  // Glisser à gauche ou à droite change de programme, comme sur Accueil, Films et Séries.
+  let x0 = 0, y0 = 0, dx = 0, on = 0;
+  el.addEventListener('touchstart', (e) => { on = list.length > 1 && e.touches.length === 1; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; }, { passive: true });
+  el.addEventListener('touchmove', (e) => { if (on) dx = e.touches[0].clientX - x0; if (on && Math.abs(e.touches[0].clientY - y0) > Math.abs(dx)) on = 0; }, { passive: true });
+  el.addEventListener('touchend', () => { if (on && Math.abs(dx) > 50) { el._swiped = Date.now(); set(i + (dx < 0 ? 1 : -1)); } on = 0; }, { passive: true });
+  el.addEventListener('click', (e) => { if (Date.now() - (el._swiped || 0) < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+  dots.addEventListener('click', (e) => { const k = [...dots.children].indexOf(e.target); if (k >= 0) set(k); });
+  set(0);
   return el;
 }
 
@@ -223,17 +235,17 @@ export function buildTv(pane) {
     if (liked.length) { const r = section('liked', 'Mes chaînes', cut ? liked.slice(0, 6) : liked); if (cut) { const b = h(`<button data-f class="mt-more">Voir mes ${liked.length - 6} autres chaînes</button>`); b.onclick = () => { all = true; repin(); const x = host.querySelectorAll('.liked .cr')[6]; if (x) focus(x, false, touch()); }; $('.row-scroll', r).appendChild(b); } out.push(r); }
     if (rec.length) out.push(section('recent', 'Regardées récemment', rec, { recent: true }));
     out.push(section('top', 'Chaînes principales', liveFlat().filter((x) => isHome(x) && !shown.has(x)).slice(0, 20)));
-    if (!liked.length) $('h2', out[0]).insertAdjacentHTML('afterend', `<p class="tv-tip">${isTv ? 'OK long sur une chaîne : l’ajouter à tes chaînes, en haut de cette page.' : 'Touche le cœur d’une chaîne pour la garder en haut de cette page.'}</p>`);
     out.push(button('Toutes les chaînes', () => go('chan')));
     return out;
   };
   // Petit écran : la chaîne à la une, puis des rangées comme dans Films et Séries.
   const pinsSmall = () => {
-    const liked = mine(), rec = liveRecent(), main1 = liveFlat().filter(isHome), out = [], first = rec[0] || liked[0] || main1[0];
-    if (first && (!top1 || top1._of !== first.id)) { top1 = lead(first); top1._of = first.id; }
-    if (first) out.push(top1);
+    const liked = mine(), rec = liveRecent(), main1 = liveFlat().filter(isHome), out = [];
+    // À la une : tes dernières chaînes et tes favorites d'abord, puis les chaînes principales ; cinq au plus.
+    const lst = rec.slice(0, 2).concat(liked.slice(0, 2), main1).filter((x, i, a) => a.indexOf(x) === i).slice(0, 5), key = lst.map((x) => x.id).join();
+    if (lst.length && (!top1 || top1._of !== key)) { top1 = lead(lst); top1._of = key; }
+    if (lst.length) out.push(top1);
     if (liked.length) out.push(rowEl({ id: 'liked', title: 'Mes chaînes', items: liked, wide: true }));
-    else out.push(h(`<p class="tv-tip">${isTv ? 'OK long' : touch() ? 'Appui long' : 'Clic droit'} sur une chaîne : l’ajouter à tes chaînes, en haut de cette page.</p>`));
     if (rec.length > 1) out.push(rowEl({ id: 'recent', title: 'Regardées récemment', items: rec.slice(1), wide: true, resume: 'recent' }));
     out.push(rowEl({ id: 'top', title: 'Chaînes principales', items: main1.slice(0, 24), wide: true }));
     return out;

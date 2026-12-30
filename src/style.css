@@ -2261,3 +2261,8 @@ html.side:not(.phone) .ml .ml-s span.lg,html.side:not(.phone) .mt:not(.ml):not(.
   .tvh .gb-host,.tvh .gb-host{margin-right:0}
 }
 @media (max-width:360px){.tvh .gb-host{margin-right:0}}
+
+.tvf-d{position:absolute;left:0;right:0;bottom:.45rem;display:flex;justify-content:center}
+.tvf-d i{width:.4rem;height:.4rem;margin:0 .17rem;border-radius:.4rem;background:rgba(255,255,255,.35);-webkit-transition:width .25s,background .25s;transition:width .25s,background .25s}
+.tvf-d i.on{width:1.15rem;background:#fff}
+.tvf-t{bottom:1.2rem}
