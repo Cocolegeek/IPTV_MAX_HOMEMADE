@@ -153,7 +153,7 @@ function bindHeroSwipe(hero) {
 // que ce qui est déjà arrivé, sans jamais attendre un préchargement en cours.
 const infoMem = new Map();
 const infoKey = (it) => it.type + verId(it);
-export function infoReady(it) { const h = infoMem.get(infoKey(it)); return h && h.v && Date.now() - h.at < 180000 ? h.v : null; }
+export function infoReady(it) { const h = infoMem.get(infoKey(it)); return h && h.v && Date.now() - h.at < 180000 && (it.type !== 'series' || Object.keys(h.v.seasons || {}).length) ? h.v : null; } // une liste vide n'est jamais gardée
 function warmInfo(it) {
   if (!it || it.type === 'live') return;
   details(it).catch(() => {});
