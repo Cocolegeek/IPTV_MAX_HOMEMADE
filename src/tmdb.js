@@ -330,7 +330,7 @@ const tmdbGet = async (path, key, lang) => {
   const r = await fetch(`https://api.themoviedb.org/3/${path}${path.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(key)}${lang ? '&language=' + lang : ''}`);
   return r.json();
 };
-// Fiche d'un(e) acteur(trice) : biographie et filmographie (films et séries, du plus connu au moins connu). Émissions et journaux télévisés écartés.
+// Fiche d'un(e) acteur(trice) : biographie et filmographie (films et séries, du plus populaire au moins populaire ; voir aussi `byDate`). Émissions et journaux télévisés écartés.
 const personMem = new Map();
 export function person(id) {
   const key = tmdbKey.get();
@@ -351,7 +351,7 @@ export function person(id) {
         .filter((c) => { const k = c.media_type + c.id; if (seen.has(k)) return false; seen.add(k); return true; })
         .map((c) => ({
           kind: c.media_type === 'movie' ? 'movie' : 'tv', id: c.id, title: c.title || c.name || '', original: c.original_title || c.original_name || '',
-          year: String(c.release_date || c.first_air_date || '').slice(0, 4), role: String(c.character || '').replace(/\s*\(.*?\)\s*/g, ' ').trim(), pop: c.popularity || 0,
+          date: String(c.release_date || c.first_air_date || ''), year: String(c.release_date || c.first_air_date || '').slice(0, 4), role: String(c.character || '').replace(/\s*\(.*?\)\s*/g, ' ').trim(), pop: c.popularity || 0,
         }))
         .filter((c) => c.title)
         .sort((a, b) => b.pop - a.pop);
@@ -362,6 +362,8 @@ export function person(id) {
   p.then((v) => { if (!v) personMem.delete(id); });
   return p;
 }
+// Filmographie, du plus récent au plus ancien ; un titre sans date connue passe à la fin.
+export const byDate = (list) => list.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 // Les films d'une saga (collection TMDB), dans l'ordre de sortie.
 const collMem = new Map();
 export function collection(id) {

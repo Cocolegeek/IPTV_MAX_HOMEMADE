@@ -1,6 +1,8 @@
 <!-- Journal détaillé de toutes les sessions (≈150 Ko). Ne pas le lire en entier : chercher avec `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`. Le résumé à jour est MEMORY.md. -->
 # État du projet (au 5 décembre 2026)
 
+- **Fiche acteur : ordre des titres (30 déc., demande utilisateur)** : les affiches reconnues par la recherche souple étaient ajoutées à la fin, hors de l'ordre de popularité ; tout est maintenant trié ensemble (`pop` TMDB), avec l'année sous le titre. « Pas dans ton catalogue » : les 80 titres les plus populaires, du plus récent au plus ancien, sans date à la fin (`byDate`, `tests/filmographie.test.js`). Choix : année seulement sur cette fiche, pas sur les vignettes des autres pages. Essai Chromium TV et téléphone, faux TMDB.
+
 - **Lecteur du direct refait (30 déc., demande utilisateur : « pas clean le lecteur direct, celui série film est mieux ; hyper beau, ultra propre, navigation nickel »)** :
   - *Principe* : une seule mise en page pour films, séries et direct. Android TV (`buildUi`, `PlayerActivity.java`) et ordinateur (`draw_top` / `draw_bottom`, `potimarron.lua`, l'ancienne barre du direct est supprimée) : en haut retour, chaîne précédente, suivante, -10 s ; chaîne et programme à droite ; en bas lecture, barre du programme entre ses deux heures (pleine si aucun programme) ; pastilles « En direct » / « Revenir au direct » (largeur fixe), « Chaînes », audio. Téléphone : disposition gardée (aimée), programme sous le nom, plus de texte rouge, boutons ±10 s à place fixe.
   - *Télécommande* (`liveKey`, `tvNav`) : sans bouton choisi, haut / bas zappent ; OK, gauche ou droite donnent la main aux boutons ; ensuite flèches d'une rangée à l'autre, Retour rend la main. Masquage après 6 s (3,5 s sinon).

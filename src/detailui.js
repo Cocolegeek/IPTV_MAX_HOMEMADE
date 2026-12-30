@@ -2,7 +2,7 @@
 import { dlButton, seasonButton, downloadMany, launch, fileUrl } from './downloadsui.js';
 import { fileSize, sumSizes, sizeLabel } from './dlsize.js';
 import * as api from './api.js';
-import { yearSpan, details, collection, person, cleanTitle, nice, episodeStills, episodePlots } from './tmdb.js';
+import { yearSpan, details, collection, person, byDate, cleanTitle, nice, episodeStills, episodePlots } from './tmdb.js';
 import { createIndex, norm } from './search.js';
 import { focus, current } from './nav.js';
 import { $, h, esc } from './dom.js';
@@ -143,7 +143,7 @@ function matchCredits(credits) {
     const l = [c.title, c.original].reduce((a, t) => a || (t && titleMap(c.kind === 'movie' ? S.cat.movies : S.cat.series).get(norm(t))), null);
     let x = null;
     if (l) x = (c.year && l.filter((y) => String(cleanTitle(y.name).year || '') === c.year)[0]) || l[0];
-    if (x && !seen.has(x)) { seen.add(x); mine.push(x); } else if (!x) rest.push(c);
+    if (x && !seen.has(x)) { seen.add(x); mine.push({ it: x, c }); } else if (!x) rest.push(c);
   });
   return { mine, rest };
 }
@@ -247,17 +247,23 @@ export async function actorView(a) {
   $('.meta', m).textContent = [jobName(p), age(p.born, p.died)].filter(Boolean).join('  ·  ');
   $('.a-bio', m).textContent = p.bio;
   plotMore(m, '.a-bio');
-  const { mine, rest: rest0 } = matchCredits(p.credits);
+  const { mine, rest: left } = matchCredits(p.credits);
   // Ce qui n'a pas été reconnu tel quel est recherché plus souplement dans le catalogue : ces titres deviennent des affiches cliquables.
-  const rest = [];
-  rest0.forEach((c) => { const x = creditLookup(c); if (x && mine.indexOf(x) < 0) mine.push(x); else if (!x) rest.push(c); });
+  const missing = [];
+  left.forEach((c) => { const x = creditLookup(c); if (!x) missing.push(c); else if (!mine.some((o) => o.it === x)) mine.push({ it: x, c }); });
+  mine.sort((a, b) => b.c.pop - a.c.pop); // affiches : les plus populaires d'abord, quelle que soit la façon dont le titre a été reconnu
+  const rest = byDate(missing.slice(0, 80)); // liste : les 80 plus connus, du plus récent au plus ancien
   box.innerHTML = '';
   if (mine.length) {
     box.appendChild(h('<h3>Dans ton catalogue</h3>'));
     const g = h('<div class="grid a-grid"></div>');
     wireCards(g);
     const f = document.createDocumentFragment();
-    mine.forEach((it) => f.appendChild(cardEl(it)));
+    mine.forEach(({ it, c }) => {
+      const card = cardEl(it), y = c.year || cleanTitle(it.name).year;
+      if (y) card.appendChild(h(`<div class="cap yr">${esc(y)}</div>`));
+      f.appendChild(card);
+    });
     g.appendChild(f);
     box.appendChild(g);
     // Télécommande / clavier : la première affiche est sélectionnée, sans faire défiler la page (photo et nom restent visibles). Au toucher, rien n'est sélectionné.
@@ -277,7 +283,7 @@ export async function actorView(a) {
     if (rest.length > 10) {
       const all = h('<button data-f class="btn a-all">Tout afficher</button>');
       all.onclick = () => {
-        ul.innerHTML = rest.slice(0, 80).map(line).join('');
+        ul.innerHTML = rest.map(line).join('');
         all.remove();
         if (!onTouch()) focus(ul.children[10], false);
       };
