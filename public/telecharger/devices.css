@@ -576,8 +576,9 @@ td{font-size:.8125rem;line-height:1.3}
 .dv3 .pill em:nth-child(4){left:58%;width:16%}
 .dv3 .pill em:nth-child(5){left:75%;width:20%}
 @media (max-width:699px){
-  #fonctions{margin-top:3.5rem}
   .card[data-os=tv] .stage{margin-top:0}
 }
 @media (min-width:800px){.tbl th:first-child{width:14rem;white-space:nowrap}.tbl .me{left:14rem}}
 @media (max-width:399px){.tbl .tn{font-size:.625rem}}
+.tbl th small{display:block;-webkit-hyphens:none;hyphens:none;margin-top:.15rem;color:var(--mut);font-size:.75rem;font-weight:400}
+@media (max-width:699px){.tbl th small{font-size:.625rem}}
