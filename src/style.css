@@ -2339,3 +2339,19 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
 }
 
 .mt-tl.ph{background-size:cover;background-origin:padding-box;background-position:center top}.mtpick .tm .mt-tl.ph{padding:0}.mtpick .cp-q{margin-bottom:.6rem}
+
+/* Connexion sur télévision : formulaire à gauche, clavier intégré à droite (le clavier du système cacherait le formulaire). */
+.login.tvl .login-card{max-width:70rem;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;padding:2rem}
+.tvl .lc-form{-webkit-flex:0 0 25rem;flex:0 0 25rem;margin-right:2rem}
+.tvl .lc-kb{-webkit-flex:1;flex:1;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;margin:-.15rem}
+.tvl .fwrap{position:relative;margin-bottom:.75rem}
+.tvl .fld{color:#fff;display:block;width:100%;text-align:left;min-height:3.1rem;padding:.85rem 1.1rem;border-radius:.5rem;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:1rem;overflow:hidden;white-space:nowrap}
+.tvl .fld .ft{display:block;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.tvl .fld.ph .ft{color:var(--mut)}
+.tvl .fld.act{border-color:rgba(255,255,255,.6)}
+.tvl .fld.focus{border-color:#fff;background:rgba(255,255,255,.16);box-shadow:0 0 0 3px rgba(255,255,255,.14)}
+.tvl .fwrap .fld{padding-right:3.4rem}
+.tvl .key{-webkit-flex:1 1 0;flex:1 1 0;min-width:calc(10% - .3rem);margin:.15rem;height:2.7rem;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;border-radius:.55rem;background:rgba(255,255,255,.08);font-size:1.1rem;font-weight:600;color:#e8eaf0}
+.tvl .key.fn{background:rgba(255,255,255,.14);font-size:.98rem}
+.tvl .key.fn.on{background:rgba(255,255,255,.4)}
+.tvl .key.focus{background:#fff;color:#0b0c11;-webkit-transform:scale(1.07);transform:scale(1.07);z-index:2;position:relative;box-shadow:0 .3rem 1rem rgba(0,0,0,.45)}

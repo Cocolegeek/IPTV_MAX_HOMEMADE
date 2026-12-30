@@ -81,19 +81,29 @@ export function loginView(err, typed) {
   const val = typed || S.acct || (m3u.get() ? api.parseAccount(m3u.get()) : {});
   // Un proxy personnalisé reste visible ; l'URL par défaut n'est pas mémorisée, pour suivre ses changements.
   const custom = val.proxy && val.proxy !== api.defaultProxy() ? val.proxy : '';
-  const v = h(`<div class="view login"><div class="login-card">
+  const fld = (id, ph, type, value, extra) => isTv
+    ? `<input type="hidden" id="${id}" value="${esc(value)}"><div class="fwrap"><button data-f class="fld" data-id="${id}" data-ph="${esc(ph)}"><span class="ft"></span></button>${extra || ''}</div>`
+    : null;
+  const eyeBtn = `<button data-f class="eye" id="eye" aria-label="Afficher le mot de passe" aria-pressed="false">${EYE}</button>`;
+  const fields = isTv
+    ? fld('srv', 'URL du serveur ou lien M3U', 'text', val.server) + fld('usr', "Nom d'utilisateur", 'text', val.user) + fld('pwd', 'Mot de passe', 'password', val.pass, eyeBtn)
+    : `<input data-f id="srv" placeholder="URL du serveur ou lien M3U" value="${esc(val.server)}" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    <input data-f id="usr" placeholder="Nom d'utilisateur" value="${esc(val.user)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    <div class="pw"><input data-f id="pwd" placeholder="Mot de passe" type="password" value="${esc(val.pass)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">${eyeBtn}</div>`;
+  const v = h(`<div class="view login${isTv ? ' tvl' : ''}"><div class="login-card">
+    <div class="lc-form">
     <div class="brand">${logoMark()}<h1 class="wm">${wordmark()}</h1></div>
     <p class="sub">Connecte ton abonnement IPTV</p>
     ${err ? `<p class="err">${esc(err)}</p>` : ''}
-    <input data-f id="srv" placeholder="URL du serveur ou lien M3U" value="${esc(val.server)}" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
-    <input data-f id="usr" placeholder="Nom d'utilisateur" value="${esc(val.user)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
-    <div class="pw"><input data-f id="pwd" placeholder="Mot de passe" type="password" value="${esc(val.pass)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"><button data-f class="eye" id="eye" aria-label="Afficher le mot de passe" aria-pressed="false">${EYE}</button></div>
+    ${fields}
     <button data-f class="btn primary" id="go">Se connecter</button>
     ${account.get() ? '<button data-f class="btn" id="back">Annuler</button>' : ''}
     ${dlButton()}
     ${isNative || api.defaultProxy() || custom ? '' : '<button data-f class="btn" id="adv">Options avancées</button>'}
     <p class="ver">Version ${versionLabel()}${window.fluxDesktop ? ' · ' + (/Mac/.test(navigator.userAgent) ? 'Mac' : /Linux/.test(navigator.userAgent) ? 'Linux' : 'Windows') : ''}</p>
     ${isNative || (api.defaultProxy() && !custom) ? '' : `<input data-f id="prx" class="${custom ? '' : 'hidden'}" placeholder="URL du proxy" value="${esc(custom)}" autocapitalize="off" autocomplete="off">`}
+    </div>
+    ${isTv ? '<div class="lc-kb"></div>' : ''}
   </div></div>`);
   app.appendChild(v);
   // Un lien M3U collé (get.php?username=…&password=…) remplit les trois champs.
@@ -108,7 +118,13 @@ export function loginView(err, typed) {
   srv.addEventListener('paste', () => setTimeout(spread, 0));
   srv.addEventListener('change', spread);
   const eye = $('#eye', v), pwd = $('#pwd', v);
-  eye.onclick = () => { const show = pwd.type === 'password'; pwd.type = show ? 'text' : 'password'; eye.classList.toggle('on', show); eye.setAttribute('aria-pressed', show ? 'true' : 'false'); };
+  let showPw = false, paintAll = () => {};
+  eye.onclick = () => {
+    showPw = !showPw;
+    if (isTv) paintAll(); else pwd.type = showPw ? 'text' : 'password';
+    eye.classList.toggle('on', showPw); eye.setAttribute('aria-pressed', showPw ? 'true' : 'false');
+  };
+  if (isTv) paintAll = tvLogin(v, () => showPw);
   const back = $('#back', v); if (back) back.onclick = () => location.reload();
   dlWire(v);
   const adv = $('#adv', v);
@@ -139,7 +155,47 @@ export function loginView(err, typed) {
   };
   // Entrée dans un champ = Se connecter (sur la télé, OK sert à ouvrir le clavier).
   if (!isTv) v.addEventListener('keydown', (e) => { if (e.keyCode === 13 && e.target.tagName === 'INPUT' && !$('#go', v).disabled) { e.preventDefault(); $('#go', v).click(); } });
-  focus($('#srv', v));
+  focus(isTv ? $('.fld', v) : $('#srv', v));
+}
+
+// Télévision : pas de clavier Android (il cache le formulaire) mais un clavier intégré, toujours visible à droite, pensé pour une adresse, un nom et un mot de passe.
+function tvLogin(v, showPw) {
+  const kb = $('.lc-kb', v), flds = [...v.querySelectorAll('.fld')];
+  let act = flds[0], shift = false;
+  const hid = (b) => $('#' + b.dataset.id, v);
+  const paint = (b) => {
+    const t = hid(b).value, sp = $(".ft", b);
+    sp.textContent = !t ? b.dataset.ph : b.dataset.id === 'pwd' && !showPw() ? '•'.repeat(t.length) : t;
+    b.classList.toggle('ph', !t);
+  };
+  const paintAll = () => { flds.forEach(paint); flds.forEach((b) => b.classList.toggle('act', b === act)); };
+  const set = (b, t) => { hid(b).value = t; paint(b); if (b.dataset.id === 'srv') hid(b).dispatchEvent(new Event('change')); };
+  const add = (t) => { const i = hid(act); if (i.value.length < 400) set(act, i.value + t); };
+  const pick = (b) => { act = b; paintAll(); };
+  flds.forEach((b) => { b.onclick = () => { pick(b); focus($('.key', kb)); }; b.addEventListener('focus', () => pick(b)); });
+  const key = (label, cls, fn, w) => { const b = h(`<button data-f class="key ${cls || ''}"${w ? ` style="flex-grow:${w}"` : ''}>${label}</button>`); b.onclick = fn; kb.appendChild(b); return b; };
+  const rows = ['1234567890', 'azertyuiop', 'qsdfghjklm', 'wxcvbn:/._', '-@?&=+!#$%'];
+  const letters = [];
+  rows.forEach((row) => { [...row].forEach((c) => { const b = key(c, '', () => { add(shift && /[a-z]/.test(c) ? c.toUpperCase() : c); if (shift) setShift(false); }); if (/[a-z]/.test(c)) letters.push([b, c]); }); });
+  const sh = key('Maj', 'fn', () => setShift(!shift), 2);
+  const setShift = (on) => { shift = on; sh.classList.toggle('on', on); letters.forEach(([b, c]) => { b.textContent = on ? c.toUpperCase() : c; }); };
+  key('http://', 'fn', () => add('http://'), 3);
+  key('.com', 'fn', () => add('.com'), 2);
+  key('⌫', 'fn', () => set(act, hid(act).value.slice(0, -1)), 2);
+  key('✕', 'fn', () => set(act, ''), 1);
+  const next = key('Suivant', 'fn ok', () => {
+    const i = flds.indexOf(act);
+    if (i < flds.length - 1) { pick(flds[i + 1]); focus(flds[i + 1], false); } else focus($('#go', v));
+  }, 5);
+  // Clavier physique ou télécommande à touches : les caractères s'ajoutent directement.
+  const onKey = (e) => {
+    if (!v.isConnected) return document.removeEventListener('keydown', onKey);
+    if (e.ctrlKey || e.metaKey || e.altKey || e.key === undefined || e.key.length !== 1 || /\s/.test(e.key)) return;
+    e.preventDefault(); add(e.key);
+  };
+  document.addEventListener('keydown', onKey);
+  paintAll();
+  return paintAll;
 }
 
 // Le catalogue n'a pas pu être chargé : le compte est gardé, on propose de réessayer avant de parler d'identifiants.
