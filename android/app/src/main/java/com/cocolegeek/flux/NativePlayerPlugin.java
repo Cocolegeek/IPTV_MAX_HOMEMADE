@@ -33,10 +33,12 @@ public class NativePlayerPlugin extends Plugin {
     }
 
     /** Retour depuis l'accueil : l'application passe en arrière-plan sans être détruite (reprise instantanée, comme les autres applications). */
-    /** Bande-annonce ouverte ou fermée : sur TV, la télécommande pilote alors les commandes de YouTube (voir MainActivity.dispatchKeyEvent). */
+    /** Bande-annonce ouverte ou fermée. TV : la télécommande pilote les commandes de YouTube (MainActivity.dispatchKeyEvent). Téléphone, tablette : paysage, comme le lecteur. */
     @PluginMethod
-    public void trailerKeys(PluginCall call) {
-        MainActivity.trailerKeys = Boolean.TRUE.equals(call.getBoolean("on", false));
+    public void trailer(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false)), tv = Boolean.TRUE.equals(call.getBoolean("tv", false));
+        MainActivity.trailerKeys = on && tv;
+        if (!tv) getActivity().runOnUiThread(() -> getActivity().setRequestedOrientation(on ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
         call.resolve();
     }
 

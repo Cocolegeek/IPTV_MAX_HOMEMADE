@@ -71,6 +71,8 @@ await ev("window.open = (u) => { window.__opened = u; }; window.__opened = ''; w
 await ev("window.potiTrailer('aqz-KE-bpKQ', null); 1");
 ok(await wait('démarrage', 45, "!!document.querySelector('.modal.trailer[data-ok]')"), 'le lecteur répond');
 let a = {};
+const taille = async () => JSON.parse(await ev("(function(){var r=document.querySelector('.tr-frame').getBoundingClientRect();return JSON.stringify({l:Math.round(r.width),h:Math.round(r.height),el:innerWidth,eh:innerHeight,plein:!!document.fullscreenElement})})()"));
+if (mode !== 'web') { await sleep(1500); const t = await taille(); console.log('ÉTAT  : taille', JSON.stringify(t)); ok(t.l > t.h && t.l >= t.el * .9 && t.h >= t.eh * .9 && (droid || t.plein), "la bande-annonce remplit l'écran, en paysage"); }
 for (let i = 0; i < 12; i++) { a = (await etat()) || {}; if (a.t > 0.5) break; await sleep(1500); }
 await voir('ouverture'); await photo('ouverture');
 console.log('messages :', await ev('(window.__ytlog || []).slice(-12).join(" ")'));
@@ -111,6 +113,8 @@ if (droid) ok(/flux/.test(execFileSync('adb', ['shell', 'dumpsys window | grep m
 // Vidéo inexistante : doit se replier sur YouTube.
 await ev("window.potiTrailer('zzzzzzzzzzz', null); 1");
 ok(await wait('secours', 25, "!!window.__opened"), 'vidéo refusée : ouverture dans YouTube');
+if (mode === 'android-phone') { await sleep(1500); ok(await ev('innerHeight > innerWidth'), 'le téléphone revient en portrait sur la fiche'); }
+if (mode === 'electron') ok(await ev('!document.fullscreenElement'), 'le plein écran est quitté sur la fiche');
 ok(!(await ev("!!document.querySelector('.modal.trailer')")), 'le lecteur est fermé après le secours');
 await close();
 try { if (server) process.kill(-server.pid); } catch {}

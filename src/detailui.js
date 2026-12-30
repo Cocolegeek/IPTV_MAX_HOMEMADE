@@ -11,7 +11,7 @@ import { progOf, epPct, epResume, verId, setVer } from './library.js';
 import { epName, hours, clock, age, fmt } from './format.js';
 import { S } from './state.js';
 import { toast } from './ui.js';
-import { trailerKeys } from './native.js';
+import { trailerScreen } from './native.js';
 import { hash, infoReady } from './heroui.js';
 import { app } from './app.js';
 import { likeButton, rowEl, titleOf2, cardEl, wireCards, seen, getImage, epBar } from './rows.js';
@@ -308,7 +308,7 @@ export function trailerPlay(key, from) {
   const keep = (e) => { if (!m.contains(e.target)) fr.focus(); }; // la sélection ne passe jamais derrière le lecteur
   const close = () => {
     if (done) return; done = true;
-    removeEventListener('message', onMsg); document.removeEventListener('focusin', keep); trailerKeys(false); clearTimeout(wait);
+    removeEventListener('message', onMsg); document.removeEventListener('focusin', keep); trailerScreen(false); clearTimeout(wait);
     fr.src = 'about:blank'; // coupe le son tout de suite
     m.classList.remove('modal'); m.classList.add('out');
     if (from && from.isConnected) focus(from);
@@ -324,12 +324,13 @@ export function trailerPlay(key, from) {
     else if (d.event === 'onStateChange' && d.info === 0) close(); // fin : retour à la fiche
     else if (d.event === 'infoDelivery' && d.info && d.info.playerState === 0) close();
   };
-  addEventListener('message', onMsg); document.addEventListener('focusin', keep); trailerKeys(true);
+  addEventListener('message', onMsg); document.addEventListener('focusin', keep);
   const wait = setTimeout(() => { if (!alive) fail(); }, 12000);
   m._close = close;
   fr.onload = () => { try { fr.focus(); } catch (e) {} }; // le lecteur reçoit tout de suite la télécommande et le clavier
   fr.src = TRAILER_PAGE + '?p=4&v=' + encodeURIComponent(key);
   app.appendChild(m);
+  trailerScreen(true, m);
 }
 window.potiTrailer = trailerPlay; // point d'entrée des essais automatiques (tests/e2e/bande-annonce.mjs)
 function trailerButton(m, key) {
