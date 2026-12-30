@@ -7,8 +7,7 @@ import { $, h } from './dom.js';
 import { cleanCat } from './channels.js';
 import { S } from './state.js';
 import { ckey } from './app.js';
-import { titleOf2, imgOk, getImage, setPic, preImage } from './rows.js';
-import { episodeThumbs } from './episodes.js';
+import { titleOf2, imgOk, getImage, setPic } from './rows.js';
 import { liveNow } from './livetv.js';
 import { src, playerOpen } from './playback.js';
 import { top, byAdded, open } from './detailui.js';
@@ -162,7 +161,7 @@ export function warmInfo(it) {
   const rec = { busy: true, at: Date.now(), v: null };
   infoMem.set(k, rec);
   (it.type === 'series' ? api.seriesInfo(S.acct, verId(it), true) : api.vodInfo(S.acct, it.id, true))
-    .then((v) => { rec.v = v || null; rec.at = Date.now(); if (v && it.type === 'series') episodeThumbs(it, v, 8).then((l) => l.forEach((u) => preImage(u, () => {}))).catch(() => {}); }).catch(() => {}).then(() => { rec.busy = false; if (!rec.v) infoMem.delete(k); });
+    .then((v) => { rec.v = v || null; rec.at = Date.now(); }).catch(() => {}).then(() => { rec.busy = false; if (!rec.v) infoMem.delete(k); });
   if (infoMem.size > 40) infoMem.delete(infoMem.keys().next().value);
 }
 export function hover(c, it) {

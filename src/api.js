@@ -1,7 +1,6 @@
 // Client API Xtream Codes + données de démo.
 import { fillLogos } from './logos.js';
-import { account, kv } from './store.js';
-import { idbGet, idbSet } from './cache.js';
+import { account } from './store.js';
 import { isNative } from './native.js';
 import { readInfo, trouble, keepInfo } from './subscription.js';
 import { groupLive, groupMovies, groupSeries, liveCat } from './quality.js';
@@ -154,35 +153,14 @@ function quiet(fn, soon) {
 }
 const maybeQuiet = (bg, fn) => (bg ? quiet(fn) : fn());
 
-// Saisons et épisodes d'une série, gardés sur l'appareil : la fiche s'ouvre aussitôt. Redemandés après 3 heures (nouveaux épisodes) ;
-// si le serveur ne répond pas, la dernière liste reçue sert quand même. 150 séries au plus.
-const SERIES_TTL = 3 * 3600e3;
-const siKey = (a, id) => 'si:' + a.server + '|' + a.user + '|' + id;
-function keepSeries(k, v) {
-  const l = kv.get('seriesKept', []).filter((x) => x !== k);
-  l.push(k);
-  while (l.length > 150) idbSet(l.shift(), null);
-  kv.set('seriesKept', l); idbSet(k, { at: Date.now(), v });
-}
-export function clearSeries() { kv.get('seriesKept', []).forEach((k) => idbSet(k, null)); kv.set('seriesKept', []); }
 export async function seriesInfo(a, id, bg) {
   if (a.demo) return a.m3u ? demoEpisodes(id, m3uUrls) : demoSeries();
-  const k = siKey(a, id), old = await idbGet(k);
-  if (old && Date.now() - old.at < SERIES_TTL) return old.v;
-  // Liste déjà reçue mais ancienne : elle s'affiche tout de suite, la mise à jour se fait discrètement derrière (visible à l'ouverture suivante).
-  if (old && !bg && Object.keys(old.v.seasons || {}).length) { seriesInfo(a, id, true).catch(() => {}); return old.v; }
-  try {
-    const ask = () => maybeQuiet(bg, () => call(a, 'get_series_info', '&series_id=' + id));
-    let j = await ask().catch(async (e) => { if (bg || /pause/.test(e.message)) throw e; await pause(1200); return ask(); }); // 2e essai discret au premier plan
-    if (!bg && !Object.keys(j.episodes || {}).length) { await pause(1200); j = await ask().catch(() => j); } // réponse vide : une seule relance
-    const seasons = {};
-    Object.entries(j.episodes || {}).forEach(([s, eps]) => {
-      seasons[s] = eps.map((e) => ({ id: e.id, title: e.title, num: e.episode_num, ext: e.container_extension || 'mp4', plot: e.info && e.info.plot, img: e.info && e.info.movie_image, dur: e.info && e.info.duration }));
-    });
-    const v = { seasons, info: j.info || {} };
-    if (Object.keys(seasons).length) keepSeries(k, v);
-    return v;
-  } catch (e) { if (old) return old.v; throw e; }
+  const j = await maybeQuiet(bg, () => call(a, 'get_series_info', '&series_id=' + id));
+  const seasons = {};
+  Object.entries(j.episodes || {}).forEach(([s, eps]) => {
+    seasons[s] = eps.map((e) => ({ id: e.id, title: e.title, num: e.episode_num, ext: e.container_extension || 'mp4', plot: e.info && e.info.plot, img: e.info && e.info.movie_image, dur: e.info && e.info.duration }));
+  });
+  return { seasons, info: j.info || {} };
 }
 
 export async function vodInfo(a, id, bg) {

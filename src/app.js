@@ -29,9 +29,6 @@ import { startItem, go, channelDigit, closePlayer, playerOpen, goBack } from './
 import { homeRowInit } from './homerow.js';
 import { buildTv, resetTv } from './tvtab.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
-import { prefetch } from './prefetch.js';
-import { episodeThumbs, seriesToWarm } from './episodes.js';
-import { loadKept } from './sportdata.js';
 import { refreshDiscover } from './discover.js';
 import { mustChoose, whoView } from './profilesui.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
@@ -170,7 +167,6 @@ function warmUp() {
   [...first].slice(0, 10).forEach((c) => enrich(c._item));
   ['movies', 'series', 'live'].forEach((t) => later(() => prebuild(t)));
   setTimeout(prepareIndex, 4000);
-  prefetch();
   setTimeout(() => { const c = S.cat; if (c) warmTitles(c.movies, () => { if (S.cat === c) warmTitles(c.series); }); }, 9000);
   // Pendant l'animation de démarrage : tout ce qui rend la suite instantanée est préparé en arrière-plan, par petites touches.
   // 1) Moteurs de lecture du navigateur (version web) : le premier clic sur Lecture n'attend plus leur téléchargement.
@@ -201,15 +197,10 @@ function preloadWarm(report, budget, minMs) {
     const t0 = Date.now();
     let epgN = 0, epgDone = 0, fed = 0, list = null, over = false, shown = 0;
     let enN = 0, enDone = 0, idx = 0, tit = 0; // idx / tit : 0 = pas commencé, 1 = en cours, 2 = fini
-    // Séries en cours d'abord (avant les programmes, dans la même file) : leurs épisodes et vignettes sont là à l'ouverture de la fiche.
-    const thumbs = [];
-    let serN = 0, serDone = 0;
-    seriesToWarm(S.st.lowPower ? 2 : 4).forEach((it) => { serN++; episodeThumbs(it, null, 10).then((l) => { thumbs.push(...l); serDone++; }, () => { serDone++; }); });
-    loadKept(); // derniers matchs connus, pour l'onglet TV
     const seen = new Set(), chans = [];
     const add = (x) => { if (x && !seen.has(x)) { seen.add(x); chans.push(x); } };
     if (S.cat && S.cat.live) { liveRecent().forEach(add); liveFlat().slice(0, 30).forEach(add); }
-    chans.slice(0, 30).forEach((x) => { epgN++; epgNow(x).then(() => { epgDone++; }, () => { epgDone++; }); });
+    chans.slice(0, 18).forEach((x) => { epgN++; epgNow(x).then(() => { epgDone++; }, () => { epgDone++; }); });
     const hdBg = (u) => (u && !S.st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
     // Les premières affiches de chaque onglet, à tour de rôle (si le temps manque, chaque onglet en a eu sa part).
     const collect = () => {
@@ -236,7 +227,6 @@ function preloadWarm(report, budget, minMs) {
     const tick = setInterval(() => {
       const el = Date.now() - t0;
       if (!list && ((panes.movies && panes.series && panes.live) || el > 3500)) { list = collect(); fiches(); }
-      if (list && thumbs.length) thumbs.splice(0).forEach((u) => { if (!imgOk.has(u) && !imgBad.has(u) && !list.includes(u)) list.splice(fed, 0, u); });
       if (list) while (fed < list.length && !imgQ.length && S.imgActive < 4) { getImage(list[fed++], () => {}, () => {}); }
       // Recherche prête (index) puis titres du catalogue, tranche par tranche : la première recherche et les premières fiches sont instantanées.
       if (list && !idx && el > 800) { idx = 1; indexReady().then(() => { idx = 2; }); }
@@ -245,7 +235,7 @@ function preloadWarm(report, budget, minMs) {
       const target = (epgN ? epgDone / epgN : 1) * 0.15 + imgsDone * 0.45 + (list ? (enN ? enDone / enN : 1) : 0) * 0.15 + (idx === 2 ? 0.15 : idx ? 0.05 : 0) + (tit === 2 ? 0.1 : tit ? 0.04 : 0);
       shown += (target - shown) * 0.3; // la barre avance sans à-coups
       report(Math.min(0.99, shown));
-      const idle = list && serDone >= serN && !thumbs.length && imgsDone === 1 && epgDone >= epgN && enDone >= enN && idx === 2 && tit === 2 && el > minMs;
+      const idle = list && imgsDone === 1 && epgDone >= epgN && enDone >= enN && idx === 2 && tit === 2 && el > minMs;
       if ((idle || el > budget) && !over) { over = true; clearInterval(tick); report(1); done(); }
     }, 120);
   });
@@ -286,7 +276,7 @@ async function boot(fresh) {
       const m = kv.get('catAt', {}); delete m[ckey()]; kv.set('catAt', m);
     }
     S.cat = cached; shell(); showTab('home'); refreshCatalog(); warmUp();
-    if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 3500, 0)); }
+    if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 1500, 0)); }
     return;
   }
   if (S.acct.demo) {
@@ -295,7 +285,7 @@ async function boot(fresh) {
     app.innerHTML = '';
     try { S.cat = await api.loadCatalog(S.acct); } catch (e) { if (scr) scr.cancel(); S.acct = null; return loginView('Impossible de charger : ' + e.message); }
     shell(); showTab('home'); warmUp();
-    if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 3500, 0)); }
+    if (scr) { scr.progress(0.55); await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 1500, 0)); }
     return;
   }
   // Première fois (ou cache vidé, ou reconnexion) : une seule scène. L'animation d'ouverture sert aussi d'écran de chargement (la barre se glisse
@@ -310,7 +300,7 @@ async function boot(fresh) {
   { const c0 = S.cat, k0 = ckey(); setTimeout(() => idbSet(k0, c0), 2500); } markCat(); // l'écriture (copie du catalogue entier) attend que l'accueil soit affiché
   scr.progress(0.55);
   shell(); showTab('home'); warmUp();
-  await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 6000, 0));
+  await scr.finish(preloadWarm((f) => scr.progress(0.55 + 0.42 * f), 3000, 0));
 }
 // Mise à jour du catalogue en arrière-plan : au plus une fois toutes les 3 h (le téléchargement pèse des dizaines de Mo et le serveur IPTV
 // n'aime pas les rafales). « Vider le cache » ou une première installation repart de zéro.

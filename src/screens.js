@@ -143,10 +143,10 @@ export function startIntro({ sound, progress, free }) {
   const done = () => { clearTimeout(slow); ui.stop(); leave(); };
   return {
     el, skip, progress: ui.progress, cancel: done,
-    // `loading` : chargement en cours (catalogue, images). La scène joue au moins INTRO_MS ; avec le catalogue déjà là, elle n'attend pas plus de 4,5 s.
+    // `loading` : chargement en cours (catalogue, images). La scène joue au moins INTRO_MS ; avec le catalogue déjà là, elle n'attend pas plus de 2,5 s.
     async finish(loading) {
       const all = Promise.all([wait(INTRO_MS - (Date.now() - t0)), Promise.resolve(loading).catch(() => {})]);
-      await Promise.race(free || !progress ? [all, skipped, wait(4500 - (Date.now() - t0))] : [all, skipped]);
+      await Promise.race(free || !progress ? [all, skipped, wait(2500 - (Date.now() - t0))] : [all, skipped]);
       ready = true;
       done();
     },
