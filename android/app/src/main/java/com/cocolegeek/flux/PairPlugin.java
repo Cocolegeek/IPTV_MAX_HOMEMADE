@@ -1,7 +1,12 @@
 package com.cocolegeek.flux;
 
+import android.app.UiModeManager;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.os.Handler;
 import android.os.Looper;
+import android.webkit.JavascriptInterface;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -32,6 +37,23 @@ import java.util.concurrent.Executors;
  */
 @CapacitorPlugin(name = "Pair")
 public class PairPlugin extends Plugin {
+    /** Dit à la page si l'appareil est une télévision d'après Android lui-même : certains boîtiers se déclarent tactiles et passaient pour des téléphones. */
+    public static class Device {
+        private final boolean tv;
+        Device(boolean tv) { this.tv = tv; }
+        @JavascriptInterface
+        public boolean isTv() { return tv; }
+    }
+
+    /** Appelé avant le chargement de la page : `window.fluxDevice` existe dès son premier script. */
+    @Override
+    public void load() {
+        UiModeManager ui = (UiModeManager) getContext().getSystemService(Context.UI_MODE_SERVICE);
+        boolean tv = (ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION)
+            || getContext().getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+        getBridge().getWebView().addJavascriptInterface(new Device(tv), "fluxDevice");
+    }
+
     private String pageCache;
 
     private String page() throws Exception {
