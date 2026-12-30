@@ -48,7 +48,7 @@ Résumé court, à lire en premier. Le journal détaillé de toutes les sessions
 - Jamais vérifié sur appareil réel : lecteur TV Netflix (ergonomie télécommande), direct TV épuré, polices Windows (Segoe UI) du lecteur PC, touche Échap sous Windows (trace : `%APPDATA%\Potimarron TV\debug.log`), mise à jour automatique Windows, décodage de `spin.webm` sur petits boîtiers.
 
 ## Règles et pièges à retenir
-- Un push sur `main` publie le site et les applications ; chaque commit porte `Notes: <phrase claire>` (visible dans « Nouveautés ») ou `Notes: -` (technique). Vérifier les deux exécutions (Pages + « Applications (Android et Windows) ») et le tag publié (`gh api repos/cocolegeek/iptv_max_homemade/releases/latest --jq .tag_name`).
+- Un push sur `main` publie le site et les applications ; chaque commit porte `Notes: <phrase claire>` ou `Notes: -` (journal interne) ; les « Nouveautés » de l’app sont dans `src/notes.js`, vraies nouveautés seulement. Vérifier les deux exécutions (Pages + « Applications (Android et Windows) ») et le tag publié (`gh api repos/cocolegeek/iptv_max_homemade/releases/latest --jq .tag_name`).
 - Dépôt public : aucune clé ni identifiant (exception : clé TMDB par défaut). Keystore Android et son mot de passe : secrets GitHub, que l'utilisateur colle.
 - Cible web Chromium 53 : pas de `gap` flex, `inset`, `aspect-ratio`, `clamp`.
 - Aperçu TV réel : workflow `.github/workflows/tv-preview.yml` (émulateur Android TV, script `.github/scripts/tv_preview.sh`), captures sur la branche `tv-preview-shots` ; se relance par un push sur ces deux chemins (workflow_dispatch refusé par le proxy).

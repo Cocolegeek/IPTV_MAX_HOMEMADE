@@ -1,6 +1,5 @@
 // Mises à jour : Android (APK des Releases GitHub, avec progression) et Windows (électron-updater, état fourni par le processus principal).
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { showVersion } from './version.js';
 
 const repo = 'Cocolegeek/IPTV_MAX_HOMEMADE';
 const build = Number(import.meta.env.VITE_BUILD) || 0;
@@ -39,21 +38,4 @@ export const installDesktop = () => desktop && desktop.installNow();
 export const downloadDesktop = () => desktop && desktop.downloadNow && desktop.downloadNow();
 export const checkDesktop = () => desktop && desktop.checkNow && desktop.checkNow();
 
-// Nouveautés : notes des versions publiées (une ligne « - … » par changement, écrites à la publication), de la plus récente à la plus ancienne.
-// since = numéro de version installée : seules les versions plus récentes sont gardées (0 = les `limit` dernières).
-export async function releaseNotes(since, limit) {
-  try {
-    const r = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=40`);
-    if (!r.ok) return [];
-    const list = await r.json();
-    const out = [];
-    list.forEach((x) => {
-      const n = Number(String(x.tag_name || '').split('.').pop());
-      const items = String(x.body || '').split('\n').map((l) => l.trim()).filter((l) => /^[-*] /.test(l)).map((l) => l.replace(/^[-*] /, ''));
-      if (n && n > (since || 0) && items.length) out.push({ n, version: showVersion(x.tag_name), date: x.published_at, items });
-    });
-    out.sort((a, b) => b.n - a.n);
-    return out.slice(0, limit || 12);
-  } catch { return []; }
-}
 export const installedBuild = build;

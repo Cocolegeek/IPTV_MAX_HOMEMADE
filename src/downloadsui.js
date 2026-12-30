@@ -106,6 +106,7 @@ export function dlButton(x, compact) {
   };
   const off = dl.onDownloads(draw);
   b.onclick = (e) => { e.stopPropagation(); toggle(x); };
+  b._draw = draw;
   draw();
   setTimeout(() => { b._seen = true; }, 0);
   return b;

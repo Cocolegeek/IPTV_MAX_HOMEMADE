@@ -2079,6 +2079,7 @@ html.side:not(.phone) .ml .ml-s span.lg,html.side:not(.phone) .mt:not(.ml):not(.
 .touch .cr-h{width:46px;height:46px}
 .touch .mp-h,.touch .mp:not(.mp-teams) .d-close{width:46px;height:46px;line-height:46px}
 .touch .cp-head .like,.touch .cp-head .d-close,.touch .tvh .g{position:relative}
+.touch .cp-head .d-close{top:0;right:0}
 .touch .cp-head .like:after,.touch .cp-head .d-close:after,.touch .tvh .g:after{content:"";position:absolute;top:-4px;right:0;bottom:-4px;left:0}
 .sm:not(.sp) .mt{border-radius:.6rem}
 @media (max-width:640px){

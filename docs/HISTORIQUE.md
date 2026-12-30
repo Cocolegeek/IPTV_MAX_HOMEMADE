@@ -587,3 +587,9 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - Désaccord : iptvsenpai.com dit XCIPTV sans pub, la fiche Google Play dit « contient des annonces » ; la fiche officielle est retenue.
 - Prix en euros (demande de Corentin), ligne « Version complète », relevés le 30/12/2026 sur les fiches françaises : IBO 9,99 € (App Store, par appareil), Smarters 5,99 € (App Store, retire la pub ; gratuit ailleurs), TiviMate achats de 0,99 à 33,99 € (Google Play ; 33,99 € = licence à vie d'après freeiptvcheck.com, sinon 9,99 € par an), XCIPTV gratuit avec annonces, sans achat (Google Play).
 - Fonctions différenciantes ajoutées (demande de Corentin, 15 h 10) : chaîne du match, équipes favorites, intro et résumé, style et décalage des sous-titres, sagas ; services nommés en petit (ESPN, TheIntroDB, TMDB). « Rattrapage » retiré (tout le monde l'a), plateformes réunies en une ligne. TiviMate « Partiel » pour les sous-titres : taille, couleur et fond seulement d'après la source.
+
+## 30 déc. (15 h 50) : notes de version dans l'app
+- « Nouveautés » était vide depuis le 27/12 : elle lisait le texte des versions GitHub, devenu neutre. Elle lit maintenant `src/notes.js` (demande de Corentin : seulement ce qui touche l'expérience). Versions regroupées par lot, `v` = version où tout le lot est disponible.
+- Pastille « Nouveau » : seulement si une note n'a pas été lue (`seenNotes`), plus à chaque version ; elle s'éteint à l'ouverture.
+- Croix des fenêtres décalée au tactile (`top` et `right` hérités avec `position:relative`) : corrigé pour toutes les fenêtres à en-tête.
+- Fiche film : le bouton Télécharger se met à jour quand on change de version (le fichier téléchargé suivait déjà la version choisie).

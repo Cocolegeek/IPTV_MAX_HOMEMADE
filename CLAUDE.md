@@ -17,10 +17,8 @@ Lecteur IPTV (Xtream) personnel, nommé Potimarron TV (anciens noms : Flux, Koko
 
 ## Vérifier
 `npm ci && npm run build`. Java/Gradle et electron-builder ne sont vérifiés que par GitHub Actions.
-Notes de version (« Nouveautés » de l’app, produites par `.github/scripts/release_notes.py`) : n’y figure que ce qui change l’expérience de l’utilisateur, en phrases courtes et claires.
-- Changement visible : le sujet du commit est la phrase (français courant, sans jargon), ou une ou plusieurs lignes `Notes: <phrase>` dans le message si le sujet doit rester technique.
-- Technique, interne ou petit réglage : sujet libre (pour l’historique git) **et** une ligne `Notes: -` ; l’app affiche alors, une seule fois par version, « Optimisations et améliorations diverses. ». Une phrase neutre précise est possible : `Notes: Optimisation du cache.`
-- Oublier `Notes:` sur un commit technique publie son sujet tel quel : toujours y penser avant de pousser.
+Notes de version (« Nouveautés » de l’app) : écrites à la main dans `src/notes.js`, livrées avec l’app. N’y mettre que ce qui change l’expérience de l’utilisateur, en phrases courtes ; jamais les corrections, retouches ou petits réglages. Pour une vraie nouveauté : l’ajouter en tête avec le numéro de la prochaine version (dernière publiée + 0.1), dans le même push ; sinon ne rien ajouter (la pastille « Nouveau » ne s’allume que si la première note change).
+Le texte des versions GitHub reste neutre. Le journal interne (`release_notes.py`) lit les commits : `Notes: <phrase>` pour un changement visible, `Notes: -` pour le technique.
 `release.yml` ne se lance sur push que si un fichier de ses `paths` change ; sinon, *Run workflow*.
 Un push réussi ne prouve pas une construction réussie : vérifier le résultat de l'exécution.
 Après un push : surveiller les deux exécutions du commit (Pages + « Applications (Android et Windows) ») avec `gh api repos/…/actions/runs?head_sha=…` ; `release.yml` met les exécutions en file (pas d'annulation), on peut donc pousser sans attendre la précédente.

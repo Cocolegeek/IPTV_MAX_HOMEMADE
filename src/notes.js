@@ -1,0 +1,33 @@
+// Notes de version affichées dans Réglages › Application › Nouveautés. Écrites à la main, livrées avec l'application (lisibles sans réseau).
+// Règle (Corentin, 30/12/2026) : seulement ce qui change l'usage, en phrases courtes ; jamais les corrections, retouches ou réglages de détail.
+// `v` : version où tout le bloc est disponible. Ajouter en tête, avec le numéro de la prochaine version ; compléter le bloc s'il est du même jour.
+export const NOTES = [
+  { v: '3.19', d: '2026-12-30', items: [
+    'Réglages plus simples : une page par sujet et, sur TV, deux colonnes faciles à parcourir à la télécommande.',
+  ] },
+  { v: '3.15', d: '2026-12-30', items: [
+    'Tes téléchargements restent accessibles même quand la connexion à ton abonnement échoue.',
+    'Sur téléphone et tablette, l’onglet TV se parcourt comme les films et les séries.',
+  ] },
+  { v: '3.7', d: '2026-12-29', items: [
+    'Télécharge films, épisodes ou séries entières pour les regarder sans connexion, sur téléphone, tablette et ordinateur.',
+    'La fiche d’une série s’ouvre directement sur l’épisode en cours.',
+    'Téléphone en paysage : le menu passe sur le côté.',
+  ] },
+  { v: '3.1', d: '2026-12-29', items: [
+    'Nouvel onglet TV : En ce moment, Sport, Guide et Chaînes.',
+    'Matchs et scores en direct, avec la chaîne qui diffuse.',
+    'Choisis tes équipes favorites pour retrouver leurs matchs.',
+  ] },
+  { v: '2.76', d: '2026-12-28', items: [
+    'Passe l’intro et le résumé d’un épisode en un bouton.',
+    'Les films d’une même saga sont réunis sur leur fiche.',
+    'Chaque épisode a son image et son résumé.',
+  ] },
+  { v: '2.65', d: '2026-12-27', items: [
+    'Crée un profil pour chaque personne.',
+    'Personnalise les sous-titres : taille, police, couleur, fond et position, avec un aperçu en direct.',
+    'À la fin d’un épisode, enchaîne sur le suivant ou regarde le générique.',
+    'Fiches des films, séries et acteurs entièrement refaites.',
+  ] },
+];

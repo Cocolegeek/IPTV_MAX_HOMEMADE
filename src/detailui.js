@@ -399,7 +399,8 @@ export async function open(it, card) {
   const sec = h('<div class="d-sec"></div>'), like = likeButton(it);
   like.appendChild(h('<span class="lb">Favori</span>'));
   sec.appendChild(like);
-  if (it.type === 'movie') { const db = dlButton(it, false); if (db) { db.classList.add('chip'); sec.appendChild(db); } }
+  let db = null;
+  if (it.type === 'movie') { db = dlButton(it, false); if (db) { db.classList.add('chip'); sec.appendChild(db); } }
   if (narrow()) $('.d-main', m).appendChild(sec); else act.appendChild(sec);
   const mainBtn = (label, run) => {
     const old = $('.btn.primary', act), b = h(`<button data-f class="btn primary">${I_PLAY}<span>${esc(label)}</span></button>`);
@@ -412,7 +413,7 @@ export async function open(it, card) {
     const pr = progOf(it);
     focus(mainBtn(pr && pr.t > 30 ? 'Reprendre à ' + fmt(pr.t) : 'Lecture', () => { leaveFor(m); play(it, [it], 0, pr && pr.t); }), false, onTouch());
     // Plusieurs versions du film : celle qui va démarrer est écrite, et se change ici (le lecteur retient le même choix).
-    verField(m, it.vars, () => chosen(it).id, (id) => rememberQ(it, id));
+    verField(m, it.vars, () => chosen(it).id, (id) => { rememberQ(it, id); if (db) db._draw(); }); // le téléchargement suit la version choisie
   } else {
     let want = false; // Lecture touchée avant l'arrivée des épisodes : l'épisode part dès que la liste est là
     const wait0 = warm ? null : mainBtn('Lecture', () => { want = true; const b = $('.btn.primary', act); if (b) { b.classList.add('wait'); const l = $('span', b); if (l) l.textContent = 'Chargement…'; } });

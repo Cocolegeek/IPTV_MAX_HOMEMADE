@@ -5,6 +5,7 @@ import { groupLive, groupMovies, groupSeries, liveCat } from './quality.js';
 import { norm } from './search.js';
 import { isNative, isTv, isPhone, onNativeBack } from './native.js';
 import { watchDesktopUpdate, installedBuild } from './update.js';
+import { NOTES } from './notes.js';
 import { versionLabel } from './version.js';
 import { logoMark, wordmark, startIntro, startInstall, prepareAudio } from './screens.js';
 import { cnReady } from './pumpkin.js';
@@ -782,7 +783,7 @@ S.updErr = ''; S.updPerm = false; S.updChecking = false; S.updCheckFail = false;
 
 
 
-if (installedBuild && !kv.get('seenBuild', 0)) kv.set('seenBuild', installedBuild); // première installation : rien à annoncer
+if (installedBuild && !kv.get('seenBuild', 0)) { kv.set('seenBuild', installedBuild); kv.set('seenNotes', NOTES[0].v); } // première installation : rien à annoncer
 
 
 
@@ -807,7 +808,7 @@ watchDesktopUpdate((d) => { const was = S.desk && S.desk.state; S.desk = d; rend
 
 
 if (demoUp) setTimeout(() => {
-  if (demoUp === 'new') { kv.set('seenBuild', 0); return renderUpdate(); }
+  if (demoUp === 'new') { kv.set('seenNotes', ''); return renderUpdate(); }
   if (demoUp === 'avail') return watchDemo({ state: 'available', version: '1.0.200', percent: 0 });
   if (demoUp === 'error') return watchDemo({ state: 'available', version: '1.0.200', percent: 0, error: 'net::ERR_CONNECTION_RESET' });
   const f = (n) => watchDemo({ state: n < 100 ? 'downloading' : 'ready', version: '1.0.200', percent: n, loaded: n * 300000, total: 30000000 });

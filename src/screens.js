@@ -171,8 +171,8 @@ export function fillNotes(box, list) {
   (list || []).forEach((r) => {
     if (list.length > 1) {
       const h = document.createElement('h3');
-      const d = r.date ? new Date(r.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '';
-      h.textContent = 'Version ' + r.version + (d ? '  ·  ' + d : '');
+      const d = r.d ? new Date(r.d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '';
+      h.textContent = 'Version ' + r.v + (d ? '  ·  ' + d : '');
       box.appendChild(h);
     }
     const ul = document.createElement('ul');

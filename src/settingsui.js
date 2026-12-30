@@ -4,8 +4,9 @@ import { account, settings, kv, defaults } from './store.js';
 import { login } from './api.js';
 import { infoLine, useLine } from './subscription.js';
 import { isNative, isPhone, isTv } from './native.js';
-import { findUpdate, installUpdate, installDesktop, downloadDesktop, checkDesktop, releaseNotes, installedBuild } from './update.js';
+import { findUpdate, installUpdate, installDesktop, downloadDesktop, checkDesktop } from './update.js';
 import { versionLabel, showVersion } from './version.js';
+import { NOTES } from './notes.js';
 import { logoMark, wordmark, fillNotes } from './screens.js';
 import { focus, current } from './nav.js';
 import { idbSet } from './cache.js';
@@ -164,9 +165,10 @@ function readMore(m) {
   upd();
   return upd;
 }
-// Fenêtre « Nouveautés » : ce qui a changé dans les dernières versions (notes écrites à la publication).
-async function whatsNewView() {
-  if (installedBuild) { kv.set('seenBuild', installedBuild); renderUpdate(); }
+// Fenêtre « Nouveautés » : ce qui a changé dans les dernières versions (src/notes.js). La pastille « Nouveau » s'éteint une fois la fenêtre ouverte.
+function whatsNewView() {
+  kv.set('seenNotes', NOTES[0].v);
+  const dot = $('.settings .new-dot'); if (dot) dot.parentNode.textContent = '›';
   const m = h('<div class="modal whatsnew pop"><div class="cp-in"><div class="cp-head"><h2>Nouveautés</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="upd-notes cp-list scroll-y" data-rd></div><i class="rd-fade"></i></div></div>');
   const last = current();
   m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
@@ -175,10 +177,7 @@ async function whatsNewView() {
   outsideClose(m);
   focus($('.d-close', m));
   const box = $('.upd-notes', m), more = readMore(m);
-  box.classList.remove('hidden'); box.innerHTML = '<div class="sk-list"><i class="sk sk-line"></i><i class="sk sk-line" style="width:80%"></i><i class="sk sk-line" style="width:65%"></i></div>';
-  const l = await releaseNotes(0, 10);
-  if (!m.parentNode) return;
-  if (l.length) fillNotes(box, l); else box.textContent = 'Aucune note de version pour l’instant.';
+  fillNotes(box, NOTES);
   more();
 }
 // Texte à coller dans un message pour signaler un problème : version, appareil, réglages de lecture et journal (sans adresse ni identifiant).
@@ -403,7 +402,7 @@ export function panel() {
 const ver = showVersion;
 const mo = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace('.', ',');
 const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'à l’instant' : m < 60 ? 'il y a ' + m + ' min' : 'il y a ' + Math.floor(m / 60) + ' h'; };
-const justUpdated = () => !!installedBuild && kv.get('seenBuild', 0) < installedBuild;
+const justUpdated = () => kv.get('seenNotes', '') !== NOTES[0].v; // seulement s'il y a une vraie nouveauté à lire, pas à chaque version
 // Les messages d'Android sont techniques et en anglais : on les traduit en une phrase lisible.
 function updError(e) {
   const m = String((e && e.message) || e || '').replace(/^Mise à jour impossible\s*:\s*/, '');
@@ -475,7 +474,7 @@ function updateCard() {
       chkL = isNative ? (ph === 'checking' ? 'Recherche…' : S.updCheckFail ? 'Réessayer' : 'Rechercher une mise à jour') : '';
     }
     const row = S.upRow && S.upRow.isConnected ? S.upRow : null;
-    if (row) put($('b', row), ph === 'checking' ? 'Recherche…' : ph === 'available' ? 'Version ' + tgt + ' disponible' : ph === 'downloading' ? 'Téléchargement…' : ph === 'ready' ? 'Prête à installer' : ph === 'perm' || ph === 'error' ? 'À reprendre' : S.updCheckFail ? 'Vérification impossible' : 'À jour' + (S.updAt ? ' · ' + ago(S.updAt) : ''));
+    if (row) put($('b', row), ph === 'checking' ? 'Recherche…' : ph === 'available' ? 'Version ' + tgt + ' disponible' : ph === 'downloading' ? 'Téléchargement…' : ph === 'ready' ? 'Prête à installer' : ph === 'perm' || ph === 'error' ? 'À reprendre' : S.updCheckFail ? 'Vérification impossible' : 'À jour');
     put(t, title); put(sub, s); put(info, i); info.classList.toggle('hidden', !i);
     go.classList.toggle('hidden', !goL); put(go, goL); go.classList.toggle('dis', ph === 'downloading');
     chk.classList.toggle('hidden', !chkL); put(chk, chkL); chk.classList.toggle('dis', ph === 'checking');
