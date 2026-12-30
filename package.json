@@ -14,7 +14,8 @@
     "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.6.11",
     "hls.js": "1.5.17",
-    "mpegts.js": "1.7.3"
+    "mpegts.js": "1.7.3",
+    "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.6.11",

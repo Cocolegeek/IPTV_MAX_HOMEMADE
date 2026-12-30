@@ -124,7 +124,9 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: node tests/e2e/android.mjs ${{ matrix.support }}
+          script: |
+            node tests/e2e/android.mjs ${{ matrix.support }}
+            if [ "${{ matrix.support }}" = tv ]; then node tests/e2e/android-connexion.mjs; fi
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: 'captures-android-${{ matrix.support }}', path: shots }

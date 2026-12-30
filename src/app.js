@@ -4,6 +4,7 @@ import { enrich } from './tmdb.js';
 import { groupLive, groupMovies, groupSeries, liveCat } from './quality.js';
 import { norm } from './search.js';
 import { isNative, isTv, isPhone, onNativeBack } from './native.js';
+import { canPair, pairStart } from './pair.js';
 import { watchDesktopUpdate, installedBuild } from './update.js';
 import { NOTES } from './notes.js';
 import { versionLabel } from './version.js';
@@ -97,6 +98,7 @@ export function loginView(err, typed) {
     ${err ? `<p class="err">${esc(err)}</p>` : ''}
     ${fields}
     <button data-f class="btn primary" id="go">Se connecter</button>
+    ${isTv && canPair ? '<button data-f class="btn" id="ph">Remplir depuis le téléphone</button>' : ''}
     ${account.get() ? '<button data-f class="btn" id="back">Annuler</button>' : ''}
     ${dlButton()}
     ${isNative || api.defaultProxy() || custom ? '' : '<button data-f class="btn" id="adv">Options avancées</button>'}
@@ -172,7 +174,8 @@ function tvLogin(v, showPw) {
   const set = (b, t) => { hid(b).value = t; paint(b); if (b.dataset.id === 'srv') hid(b).dispatchEvent(new Event('change')); };
   const add = (t) => { const i = hid(act); if (i.value.length < 400) set(act, i.value + t); };
   const pick = (b) => { act = b; paintAll(); };
-  flds.forEach((b) => { b.onclick = () => { pick(b); focus($('.key', kb)); }; b.addEventListener('focus', () => pick(b)); });
+  let closeQr = () => {};
+  flds.forEach((b) => { b.onclick = () => { closeQr(); pick(b); focus($('.key', kb)); }; b.addEventListener('focus', () => pick(b)); });
   const key = (label, cls, fn, w) => { const b = h(`<button data-f class="key ${cls || ''}"${w ? ` style="flex-grow:${w}"` : ''}>${label}</button>`); b.onclick = fn; kb.appendChild(b); return b; };
   const rows = ['1234567890', 'azertyuiop', 'qsdfghjklm', 'wxcvbn:/._', '-@?&=+!#$%'];
   const letters = [];
@@ -187,6 +190,30 @@ function tvLogin(v, showPw) {
     const i = flds.indexOf(act);
     if (i < flds.length - 1) { pick(flds[i + 1]); focus(flds[i + 1], false); } else focus($('#go', v));
   }, 5);
+  // Depuis le téléphone : le QR code remplace le clavier ; les accès reçus remplissent les champs et la connexion part seule.
+  const phone = $('#ph', v);
+  if (phone) {
+    let job = null;
+    const keys = () => [...kb.children];
+    const close = () => { if (job) { job.stop(); job = null; } const q = $('.qr', kb); if (q) q.remove(); keys().forEach((k) => k.classList.remove('hidden')); };
+    phone.onclick = async () => {
+      if (job) { close(); return; }
+      try {
+        const j = await pairStart((d) => {
+          job = null;
+          hid(flds[0]).value = d.server; hid(flds[1]).value = d.user; hid(flds[2]).value = d.pass;
+          hid(flds[0]).dispatchEvent(new Event('change'));
+          close(); paintAll(); $('#go', v).click();
+        });
+        job = j;
+        keys().forEach((k) => k.classList.add('hidden'));
+        kb.appendChild(h(`<div class="qr" data-u="${esc(j.url)}"><div class="qr-img">${j.svg}</div></div>`));
+        phone.textContent = 'Utiliser le clavier';
+      } catch (e) { phone.textContent = 'Pas de réseau local'; }
+    };
+    new MutationObserver(() => { if (!v.isConnected) { if (job) job.stop(); } }).observe(app, { childList: true });
+    closeQr = close;
+  }
   // Clavier physique ou télécommande à touches : les caractères s'ajoutent directement.
   const onKey = (e) => {
     if (!v.isConnected) return document.removeEventListener('keydown', onKey);

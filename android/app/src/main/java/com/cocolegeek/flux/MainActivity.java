@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(UpdatePlugin.class);
         registerPlugin(HomeRowPlugin.class);
         registerPlugin(DownloadPlugin.class);
+        registerPlugin(PairPlugin.class);
         super.onCreate(savedInstanceState);
         immersive();
         // Affiches et miniatures : servies depuis le cache dès qu'elles y sont (le réseau seulement si absentes).
