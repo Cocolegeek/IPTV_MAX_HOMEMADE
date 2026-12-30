@@ -317,13 +317,15 @@ export function trailerPlay(key, from) {
     if (e.source !== fr.contentWindow || !e.data) return;
     alive = true; m.setAttribute('data-ok', '1');
     const d = e.data.yt || {};
+    (window.__ytlog = window.__ytlog || []).push(d.event + ':' + (d.info && typeof d.info === 'object' ? 'ps=' + d.info.playerState : d.info)); // suivi pour les essais automatiques
+    if (d.event === 'infoDelivery' && d.info && d.info.playerState != null) { const ps = d.info.playerState; if (ps === 1 || ps === 2) { on = ps === 1; $('.lb', pp).textContent = on ? 'Pause' : 'Lecture'; } else if (ps === 0) close(); }
     if (d.event === 'onError') fail();
     else if (d.event === 'onStateChange' && d.info === 0) close(); // fin : retour à la fiche
     else if (d.event === 'onStateChange' && (d.info === 1 || d.info === 2)) { on = d.info === 1; $('.lb', pp).textContent = on ? 'Pause' : 'Lecture'; }
   };
   addEventListener('message', onMsg);
   const wait = setTimeout(() => { if (!alive) fail(); }, 12000);
-  pp.onclick = () => cmd(on ? 'pauseVideo' : 'playVideo');
+  pp.onclick = () => { cmd(on ? 'pauseVideo' : 'playVideo'); on = !on; $('.lb', pp).textContent = on ? 'Pause' : 'Lecture'; };
   $('.tr-x', m).onclick = close;
   m._close = close;
   fr.src = TRAILER_PAGE + '?v=' + encodeURIComponent(key);
