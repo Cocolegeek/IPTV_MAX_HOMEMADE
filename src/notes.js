@@ -3,7 +3,7 @@
 // `v` : version où tout le bloc est disponible. Ajouter en tête, avec le numéro de la prochaine version ; compléter le bloc s'il est du même jour.
 export const NOTES = [
   { v: '3.24', d: '2026-12-30', items: [
-    'Les bandes-annonces se lancent dans l\'appli, sans passer par YouTube : OK met en pause, Retour revient à la fiche.',
+    'Les bandes-annonces se lancent dans l\'appli, sans passer par YouTube, avec les commandes de YouTube ; Retour revient à la fiche.',
   ] },
   { v: '3.22', d: '2026-12-30', items: [
     'TV simplifiée en trois pages : Chaînes (avec tes favorites en tête), Matchs et Guide des programmes.',

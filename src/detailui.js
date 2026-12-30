@@ -294,16 +294,15 @@ function plotMore(m, sel) {
     if (!b._w) { b._w = 1; b.onclick = () => { const o = p.classList.toggle('open'); b.textContent = o ? 'Voir moins' : 'Voir plus'; }; }
   });
 }
-// Bande-annonce (YouTube, par TMDB) : lecteur officiel intégré dans l'appli, piloté à la télécommande (OK = pause, Retour = fiche).
+// Bande-annonce (YouTube, par TMDB) : lecteur officiel intégré dans l'appli, avec ses propres commandes (toucher, souris, clavier, télécommande).
 // Il passe par une petite page du site (public/trailer.html) : le lecteur YouTube exige une page https qui l'identifie (sinon erreur 153).
-// Intégration refusée ou hors ligne : ouverture dans YouTube, comme avant.
+// Retour (ou le petit ✕ discret en haut à droite) ferme ; intégration refusée ou hors ligne : ouverture dans YouTube, comme avant.
 const TRAILER_PAGE = 'https://cocolegeek.github.io/IPTV_MAX_HOMEMADE/trailer.html';
 export function trailerPlay(key, from) {
   const yt = () => window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(key), '_blank', 'noopener');
-  const m = h(`<div class="modal trailer"><iframe class="tr-frame" tabindex="-1" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="tr-bar"><button data-f class="btn tr-pp" aria-label="Pause"><span class="lb">Pause</span></button><button data-f class="btn tr-x" aria-label="Fermer">✕</button></div></div>`);
-  const fr = $('.tr-frame', m), pp = $('.tr-pp', m);
-  let on = true, alive = false, done = false;
-  const cmd = (f) => { try { fr.contentWindow.postMessage({ trailer: f }, '*'); } catch (e) {} };
+  const m = h(`<div class="modal trailer"><iframe class="tr-frame" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe><button data-f class="tr-x" aria-label="Fermer">✕</button></div>`);
+  const fr = $('.tr-frame', m);
+  let alive = false, done = false;
   const close = () => {
     if (done) return; done = true;
     removeEventListener('message', onMsg); clearTimeout(wait);
@@ -318,19 +317,17 @@ export function trailerPlay(key, from) {
     alive = true; m.setAttribute('data-ok', '1');
     const d = e.data.yt || {};
     (window.__ytlog = window.__ytlog || []).push(d.event + ':' + (d.info && typeof d.info === 'object' ? 'ps=' + d.info.playerState : d.info)); // suivi pour les essais automatiques
-    if (d.event === 'infoDelivery' && d.info && d.info.playerState != null) { const ps = d.info.playerState; if (ps === 1 || ps === 2) { on = ps === 1; $('.lb', pp).textContent = on ? 'Pause' : 'Lecture'; } else if (ps === 0) close(); }
     if (d.event === 'onError') fail();
     else if (d.event === 'onStateChange' && d.info === 0) close(); // fin : retour à la fiche
-    else if (d.event === 'onStateChange' && (d.info === 1 || d.info === 2)) { on = d.info === 1; $('.lb', pp).textContent = on ? 'Pause' : 'Lecture'; }
+    else if (d.event === 'infoDelivery' && d.info && d.info.playerState === 0) close();
   };
   addEventListener('message', onMsg);
   const wait = setTimeout(() => { if (!alive) fail(); }, 12000);
-  pp.onclick = () => { cmd(on ? 'pauseVideo' : 'playVideo'); on = !on; $('.lb', pp).textContent = on ? 'Pause' : 'Lecture'; };
   $('.tr-x', m).onclick = close;
   m._close = close;
+  fr.onload = () => { try { fr.focus(); } catch (e) {} }; // le lecteur reçoit tout de suite la télécommande et le clavier
   fr.src = TRAILER_PAGE + '?v=' + encodeURIComponent(key);
   app.appendChild(m);
-  focus(pp, false);
 }
 window.potiTrailer = trailerPlay; // point d'entrée des essais automatiques (tests/e2e/bande-annonce.mjs)
 function trailerButton(m, key) {
