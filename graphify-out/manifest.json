@@ -54,9 +54,9 @@
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/MainActivity.java": {
-    "mtime": 1798648980.359208,
-    "seen": 1798649189.6939535,
-    "ast_hash": "2d887a74880e5846d67eacb5536ac871",
+    "mtime": 1798650110.1336036,
+    "seen": 1798650172.4322953,
+    "ast_hash": "b3fb30802232f3df1a9a9e1ef2cdb9de",
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/NativePlayerPlugin.java": {
@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "src/style.css": {
-    "mtime": 1798649130.002855,
-    "seen": 1798649189.6941893,
-    "ast_hash": "ebace2784c9353a6b62dfa84bae5de57",
+    "mtime": 1798650110.1376038,
+    "seen": 1798650172.4324315,
+    "ast_hash": "4c4b121f229ff06473f3c0d606726d08",
     "semantic_hash": ""
   },
   "src/tmdb.js": {
@@ -732,8 +732,8 @@
     "semantic_hash": ""
   },
   "docs/HISTORIQUE.md": {
-    "mtime": 1798649179.0683455,
-    "seen": 1798649189.6943479,
+    "mtime": 1798649191.0672204,
+    "seen": 1798650172.432509,
     "ast_hash": "2bc6a9842e5b762aa7ace7fa8e852cee",
     "semantic_hash": ""
   },
@@ -756,8 +756,8 @@
     "semantic_hash": ""
   },
   "tests/core.test.js": {
-    "mtime": 1798649179.0657723,
-    "seen": 1798649189.6942332,
+    "mtime": 1798649191.0792205,
+    "seen": 1798650172.4324524,
     "ast_hash": "afa3fdda0122a6528203b1b62b1c9d70",
     "semantic_hash": ""
   },
@@ -798,9 +798,9 @@
     "semantic_hash": ""
   },
   "src/detailui.js": {
-    "mtime": 1798649052.7276628,
-    "seen": 1798649189.694046,
-    "ast_hash": "03abb352d5696aa98ced509ac4e64199",
+    "mtime": 1798650132.2363431,
+    "seen": 1798650172.432341,
+    "ast_hash": "96f2bedb03dec5a23c074e00cd9c0667",
     "semantic_hash": ""
   },
   "src/dom.js": {
@@ -1290,15 +1290,15 @@
     "semantic_hash": ""
   },
   "src/sportdata.js": {
-    "mtime": 1798620191.3089173,
-    "seen": 1798649189.6941814,
-    "ast_hash": "a9023bd9d19b0f2ba7e25586ce6f90bc",
+    "mtime": 1798650110.1376038,
+    "seen": 1798650172.4324236,
+    "ast_hash": "576064e11c91c48031a4cb816793d8da",
     "semantic_hash": ""
   },
   "src/tvpage.js": {
-    "mtime": 1798648980.403208,
-    "seen": 1798649189.6942124,
-    "ast_hash": "4aa6f76d0f68e615f1796b1185a5a94d",
+    "mtime": 1798650110.1376038,
+    "seen": 1798650172.4324427,
+    "ast_hash": "fea7a0168f50e6a5e855ff2f05469dd7",
     "semantic_hash": ""
   },
   "tests/sport.test.js": {
@@ -1350,8 +1350,8 @@
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/DownloadService.java": {
-    "mtime": 1798649052.7308178,
-    "seen": 1798649189.6939447,
+    "mtime": 1798649191.0672204,
+    "seen": 1798650172.432291,
     "ast_hash": "28a43f87ddfc6734af4ec4226e1721c3",
     "semantic_hash": ""
   },
@@ -1362,14 +1362,14 @@
     "semantic_hash": ""
   },
   "src/downloads.js": {
-    "mtime": 1798649052.7263298,
-    "seen": 1798649189.6940563,
+    "mtime": 1798649191.0792205,
+    "seen": 1798650172.432346,
     "ast_hash": "447b0a6ebe119f7f82094fe88aa627d3",
     "semantic_hash": ""
   },
   "src/downloadsui.js": {
-    "mtime": 1798649130.0010986,
-    "seen": 1798649189.6940587,
+    "mtime": 1798649191.0792205,
+    "seen": 1798650172.4323473,
     "ast_hash": "f6551ea6a9c97da2429ac7887988e4fc",
     "semantic_hash": ""
   },
@@ -1386,9 +1386,9 @@
     "semantic_hash": ""
   },
   "src/teams.js": {
-    "mtime": 1798585255.9780235,
-    "seen": 1798649189.6941977,
-    "ast_hash": "15ccbad30e523f82e610945c6fef0385",
+    "mtime": 1798650110.1376038,
+    "seen": 1798650172.4324358,
+    "ast_hash": "ae22fbb635e6cb64c0935731f599d6b9",
     "semantic_hash": ""
   },
   "src/tvguide.js": {
@@ -1416,8 +1416,8 @@
     "semantic_hash": ""
   },
   "tools/testbed/download.mjs": {
-    "mtime": 1798649130.003752,
-    "seen": 1798649189.6943188,
+    "mtime": 1798649191.0792205,
+    "seen": 1798650172.4324958,
     "ast_hash": "45f20ba02ae47b6b6f89893920eec321",
     "semantic_hash": ""
   },
@@ -1446,9 +1446,9 @@
     "semantic_hash": ""
   },
   "src/notes.js": {
-    "mtime": 1798648980.399208,
-    "seen": 1798649189.694142,
-    "ast_hash": "324d66823518eee2794a95a412cb4a41",
+    "mtime": 1798650110.1376038,
+    "seen": 1798650172.4323769,
+    "ast_hash": "cef28e540ca0321217a7cd711f3cf29d",
     "semantic_hash": ""
   },
   "src/dlsize.js": {
