@@ -111,14 +111,15 @@ function heroGo(hero, d) {
   S.heroItem = it; updateHero(it, hero); heroDots(hero);
   fullInfo(it).then((e) => { if (e && hero._fi === it) { it.tmdb = e; it.tmdbPoster = it.tmdbPoster || e.poster; updateHero(it, hero); } });
 }
-function bindHeroSwipe(hero) {
+const bindHeroSwipe = (hero) => bindSwipe(hero, () => [$('.hero-bgs', hero), $('.hero-fade', hero), $('.hero-txt', hero)], () => hero._list && hero._list.length > 1, (d) => heroGo(hero, d));
+/** Le geste commun à toutes les affiches en tête (Accueil, Films, Séries, TV) : `parts` suit le doigt, `can` dit s'il y a une suite, `go(±1)` change le contenu. */
+export function bindSwipe(hero, parts, can, go) {
   let x0 = 0, y0 = 0, dx = 0, mode = 0, t0 = 0;
-  const parts = () => [$('.hero-bgs', hero), $('.hero-fade', hero), $('.hero-txt', hero)];
   const move = (v, a, tr) => parts().forEach((e) => { if (!e) return; e.style.transition = tr || 'none'; e.style.transform = v ? 'translateX(' + v + 'px)' : ''; e.style.opacity = a == null ? '' : a; });
   const snap = () => { move(0, 1, 'transform .25s ease-out, opacity .2s'); setTimeout(() => move(0, null), 300); };
   hero.addEventListener('touchstart', (e) => {
     mode = 0;
-    if (e.touches.length !== 1 || !hero._list || hero._list.length < 2) return;
+    if (e.touches.length !== 1 || !can()) return;
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; mode = 1; t0 = Date.now();
   }, { passive: true });
   hero.addEventListener('touchmove', (e) => {
@@ -138,7 +139,7 @@ function bindHeroSwipe(hero) {
       const d = dx < 0 ? 1 : -1, w = innerWidth;
       move(-d * w * 0.5, 0, 'transform .16s ease-in, opacity .16s ease-in');
       setTimeout(() => {
-        heroGo(hero, d);
+        go(d);
         move(d * w * 0.35, 0);
         void hero.offsetWidth;
         move(0, 1, 'transform .34s cubic-bezier(.16,1,.3,1), opacity .26s ease-out');

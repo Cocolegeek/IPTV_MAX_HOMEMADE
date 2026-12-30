@@ -598,3 +598,8 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - Plusieurs versions : « Télécharger » (film, épisode, saison, série) ouvre une feuille avec la taille de chacune (`askVersion` dans `detailui.js`, `src/dlsize.js`). Une seule version : départ direct, comme avant. La fiche passe sur la version choisie, sinon la lecture hors connexion ne la retrouverait pas.
 - Taille « ≈ » : débit × durée de la fiche du serveur, sans connexion vidéo. Sans débit : une requête HEAD par version, l'une après l'autre, jamais pendant un téléchargement, arrêt au premier refus (« Taille inconnue »). Tailles gardées (`dlSize`).
 - Essayé dans Chromium avec un faux serveur (téléphone et ordinateur), HEAD testé côté ordinateur (`tests/downloads.test.js`) ; HEAD Android (CapacitorHttp) jamais essayé.
+
+## 30 déc. (16 h 50) : onglet TV en trois pages, carte à la une animée
+- Demande de Corentin : seulement Chaînes, Matchs et Guide des programmes, ouverture sur Chaînes. « En ce moment » retiré ; favorites et récentes (carte à la une sur petit écran) en tête de « Toutes ».
+- Carte à la une de TV : elle changeait d'un coup, sans suivre le doigt. `bindSwipe` (`src/heroui.js`) est maintenant le geste commun à Accueil, Films, Séries et TV ; image en fondu (`.tvf-i`), la teinte du haut n'est plus remise à zéro à chaque passage. Mesuré dans Chromium avec un vrai geste tactile simulé : mêmes positions et opacités que l'accueil.
+- `linux.yml` : l'essai de mise à jour lisait « la dernière version » ; échec quand une plus récente sortait pendant la construction (3.22 et 3.23 à trois minutes d'écart). Il lit maintenant la version construite.

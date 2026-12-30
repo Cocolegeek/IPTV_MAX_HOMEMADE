@@ -2007,8 +2007,11 @@ html .mp .opt .mt-logo{width:4.4rem;height:2.4rem;margin-right:1rem;padding:0;bo
   .sptabs.txt .spt:after{left:.75rem;right:.75rem}
 }
 /* Petit écran (`sm`) : les formes des autres onglets. Affiche en tête, rangées de vignettes, grille, logos sur carreau. */
-.tvf{position:relative;height:64vw;max-height:27rem;min-height:17.5rem;margin:.7rem 4vw 1.1rem;border-radius:1.15rem;overflow:hidden;background:#171922;box-shadow:0 22px 50px rgba(0,0,0,.45)}
-.tvf-a{position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(150deg,rgba(255,255,255,.1),rgba(255,255,255,.02)) center/cover no-repeat}
+.tvf{position:relative;height:64vw;max-height:27rem;min-height:17.5rem;margin:.7rem 4vw 1.1rem;touch-action:pan-y}
+.tvf-a{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;border-radius:1.15rem;box-shadow:0 22px 50px rgba(0,0,0,.45);background:linear-gradient(150deg,rgba(255,255,255,.1),rgba(255,255,255,.02)) #171922}
+.tvf-i{position:absolute;top:0;right:0;bottom:0;left:0;background:center/cover no-repeat;opacity:0}
+.tvf-a.prog .tvf-i{opacity:1;-webkit-transition:opacity .5s;transition:opacity .5s}
+.low .tvf-a.prog .tvf-i{-webkit-transition:none;transition:none}
 .tvf-a:after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(0deg,rgba(11,12,17,.96) 4%,rgba(11,12,17,.7) 38%,rgba(11,12,17,0) 72%)}
 .tvf-a .tvp-l{top:10%;right:32%;bottom:58%;left:32%}
 .tvf-a.prog .tvp-l{display:block;top:.9rem;right:auto;bottom:auto;left:.9rem;width:3.6rem;height:2.2rem;padding:.3rem .4rem;box-sizing:border-box;border-radius:.5rem;background-color:rgba(11,12,17,.72);background-origin:content-box}

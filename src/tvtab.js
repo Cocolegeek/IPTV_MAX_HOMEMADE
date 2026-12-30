@@ -12,7 +12,7 @@ import { armPreview, stopPreview, snapsReady, applySnap } from './preview.js';
 import { liveGroups, liveFlat, liveRecent, epgNow, epgDrop, epgAlts } from './livetv.js';
 import { brandRows, eventInfo, capLive, isHome } from './channels.js';
 import { byCat, fresh, seen, getImage, wireCards, titleOf2, likeButton, rowEl } from './rows.js';
-import { tint } from './heroui.js';
+import { tint, bindSwipe } from './heroui.js';
 import { likes, isLiked } from './library.js';
 import { programArt } from './tmdb.js';
 import { guideMenu } from './guide.js';
@@ -100,30 +100,28 @@ function sidePanel() {
 // ---------- affiche en tête (téléphone, tablette debout) ----------
 /** La chaîne la plus utile, présentée comme le film à la une des autres onglets. */
 function lead(list) {
-  const el = h(`<section class="tvf"><div class="tvf-a"><i class="tvp-l"></i></div><div class="tvf-t"><h1></h1><p></p><div class="cr-b"><i></i></div><div class="tvf-b"><button data-f class="btn primary">▶ Regarder</button><button data-f class="btn">Programme</button></div></div><div class="tvf-d"></div></section>`);
-  const art = $('.tvf-a', el), lg = $('.tvp-l', el), b = el.querySelectorAll('button'), dots = $('.tvf-d', el); let i = 0, it = list[0], name = '', shown = null;
+  const el = h(`<section class="tvf"><div class="tvf-a"><div class="tvf-i"></div><i class="tvp-l"></i></div><div class="tvf-t"><h1></h1><p></p><div class="cr-b"><i></i></div><div class="tvf-b"><button data-f class="btn primary">▶ Regarder</button><button data-f class="btn">Programme</button></div></div><div class="tvf-d"></div></section>`);
+  const art = $('.tvf-a', el), im = $('.tvf-i', el), lg = $('.tvp-l', el), b = el.querySelectorAll('button'), dots = $('.tvf-d', el); let i = 0, it = list[0], name = '', shown = null;
   art.onclick = () => b[0].click();
   b[0].onclick = () => open(it, b[0]); b[1].onclick = () => guideMenu(b[1]);
-  const pic = (u, k) => { if (el.isConnected && shown === k) { art.style.backgroundImage = url(u); art.classList.add('prog'); if (i === list.indexOf(it)) tint(u); } };
+  const pic = (u, k) => { if (el.isConnected && shown === k) { im.style.backgroundImage = url(u); art.classList.add('prog'); tint(u); } };
   el._draw = () => {
     const ev = eventInfo(it), l = ev ? null : listOf(it), p = l && l.find((x) => x.start <= secs() && x.end > secs()), title = ev || (p && p.title) || name;
     $('h1', el).textContent = title; $('p', el).textContent = title === name ? 'En direct' : name + (p ? ' · jusqu’à ' + hm(p.end) : '');
     $('.cr-b', el).style.display = p ? '' : 'none'; if (p) $('.cr-b i', el).style.width = pctOf(p) + '%';
     if (title === shown) return;
-    shown = title; art.classList.remove('prog'); art.style.backgroundImage = '';
-    if (p || ev) programArt(title).then((x) => { const u = x && (x.backdrop || x.poster); if (u && shown === title) getImage(u, (y) => pic(y, title), null, true); }, () => {});
+    shown = title; art.classList.remove('prog'); im.style.backgroundImage = '';
+    if (p || ev) programArt(title).then((x) => { const u = x && (x.backdrop || x.poster); if (shown !== title) return; if (u) getImage(u, (y) => pic(y, title), null, true); else tint(null); }, () => {});
+    else if (l !== undefined) tint(null);
   };
   const set = (n) => {
     i = (n + list.length) % list.length; it = list[i]; name = titleOf2(it); shown = null; b[1]._item = it;
-    lg.setAttribute('data-n', name); logo(lg, it); tint(null);
+    lg.setAttribute('data-n', name); logo(lg, it);
     dots.innerHTML = list.length > 1 ? list.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('') : '';
     el._draw(); if (!eventInfo(it)) epgNow(it, 'tv').then(() => { if (list[i] === it) el._draw(); });
   };
-  // Glisser à gauche ou à droite change de programme, comme sur Accueil, Films et Séries.
-  let x0 = 0, y0 = 0, dx = 0, on = 0;
-  el.addEventListener('touchstart', (e) => { on = list.length > 1 && e.touches.length === 1; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; }, { passive: true });
-  el.addEventListener('touchmove', (e) => { if (on) dx = e.touches[0].clientX - x0; if (on && Math.abs(e.touches[0].clientY - y0) > Math.abs(dx)) on = 0; }, { passive: true });
-  el.addEventListener('touchend', () => { if (on && Math.abs(dx) > 50) { el._swiped = Date.now(); set(i + (dx < 0 ? 1 : -1)); } on = 0; }, { passive: true });
+  // Glisser change de programme, avec le même geste et la même animation que sur Accueil, Films et Séries.
+  bindSwipe(el, () => [art, $('.tvf-t', el)], () => list.length > 1, (d) => { el._swiped = Date.now(); set(i + d); });
   el.addEventListener('click', (e) => { if (Date.now() - (el._swiped || 0) < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
   dots.addEventListener('click', (e) => { const k = [...dots.children].indexOf(e.target); if (k >= 0) set(k); });
   set(0);
