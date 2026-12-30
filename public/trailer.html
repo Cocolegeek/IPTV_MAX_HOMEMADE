@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin"><title>Bande-annonce</title>
+<style>html,body,iframe{margin:0;width:100%;height:100%;border:0;background:#000;overflow:hidden}</style></head>
+<body><iframe id="p" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+<script>
+// Relais : lecteur YouTube officiel (publicités et commandes du lecteur d'origine), piloté par l'appli par postMessage.
+var v = (location.search.match(/[?&]v=([\w-]+)/) || [])[1], p = document.getElementById('p');
+if (v) p.src = 'https://www.youtube-nocookie.com/embed/' + v + '?autoplay=1&controls=0&rel=0&playsinline=1&fs=0&iv_load_policy=3&modestbranding=1&enablejsapi=1&hl=fr&origin=' + encodeURIComponent(location.origin);
+p.onload = function () { p.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); };
+addEventListener('message', function (e) {
+  if (e.source === parent && e.data && e.data.trailer) p.contentWindow.postMessage(JSON.stringify({ event: 'command', func: e.data.trailer, args: [] }), '*');
+  else if (e.source === p.contentWindow) { try { var d = JSON.parse(e.data); } catch (x) { return; } parent.postMessage({ yt: d }, '*'); }
+});
+</script></body></html>

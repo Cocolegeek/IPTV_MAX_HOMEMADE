@@ -61,6 +61,8 @@ function serve(request) {
 function openNetwork() {
   const filter = { urls: ['http://*/*', 'https://*/*'] };
   session.defaultSession.webRequest.onBeforeSendHeaders(filter, (d, done) => {
+    // Lecteur YouTube intégré (bandes-annonces) : il refuse (erreur 153) une page sans Referer ; on laisse ses requêtes intactes.
+    if (/^https:\/\/([\w-]+\.)?(youtube(-nocookie)?|ytimg|googlevideo|google)\.com\//.test(d.url)) return done({ requestHeaders: d.requestHeaders });
     const headers = d.requestHeaders;
     delete headers.Origin;
     delete headers.Referer;

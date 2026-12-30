@@ -2,6 +2,9 @@
 // Règle (Corentin, 30/12/2026) : seulement ce qui change l'usage, en phrases courtes ; jamais les corrections, retouches ou réglages de détail.
 // `v` : version où tout le bloc est disponible. Ajouter en tête, avec le numéro de la prochaine version ; compléter le bloc s'il est du même jour.
 export const NOTES = [
+  { v: '3.23', d: '2026-12-30', items: [
+    'Les bandes-annonces se lancent dans l\'appli, sans passer par YouTube : OK met en pause, Retour revient à la fiche.',
+  ] },
   { v: '3.22', d: '2026-12-30', items: [
     'TV simplifiée en trois pages : Chaînes (avec tes favorites en tête), Matchs et Guide des programmes.',
   ] },

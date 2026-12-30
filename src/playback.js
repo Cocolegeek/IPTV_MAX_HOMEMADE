@@ -308,6 +308,7 @@ export const goBack = () => {
   if (playerOpen()) { const nu = $('.nextup', S.pv); if (nu && !nu.classList.contains('hidden') && S.npManual !== S.qi) return $('.np-skip', S.pv).click(); return closePlayer(); }
   const u = $('.modal.update'); if (u) return u._close();
   const ab = $('.modal.about'); if (ab) return ab._close();
+  const tr = $('.modal.trailer'); if (tr) return tr._close();
   const sn = $('.modal.seasons'); if (sn) return sn._close();
   const ds = $('.modal.dl-series'); if (ds) return ds._close();
   const wn = $('.modal.whatsnew'); if (wn) return wn._close();

@@ -294,12 +294,47 @@ function plotMore(m, sel) {
     if (!b._w) { b._w = 1; b.onclick = () => { const o = p.classList.toggle('open'); b.textContent = o ? 'Voir moins' : 'Voir plus'; }; }
   });
 }
-// Bande-annonce (YouTube, par TMDB) : ouverte dans l'application YouTube ou le navigateur de l'appareil.
+// Bande-annonce (YouTube, par TMDB) : lecteur officiel intégré dans l'appli, piloté à la télécommande (OK = pause, Retour = fiche).
+// Il passe par une petite page du site (public/trailer.html) : le lecteur YouTube exige une page https qui l'identifie (sinon erreur 153).
+// Intégration refusée ou hors ligne : ouverture dans YouTube, comme avant.
+const TRAILER_PAGE = 'https://cocolegeek.github.io/IPTV_MAX_HOMEMADE/trailer.html';
+function trailerPlay(key, from) {
+  const yt = () => window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(key), '_blank', 'noopener');
+  const m = h(`<div class="modal trailer"><iframe class="tr-frame" tabindex="-1" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="tr-bar"><button data-f class="btn tr-pp" aria-label="Pause"><span class="lb">Pause</span></button><button data-f class="btn tr-x" aria-label="Fermer">✕</button></div></div>`);
+  const fr = $('.tr-frame', m), pp = $('.tr-pp', m);
+  let on = true, alive = false, done = false;
+  const cmd = (f) => { try { fr.contentWindow.postMessage({ trailer: f }, '*'); } catch (e) {} };
+  const close = () => {
+    if (done) return; done = true;
+    removeEventListener('message', onMsg); clearTimeout(wait);
+    fr.src = 'about:blank'; // coupe le son tout de suite
+    m.classList.remove('modal'); m.classList.add('out');
+    if (from && from.isConnected) focus(from);
+    setTimeout(() => m.remove(), 260);
+  };
+  const fail = () => { if (done) return; close(); yt(); };
+  const onMsg = (e) => {
+    if (e.source !== fr.contentWindow || !e.data) return;
+    alive = true;
+    const d = e.data.yt || {};
+    if (d.event === 'onError') fail();
+    else if (d.event === 'onStateChange' && d.info === 0) close(); // fin : retour à la fiche
+    else if (d.event === 'onStateChange' && (d.info === 1 || d.info === 2)) { on = d.info === 1; $('.lb', pp).textContent = on ? 'Pause' : 'Lecture'; }
+  };
+  addEventListener('message', onMsg);
+  const wait = setTimeout(() => { if (!alive) fail(); }, 12000);
+  pp.onclick = () => cmd(on ? 'pauseVideo' : 'playVideo');
+  $('.tr-x', m).onclick = close;
+  m._close = close;
+  fr.src = TRAILER_PAGE + '?v=' + encodeURIComponent(key);
+  app.appendChild(m);
+  focus(pp, false);
+}
 function trailerButton(m, key) {
   const box = $('.d-sec', m);
   if (!box || $('.trailer', box)) return;
   const b = h(`<button data-f class="btn trailer">${I_TRAILER}<span class="lb">Bande-annonce</span></button>`);
-  b.onclick = () => window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(key), '_blank', 'noopener');
+  b.onclick = () => trailerPlay(key, b);
   box.appendChild(b);
 }
 const initials = (n) => String(n).split(/[\s-]+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
