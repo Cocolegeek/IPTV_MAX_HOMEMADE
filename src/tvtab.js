@@ -1,4 +1,4 @@
-// Onglet TV : quatre vues (En ce moment, Sport, Guide, Chaînes) bâties sur la même ligne de chaîne : logo, programme en cours, avancement, suivant.
+// Onglet TV : trois vues (Chaînes, Matchs, Guide) bâties sur la même ligne de chaîne : logo, programme en cours, avancement, suivant.
 // Écran large : la chaîne choisie se détaille à droite (image ou aperçu, résumé, programmes suivants).
 // Téléphone et tablette debout : les mêmes vues avec les formes des autres onglets (affiche en tête, rangées de vignettes, grille).
 import * as epg from './epg.js';
@@ -21,7 +21,7 @@ import { liveSearchBar } from './livesearch.js';
 import { sportRows } from './tvpage.js';
 import { catSel, pickCat } from './app.js';
 
-const VIEWS = [['now', 'En ce moment'], ['sport', 'Sport'], ['guide', 'Guide'], ['chan', 'Chaînes']];
+const VIEWS = [['chan', 'Chaînes'], ['sport', 'Matchs'], ['guide', 'Guide']];
 const touch = () => document.documentElement.classList.contains('touch');
 /** Assez de place pour le détail à droite et la grille du guide. */
 const wide = () => innerWidth >= 900 && innerHeight >= 480;
@@ -169,12 +169,12 @@ function guideRow(it, from) {
 }
 
 // ---------- onglet ----------
-export const resetTv = () => { S.tvView = 'now'; S.tvTheme = null; S.sportTab = S.tvHour = ''; S.liveQuery = ''; catSel.live = null; };
+export const resetTv = () => { S.tvView = 'chan'; S.tvTheme = null; S.sportTab = S.tvHour = ''; S.liveQuery = ''; catSel.live = null; };
 export function buildTv(pane) {
   if (catSel.live) S.tvView = 'chan';
-  const view = () => S.tvView || 'now';
+  const view = () => S.tvView || 'chan';
   const hasSport = liveGroups().some((g) => g.name === 'Sport'), views = VIEWS.filter((v) => v[0] !== 'sport' || hasSport);
-  const head = h(`<div class="tvh"><div class="gb-host"><div class="gbar" role="tablist">${views.map(([id, n]) => `<button data-f class="g" role="tab" data-v="${id}">${n}</button>`).join('')}</div></div></div>`);
+  const head = h(`<div class="tvh"><div class="gb-host"><div class="gbar" role="tablist">${views.map(([id, n]) => `<button data-f class="g" role="tab" data-v="${id}">${id === 'guide' && wide() ? 'Guide des programmes' : n}</button>`).join('')}</div></div></div>`);
   const host = h('<div class="rows"></div>'), side = sidePanel();
   pane.appendChild(head); pane.appendChild(host); pane.appendChild(side.el);
   const bar = liveSearchBar(pane, host, { row: (it) => chRow(it), shown: () => detail() }); head.appendChild(bar);
@@ -187,7 +187,7 @@ export function buildTv(pane) {
   const detail = () => {
     const f = current(), on = pane.classList.contains('ls-on'), box = on ? pane.querySelector('.lsearch') : host;
     if (f && f.classList.contains('cr') && f.offsetParent && box.contains(f)) return side.pick(f, true);
-    const c = view() === 'now' || view() === 'chan' || on ? box.querySelector('.cr') : null; if (c) side.pick(c, true); else side.stop();
+    const c = view() === 'chan' || on ? box.querySelector('.cr') : null; if (c) side.pick(c, true); else side.stop();
   };
   // Repère dans la page (élément choisi, sinon premier visible) : après une liste refaite, il reste à la même hauteur.
   const keyOf = (c) => (c._item ? 'c' + c._item.id : c._m ? 'm' + c._m.id : '');
@@ -228,14 +228,12 @@ export function buildTv(pane) {
   // Vignettes sur plusieurs colonnes (petit écran), par morceaux de vingt-quatre.
   const tiles = (items, label) => { for (let i = 0; i < items.length; i += 24) queue.push(() => { const r = rowEl({ title: '', items: items.slice(i, i + 24), wide: true, grid: true, label }); r.classList.add('tvg'); $('h2', r).remove(); return r; }); };
 
-  // --- En ce moment : mes chaînes, un match, dernières regardées, chaînes principales.
+  // --- En tête de Chaînes : mes chaînes et les dernières regardées (carrousel à la une sur petit écran).
   const mine = () => Object.values(likes()).filter((p) => p.item && p.item.type === 'live').sort((a, b) => a.at - b.at).map((p) => fresh(p.item)).filter((x, i, a) => a.indexOf(x) === i);
   const pins = () => {
-    const liked = mine(), rec = liveRecent().filter((x) => liked.indexOf(x) < 0).slice(0, 5), shown = new Set(liked.concat(rec)), out = [], cut = !all && liked.length > 7;
+    const liked = mine(), rec = liveRecent().filter((x) => liked.indexOf(x) < 0).slice(0, 5), out = [], cut = !all && liked.length > 7;
     if (liked.length) { const r = section('liked', 'Mes chaînes', cut ? liked.slice(0, 6) : liked); if (cut) { const b = h(`<button data-f class="mt-more">Voir mes ${liked.length - 6} autres chaînes</button>`); b.onclick = () => { all = true; repin(); const x = host.querySelectorAll('.liked .cr')[6]; if (x) focus(x, false, touch()); }; $('.row-scroll', r).appendChild(b); } out.push(r); }
     if (rec.length) out.push(section('recent', 'Regardées récemment', rec, { recent: true }));
-    out.push(section('top', 'Chaînes principales', liveFlat().filter((x) => isHome(x) && !shown.has(x)).slice(0, 20)));
-    out.push(button('Toutes les chaînes', () => go('chan')));
     return out;
   };
   // Petit écran : la chaîne à la une, puis des rangées comme dans Films et Séries.
@@ -247,16 +245,14 @@ export function buildTv(pane) {
     if (lst.length) out.push(top1);
     if (liked.length) out.push(rowEl({ id: 'liked', title: 'Mes chaînes', items: liked, wide: true }));
     if (rec.length > 1) out.push(rowEl({ id: 'recent', title: 'Regardées récemment', items: rec.slice(1), wide: true, resume: 'recent' }));
-    out.push(rowEl({ id: 'top', title: 'Chaînes principales', items: main1.slice(0, 24), wide: true }));
     return out;
   };
   let pinned = [];
   // Refait les listes (favori ajouté, chaîne regardée) sans perdre la sélection ni l'endroit.
   const repin = () => {
-    if (view() !== 'now') { host.querySelectorAll('.cr').forEach((c) => { const b = $('.cr-h', c); if (b) b.classList.toggle('on', isLiked(c._item)); }); return; }
+    if (view() !== 'chan' || !pinned.length || !pinned[0].isConnected) { host.querySelectorAll('.cr').forEach((c) => { const b = $('.cr-h', c); if (b) b.classList.toggle('on', isLiked(c._item)); }); return; }
     const a = main() && main().contains(pane) ? mark1() : null;
     const old = pinned; pinned = big ? pins() : pinsSmall(); const mark0 = document.createComment(''); host.insertBefore(mark0, old[0] && old[0].parentNode === host ? old[0] : null); pinned.forEach((e) => host.insertBefore(e, mark0)); old.forEach((e) => { if (pinned.indexOf(e) < 0) e.remove(); }); mark0.remove();
-    if (sport) sport.after(pinned[big ? 0 : 1] || pinned[0]);
     back1(a);
   };
 
@@ -267,14 +263,6 @@ export function buildTv(pane) {
     if (g) brandRows(g).forEach((r) => chunk(r.title, r.items, { label: typeof r.label === 'function' ? r.label : (x) => capLive(x, r.label) })); else chunk('', liveFlat());
   };
   const draw = {
-    now() {
-      pinned = big ? pins() : pinsSmall(); pinned.forEach((e) => host.appendChild(e));
-      if (hasSport) sport = sportRows(host, { full: false, strip: !big, find, after: pinned[big ? 0 : 1] || pinned[0] });
-      if (big) return;
-      // La suite, thème par thème, en approchant de la fin.
-      liveGroups().filter((g) => g.name !== 'Sport').forEach((g) => { const items = [].concat(...brandRows(g).map((r) => r.items)).slice(0, 24); if (items.length) queue.push(() => rowEl({ title: g.name, items, wide: true })); });
-      queue.push(() => button('Toutes les chaînes', () => go('chan'))); setTimeout(enough, 60);
-    },
     sport() {
       sport = sportRows(host, { full: true, find });
       host.appendChild(button('Toutes les chaînes de sport', () => { S.tvTheme = 'Sport'; go('chan'); }));
@@ -295,8 +283,9 @@ export function buildTv(pane) {
     chan() {
       const l = [{ name: 'Toutes', id: null }].concat(liveGroups().map((g) => ({ name: g.name, id: g.name }))); l.forEach((x) => { x.sel = !catSel.live && x.id === (S.tvTheme || null); });
       l.push({ name: (catSel.live || 'Catégories') + ' ▾', cat: true, sel: !!catSel.live });
-      const r = subBar('themes', l, (x, b, row) => { if (x.cat) return pickCat('live'); S.tvTheme = x.id; catSel.live = null; row.lastElementChild.lastElementChild.textContent = 'Catégories ▾'; mark(row, b); if (main()) main().scrollTop = 0; clearAfter(row); themed(); start(); detail(); });
-      themed(); start(); return r;
+      const addPins = () => { if (S.tvTheme || catSel.live) return; pinned = big ? pins() : pinsSmall(); pinned.forEach((e) => host.appendChild(e)); };
+      const r = subBar('themes', l, (x, b, row) => { if (x.cat) return pickCat('live'); S.tvTheme = x.id; catSel.live = null; row.lastElementChild.lastElementChild.textContent = 'Catégories ▾'; mark(row, b); if (main()) main().scrollTop = 0; clearAfter(row); pinned = []; addPins(); themed(); start(); detail(); });
+      addPins(); themed(); start(); return r;
     },
   };
   // Première ligne détaillée d'office, avant tout déplacement.
@@ -322,7 +311,7 @@ export function buildTv(pane) {
   };
   pane._back = () => {
     if (view() === 'chan' && (catSel.live || S.tvTheme)) { S.tvTheme = null; catSel.live = null; paint(); if (main()) main().scrollTop = 0; return true; }
-    if (view() !== 'now') { go('now', true); return true; }
+    if (view() !== 'chan') { go('chan', true); return true; }
     return false;
   };
   // Grand écran au doigt : un premier toucher montre le détail, le second (ou « Regarder ») lance la chaîne.

@@ -88,7 +88,7 @@ export function openMatch(m, ask, find) {
   const shown = post ? [] : ls.slice(0, 12);
   part('', shown.filter((x) => x.sure));
   part('À confirmer', shown.filter((x) => !x.sure));
-  if (find && !post) add('<span>Chercher une autre chaîne</span><b class="ml-go">›</b>', () => { box.remove(); S.findRet = { v: S.tvView || 'now', id: m.id }; find(US.test(m.sport) ? nick(m.home.en) : m.home.s); }, ' mp-find');
+  if (find && !post) add('<span>Chercher une autre chaîne</span><b class="ml-go">›</b>', () => { box.remove(); S.findRet = { v: S.tvView || 'chan', id: m.id }; find(US.test(m.sport) ? nick(m.home.en) : m.home.s); }, ' mp-find');
   // Infos du match, sous les chaînes : elles arrivent après, sans rien déplacer.
   matchInfo(m).then((v) => { if (v && box.isConnected) { const x = infoHtml(v); if (x) list.appendChild(h(x)); } });
   app.appendChild(box);
