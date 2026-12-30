@@ -15,7 +15,8 @@ import { episodeThumbs, seriesToWarm } from './episodes.js';
 let run = 0, lastInput = 0;
 ['keydown', 'pointerdown', 'wheel', 'touchstart', 'touchmove'].forEach((e) => addEventListener(e, () => (lastInput = Date.now()), { capture: true, passive: true }));
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const playing = () => S.playing || playerOpen() || document.hidden;
+// Fiche ou fenêtre ouverte : le fond s'arrête (la fiche a tout le réseau pour elle) et reprend à la fermeture.
+const playing = () => S.playing || playerOpen() || document.hidden || !!document.querySelector('.modal');
 const slow = () => S.st.lowPower;
 // Données mobiles ou économiseur de données : bien moins de vignettes d'avance.
 const metered = () => { const c = navigator.connection; return !!c && (c.saveData || c.type === 'cellular'); };
