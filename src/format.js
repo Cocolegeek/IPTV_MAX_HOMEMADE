@@ -3,15 +3,30 @@ import { cleanTitle } from './tmdb.js';
 
 export const hm = (ts) => new Date(ts * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 // Titre d'épisode lisible : sans le nom de la série, les étiquettes de qualité ni « S01E01 » (« Série (MULTI) FHD - S01E02 - Le départ » → « Le départ »).
-const TAGS_A = /[\[(](4K|UHD|HD|FHD|MULTI|VOSTFR|VF|VO|FR|HEVC|H265|SD)[\])]/gi, TAGS_B = /\b(4K|UHD|FHD|HEVC|H\.?265|MULTI|VOSTFR|TRUEFRENCH|1080p|720p)\b/gi;
-const untag = (x) => String(x || '').replace(TAGS_A, ' ').replace(TAGS_B, ' ').replace(/\s+/g, ' ').trim();
+const W = '(?:4K|UHD|HD|FHD|SD|MULTI|VOSTFR|VOST|VOSTA|VFF|VFI|VFQ|VF|VO|FR|TRUEFRENCH|FRENCH|SUBFRENCH|HEVC|H\\.?26[45]|X26[45]|1080p|720p|2160p|480p|WEB(?:-?DL|RIP)?|BLURAY|HDR|10BIT)';
+const TAGS_A = new RegExp('[\\[(]\\s*' + W + '(?:[\\s.,+/&-]+' + W + ')*\\s*[\\])]', 'gi'), TAGS_B = new RegExp('(?:^|[\\s\\-–—:|·.])' + W + '(?=$|[\\s\\-–—:|·.])', 'gi');
+const SEP = /^[\s\-–—:|·.]+/, SEPE = /[\s\-–—:|·.]+$/;
+// Étiquettes de langue ou de qualité : entre parenthèses ou crochets (« (VOST FR) »), ou en mots seuls au début ou à la fin du titre.
+const untag = (x) => {
+  let t = String(x || '').replace(TAGS_A, ' ').replace(/\s+/g, ' ').trim();
+  for (let k = 0; k < 6; k++) {
+    const u = t.replace(new RegExp('^' + W + '(?=$|[\\s\\-–—:|·.])', 'i'), '').replace(SEP, '').replace(new RegExp('(?:^|[\\s\\-–—:|·.])' + W + '$', 'i'), '').replace(SEPE, '');
+    if (u === t) break; t = u;
+  }
+  return t;
+};
+// Repère d'épisode en tête : S01E01, S1 E1, 1x01, E01, « Épisode 3 » (suivi ou non d'un séparateur).
+const NUM = /^(?:S\d+\s*[.\-]?\s*E\d+(?:\s*[-E]\s*E?\d+)?|\d{1,2}x\d{1,3}|E\d{1,3}|(?:épisode|episode|ép\.?|ep\.?)\s*\d{1,3})(?=$|[\s\-–—:|·.])/i;
 export function epName(title, series, num) {
   let t = untag(title);
-  for (const sn of [untag(series), cleanTitle(series).title]) {
-    if (sn && t.toLowerCase().startsWith(sn.toLowerCase())) { t = t.slice(sn.length); break; }
+  for (let k = 0; k < 3; k++) {
+    const before = t;
+    for (const sn of [untag(series), cleanTitle(series).title]) {
+      if (sn && t.toLowerCase().startsWith(sn.toLowerCase()) && (t.length === sn.length || /[\s\-–—:|·.]/.test(t[sn.length]))) { t = t.slice(sn.length); break; }
+    }
+    t = untag(t.replace(SEP, '')).replace(NUM, '').replace(SEP, '').trim();
+    if (t === before) break;
   }
-  const sep = /^[\s\-–—:|·.]+/;
-  t = t.replace(sep, '').replace(/^S\d+\s*E\d+\s*/i, '').replace(sep, '').trim();
   return t || 'Épisode ' + num;
 }
 export const hours = (min) => (min ? (min >= 60 ? Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') : min + ' min') : '');

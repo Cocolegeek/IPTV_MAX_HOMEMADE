@@ -2,7 +2,7 @@
 import { dlButton, seasonButton, downloadMany, launch, fileUrl } from './downloadsui.js';
 import { fileSize, sumSizes, sizeLabel } from './dlsize.js';
 import * as api from './api.js';
-import { yearSpan, details, collection, person, cleanTitle, nice, episodeStills } from './tmdb.js';
+import { yearSpan, details, collection, person, cleanTitle, nice, episodeStills, episodePlots } from './tmdb.js';
 import { createIndex, norm } from './search.js';
 import { focus, current } from './nav.js';
 import { $, h, esc } from './dom.js';
@@ -558,6 +558,9 @@ export async function open(it, card) {
           eps.appendChild(row);
         });
         // Épisodes sans vignette du serveur : images TMDB, sinon TVmaze.
+        // Résumé absent chez le fournisseur : celui de TMDB (français, sinon anglais), puis TVmaze ; sinon la ligne reste vide.
+        const noPlot = info.seasons[s].some((e) => !e.plot);
+        if (noPlot) episodePlots(it, s).then((pl) => { if (!pl) return; info.seasons[s].forEach((e, k) => { const t = !e.plot && pl[e.num]; if (!t) return; e.plot = t; const r = eps.children[k]; const d = r && r.querySelector && r.querySelector('.pl'); if (d && r._ep === s + '/' + e.num) d.textContent = t; }); }).catch(() => {});
         if (thumbs.length) episodeStills(it, s).then((st) => { thumbs.forEach(([e, th, setTh]) => { const u = st && st[e.num]; if (u && !th.classList.contains('on') && th.isConnected) getImage(u, setTh); }); });
       };
       // Dernier épisode regardé : bouton « Reprendre » (ou « Continuer » vers l'épisode suivant) en premier.

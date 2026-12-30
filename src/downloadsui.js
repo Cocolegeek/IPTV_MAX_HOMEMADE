@@ -8,7 +8,7 @@ import { focus, current } from './nav.js';
 import { progOf, epResume } from './library.js';
 import { details } from './tmdb.js';
 import { loadMarks } from './introdb.js';
-import { hours, clock } from './format.js';
+import { hours, clock, epName } from './format.js';
 import { play, src, titleOf } from './playback.js';
 import { confirmPop, toast } from './ui.js';
 
@@ -50,7 +50,7 @@ const pct = (r) => (r && r.total ? Math.min(99, Math.floor((r.done * 100) / r.to
 const urlOf = (x) => api.streamUrl(S.acct, x.type === 'ep' ? { ...x, type: 'series' } : x, S.st);
 const posterOf = (x) => { const p = x.type === 'ep' ? x.parent || {} : x; return p.tmdbPoster || p.poster || ''; };
 function enqueue(x) {
-  dl.start(x, urlOf(x), { item: snap(x), title: titleOf(x.type === 'ep' ? x.parent : x), sub: x.type === 'ep' ? `S${x.season} É${x.num}${x.ept ? ' · ' + x.ept : ''}` : '', poster: posterOf(x), still: (x.type === 'ep' && x.img) || '' });
+  dl.start(x, urlOf(x), { item: snap(x), title: titleOf(x.type === 'ep' ? x.parent : x), sub: x.type === 'ep' ? `S${x.season} É${x.num}${x.ept && epName(x.ept, x.parent && x.parent.name, x.num) !== 'Épisode ' + x.num ? ' · ' + epName(x.ept, x.parent && x.parent.name, x.num) : ''}` : '', poster: posterOf(x), still: (x.type === 'ep' && x.img) || '' });
   setTimeout(complete, 400);
 }
 const lowSpace = () => dl.freeSpace().then((free) => { if (free && free < 1.5e9) toast('Il reste peu de place sur l’appareil', 3500); });
@@ -249,7 +249,7 @@ function seriesView(id) {
   const list = m.querySelector('.ds-list'), all = m.querySelector('.ds-all');
   let sig = null, rows = [];
   const row = (r) => {
-    const x = r.item, el = h(`<div class="ds-row"><button data-f class="ds-go"><span class="ds-th"><span>${esc(x.num)}</span></span><span class="ds-t"><b>${esc(x.num + '. ' + (x.ept || 'Épisode ' + x.num))}</b><small></small><em>${esc(x.plot || '')}</em><span class="dl-bar"><i></i></span></span><span class="ds-ic"></span></button><button data-f class="dl-more" aria-label="Supprimer l’épisode ${esc(x.num)}">${I_TRASH}</button></div>`);
+    const x = r.item, el = h(`<div class="ds-row"><button data-f class="ds-go"><span class="ds-th"><span>${esc(x.num)}</span></span><span class="ds-t"><b>${esc(x.num + '. ' + epName(x.ept, x.parent && x.parent.name, x.num))}</b><small></small><em>${esc(x.plot || '')}</em><span class="dl-bar"><i></i></span></span><span class="ds-ic"></span></button><button data-f class="dl-more" aria-label="Supprimer l’épisode ${esc(x.num)}">${I_TRASH}</button></div>`);
     if (r.still || r.poster) { el.querySelector('.ds-th').classList.add('on'); paintArt(el.querySelector('.ds-th'), title, r.still ? [r.still, ...dl.posterUrls(r)] : dl.posterUrls(r)); }
     el.querySelector('.ds-go').onclick = () => { const o = dl.get(x); if (!o) return; if (o.state === 'done') { m._close(); watch(o); } else toggle(x); };
     el.querySelector('.dl-more').onclick = () => drop(title + ' (S' + x.season + ' É' + x.num + ')', [r]);

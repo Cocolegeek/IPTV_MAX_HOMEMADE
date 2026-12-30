@@ -239,11 +239,15 @@ export function tvmazeShow(title) {
 
 // Vignettes des épisodes d'une saison : TMDB (images « still »), sinon TVmaze. Renvoie { numéro d'épisode : url } (peut être vide).
 const stillMem = new Map();
-export function episodeStills(item, season) {
+const noTags = (t) => String(t || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&rsquo;/g, '’').replace(/\s+/g, ' ').trim();
+// Résumés des épisodes d'une saison : français d'abord, anglais pour ceux qui manquent (TMDB), sinon TVmaze. { numéro : texte }
+export function episodePlots(item, season) { return seasonData(item, season).then((d) => d.plots); }
+export function episodeStills(item, season) { return seasonData(item, season).then((d) => d.stills); }
+function seasonData(item, season) {
   const mk = item.type + item.id + ':' + season;
   if (stillMem.has(mk)) return stillMem.get(mk);
   const p = (async () => {
-    const out = {};
+    const stills = {}, plots = {};
     const key = tmdbKey.get();
     const { title } = cleanTitle(item.name);
     if (key) {
@@ -253,25 +257,35 @@ export function episodeStills(item, season) {
           await slot();
           try {
             const j = await tmdbGet(`tv/${e.id}/season/${season}`, key, 'fr-FR');
-            (j.episodes || []).forEach((x) => { if (x.still_path) out[x.episode_number] = img(x.still_path, 'w300'); });
+            (j.episodes || []).forEach((x) => { if (x.still_path) stills[x.episode_number] = img(x.still_path, 'w300'); if (x.overview) plots[x.episode_number] = x.overview; });
+            if ((j.episodes || []).some((x) => !x.overview)) {
+              const v = await tmdbGet(`tv/${e.id}/season/${season}`, key, 'en-US').catch(() => null);
+              ((v && v.episodes) || []).forEach((x) => { if (x.overview && !plots[x.episode_number]) plots[x.episode_number] = x.overview; if (x.still_path && !stills[x.episode_number]) stills[x.episode_number] = img(x.still_path, 'w300'); });
+            }
           } finally { free(); }
         }
       } catch { /* repli sur TVmaze */ }
     }
-    if (!Object.keys(out).length && title) {
+    if ((!Object.keys(stills).length || !Object.keys(plots).length) && title) {
       // Une saison à la fois (une série comme « Plus belle la vie » compte des milliers d'épisodes).
-      const v = await tvmazeShow(title);
-      if (v) {
-        const seasons = await tvGet('/shows/' + v.id + '/seasons').catch(() => []);
-        const sn = (seasons || []).find((x) => String(x.number) === String(season));
-        const eps = sn ? await tvGet('/seasons/' + sn.id + '/episodes').catch(() => []) : [];
-        (eps || []).forEach((x) => { if (x.image && x.number != null) out[x.number] = x.image.original || x.image.medium; });
-      }
+      try {
+        const v = await tvmazeShow(title);
+        if (v) {
+          const seasons = await tvGet('/shows/' + v.id + '/seasons').catch(() => []);
+          const sn = (seasons || []).find((x) => String(x.number) === String(season));
+          const eps = sn ? await tvGet('/seasons/' + sn.id + '/episodes').catch(() => []) : [];
+          (eps || []).forEach((x) => {
+            if (x.number == null) return;
+            if (x.image && !stills[x.number]) stills[x.number] = x.image.original || x.image.medium;
+            if (x.summary && !plots[x.number]) plots[x.number] = noTags(x.summary);
+          });
+        }
+      } catch { /* pas de repli */ }
     }
-    return out;
+    return { stills, plots };
   })();
   stillMem.set(mk, p);
-  p.then((o) => { if (!Object.keys(o).length) setTimeout(() => stillMem.delete(mk), 60000); }, () => stillMem.delete(mk)); // vide : on redemande dans la minute
+  p.then((o) => { if (!Object.keys(o.stills).length && !Object.keys(o.plots).length) setTimeout(() => stillMem.delete(mk), 60000); }, () => stillMem.delete(mk)); // vide : on redemande dans la minute
   return p;
 }
 
