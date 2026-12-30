@@ -535,3 +535,11 @@ Retour du code retiré (revert de 76ba534) ; secrets `CLOUDFLARE_API_TOKEN` (mod
 
 ## 30 déc. : barre latérale sur téléphone en paysage
 Demande de Corentin : choisir barre latérale ou menu du haut en paysage ; latéral par défaut sur TV et téléphone, haut sur PC ; portrait normal. `applyMenu` (src/app.js) suit l'orientation sur téléphone ; classe `phone` sur <html> ; rail replié en CSS (`html.side.phone`). Vérifié en Chromium (Pixel 7 paysage et portrait, fiche, réglages), pas sur appareil.
+
+## 30 déc. 2026 : onglet TV adapté à chaque support
+Demande de Corentin : « la 3.4 pour l'onglet TV était bien de fou sur pc mais sur tel bizarre ça cassait l'unicité de l'App », puis audit de navigation par sous-agents.
+- `src/tvtab.js` : `wide()` (≥ 900 px de large et ≥ 480 px de haut) garde la liste et le détail à droite ; sinon classe `sm` : `lead` (carte à la une), `pinsSmall` (rangées de vignettes), `tiles` (grille pour Chaînes), guide en liste. `sportRows(..., {strip})` : matchs en rangée horizontale.
+- Navigation : ↑ depuis les vues va au menu, ↓ depuis le menu ou la recherche va à la vue active ou au premier résultat ; guide : l'heure visée est gardée d'une ligne à l'autre (`gcRef`) ; `mark1` / `back1` gardent la sélection après une refonte de liste ou une rotation ; `_toMatch` ramène au match après « Chercher une autre chaîne » ; `_back` : Retour au doigt défait le thème, puis la vue. Tablette couchée : premier toucher = détail, second = lecture.
+- Corrigé : une chaîne « à confirmer » choisie après une mise à jour des liens donnait une file vide (`watch` compare maintenant les chaînes par id).
+- Lisibilité : textes d'au moins 1rem avec la barre latérale (sauf `.phone`), zones à toucher de 44 px, en-tête horaire du guide collant.
+- Vérifié dans Chromium simulé (TV, PC, portable, tablette, téléphone, téléphone couché), pas sur appareil réel ni avec de vrais flux.

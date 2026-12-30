@@ -1,5 +1,6 @@
 // Onglet TV : quatre vues (En ce moment, Sport, Guide, Chaînes) bâties sur la même ligne de chaîne : logo, programme en cours, avancement, suivant.
-// Écran large : la chaîne choisie se détaille à droite (image ou aperçu, résumé, programmes suivants) ; téléphone : la liste seule.
+// Écran large : la chaîne choisie se détaille à droite (image ou aperçu, résumé, programmes suivants).
+// Téléphone et tablette debout : les mêmes vues avec les formes des autres onglets (affiche en tête, rangées de vignettes, grille).
 import * as epg from './epg.js';
 import { S } from './state.js';
 import { $, h, esc } from './dom.js';
@@ -10,7 +11,8 @@ import { playerOpen } from './playback.js';
 import { armPreview, stopPreview, snapsReady, applySnap } from './preview.js';
 import { liveGroups, liveFlat, liveRecent, epgNow, epgAlts } from './livetv.js';
 import { brandRows, eventInfo, capLive, isHome } from './channels.js';
-import { byCat, fresh, seen, getImage, wireCards, titleOf2, likeButton } from './rows.js';
+import { byCat, fresh, seen, getImage, wireCards, titleOf2, likeButton, rowEl } from './rows.js';
+import { tint } from './heroui.js';
 import { likes, isLiked } from './library.js';
 import { programArt } from './tmdb.js';
 import { guideMenu } from './guide.js';
@@ -67,7 +69,7 @@ function sidePanel() {
   let of = null, t = 0;
   const info = (c) => {
     const it = c._item, ev = eventInfo(it), l = (ev ? null : listOf(it)) || [], p = l.find((x) => x.end > secs()), on = p && p.start <= secs(), after = p ? l.slice(l.indexOf(p) + 1, l.indexOf(p) + 4) : [];
-    const html = `<p class="tvp-n">${esc(c._name)}</p><h2>${esc(ev || (p && p.title) || c._name)}</h2>`
+    const html = `<p class="tvp-n">${ev || (p && p.title) ? esc(c._name) : 'Programme non communiqué'}</p><h2>${esc(ev || (p && p.title) || c._name)}</h2>`
       + (on ? `<div class="tvp-p"><span>${hm(p.start)}</span><div><i style="width:${pctOf(p)}%"></i></div><span>${hm(p.end)}</span></div>` : '')
       + (p && p.desc ? `<p class="tvp-d">${esc(p.desc)}</p>` : '')
       + (after.length ? `<ul>${after.map((x) => `<li><em>${hm(x.start)}</em><span>${esc(x.title)}</span></li>`).join('')}</ul>` : '');
@@ -77,7 +79,8 @@ function sidePanel() {
   const show = (c) => {
     of = c; const it = c._item;
     // Une image neuve par chaîne : l'aperçu de la précédente finit dans la sienne, hors de l'écran.
-    el.innerHTML = '<div class="art tvp-a"><i class="tvp-l"></i></div><div class="tvp-i"></div>' + (isTv ? '<p class="tvp-k"><b>OK</b> regarder<b>OK long</b> programme et favori</p>' : '');
+    el.innerHTML = '<div class="art tvp-a"><i class="tvp-l"></i></div>' + (touch() && !isTv ? '<div class="tvf-b"><button data-f class="btn primary">▶ Regarder</button><button data-f class="btn">Programme</button></div>' : '') + '<div class="tvp-i"></div>' + (isTv ? '<p class="tvp-k"><b>OK</b> regarder<b>OK long</b> programme<i> et favori</i></p>' : '');
+    if (touch() && !isTv) { const b = el.querySelectorAll('.tvf-b button'); b[0].onclick = () => open(it, c); b[1].onclick = () => guideMenu(c); }
     const art = c._art = $('.tvp-a', el), lg = $('.tvp-l', el); logo(lg, it); lg.setAttribute('data-n', c._name);
     const title = info(c); c._draw = () => { if (of === c) info(c); };
     snapsReady().then(() => { if (of === c && c._art === art) applySnap(c, it); });
@@ -88,9 +91,31 @@ function sidePanel() {
     el,
     // Touche maintenue : le détail attend que la sélection se pose.
     pick(c, now) { if (!wide() || c === of) return; stopPreview(); clearTimeout(t); if (now) show(c); else t = setTimeout(() => { if (c.isConnected && !playerOpen()) show(c); }, 140); },
+    of: () => of,
     refresh() { if (of && of.isConnected) info(of); },
     stop() { clearTimeout(t); stopPreview(); of = null; el.innerHTML = ''; },
   };
+}
+
+// ---------- affiche en tête (téléphone, tablette debout) ----------
+/** La chaîne la plus utile, présentée comme le film à la une des autres onglets. */
+function lead(it) {
+  const el = h(`<section class="tvf"><div class="tvf-a"><i class="tvp-l"></i></div><div class="tvf-t"><h1></h1><p></p><div class="cr-b"><i></i></div><div class="tvf-b"><button data-f class="btn primary">▶ Regarder</button><button data-f class="btn">Programme</button></div></div></section>`);
+  const name = titleOf2(it), art = $('.tvf-a', el), lg = $('.tvp-l', el), b = el.querySelectorAll('button'); let shown = null;
+  lg.setAttribute('data-n', name); logo(lg, it); tint(null);
+  art.onclick = () => b[0].click();
+  b[0].onclick = () => open(it, b[0]); b[1]._item = it; b[1].onclick = () => guideMenu(b[1]);
+  const pic = (u) => { if (el.isConnected) { art.style.backgroundImage = url(u); art.classList.add('prog'); tint(u); } };
+  el._draw = () => {
+    const ev = eventInfo(it), l = ev ? null : listOf(it), p = l && l.find((x) => x.start <= secs() && x.end > secs()), title = ev || (p && p.title) || name;
+    $('h1', el).textContent = title; $('p', el).textContent = title === name ? 'En direct' : name + (p ? ' · jusqu’à ' + hm(p.end) : '');
+    $('.cr-b', el).style.display = p ? '' : 'none'; if (p) $('.cr-b i', el).style.width = pctOf(p) + '%';
+    if (title === shown) return;
+    shown = title; art.classList.remove('prog'); art.style.backgroundImage = '';
+    if (p || ev) programArt(title).then((x) => { const u = x && (x.backdrop || x.poster); if (u && shown === title) getImage(u, pic, null, true); }, () => {});
+  };
+  el._draw(); if (!eventInfo(it)) epgNow(it).then(() => el._draw());
+  return el;
 }
 
 // ---------- guide en grille ----------
@@ -121,7 +146,7 @@ function guideRow(it, from) {
     (l || []).forEach((p) => {
       const a = Math.max(at, p.start), b = Math.min(end, p.end); if (b - a < 480) return; // moins de huit minutes à l'écran : illisible
       const on = p.start <= now && p.end > now, c = cell(`<b>${esc(p.title)}</b><small>${hm(p.start)} – ${hm(p.end)}</small>${on ? `<i class="gc-b" style="width:${pctOf(p)}%"></i>` : ''}`, ((a - at) / SPAN) * 100, ((b - a) / SPAN) * 100, p);
-      if (on) c.classList.add('on'); sc.appendChild(c); at = b;
+      if (on) c.classList.add('on'); if (b - a < 1500) c.classList.add('xs'); sc.appendChild(c); at = b;
     });
     if (!sc.firstChild) sc.appendChild(cell(`<small>${l || r._asked ? 'Programme non communiqué' : '&nbsp;'}</small>`, 0, 100, null));
     if (had) focus(sc.firstChild, false, touch());
@@ -132,7 +157,7 @@ function guideRow(it, from) {
 }
 
 // ---------- onglet ----------
-export const resetTv = () => { S.tvView = 'now'; S.tvTheme = null; S.liveQuery = ''; catSel.live = null; };
+export const resetTv = () => { S.tvView = 'now'; S.tvTheme = null; S.sportTab = S.tvHour = ''; S.liveQuery = ''; catSel.live = null; };
 export function buildTv(pane) {
   if (catSel.live) S.tvView = 'chan';
   const view = () => S.tvView || 'now';
@@ -140,11 +165,34 @@ export function buildTv(pane) {
   const head = h(`<div class="tvh"><div class="gb-host"><div class="gbar" role="tablist">${views.map(([id, n]) => `<button data-f class="g" role="tab" data-v="${id}">${n}</button>`).join('')}</div></div></div>`);
   const host = h('<div class="rows"></div>'), side = sidePanel();
   pane.appendChild(head); pane.appendChild(host); pane.appendChild(side.el);
-  const bar = liveSearchBar(pane, host, { row: (it) => chRow(it), shown: (c) => { const f = current(); if (!f || !f.classList.contains('cr') || !pane.contains(f) || !f.offsetParent) side.pick(c, true); } }); head.appendChild(bar);
+  const bar = liveSearchBar(pane, host, { row: (it) => chRow(it), shown: () => detail() }); head.appendChild(bar);
   const input = $('input', bar);
-  let sport = null, queue = [], big = wide(), all = false;
+  let sport = null, queue = [], big = wide(), all = false, top1 = null;
   const main = () => $('#main');
   const find = (q) => { go('chan', true); input.value = q; input.dispatchEvent(new Event('input', { bubbles: true })); if (!touch()) focus(input); };
+
+  // Détail à droite : la ligne choisie, sinon la première affichée ; vidé s'il n'y en a pas.
+  const detail = () => {
+    const f = current(), on = pane.classList.contains('ls-on'), box = on ? pane.querySelector('.lsearch') : host;
+    if (f && f.classList.contains('cr') && f.offsetParent && box.contains(f)) return side.pick(f, true);
+    const c = view() === 'now' || view() === 'chan' || on ? box.querySelector('.cr') : null; if (c) side.pick(c, true); else side.stop();
+  };
+  // Repère dans la page (élément choisi, sinon premier visible) : après une liste refaite, il reste à la même hauteur.
+  const keyOf = (c) => (c._item ? 'c' + c._item.id : c._m ? 'm' + c._m.id : '');
+  const mark1 = () => {
+    const f = current(), had = !!f && host.contains(f), l = [...host.querySelectorAll('.cr, .card, .mt, .gc')], c = had ? f : l.find((x) => x.offsetParent && x.getBoundingClientRect().top > 90);
+    return c ? { key: keyOf(c), sec: (c.closest('.row') || c).className, at: [...c.parentNode.children].indexOf(c), top: c.getBoundingClientRect().top, had } : null;
+  };
+  const back1 = (a) => {
+    if (!a) return false;
+    const same = () => [...host.querySelectorAll('.cr, .card, .mt, .gc')].filter((x) => a.key && keyOf(x) === a.key), row = [...host.querySelectorAll('.row')].find((x) => x.className === a.sec && x.querySelector('.cr, .card'));
+    let l = same(); for (let k = 0; k < 40 && !l.length && queue.length; k++) { more(); l = same(); }
+    const t = l.find((x) => x.closest('.row').className === a.sec) || (row && /pinned/.test(a.sec) && row.querySelectorAll('.cr, .card')[Math.min(a.at, row.querySelectorAll('.cr, .card').length - 1)]) || l[0];
+    if (!t) return false;
+    const d = t.getBoundingClientRect().top - a.top, mn = main(); if (mn && Math.abs(d) > 1) mn.scrollTop += d;
+    if (a.had) focus(t, false, true);
+    return true;
+  };
 
   const section = (id, title, items, opts) => {
     const r = h(`<section class="row grid tvl${id ? ' pinned ' + id : ''}">${title ? `<h2>${esc(title)}</h2>` : ''}<div class="row-scroll"></div></section>`), sc = $('.row-scroll', r);
@@ -165,6 +213,9 @@ export function buildTv(pane) {
   const mark = (r, b) => r.querySelectorAll('.spt').forEach((x) => { x.classList.toggle('sel', x === b); x.setAttribute('aria-selected', x === b); });
   const clearAfter = (r) => { queue = []; while (r.nextSibling) host.removeChild(r.nextSibling); };
 
+  // Vignettes sur plusieurs colonnes (petit écran), par morceaux de vingt-quatre.
+  const tiles = (items, label) => { for (let i = 0; i < items.length; i += 24) queue.push(() => { const r = rowEl({ title: '', items: items.slice(i, i + 24), wide: true, grid: true, label }); r.classList.add('tvg'); $('h2', r).remove(); return r; }); };
+
   // --- En ce moment : mes chaînes, un match, dernières regardées, chaînes principales.
   const mine = () => Object.values(likes()).filter((p) => p.item && p.item.type === 'live').sort((a, b) => a.at - b.at).map((p) => fresh(p.item)).filter((x, i, a) => a.indexOf(x) === i);
   const pins = () => {
@@ -176,26 +227,41 @@ export function buildTv(pane) {
     out.push(button('Toutes les chaînes', () => go('chan')));
     return out;
   };
+  // Petit écran : la chaîne à la une, puis des rangées comme dans Films et Séries.
+  const pinsSmall = () => {
+    const liked = mine(), rec = liveRecent(), main1 = liveFlat().filter(isHome), out = [], first = rec[0] || liked[0] || main1[0];
+    if (first && (!top1 || top1._of !== first.id)) { top1 = lead(first); top1._of = first.id; }
+    if (first) out.push(top1);
+    if (liked.length) out.push(rowEl({ id: 'liked', title: 'Mes chaînes', items: liked, wide: true }));
+    else out.push(h(`<p class="tv-tip">${isTv ? 'OK long' : touch() ? 'Appui long' : 'Clic droit'} sur une chaîne : l’ajouter à tes chaînes, en haut de cette page.</p>`));
+    if (rec.length > 1) out.push(rowEl({ id: 'recent', title: 'Regardées récemment', items: rec.slice(1), wide: true, resume: 'recent' }));
+    out.push(rowEl({ id: 'top', title: 'Chaînes principales', items: main1.slice(0, 24), wide: true }));
+    return out;
+  };
   let pinned = [];
   // Refait les listes (favori ajouté, chaîne regardée) sans perdre la sélection ni l'endroit.
   const repin = () => {
     if (view() !== 'now') { host.querySelectorAll('.cr').forEach((c) => { const b = $('.cr-h', c); if (b) b.classList.toggle('on', isLiked(c._item)); }); return; }
-    const c = current(), in0 = c && host.contains(c) && c._item, sec = in0 && c.closest('.row').className, top = main() ? main().scrollTop : 0;
-    const old = pinned; pinned = pins(); const at = old[0]; pinned.forEach((e) => host.insertBefore(e, at && at.parentNode === host ? at : null)); old.forEach((e) => e.remove());
-    if (sport) sport.after(pinned[0]);
-    if (in0) { const l = [...host.querySelectorAll('.cr')].filter((x) => x._item === in0), t = l.find((x) => x.closest('.row').className === sec) || l[0] || host.querySelector('.cr'); if (t) focus(t, false, true); }
-    if (main() && main().contains(pane)) main().scrollTop = top;
+    const a = main() && main().contains(pane) ? mark1() : null;
+    const old = pinned; pinned = big ? pins() : pinsSmall(); const mark0 = document.createComment(''); host.insertBefore(mark0, old[0] && old[0].parentNode === host ? old[0] : null); pinned.forEach((e) => host.insertBefore(e, mark0)); old.forEach((e) => { if (pinned.indexOf(e) < 0) e.remove(); }); mark0.remove();
+    if (sport) sport.after(pinned[big ? 0 : 1] || pinned[0]);
+    back1(a);
   };
 
   const themed = () => {
-    if (catSel.live) { const f = byCat(S.cat.live).find(([k]) => k === catSel.live); chunk(catSel.live, f ? f[1] : []); return; }
-    const g = S.tvTheme && liveGroups().find((x) => x.name === S.tvTheme);
+    const f = catSel.live && byCat(S.cat.live).find(([k]) => k === catSel.live), g = S.tvTheme && liveGroups().find((x) => x.name === S.tvTheme);
+    if (!big) { if (catSel.live) tiles(f ? f[1] : []); else if (g) brandRows(g).forEach((r) => queue.push(() => rowEl({ ...r, wide: true }))); else tiles(liveFlat()); return; }
+    if (catSel.live) { chunk(catSel.live, f ? f[1] : []); return; }
     if (g) brandRows(g).forEach((r) => chunk(r.title, r.items, { label: typeof r.label === 'function' ? r.label : (x) => capLive(x, r.label) })); else chunk('', liveFlat());
   };
   const draw = {
     now() {
-      pinned = pins(); pinned.forEach((e) => host.appendChild(e));
-      if (hasSport) sport = sportRows(host, { full: false, find, after: pinned[0] });
+      pinned = big ? pins() : pinsSmall(); pinned.forEach((e) => host.appendChild(e));
+      if (hasSport) sport = sportRows(host, { full: false, strip: !big, find, after: pinned[big ? 0 : 1] || pinned[0] });
+      if (big) return;
+      // La suite, thème par thème, en approchant de la fin.
+      liveGroups().filter((g) => g.name !== 'Sport').forEach((g) => { const items = [].concat(...brandRows(g).map((r) => r.items)).slice(0, 24); if (items.length) queue.push(() => rowEl({ title: g.name, items, wide: true })); });
+      queue.push(() => button('Toutes les chaînes', () => go('chan'))); setTimeout(enough, 60);
     },
     sport() {
       sport = sportRows(host, { full: true, find });
@@ -205,36 +271,53 @@ export function buildTv(pane) {
       const l = slots();
       const fill = (s, r) => {
         clearAfter(r); const list = mine().concat(liveRecent(), liveFlat().filter(isHome)).filter((x, i, a) => a.indexOf(x) === i && !eventInfo(x)).slice(0, 80);
-        if (!wide()) { chunk('', list, { at: s.t ? s.t + 60 : 0 }); return start(); }
+        if (!big) { chunk('', list, { at: s.t ? s.t + 60 : 0 }); return start(); }
         const from = floorHalf(s.t || secs()); host.appendChild(guideHead(from));
         for (let i = 0; i < list.length; i += 10) { const part = list.slice(i, i + 10); queue.push(() => { const f = document.createDocumentFragment(); part.forEach((it) => f.appendChild(guideRow(it, from))); return f; }); }
         start();
       };
-      const r = subBar('hours', l.map((x, i) => ({ ...x, sel: !i })), (s, b, row) => { mark(row, b); if (main()) main().scrollTop = 0; fill(s, row); });
-      fill(l[0], r);
+      const at = l.find((x) => x.name === S.tvHour) || l[0];
+      const r = subBar('hours', l.map((x) => ({ ...x, sel: x === at })), (s, b, row) => { S.tvHour = s.name; mark(row, b); if (main()) main().scrollTop = 0; fill(s, row); });
+      fill(at, r);
     },
     chan() {
       const l = [{ name: 'Toutes', id: null }].concat(liveGroups().map((g) => ({ name: g.name, id: g.name }))); l.forEach((x) => { x.sel = !catSel.live && x.id === (S.tvTheme || null); });
       l.push({ name: (catSel.live || 'Catégories') + ' ▾', cat: true, sel: !!catSel.live });
-      const r = subBar('themes', l, (x, b, row) => { if (x.cat) return pickCat('live'); S.tvTheme = x.id; catSel.live = null; row.lastElementChild.lastElementChild.textContent = 'Catégories ▾'; mark(row, b); if (main()) main().scrollTop = 0; side.stop(); clearAfter(row); themed(); start(); });
+      const r = subBar('themes', l, (x, b, row) => { if (x.cat) return pickCat('live'); S.tvTheme = x.id; catSel.live = null; row.lastElementChild.lastElementChild.textContent = 'Catégories ▾'; mark(row, b); if (main()) main().scrollTop = 0; clearAfter(row); themed(); start(); detail(); });
       themed(); start(); return r;
     },
   };
   // Première ligne détaillée d'office, avant tout déplacement.
-  const firstRow = () => host.querySelector('.cr') || host.querySelector('.gc, .mrow [data-f], .spt.sel, [data-f]');
+  const firstRow = () => host.querySelector('.cr, .tvf .btn, .card') || host.querySelector('.gc, .mrow [data-f], .spt.sel, [data-f]');
   const paint = () => {
     const v = view(); if (sport) { sport.stop(); sport = null; }
-    side.stop(); host.innerHTML = ''; queue = []; pinned = [];
+    side.stop(); host.innerHTML = ''; queue = []; pinned = []; top1 = null; big = wide(); pane.classList.toggle('sm', !big); tint(null);
     VIEWS.forEach(([id]) => pane.classList.toggle('v-' + id, id === v)); pane.classList.toggle('sp', v === 'sport');
     head.querySelectorAll('.g').forEach((b) => { const on = b.dataset.v === v; b.classList.toggle('sel', on); b.setAttribute('aria-selected', on); });
     draw[v]();
-    const c = host.querySelector('.cr'); if (c && v !== 'sport') setTimeout(() => { if (c.isConnected && pane.isConnected && !host.contains(current())) side.pick(c, true); }, 60);
+    setTimeout(() => { if (pane.isConnected && view() === v) detail(); }, 60);
   };
   function go(v, quiet) {
     if (input.value) { input.value = ''; input.dispatchEvent(new Event('input')); }
-    S.tvView = v; if (v !== 'chan') { catSel.live = null; S.tvTheme = null; } paint(); if (main()) main().scrollTop = 0;
+    S.tvView = v; if (!quiet) { S.sportTab = S.tvHour = ''; } if (v !== 'chan') { catSel.live = null; S.tvTheme = null; } paint(); if (main()) main().scrollTop = 0;
     if (!quiet && !touch()) focus($('.g.sel', head), false);
   }
+  // Retour depuis la recherche d'une chaîne pour un match : la même vue, sur le même match.
+  pane._toMatch = (fr) => {
+    go(fr.v, true); let n = 0;
+    const seek = () => { const c = [...host.querySelectorAll('.mt')].find((x) => x._m && x._m.id === fr.id); if (c) focus(c, false); else if (++n < 15 && view() === fr.v) setTimeout(seek, 120); else if (!touch()) focus($('.g.sel', head), false); };
+    seek();
+  };
+  pane._back = () => {
+    if (view() === 'chan' && (catSel.live || S.tvTheme)) { S.tvTheme = null; catSel.live = null; paint(); if (main()) main().scrollTop = 0; return true; }
+    if (view() !== 'now') { go('now', true); return true; }
+    return false;
+  };
+  // Grand écran au doigt : un premier toucher montre le détail, le second (ou « Regarder ») lance la chaîne.
+  pane.addEventListener('click', (e) => {
+    const c = touch() && !isTv && big && view() !== 'guide' && e.target.closest && !e.target.closest('.cr-h') && e.target.closest('.cr'); if (!c || side.of() === c) return;
+    e.stopPropagation(); side.pick(c, true); pane.querySelectorAll('.cr.on').forEach((x) => x.classList.remove('on')); c.classList.add('on');
+  }, true);
   head.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.g'); if (b) go(b.dataset.v); });
   pane.addEventListener('click', (e) => {
     const c = e.target.closest && e.target.closest('.gc'); if (!c || Date.now() - (c._fv || 0) < 900) return;
@@ -244,11 +327,12 @@ export function buildTv(pane) {
   wireCards(host);
   pane.addEventListener('focusitem', (e) => {
     const c = e.target; if (c.classList.contains('cr')) side.pick(c); else stopPreview();
+    side.el.classList.toggle('off', isTv && host.contains(c) && !c.classList.contains('cr') && !c.classList.contains('spt')); // un match est choisi : le détail d'une autre chaîne tromperait
     if (!queue.length) return;
     const row = c.closest && c.closest('.row'); if (row && host.contains(row)) { let n = 0; for (let x = row.nextElementSibling; x && n < 4; x = x.nextElementSibling) n++; if (n < 4 && (row.classList.contains('gl') || c.offsetTop > row.offsetHeight - innerHeight)) more(); }
   });
   const onScroll = () => { if (queue.length && main() && main().contains(pane)) enough(); };
-  const onSize = () => { const w = wide(); if (w !== big) { big = w; side.stop(); if (view() === 'guide') paint(); } enough(); };
+  const onSize = () => { const w = wide(); if (w !== big) { const a = mark1(); let n = 0; paint(); const seek = () => { if (!back1(a) && ++n < 12) setTimeout(seek, 120); else if (n >= 12 && a && a.had && !host.contains(current()) && !touch()) focus($('.g.sel', head), false); }; seek(); if (pane.classList.contains('ls-on')) detail(); } enough(); };
   const m0 = main(); if (m0) m0.addEventListener('scroll', onScroll, { passive: true });
   addEventListener('resize', onSize);
   // Chaque demi-minute : avancement, et programme suivant quand le précédent est fini.
@@ -256,7 +340,7 @@ export function buildTv(pane) {
     if (!pane.isConnected || document.hidden || playerOpen()) return;
     const H = innerHeight;
     pane.querySelectorAll('.cr').forEach((c) => { if (!c._load && c.offsetParent) { const r = c.getBoundingClientRect(); if (r.bottom < -H || r.top > 2 * H) return; if (listOf(c._item) === undefined) epgNow(c._item).then(() => drawRow(c)); else drawRow(c); } });
-    side.refresh();
+    side.refresh(); if (top1 && top1.isConnected) top1._draw();
   }, 30e3);
   pane._pin = repin;
   pane._stop = () => { if (sport) sport.stop(); side.stop(); clearInterval(tick); if (m0) m0.removeEventListener('scroll', onScroll); removeEventListener('resize', onSize); };

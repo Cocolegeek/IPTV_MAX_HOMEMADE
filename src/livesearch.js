@@ -61,7 +61,7 @@ export function liveSearchBar(pane, host, opts) {
     names = found;
     const more = ps.hits(q, found);
     const stop = done && !ps.busy();
-    if (opts.shown) setTimeout(() => { const c = res.querySelector('.cr'); if (c && q) opts.shown(c); }, 0);
+    if (opts.shown) setTimeout(() => { if (q) opts.shown(res.querySelector('.cr')); }, 0);
     hCh.textContent = found.length ? (found.length > MAX ? 'Chaînes · ' + MAX + ' premières' : found.length === 1 ? '1 chaîne' : found.length + ' chaînes') : '';
     hPr.textContent = more.length ? 'Programmes en cours' : '';
     shownCh = fill(gCh, found.slice(0, MAX), shownCh);
@@ -73,7 +73,7 @@ export function liveSearchBar(pane, host, opts) {
     S.liveQuery = q;
     pane.classList.toggle('ls-on', !!q);
     ps.start(q.length >= 3 ? q : ''); // les programmes : dès 3 lettres, comme dans la recherche générale
-    if (!q) { shownCh = shownPr = []; names = []; gCh.innerHTML = gPr.innerHTML = ''; hCh.textContent = hPr.textContent = info.textContent = ''; return; }
+    if (!q) { shownCh = shownPr = []; names = []; gCh.innerHTML = gPr.innerHTML = ''; hCh.textContent = hPr.textContent = info.textContent = ''; if (opts.shown) setTimeout(() => { if (!q) opts.shown(null); }, 0); return; }
     draw(findChannels(q), q.length < 3);
   };
   input.oninput = () => { clearTimeout(wait); wait = setTimeout(run, 120); };

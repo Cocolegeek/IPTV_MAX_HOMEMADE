@@ -141,11 +141,22 @@ const selIn = (el) => { const b = el.closest && el.closest('.gbar, .sptabs, .tvs
 const seenEl = (e) => (e && e.offsetParent ? e : null);
 const liveTop = (el) => { const p = el.closest('.p-live'); return p && el.closest('.rows') ? seenEl(p.querySelector('.gbar .sel[data-f]')) : null; };
 function liveMove(dir) {
-  const p = cur && cur.closest && cur.closest('.p-live'); if (!p || (dir !== 'up' && dir !== 'down') || p.classList.contains('ls-on')) return null;
+  const p = cur && cur.closest && cur.closest('.p-live'); if (!p || (dir !== 'up' && dir !== 'down')) return null;
   const rowsTop = () => seenEl(p.querySelector('.rows .sptabs .sel')) || seenEl(p.querySelector('.rows [data-f]'));
-  if (dir === 'down' && cur.closest('.gbar, .lsbar')) return rowsTop();
+  const head = cur.closest('.tvh'), on = p.classList.contains('ls-on');
+  if (dir === 'up' && head && !document.documentElement.classList.contains('side')) return seenEl(document.querySelector('.topbar .tab.active')); // PC : la vue, puis l'onglet TV
+  if (dir === 'down' && head) return on ? seenEl(p.querySelector('.lsearch .cr')) : rowsTop();
+  if (dir === 'up' && on && cur === p.querySelector('.lsearch .cr')) return seenEl(p.querySelector('.lsfield input'));
   return null;
 }
+
+// Guide en grille : haut et bas gardent l'heure visée, au lieu de glisser vers plus tard à chaque chaîne sans programme.
+let gcX = 0, gcAt = null;
+const gcRef = () => {
+  if (gcAt !== cur) { const b = cur.getBoundingClientRect(), on = cur.classList.contains('on') && cur.querySelector('.gc-b'); gcX = on ? on.getBoundingClientRect().right : b.left + Math.min(24, b.width / 2); }
+  return gcX;
+};
+const gapTo = (e, x) => { const b = e.getBoundingClientRect(); return x < b.left ? b.left - x : x > b.right ? x - b.right : 0; };
 
 // Touche maintenue : on s'arrête au bord gauche de la page, le menu ne s'ouvre que sur un nouvel appui.
 let held = false;
@@ -193,6 +204,10 @@ function rowMove(dir) {
   let near = [...o.querySelectorAll(sel)];
   // En remontant vers une liste de plusieurs lignes, on arrive sur sa dernière ligne ; en quittant une liste de matchs vers le bas, sur le premier élément.
   if (dir === 'up' && near.length > 1) { const tops = near.map((e) => e.getBoundingClientRect().top), low = Math.max.apply(null, tops); near = near.filter((e, i) => tops[i] > low - 4); }
+  if (cur.classList.contains('gc') && near[0] && near[0].classList.contains('gc')) {
+    const x = gcRef(); let to = near[0]; near.forEach((e) => { if (gapTo(e, x) < gapTo(to, x)) to = e; });
+    gcX = x; focus(to); gcAt = to; return true;
+  }
   const best = dir === 'down' && cur.closest('.sp .mrow') ? near[0] : closestX(near, centerX(cur));
   if (best) focus(selIn(best));
   return true;
@@ -222,6 +237,7 @@ function railMove(dir) {
 }
 // Point d'entrée de la page depuis le menu : le bouton de la bannière, sinon la première affiche, sinon l'élément le plus haut puis le plus à gauche.
 function pageEntry(topmost) {
+  const lv = topmost && seenEl(document.querySelector('#main .p-live .gbar .sel[data-f]')); if (lv) return lv; // onglet TV : la vue ouverte
   const hp = document.querySelector('#hplay');
   let t = topmost ? null : hp && hp.offsetParent !== null ? hp : document.querySelector('#main .rows .cr, #main .rows .mt, #main .rows .card');
   // Recherche TV : on entre toujours par le clavier (première touche), jamais par les filtres au-dessus des résultats.

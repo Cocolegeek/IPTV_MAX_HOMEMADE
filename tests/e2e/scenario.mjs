@@ -34,7 +34,7 @@ export async function scenario(d, { keys }) {
   }
   await step('onglet TV : les quatre vues', async () => {
     await d.ev(click('.tab[data-tab="live"]'));
-    for (const [v, sel] of [['now', '.cr'], ['guide', '.gc, .cr'], ['chan', '.cr']]) {
+    for (const [v, sel] of [['now', '.cr, .card'], ['guide', '.gc, .cr'], ['chan', '.cr, .card']]) {
       await d.ev(click(`.tvh .g[data-v="${v}"]`));
       await until(d, `${count('#main .rows ' + sel.split(', ').join(', #main .rows '))} > 0`, 'vue ' + v, 8000);
     }

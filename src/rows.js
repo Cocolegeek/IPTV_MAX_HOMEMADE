@@ -154,6 +154,7 @@ export function cardEl(it, wide, resume, label) {
   art.className = 'art';
   const hue = it.hue != null ? it.hue : hash(it.name) % 360;
   art.style.backgroundImage = `linear-gradient(145deg, hsl(${hue}, 45%, 28%), hsl(${(hue + 40) % 360}, 55%, 14%))`;
+  if (it.type === 'live') art.classList.add('chn');
   const cap = document.createElement('div');
   cap.className = 'cap';
   cap.textContent = typeof label === 'function' ? label(it) : label != null ? capLive(it, label) : titleOf2(it);
@@ -184,6 +185,7 @@ export function wireCards(el) {
     if (!c || !c._item) return;
     if (e.target.closest('.rm')) { if (c._resume === 'recent') removeRecent(c._item, c); else removeProg(c._item, c); return; }
     if (c._fv && Date.now() - c._fv < 800) return; // appui long déjà traité
+    if (c._at && c._at > Date.now() / 1000) return guideMenu(c); // guide à une heure à venir : le programme, pas le direct
     open(c._item, c);
   });
   // Clic droit (PC) ou appui long (téléphone) sur une affiche de « Poursuivre la lecture » : menu pour la retirer.

@@ -21,8 +21,13 @@ export function guideMenu(c) {
   const it = c._item;
   const m = h(`<div class="modal pickopt pop guide"><div class="cp-in"><div class="cp-head"><h2>${esc(titleOf2(it))}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"><div class="sk-list" aria-label="Chargement du programme"><div class="sk-row"><i class="sk"></i><i class="sk"></i></div><div class="sk-row"><i class="sk"></i><i class="sk"></i></div><div class="sk-row"><i class="sk"></i><i class="sk"></i></div></div></div></div></div>`);
   $('.cp-head', m).insertBefore(likeButton(it), $('.d-close', m));
-  const list = $('.cp-list', m), last = c;
-  m._close = () => { m.remove(); const t = sameCard(last); if (t) focus(t); }; // la liste a pu être refaite (favori ajouté ou retiré)
+  const list = $('.cp-list', m), last = c, row = c.closest('.row'), id = row && ['liked', 'recent', 'top'].find((x) => row.classList.contains(x)), at = row ? [...c.parentNode.children].indexOf(c) : -1;
+  // La liste a pu être refaite (favori ajouté ou retiré) : même chaîne dans la même rangée, sinon sa voisine ; la page ne bouge pas.
+  m._close = () => {
+    m.remove(); let t = last.isConnected ? last : null;
+    if (!t && id) { const l = [...document.querySelectorAll('#main .p-live .' + id + ' [data-f]')].filter((x) => x._item); t = l.find((x) => x._item.id === it.id) || l[Math.min(at, l.length - 1)]; }
+    t = t || sameCard(last); if (t) focus(t, false, document.documentElement.classList.contains('touch'));
+  };
   document.querySelector('#app').appendChild(m);
   $('.d-close', m).onclick = m._close;
   outsideClose(m);
@@ -41,8 +46,8 @@ export function guideMenu(c) {
       const b = h(`<button data-f class="opt"><span>${esc(e.title)}<small>${sub}</small>${d}</span></button>`);
       b.onclick = () => { m.remove(); open(it); }; // lire la chaîne (seul le direct est lisible)
       list.appendChild(b);
-      if (!first) first = b;
+      if (!first || (c._p && c._p.start === e.start)) first = b;
     });
-    if (!kept || !m.contains(kept)) focus(first);
+    if (!kept || !m.contains(kept) || (c._p && kept.classList.contains('like'))) focus(first); // ouvert depuis un programme du guide : c'est lui qui est choisi
   });
 }

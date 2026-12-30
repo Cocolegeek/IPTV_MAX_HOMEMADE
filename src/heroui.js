@@ -192,8 +192,9 @@ function setHeroBg(hero, css) {
   setTimeout(() => { while (box.firstChild && box.firstChild !== d) box.removeChild(box.firstChild); }, 700);
 }
 // Voile d'ambiance (téléphone) : couleur dominante de l'affiche, assombrie, qui teinte le haut de l'écran.
-function tint(src) {
+export function tint(src) {
   const el = $('.amb'); if (!el) return;
+  if (!src) { el.style.removeProperty('--amb'); return; } // rien à refléter : teinte par défaut
   const small = String(src).replace(/\/t\/p\/(w\d+|original)\//, '/t/p/w92/');
   const im = new Image();
   im.crossOrigin = 'anonymous';
