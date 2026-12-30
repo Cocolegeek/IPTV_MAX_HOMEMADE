@@ -2082,6 +2082,7 @@ html .mp .opt .mt-logo{width:4.4rem;height:2.4rem;margin-right:1rem;padding:0;bo
 .dl-empty b{display:block;color:#fff;font-size:1.1rem;margin-bottom:.4rem}
 @media (min-width:641px){.dl-card{width:20%}.dl-page{padding-top:6.5rem}}
 @media (min-width:1100px){.dl-card{width:14.28%}}
+@media (min-width:641px){html.side .dl-page{padding-top:2.2rem}html.side.phone .dl-page{padding-top:1.1rem}}
 /* Accès aux téléchargements : icône près des réglages, seulement s'il y en a ; sans réseau, seuls Téléchargements et Réglages restent */
 .ph-dl,.dl-tab{display:none}
 .ph-dl i{position:absolute;top:-.1rem;right:-.1rem;min-width:1.05rem;height:1.05rem;padding:0 .2rem;border-radius:.6rem;background:#ee1c25;color:#fff;font:700 .65rem/1.05rem sans-serif;text-align:center;box-sizing:border-box}
@@ -2093,11 +2094,14 @@ html .mp .opt .mt-logo{width:4.4rem;height:2.4rem;margin-right:1rem;padding:0;bo
   .offline .ph-dl,.offline .ph-set{display:none}
 }
 @media (min-width:641px){
-  .has-dl .topbar .dl-tab{display:block;position:absolute;right:calc(4vw + 3.3rem);top:50%;margin:-1.35rem 0 0;padding:.6rem .85rem}
-  .topbar .dl-tab > span{display:none}
-  .topbar .dl-tab .ti{display:block;width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-  .offline .topbar .tab{display:none}
-  .offline .topbar .tab[data-tab=settings],.offline .topbar .dl-tab{display:block}
+  html:not(.side).has-dl .topbar .dl-tab,html:not(.side).offline .topbar .dl-tab{display:block;position:absolute;right:calc(4vw + 3.3rem);top:50%;margin:-1.35rem 0 0;padding:.6rem .85rem}
+  html:not(.side) .topbar .dl-tab > span{display:none}
+  html:not(.side) .topbar .dl-tab .ti{display:block;width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  /* Menu latéral : une entrée comme les autres, juste au-dessus des réglages */
+  html.side .topbar .tab.dl-tab{display:none}
+  html.side.has-dl .topbar .tab.dl-tab,html.side.offline .topbar .tab.dl-tab{display:-webkit-box;display:flex;margin-top:auto}
+  html.side.has-dl .topbar .tab[data-tab=settings],html.side.offline .topbar .tab[data-tab=settings]{margin-top:0}
+  .offline .topbar .tab:not(.dl-tab):not([data-tab=settings]){display:none}
 }
 /* Interrupteur « Wi-Fi seulement » */
 .dl-wifi{display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;-webkit-box-pack:justify;justify-content:space-between;width:100%;max-width:26rem;min-height:2.9rem;margin:0 0 1.3rem;padding:.55rem .9rem;border:0;border-radius:.9rem;background:rgba(255,255,255,.06);color:#fff;font-size:.92rem;text-align:left}

@@ -1,0 +1,59 @@
+name: Diagnostic d'ouverture (provisoire)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/diag-ouverture.yml']
+permissions:
+  contents: read
+jobs:
+  ouverture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34]
+        essai: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      # APK de test : bibliothèques de l'émulateur (modifié sur la copie de la construction, jamais dans le dépôt).
+      - run: sed -i 's/abiFilters "arm64-v8a", "armeabi-v7a"/abiFilters "x86_64", "x86"/' android/app/build.gradle
+      # Copie de la construction seulement : qui demande de recréer l'écran ?
+      - run: |
+          python3 - <<'PY'
+          p='android/app/src/main/java/com/cocolegeek/flux/MainActivity.java'; s=open(p).read()
+          s=s.replace("public class MainActivity extends BridgeActivity {","public class MainActivity extends BridgeActivity {\n    @Override public void recreate() { android.util.Log.w(\"fluxdiag\", \"recreate\", new Throwable()); super.recreate(); }\n    @Override public void onDestroy() { android.util.Log.w(\"fluxdiag\", \"onDestroy finishing=\" + isFinishing() + \" changing=\" + isChangingConfigurations() + \" flags=\" + Integer.toHexString(getChangingConfigurations()), new Throwable()); super.onDestroy(); }\n    @Override public void onConfigurationChanged(android.content.res.Configuration c) { android.util.Log.w(\"fluxdiag\", \"config \" + c); super.onConfigurationChanged(c); }",1)
+          open(p,'w').write(s)
+          PY
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - name: Autoriser KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          X: 1
+        with:
+          api-level: ${{ matrix.api }}
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          force-avd-creation: false
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash tools/testbed/ouverture.sh
