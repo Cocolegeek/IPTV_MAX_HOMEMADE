@@ -675,6 +675,9 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 .tvs-q{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tvs-q.ph{color:rgba(255,255,255,.34);font-weight:400;letter-spacing:.01em}
 .tvs-field svg{order:-2}
+.tvs-q .ltr{display:inline-block;white-space:pre;-webkit-animation:ltrin .16s ease-out;animation:ltrin .16s ease-out}
+@-webkit-keyframes ltrin{from{opacity:0;-webkit-transform:translateY(.25em)}to{opacity:1;-webkit-transform:none}}
+@keyframes ltrin{from{opacity:0;transform:translateY(.25em)}to{opacity:1;transform:none}}
 .tvs-field.empty .tvs-caret{order:-1;margin-left:.55rem;margin-right:.2rem}
 @-webkit-keyframes blink{0%,45%{opacity:1}55%,100%{opacity:.08}}
 @keyframes blink{0%,45%{opacity:1}55%,100%{opacity:.08}}

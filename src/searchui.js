@@ -189,7 +189,14 @@ function searchViewTv(main) {
     b.onclick = () => { kind = k; draw(base, true); };
     chips[k] = b; fl.appendChild(b);
   });
-  const paint = () => { field.textContent = q || 'Search in Potimarron TV'; field.classList.toggle('ph', !q); field.parentNode.classList.toggle('empty', !q); };
+  let prevQ = '';
+  const paint = () => {
+    const grew = q.length === prevQ.length + 1 && q.indexOf(prevQ) === 0;
+    if (q && grew) { // une seule lettre ajoutée : elle apparaît en fondu court
+      field.textContent = q.slice(0, -1);
+      const sp = document.createElement('span'); sp.className = 'ltr'; sp.textContent = q.slice(-1); field.appendChild(sp);
+    } else field.textContent = q || 'Search in Potimarron TV';
+    prevQ = q; field.classList.toggle('ph', !q); field.parentNode.classList.toggle('empty', !q); };
   let hasPeople = false; // des personnes trouvées : pas de « Aucun résultat » au-dessus
   grid.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.card')) keepQ(q); });
   // Sans recherche : les derniers ajouts du catalogue, pour que la page ne soit jamais vide.
