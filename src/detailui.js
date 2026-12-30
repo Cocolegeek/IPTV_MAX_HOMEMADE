@@ -416,6 +416,7 @@ export async function open(it, card) {
   } else {
     const wait0 = warm ? null : mainBtn('Lecture', () => {});
     if (wait0) focus(wait0, false, onTouch());
+    if (wait0) $('#eps', m).innerHTML = '<div class="sk ep-sk"></div><div class="sk ep-sk"></div><div class="sk ep-sk"></div>'; // l'emplacement des épisodes est réservé dès l'ouverture
     let info = await infoP;
     let turn = 0;
     // Version sans épisode ou serveur qui n'a pas répondu : on essaie les autres versions, puis on le dit (avec « Réessayer »).
