@@ -101,7 +101,7 @@ const node = (cls, html) => { const e = document.createElement('div'); e.classNa
 const calm = () => { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } };
 const INTRO_MS = calm() ? 700 : 1500;
 const scene = (cls) => mount(node('intro nx' + cls, `<div class="nx-glow"></div>
-  <div class="nx-mark"><i class="nx-ring"></i>${cnSprites.video ? `<video src="${cnSprites.spin}" muted loop autoplay playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>` : logoMark()}</div>
+  <div class="nx-mark"><i class="nx-ring"></i>${cnSprites.video ? `<video src="${cnSprites.spin}" muted loop autoplay playsinline preload="auto" disablepictureinpicture tabindex="-1" onplaying="this.className='on'"></video>` : logoMark()}</div>
   <div class="nx-word wm">${wordmark()}<u class="nx-sweep"></u></div>
   <div class="nx-bar" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>`));
 // La barre rejoint la valeur annoncée puis avance très lentement tant que le serveur travaille (jamais au-delà de 97 %) ; elle ne recule jamais.

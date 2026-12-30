@@ -303,7 +303,7 @@ function plotMore(m, sel) {
 const TRAILER_PAGE = 'https://cocolegeek.github.io/IPTV_MAX_HOMEMADE/trailer.html';
 export function trailerPlay(key, from) {
   const yt = () => window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(key), '_blank', 'noopener');
-  const m = h(`<div class="modal trailer"><iframe class="tr-frame" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`);
+  const m = h(`<div class="modal trailer"><iframe class="tr-frame" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="tr-load"><i></i></div></div>`);
   const fr = $('.tr-frame', m);
   let alive = false, done = false;
   const keep = (e) => { if (!m.contains(e.target)) fr.focus(); }; // la sélection ne passe jamais derrière le lecteur
@@ -320,6 +320,7 @@ export function trailerPlay(key, from) {
     if (e.source !== fr.contentWindow || !e.data) return;
     alive = true; m.setAttribute('data-ok', '1');
     const d = e.data.yt || {};
+    if ((d.info && d.info.playerState === 1) || d.event === 'onStateChange' && d.info === 1) m.classList.add('ready'); // première image : fondu vers la vidéo
     (window.__ytlog = window.__ytlog || []).push(d.event + ':' + (d.info && typeof d.info === 'object' ? 'ps=' + d.info.playerState : d.info)); // suivi pour les essais automatiques
     if (d.event === 'onError') fail();
     else if (d.event === 'onStateChange' && d.info === 0) close(); // fin : retour à la fiche
@@ -330,6 +331,7 @@ export function trailerPlay(key, from) {
   document.addEventListener('fullscreenchange', onFs);
   addEventListener('message', onMsg); document.addEventListener('focusin', keep);
   const wait = setTimeout(() => { if (!alive) fail(); }, 12000);
+  setTimeout(() => m.classList.add('ready'), 9000); // au pire, on découvre le lecteur (ses propres commandes)
   m._close = close;
   fr.onload = () => { try { fr.focus(); } catch (e) {} }; // le lecteur reçoit tout de suite la télécommande et le clavier
   fr.src = TRAILER_PAGE + '?p=4&v=' + encodeURIComponent(key);

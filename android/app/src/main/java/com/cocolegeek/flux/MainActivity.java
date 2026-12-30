@@ -11,6 +11,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebChromeClient;
 
 public class MainActivity extends BridgeActivity {
     @Override
@@ -31,6 +32,13 @@ public class MainActivity extends BridgeActivity {
             web.getSettings().setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
             // Le son de l'animation de démarrage doit pouvoir jouer sans toucher l'écran.
             web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+            // Image d'attente d'une vidéo : la WebView en dessine une grosse icône « lecture » par défaut ; on la remplace par du transparent.
+            web.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
+                @Override
+                public android.graphics.Bitmap getDefaultVideoPoster() {
+                    return android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888);
+                }
+            });
         }
     }
 
