@@ -414,7 +414,8 @@ export async function open(it, card) {
     // Plusieurs versions du film : celle qui va démarrer est écrite, et se change ici (le lecteur retient le même choix).
     verField(m, it.vars, () => chosen(it).id, (id) => rememberQ(it, id));
   } else {
-    const wait0 = warm ? null : mainBtn('Lecture', () => {});
+    let want = false; // Lecture touchée avant l'arrivée des épisodes : l'épisode part dès que la liste est là
+    const wait0 = warm ? null : mainBtn('Lecture', () => { want = true; const b = $('.btn.primary', act); if (b) { b.classList.add('wait'); const l = $('span', b); if (l) l.textContent = 'Chargement…'; } });
     if (wait0) focus(wait0, false, onTouch());
     if (wait0) $('#eps', m).innerHTML = '<div class="sk ep-sk"></div><div class="sk ep-sk"></div><div class="sk ep-sk"></div>'; // l'emplacement des épisodes est réservé dès l'ouverture
     let info = await infoP;
@@ -543,6 +544,7 @@ export async function open(it, card) {
       }
     };
     render(false);
+    if (want) { const b = $('.btn.primary', act); if (b && b.classList.contains('wait')) { b.classList.remove('wait'); const l = $('span', b); if (l) l.textContent = 'Lecture'; } else if (b) b.click(); }
   }
 }
 // Champ « Version  Full HD · Multi ⌄ » : taille et place fixes quel que soit le libellé, la liste s'ouvre dans une feuille.

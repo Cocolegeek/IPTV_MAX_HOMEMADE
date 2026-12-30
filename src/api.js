@@ -169,6 +169,8 @@ export async function seriesInfo(a, id, bg) {
   if (a.demo) return a.m3u ? demoEpisodes(id, m3uUrls) : demoSeries();
   const k = siKey(a, id), old = await idbGet(k);
   if (old && Date.now() - old.at < SERIES_TTL) return old.v;
+  // Liste déjà reçue mais ancienne : elle s'affiche tout de suite, la mise à jour se fait discrètement derrière (visible à l'ouverture suivante).
+  if (old && !bg && Object.keys(old.v.seasons || {}).length) { seriesInfo(a, id, true).catch(() => {}); return old.v; }
   try {
     const ask = () => maybeQuiet(bg, () => call(a, 'get_series_info', '&series_id=' + id));
     let j = await ask().catch(async (e) => { if (bg || /pause/.test(e.message)) throw e; await pause(1200); return ask(); }); // 2e essai discret au premier plan
