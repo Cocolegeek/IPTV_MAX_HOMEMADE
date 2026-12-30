@@ -24,6 +24,9 @@ public class MainActivity extends BridgeActivity {
         // Affiches et miniatures : servies depuis le cache dès qu'elles y sont (le réseau seulement si absentes).
         WebView web = getBridge().getWebView();
         if (web != null) {
+            web.setVerticalScrollBarEnabled(false);
+            web.setHorizontalScrollBarEnabled(false);
+            web.setScrollBarStyle(android.view.View.SCROLLBARS_INSIDE_OVERLAY);
             web.getSettings().setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
             // Le son de l'animation de démarrage doit pouvoir jouer sans toucher l'écran.
             web.getSettings().setMediaPlaybackRequiresUserGesture(false);

@@ -821,10 +821,9 @@ html.touch .osd,html.touch .p-close,html.touch .p-eps,html.touch .p-qual{display
 
 /* Passer le générique : en bas à droite, au-dessus de la barre, visible avec les commandes */
 
-/* Téléphone / tactile : aucune barre de défilement visible (le doigt suffit) */
-@media (max-width:640px){*{scrollbar-width:none}*::-webkit-scrollbar{display:none;width:0;height:0}}
-html.touch *{scrollbar-width:none}
-html.touch *::-webkit-scrollbar{display:none;width:0;height:0}
+/* Aucune barre de défilement visible, nulle part (le défilement reste actif) */
+html,body,*{scrollbar-width:none;-ms-overflow-style:none}
+html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:none;width:0;height:0}
 
 /* Recherche : acteurs et réalisateurs sous les titres */
 .people{margin:1.6rem 0 1rem}
