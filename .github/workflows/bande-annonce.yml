@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tests/e2e/bande-annonce.mjs', 'src/detailui.js', 'android/app/src/main/java/com/cocolegeek/flux/MainActivity.java', 'desktop/main.js', 'public/trailer.html', '.github/workflows/bande-annonce.yml']
+    paths: ['tests/e2e/bande-annonce.mjs', 'src/detailui.js', 'android/app/src/main/java/com/cocolegeek/flux/MainActivity.java', 'android/app/src/main/java/com/cocolegeek/flux/NativePlayerPlugin.java', 'src/native.js', 'desktop/main.js', 'public/trailer.html', '.github/workflows/bande-annonce.yml']
 concurrency:
   group: bande-annonce
   cancel-in-progress: false

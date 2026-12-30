@@ -114,7 +114,7 @@ if (droid) ok(/flux/.test(execFileSync('adb', ['shell', 'dumpsys window | grep m
 await ev("window.potiTrailer('zzzzzzzzzzz', null); 1");
 ok(await wait('secours', 25, "!!window.__opened"), 'vidéo refusée : ouverture dans YouTube');
 if (mode === 'android-phone') { await sleep(1500); ok(await ev('innerHeight > innerWidth'), 'le téléphone revient en portrait sur la fiche'); }
-if (mode === 'electron') ok(await ev('!document.fullscreenElement'), 'le plein écran est quitté sur la fiche');
+if (mode === 'electron') ok(await wait('plein écran quitté', 5, '!document.fullscreenElement'), 'le plein écran est quitté sur la fiche');
 ok(!(await ev("!!document.querySelector('.modal.trailer')")), 'le lecteur est fermé après le secours');
 await close();
 try { if (server) process.kill(-server.pid); } catch {}

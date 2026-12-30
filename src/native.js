@@ -21,7 +21,7 @@ export const onNativeProgress = (cb) => { if (desktop) { if (desktop.onProgress)
 // Bande-annonce : l'image remplit l'écran d'elle-même. Téléphone et tablette : paysage ; ordinateur : plein écran ; TV : télécommande traduite pour YouTube.
 export function trailerScreen(on, el) {
   if (desktop) {
-    if (on) { if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); } else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (on) { if (el.requestFullscreen) el.requestFullscreen().then(() => { if (!el.classList.contains('modal') && document.fullscreenElement) document.exitFullscreen(); }).catch(() => {}); } else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   } else if (Capacitor.isNativePlatform()) player.trailer({ on, tv: isTv }).catch(() => {});
 }
 
