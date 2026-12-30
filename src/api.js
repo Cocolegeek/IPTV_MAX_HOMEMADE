@@ -170,7 +170,9 @@ export async function seriesInfo(a, id, bg) {
   const k = siKey(a, id), old = await idbGet(k);
   if (old && Date.now() - old.at < SERIES_TTL) return old.v;
   try {
-    const j = await maybeQuiet(bg, () => call(a, 'get_series_info', '&series_id=' + id));
+    const ask = () => maybeQuiet(bg, () => call(a, 'get_series_info', '&series_id=' + id));
+    let j = await ask().catch(async (e) => { if (bg || /pause/.test(e.message)) throw e; await pause(1200); return ask(); }); // 2e essai discret au premier plan
+    if (!bg && !Object.keys(j.episodes || {}).length) { await pause(1200); j = await ask().catch(() => j); } // réponse vide : une seule relance
     const seasons = {};
     Object.entries(j.episodes || {}).forEach(([s, eps]) => {
       seasons[s] = eps.map((e) => ({ id: e.id, title: e.title, num: e.episode_num, ext: e.container_extension || 'mp4', plot: e.info && e.info.plot, img: e.info && e.info.movie_image, dur: e.info && e.info.duration }));

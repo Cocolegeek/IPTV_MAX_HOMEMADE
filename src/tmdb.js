@@ -207,7 +207,7 @@ export function tvmazeShow(title) {
       }
       if (!show) return null;
       return show;
-    } catch { return null; }
+    } catch { tvShows.delete(k); return null; } // échec réseau : pas de mémorisation, nouvel essai au prochain appel
   })();
   tvShows.set(k, p);
   return p;
@@ -251,6 +251,7 @@ export function episodeStills(item, season) {
     return out;
   })();
   stillMem.set(mk, p);
+  p.then((o) => { if (!Object.keys(o).length) setTimeout(() => stillMem.delete(mk), 60000); }, () => stillMem.delete(mk)); // vide : on redemande dans la minute
   return p;
 }
 
