@@ -44,7 +44,13 @@ public class DownloadService extends Service {
     static volatile Listener listener;
     /** Un seul téléchargement à la fois : chacun occupe une connexion de l'abonnement. Les autres attendent leur tour. */
     private static final ExecutorService QUEUE = Executors.newSingleThreadExecutor();
-    private static final int TRIES = 6;
+    /**
+     * Ne jamais harceler le serveur du fournisseur (mêmes règles dans desktop/downloads.js) : trois essais de plus en plus espacés, puis toute la file s'arrête.
+     * Secondes d'attente après un réseau perdu, après le 1er échec, après le 2e. Le compteur ne repart que si l'essai a vraiment avancé (STEP).
+     */
+    private static final int[] WAITS = { 5, 15, 60 };
+    private static final long STEP = 20_000_000L;
+    private int absent; // fichiers absents de suite
     private static final String CHANNEL = "telechargements", CHANNEL_DONE = "telechargements_finis", PAUSE = "pause";
     private static final int ID = 7301;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -53,7 +59,7 @@ public class DownloadService extends Service {
     private int lastStart;
     /** Réglage « Wi-Fi seulement » : sur une connexion mesurée (4G, partage), on attend le Wi-Fi. */
     static volatile boolean wifiOnly = true;
-    private volatile boolean waitingWifi;
+    private volatile String waitingFor; // « wifi », « reseau » ou null
 
     static File dir(Context c) {
         File d = new File(c.getFilesDir(), "dl");
@@ -143,11 +149,11 @@ public class DownloadService extends Service {
         j.done = part.length();
         emit(j.key, "run", j.done, j.total, null, null);
         new Thread(() -> savePoster(j)).start(); // l'affiche ne retarde pas le film
-        // Coupure de réseau : nouvel essai, de plus en plus espacé, depuis l'endroit atteint. Fichier absent ou compte refusé : pas d'insistance.
-        for (int t = 0; t < TRIES && !j.stop; t++) {
-            long before = j.done;
-            awaitWifi(j);
+        // Coupure : nouvel essai depuis l'endroit atteint. Fichier absent ou compte refusé : pas d'insistance.
+        for (int t = 0; t < WAITS.length && !j.stop;) {
+            awaitNetwork(j);
             if (j.stop) break;
+            long before = j.done;
             try {
                 err = fetch(j, part, j.url, 0);
                 if (err != null || j.stop) break;
@@ -158,8 +164,9 @@ public class DownloadService extends Service {
             } catch (Exception e) {
                 String m = e.getMessage();
                 err = m != null && m.startsWith("HTTP ") ? m : e.getClass().getSimpleName();
-                if (j.done > before) t = 0; // on avançait : le compteur d'essais repart
-                for (int w = 0; w < 5 * (t + 1) && !j.stop; w++) { try { Thread.sleep(1000); } catch (InterruptedException x) { j.stop = true; } }
+                if (j.done - before >= STEP) t = 0;
+                if (!offline() && !"wifi".equals(m)) t++;
+                for (int w = 0; t < WAITS.length && w < WAITS[t] && !j.stop; w++) { try { Thread.sleep(1000); } catch (InterruptedException x) { j.stop = true; } }
             }
         }
         if (j.stop && !"done".equals(state)) { state = "pause"; err = null; }
@@ -168,6 +175,10 @@ public class DownloadService extends Service {
         if (again) start(getApplicationContext(), j.key, j.url, j.ua, j.ext, j.title, j.poster);
         else emit(j.key, state, j.done, j.total, path, err);
         if (!"pause".equals(state)) finished(j, "done".equals(state));
+        // Fichier absent (404) : ne concerne que lui, sauf deux de suite. Tout autre échec : le serveur refuse ou ne répond plus, on n'essaie pas les suivants.
+        boolean failed = "error".equals(state);
+        absent = failed && err != null && err.matches("HTTP 4(04|10|16)") ? absent + 1 : 0;
+        if (failed && absent != 1) { absent = 0; pauseAll(); }
         ui.post(this::finishIfIdle);
     }
 
@@ -175,14 +186,18 @@ public class DownloadService extends Service {
         ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
         return cm != null && cm.getActiveNetworkInfo() != null && cm.isActiveNetworkMetered();
     }
-    private void awaitWifi(Job j) {
-        if (!wifiOnly || !metered()) return;
-        waitingWifi = true;
-        emit(j.key, "wait", j.done, j.total, null, "wifi");
-        lastNote = 0;
-        notifyProgress();
-        while (!j.stop && wifiOnly && metered()) { try { Thread.sleep(2000); } catch (InterruptedException e) { j.stop = true; } }
-        waitingWifi = false;
+    private boolean offline() {
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        return cm != null && (cm.getActiveNetworkInfo() == null || !cm.getActiveNetworkInfo().isConnected());
+    }
+    /** Ce qui manque pour télécharger : « reseau », « wifi » ou null. */
+    private String missing() { return offline() ? "reseau" : wifiOnly && metered() ? "wifi" : null; }
+    private void awaitNetwork(Job j) {
+        for (String w; !j.stop && (w = missing()) != null;) {
+            if (!w.equals(waitingFor)) { waitingFor = w; emit(j.key, "wait", j.done, j.total, null, w); lastNote = 0; notifyProgress(); }
+            try { Thread.sleep(2000); } catch (InterruptedException e) { j.stop = true; }
+        }
+        waitingFor = null;
     }
 
     /** Une connexion, depuis l'endroit atteint. Renvoie null (fini ou mis en pause) ou un refus définitif ; une coupure lève une exception. */
@@ -195,10 +210,15 @@ public class DownloadService extends Service {
             c.setConnectTimeout(20000);
             c.setReadTimeout(30000);
             c.setRequestProperty("User-Agent", j.ua);
+            c.setRequestProperty("Connection", "close"); // fermée dès la fin : une seule connexion par abonnement
             if (have > 0) c.setRequestProperty("Range", "bytes=" + have + "-");
             int code = c.getResponseCode();
             // Java ne suit pas de lui-même une redirection de http vers https (ou l'inverse).
-            if (code >= 300 && code < 400 && hops < 6 && c.getHeaderField("Location") != null) return fetch(j, part, new URL(new URL(url), c.getHeaderField("Location")).toString(), hops + 1);
+            if (code >= 300 && code < 400 && hops < 6 && c.getHeaderField("Location") != null) {
+                String next = new URL(new URL(url), c.getHeaderField("Location")).toString();
+                c.disconnect(); // avant d'ouvrir la suivante
+                return fetch(j, part, next, hops + 1);
+            }
             if (code == 416 && have > 0) { // fichier déjà complet, ou morceau inutilisable
                 String r = c.getHeaderField("Content-Range");
                 if (r != null && r.endsWith("/" + have)) { j.done = j.total = have; return null; }
@@ -239,6 +259,7 @@ public class DownloadService extends Service {
             c.setConnectTimeout(5000);
             c.setReadTimeout(5000);
             c.setRequestProperty("User-Agent", j.ua);
+            c.setRequestProperty("Connection", "close");
             try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
                 byte[] b = new byte[16 * 1024];
                 int n;
@@ -266,7 +287,7 @@ public class DownloadService extends Service {
         String name = "Téléchargement";
         for (Job j : JOBS.values()) if (j.active) { name = j.title; done = j.done; total = j.total; } else waiting++;
         int pct = total > 0 ? (int) (done * 100 / total) : 0;
-        String text = waitingWifi ? "En attente du Wi-Fi" : (total > 0 ? pct + " %" : "En cours") + (waiting > 0 ? " · " + waiting + " en attente" : "");
+        String text = "wifi".equals(waitingFor) ? "En attente du Wi-Fi" : waitingFor != null ? "En attente du réseau" : (total > 0 ? pct + " %" : "En cours") + (waiting > 0 ? " · " + waiting + " en attente" : "");
         PendingIntent pause = PendingIntent.getService(this, 1, new Intent(this, DownloadService.class).setAction(PAUSE), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)

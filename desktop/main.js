@@ -29,6 +29,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'flux', privileges: { standard: 
 let dls = null;
 const downloads = () => dls || (dls = require('./downloads')(path.join(app.getPath('userData'), 'telechargements'), {
   userAgent,
+  online: () => net.isOnline(),
   emit: (d) => {
     if (!win || win.isDestroyed()) return;
     win.webContents.send('flux:dl', d);

@@ -116,7 +116,7 @@ const I_TRASH = ICON('<path d="M5 7h14M10 7V5h4v2m-6 0 .7 12h6.6L16 7"/>');
 const I_GO = ICON('<path d="M8 5v14l11-7z" fill="currentColor"/>');
 const busy = (r) => r.state === 'run' || r.state === 'wait';
 const frac = (r) => (r.state === 'done' ? 1 : r.total ? Math.min(0.99, r.done / r.total) : 0);
-const say = (r) => (r.state === 'done' ? dl.size(r.total) : r.state === 'run' ? pct(r) + ' %' + (r.total ? ' de ' + dl.size(r.total) : '') : r.state === 'wait' ? (r.error === 'wifi' ? 'En attente du Wi-Fi' : 'En attente')
+const say = (r) => (r.state === 'done' ? dl.size(r.total) : r.state === 'run' ? pct(r) + ' %' + (r.total ? ' de ' + dl.size(r.total) : '') : r.state === 'wait' ? (r.error === 'wifi' ? 'En attente du Wi-Fi' : r.error === 'reseau' ? 'En attente du réseau' : 'En attente')
   : r.state === 'error' ? (r.error === 'Place insuffisante' ? r.error : r.error === 'HTTP 404' ? 'Refusé par le serveur' : 'Interrompu') : 'En pause · ' + pct(r) + ' %');
 const cssUrls = (list) => list.map((u) => `url("${u.replace(/["\\]/g, (c) => '%' + c.charCodeAt(0).toString(16))}")`);
 // Sans affiche : un dégradé propre au titre, comme sur l'accueil.

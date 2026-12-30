@@ -1,7 +1,8 @@
 // Téléchargements hors connexion (téléphone, tablette, ordinateur) : films et épisodes gardés dans l'application.
 // Le fichier est écrit par le plugin natif `Downloader` (ou desktop/downloads.js) ; ici : liste, progression, pause pendant une lecture, suppression.
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { kv } from './store.js';
+import { account, kv } from './store.js';
+import { login, streamUrl } from './api.js';
 import { isTv } from './native.js';
 
 const desk = window.fluxDesktop && window.fluxDesktop.downloads; // ordinateur : desktop/downloads.js
@@ -45,17 +46,22 @@ export function start(item, url, meta) {
   const key = keyOf(item), old = load()[key];
   if (old && old.state === 'done') return;
   load()[key] = old || { key, item: meta.item, title: meta.title, sub: meta.sub || '', poster: meta.poster || '', still: meta.still || '', ext: item.ext || 'mp4', url, state: 'run', done: 0, total: 0, at: Date.now() };
-  load()[key].url = url; load()[key].state = 'run'; load()[key].error = '';
+  load()[key].url = url; load()[key].state = 'run'; load()[key].error = ''; delete load()[key].held;
   save();
   dl.start({ key, url, ext: load()[key].ext, userAgent: UA, title: [load()[key].title, load()[key].sub.split(' · ')[0]].filter(Boolean).join(' · '), poster: load()[key].poster }).catch(() => {});
 }
 const busy = (r) => r.state === 'run' || r.state === 'wait';
+const itemOf = (r) => ({ type: r.key[0] === 'e' ? 'ep' : 'movie', id: r.key.slice(1), ext: r.ext });
+/** Commencé avec l'abonnement connecté en ce moment (même nom d'utilisateur ; l'adresse du serveur et le mot de passe ont pu changer). */
+const mine = (r) => { const a = account.get(); return !!(a && a.server && a.user && String(r.url).includes('/' + encodeURIComponent(a.user) + '/')); };
+// Adresse refaite avec les accès actuels : un téléchargement commencé avant un changement d'adresse du serveur se termine sur la nouvelle.
+const fresh = (r) => (mine(r) ? streamUrl(account.get(), itemOf(r), {}) : r.url);
 /** Complète un téléchargement (fiche, repères) et rafraîchit l'écran. */
 export function amend(r, more) { Object.assign(r, more); if (load()[r.key] === r) save(); }
 export function pause(x) { const r = get(x); if (r && busy(r)) dl.pause({ key: r.key }); }
-export function resume(x) { const r = get(x); if (r && (r.state === 'pause' || r.state === 'error')) start(x, r.url, r); }
+export function resume(x) { const r = get(x); if (r && (r.state === 'pause' || r.state === 'error')) start(x, fresh(r), r); }
 export function remove(x) { const k = keyOf(x); if (!load()[k]) return; delete load()[k]; save(); dl.remove({ key: k }).catch(() => {}); }
-export const removeKey = (k) => { const r = load()[k]; if (r) remove({ type: r.key[0] === 'e' ? 'ep' : 'movie', id: r.key.slice(1) }); };
+export const removeKey = (k) => { const r = load()[k]; if (r) remove(itemOf(r)); };
 
 // « Wi-Fi seulement » (Android) : activé par défaut, un film pèse plusieurs Go.
 export const wifiOnly = () => kv.get('dlWifi', true);
@@ -65,7 +71,7 @@ if (phone) dl.wifiOnly({ on: wifiOnly() }).catch(() => {});
 // Une lecture démarre : les téléchargements s'arrêtent (la connexion de l'abonnement sert d'abord à regarder) puis reprennent à la fin.
 // `held` est gardé avec le téléchargement : il reprend aussi si l'application a été fermée entre-temps.
 let watching = false;
-const again = (r) => start({ type: r.key[0] === 'e' ? 'ep' : 'movie', id: r.key.slice(1), ext: r.ext }, r.url, r);
+const again = (r) => start(itemOf(r), fresh(r), r);
 export function suspend() {
   if (!dl) return;
   watching = true;
@@ -80,7 +86,15 @@ export function unsuspend() {
   watching = false;
   setTimeout(resumeHeld, 1500);
 }
-function resumeHeld() { if (!watching) all().reverse().forEach((r) => { if (r.held && r.state !== 'done') { delete r.held; again(r); } }); }
+// Reprise automatique : seulement avec le compte qui les a commencés, et si le serveur répond normalement (un seul petit appel). Sinon ils restent en pause.
+let asking = false, refused = 0;
+async function resumeHeld() {
+  const held = () => all().reverse().filter((r) => r.held && r.state !== 'done' && mine(r));
+  if (watching || asking || !held().length || navigator.onLine === false || Date.now() - refused < 600000) return;
+  asking = true;
+  try { await login(account.get()); if (!watching) held().forEach(again); } catch { refused = Date.now(); } finally { asking = false; }
+}
+if (dl) window.addEventListener('online', () => setTimeout(resumeHeld, 5000));
 // Affiche : la copie gardée sur l'appareil, sinon l'adresse d'origine.
 let posterDir = '';
 export const posterUrls = (r) => [posterDir && r.poster ? (desk ? (x) => x : Capacitor.convertFileSrc)(posterDir + '/' + r.key + '.img') : '', r.poster].filter(Boolean);

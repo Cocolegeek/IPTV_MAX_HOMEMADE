@@ -554,3 +554,12 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - `epgAlts` : une seule autre version, la HD d'abord (c'est elle qui porte le guide). `epgDrop('tv')` abandonne les demandes d'une vue quittée.
 - `scanGuide` : seulement dans Sport, 12 h de validité, sans les chaînes déjà décrites par le guide libre XML TV Fr.
 - Banc Android (`tools/testbed/android.mjs`) : une chaîne est une `.cr` sur TV, plus une `.card`.
+
+## 30 déc. (matin) : « Serveur injoignable » et téléchargements
+- Signalé en 3.13 sur les deux seuls appareils qui avaient téléchargé. Lien non prouvé : en 4G, « Wi-Fi seulement » (réglage de départ) empêche tout téléchargement, et Smarters échoue aussi sur le téléphone de Corentin.
+- Défauts réels, mesurés sur faux serveur : un serveur qui coupe après 200 Ko était rappelé toutes les 5 s sans fin (14 demandes en 70 s, le compteur repartait au moindre octet) ; une saison refusée faisait environ 60 demandes ; après une redirection, deux connexions restaient ouvertes.
+- Maintenant (`DownloadService.java` et `desktop/downloads.js`, mêmes règles) : essais à 0, 15 et 75 s, compteur remis à zéro après 20 Mo d'avance seulement, puis toute la file en pause (un 404 isolé laisse passer le suivant, pas deux de suite) ; sans réseau, attente sans rien demander ; `Connection: close`. Mesure après : 3 demandes en 100 s, une connexion au plus, 0 après la fin.
+- Reprise automatique (`resumeHeld`) : un seul appel de connexion d'abord ; rien sur l'écran de connexion d'un autre abonnement, ni si le serveur ne répond pas (nouvel essai au plus toutes les 10 min).
+- Changement d'adresse du serveur, même abonnement : favoris, reprises et téléchargements gardés (essayé dans Chromium) ; un téléchargement commencé continue sur la nouvelle adresse (`fresh`).
+- Android : l'intercepteur de Capacitor avale les erreurs des `fetch`, `netCause` ne servait donc à rien. À la connexion, un second appel (`CapacitorHttp.request`) donne la classe de l'exception ou le statut.
+- Non fait : depuis l'écran de connexion, aucun accès aux films déjà téléchargés quand le serveur est mort et le catalogue effacé.

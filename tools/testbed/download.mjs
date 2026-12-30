@@ -1,6 +1,7 @@
 // (copie de android.mjs, voir là) Essai du téléchargement sur émulateur : l'APK lit les vidéos du faux serveur (server.mjs). Pour chaque titre on note quel moteur
 // s'ouvre (ExoPlayer, VLC, et dans quel ordre : la bascule automatique), et si l'image bouge. `node tools/testbed/android.mjs [tv|phone]`
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { appendFileSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 const PKG = 'com.cocolegeek.flux';
@@ -174,6 +175,17 @@ try {
   await sleep(600); shot('shots/page2.png');
   spawnSync('ffmpeg', ['-y', '-i', 'shots/page2.png', '-vf', 'scale=360:-1', '-q:v', '8', 'shots/page2.jpg']);
   console.log('PAGE:' + readFileSync('shots/page2.jpg').toString('base64'));
+  // Fournisseur qui coupe après 200 Ko puis refuse : trois demandes en tout, et le téléchargement suivant de la file n'est pas tenté.
+  const asked = [];
+  const harsh = createServer((q, r) => {
+    asked.push(q.url);
+    if (asked.length === 2) { r.writeHead(403); return r.end(); }
+    r.writeHead(200, { 'content-length': 5e8 }); r.write(Buffer.alloc(200000)); setTimeout(() => r.destroy(), 300);
+  }).listen(8770);
+  await ev("['m901', 'm902'].forEach((key) => { Capacitor.Plugins.Downloader.start({ key, url: 'http://10.0.2.2:8770/' + key + '.mp4', ext: 'mp4', userAgent: 'VLC', title: key, poster: '' }); }); 1");
+  await sleep(100000);
+  check('serveur qui coupe ou refuse : trois demandes puis la file s’arrête', asked.join() === '/m901.mp4,/m901.mp4,/m901.mp4', asked.join(' '));
+  harsh.closeAllConnections(); harsh.close();
   // Hors connexion : le serveur s'arrête, la lecture doit venir du fichier.
   server.kill(); dead = true; await sleep(1500);
   adb('logcat', '-c');
@@ -184,6 +196,14 @@ try {
   const a = alive('shots/hors-a.png', 'shots/hors-b.png');
   check('lecture hors connexion (serveur coupé)', seq.length > 0 && a.ok, `${seq.join(' puis ')}, image ${a.ok ? 'bouge' : 'immobile'}`);
   await home();
+  // Serveur éteint : l'écran de connexion dit la vraie cause, sans adresse ni identifiant. Le compte est ensuite remis.
+  await ev("window.name = localStorage.getItem('acct'); localStorage.removeItem('acct'); location.reload()"); await sleep(3000);
+  await waitFor("!!document.querySelector('#go')", 60000);
+  await ev(`document.querySelector('#srv').value = '${SERVER}'; document.querySelector('#usr').value = 'demo'; document.querySelector('#pwd').value = 'demo'; document.querySelector('#go').click()`);
+  await waitFor("!!document.querySelector('.login .err')", 90000);
+  const why = await ev("document.querySelector('.login .err').textContent");
+  check('serveur éteint : cause affichée', /\(ConnectException\)/.test(why) && !/10\.0\.2\.2|demo/.test(why), why);
+  await ev("localStorage.setItem('acct', window.name)");
   // Réseau coupé, application relancée : seuls Téléchargements et Réglages restent.
   adb('shell', 'svc', 'wifi', 'disable'); adb('shell', 'svc', 'data', 'disable');
   await sleep(3000);

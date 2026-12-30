@@ -10,14 +10,17 @@ import { pack } from '../src/introdb.js';
 
 const create = createRequire(import.meta.url)('../desktop/downloads.js');
 const FILM = Buffer.from(Array.from({ length: 400000 }, (_, i) => (i * 7) % 251));
-let dir, server, base, events, active, most, cutAt, dl;
+let dir, server, base, events, active, most, cutAt, dl, asked, net;
 const until = async (f, ms = 8000) => { for (const t = Date.now(); Date.now() - t < ms;) { const v = f(); if (v) return v; await new Promise((ok) => setTimeout(ok, 10)); } throw new Error('rien'); };
 const last = (k) => events.filter((e) => e.key === k).pop() || {};
 
 beforeEach(async () => {
-  dir = mkdtempSync(path.join(tmpdir(), 'dl-')); events = []; active = 0; most = 0; cutAt = 0;
+  dir = mkdtempSync(path.join(tmpdir(), 'dl-')); events = []; active = 0; most = 0; cutAt = 0; asked = []; net = true;
   server = http.createServer((q, r) => {
-    if (q.url === '/absent.mp4') { r.writeHead(404); return r.end(); }
+    asked.push(q.url);
+    if (q.url.startsWith('/refus')) { r.writeHead(403); return r.end(); }
+    if (q.url.startsWith('/bavard')) { r.writeHead(200, { 'content-length': FILM.length }); r.write(FILM.subarray(0, 30000)); return setTimeout(() => r.destroy(), 10); }
+    if (q.url.startsWith('/absent')) { r.writeHead(404); return r.end(); }
     if (q.url === '/ailleurs.mp4') { r.writeHead(302, { location: '/film.mp4' }); return r.end(); }
     active++; most = Math.max(most, active);
     // Un envoi compte jusqu'à son dernier octet remis : le client peut enchaîner avant que ce serveur ait refermé sa réponse.
@@ -39,7 +42,7 @@ beforeEach(async () => {
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}/`;
-  dl = create(dir, { emit: (e) => events.push(e), finished: () => {}, userAgent: 'VLC', tryDelay: 50 });
+  dl = create(dir, { emit: (e) => events.push(e), finished: () => {}, userAgent: 'VLC', online: () => net, waits: [20, 40, 80] });
 });
 afterEach(() => { dl.api.pauseAll(); server.closeAllConnections(); server.close(); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
 const go = (key, file = 'film.mp4') => dl.api.start({ key, url: base + file, ext: 'mp4', title: key });
@@ -82,6 +85,35 @@ test('fichier absent du serveur : pas d’insistance ; suppression', async () =>
   go('m1'); await until(() => last('m1').state === 'done');
   await dl.api.remove({ key: 'm1' });
   expect(existsSync(path.join(dir, 'm1.mp4'))).toBe(false);
+});
+test('serveur qui refuse : trois demandes, puis toute la file en pause', async () => {
+  for (let i = 0; i < 10; i++) go('e' + i, `refus${i}.mp4`);
+  await until(() => last('e0').state === 'error');
+  await new Promise((ok) => setTimeout(ok, 300));
+  expect(asked).toEqual(['/refus0.mp4', '/refus0.mp4', '/refus0.mp4']);
+  expect(last('e0').error).toBe('HTTP 403');
+  for (let i = 1; i < 10; i++) expect(last('e' + i).state).toBe('pause');
+});
+test('serveur qui coupe après quelques Ko : pas de relance sans fin', async () => {
+  go('m1', 'bavard.mp4');
+  await until(() => last('m1').state === 'error');
+  expect(asked.length).toBe(3);
+});
+test('épisode absent : le suivant est tenté ; deux absents de suite : on arrête', async () => {
+  go('e1', 'absent1.mp4'); go('e2');
+  await until(() => last('e2').state === 'done');
+  asked = [];
+  for (let i = 3; i < 8; i++) go('e' + i, `absent${i}.mp4`);
+  await until(() => last('e7').state === 'pause');
+  expect(asked).toEqual(['/absent3.mp4', '/absent4.mp4']);
+});
+test('réseau perdu : on attend son retour, sans rien demander ni échouer', async () => {
+  net = false; go('m1');
+  await until(() => last('m1').state === 'wait' && last('m1').error === 'reseau');
+  await new Promise((ok) => setTimeout(ok, 400));
+  expect(asked.length).toBe(0);
+  net = true;
+  await until(() => last('m1').state === 'done');
 });
 test('repères d’intro gardés avec l’épisode : transmis au lecteur sans réseau', () => {
   const ep = { type: 'ep', season: 1, num: 2, parent: { tid: 85552 }, marks: { is: 12, ie: 74.5, cs: 3100 } };

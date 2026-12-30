@@ -1,4 +1,5 @@
 // Client API Xtream Codes + données de démo.
+import { CapacitorHttp } from '@capacitor/core';
 import { fillLogos } from './logos.js';
 import { account } from './store.js';
 import { isNative } from './native.js';
@@ -37,12 +38,22 @@ export function parseAccount(server, user, pass) {
 export function netCause(e) {
   const c = String((e && e.code) || '');
   if (e && e.message === 'délai') return 'aucune réponse en une minute';
-  if (/UnknownHost/.test(c)) return 'adresse introuvable depuis ce réseau. Vérifie l’adresse, ou essaie en Wi-Fi puis en 4G/5G';
-  if (/SSL|Certificate|CertPath/.test(c)) return 'connexion sécurisée refusée (certificat du serveur). Vérifie la date du téléphone, ou l’adresse donnée par ton fournisseur';
-  if (/SocketTimeout/.test(c)) return 'le serveur ne répond pas (délai dépassé). Essaie en Wi-Fi puis en 4G/5G';
-  if (/ConnectException|NoRouteToHost/.test(c)) return 'connexion refusée. Vérifie l’adresse et le port';
-  if (/SocketException|EOFException|ProtocolException/.test(c)) return 'connexion coupée par le serveur. Patiente quelques minutes';
+  if (/UnknownHost/.test(c)) return 'adresse introuvable depuis ce réseau. Vérifie l’adresse, ou essaie en Wi-Fi puis en 4G/5G (' + c + ')';
+  if (/SSL|Certificate|CertPath/.test(c)) return 'connexion sécurisée refusée (certificat du serveur). Vérifie la date du téléphone, ou l’adresse donnée par ton fournisseur (' + c + ')';
+  if (/SocketTimeout/.test(c)) return 'le serveur ne répond pas (délai dépassé). Essaie en Wi-Fi puis en 4G/5G (' + c + ')';
+  if (/ConnectException|NoRouteToHost/.test(c)) return 'connexion refusée. Vérifie l’adresse et le port (' + c + ')';
+  if (/SocketException|EOFException|ProtocolException/.test(c)) return 'connexion coupée par le serveur. Patiente quelques minutes (' + c + ')';
   return /^[A-Za-z]{3,40}Exception$/.test(c) ? c : '';
+}
+
+// Android : `fetch` passe par un intermédiaire de Capacitor qui avale l'erreur (la page ne reçoit que « Failed to fetch »). À la connexion seulement,
+// un unique second appel par l'autre voie, qui donne la classe de l'exception, permet de dire ce qui bloque.
+async function realCause(url) {
+  try {
+    const { status: n } = await CapacitorHttp.request({ method: 'GET', url, responseType: 'text', connectTimeout: 10000, readTimeout: 10000, disableRedirects: true });
+    if (n >= 300 && n < 400) return 'il renvoie vers une autre adresse (HTTP ' + n + '). Demande la nouvelle adresse à ton fournisseur';
+    return n >= 400 ? 'refus (HTTP ' + n + ')' : '';
+  } catch (e) { return netCause(e); }
 }
 
 // Réponse d'erreur du serveur, en clair : ce qui se passe et quoi faire.
@@ -73,7 +84,7 @@ async function call(a, action, extra = '') {
     clearTimeout(timer);
     if (/^Serveur injoignable \(/.test(e.message)) throw e;
     if (desktop && desktop.http && e.message !== 'délai') throw new Error('Serveur injoignable (appel interne : ' + String(e.message).replace(/^Error invoking remote method '[^']*': /, '').slice(0, 80) + ')');
-    const why = netCause(e);
+    const why = netCause(e) || (isNative && !action ? await realCause(url) : '');
     if (why) throw new Error('Serveur injoignable : ' + why);
     throw new Error('Serveur injoignable (ou connexion coupée par le serveur), vérifie l’adresse et ta connexion, ou patiente quelques minutes');
   }

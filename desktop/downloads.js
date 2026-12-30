@@ -5,26 +5,30 @@ const path = require('path');
 const http = require('http');
 const https = require('https');
 
-const TRIES = 6;
+// Ne jamais harceler le serveur du fournisseur (mêmes règles dans DownloadService.java) : trois essais de plus en plus espacés, puis toute la file s'arrête.
+// Le compteur ne repart que si l'essai a vraiment avancé : un serveur qui coupe après quelques Ko était sinon rappelé toutes les 5 s, sans fin.
+const WAITS = [5000, 15000, 60000]; // après un réseau perdu, après le 1er échec, après le 2e
+const STEP = 20e6;
 const FINAL = new Set([401, 404, 410]); // fichier absent, compte refusé : pas d'insistance
+const ABSENT = /^HTTP 4(04|10|16)$/; // ne concerne que ce fichier : les suivants sont tentés, sauf deux absents de suite
 const safe = (k) => String(k).replace(/[^A-Za-z0-9_-]/g, '_');
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-/** `emit(événement)` : { key, state: run|wait|pause|done|error, done, total, path?, error? } ; `finished(titre, réussi)` pour la notification. */
-module.exports = function createDownloads(dir, { emit, finished, userAgent, tryDelay = 5000 }) {
+/** `emit(événement)` : { key, state: run|wait|pause|done|error, done, total, path?, error? } ; `finished(titre, réussi)` pour la notification ; `online()` : réseau présent. */
+module.exports = function createDownloads(dir, { emit, finished, userAgent, online = () => true, waits = WAITS }) {
   const jobs = new Map(); // ordre d'arrivée
   const posters = path.join(dir, 'p');
   fs.mkdirSync(posters, { recursive: true });
-  let busy = false;
+  let busy = false, absent = 0;
   const partOf = (k) => path.join(dir, safe(k) + '.part');
   const sizeOf = (f) => { try { return fs.statSync(f).size; } catch { return 0; } };
   const tell = (j, state, more) => emit({ key: j.key, state, done: j.done, total: j.total, title: j.title, ...more });
 
   function open(url, headers, j, hops = 0) {
     return new Promise((ok, no) => {
-      const req = (url.startsWith('https:') ? https : http).get(url, { headers, timeout: 30000 }, (res) => {
+      const req = (url.startsWith('https:') ? https : http).get(url, { headers, timeout: 30000, agent: false }, (res) => { // agent: false = connexion fermée dès la fin (une seule par abonnement)
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 6) {
-          res.resume();
+          res.destroy();
           const next = new URL(res.headers.location, url).toString();
           return /^https?:\/\//i.test(next) ? ok(open(next, headers, j, hops + 1)) : no(new Error('redirection'));
         }
@@ -87,7 +91,12 @@ module.exports = function createDownloads(dir, { emit, finished, userAgent, tryD
     j.done = sizeOf(partOf(j.key));
     tell(j, 'run');
     savePoster(j);
-    for (let t = 0; t < TRIES && !j.stop; t++) {
+    for (let t = 0; t < waits.length && !j.stop;) {
+      if (!online()) {
+        tell(j, 'wait', { error: 'reseau' });
+        while (!online() && !j.stop) await sleep(500);
+        if (j.stop) break;
+      }
       const before = j.done;
       try {
         err = await fetchPart(j);
@@ -101,14 +110,17 @@ module.exports = function createDownloads(dir, { emit, finished, userAgent, tryD
       } catch (e) {
         err = String((e && e.message) || e).startsWith('HTTP ') ? e.message : (e && e.code) || 'coupé';
         if (e && e.code === 'ENOSPC') { err = 'Place insuffisante'; break; }
-        if (j.done > before) t = 0; // on avançait : le compteur d'essais repart
-        for (let w = 0; w < t + 1 && !j.stop; w++) for (let s = 0; s < 10 && !j.stop; s++) await sleep(tryDelay / 10);
+        if (j.done - before >= STEP) t = 0;
+        if (online()) t++;
+        for (const end = Date.now() + (waits[t] || 0); Date.now() < end && !j.stop;) await sleep(Math.min(100, waits[t]));
       }
     }
     if (j.stop && state !== 'done') { state = 'pause'; err = ''; }
     jobs.delete(j.key);
     tell(j, state, { ...(file && state === 'done' ? { path: file } : {}), ...(err ? { error: err } : {}) });
     if (state !== 'pause') finished(j.title, state === 'done');
+    absent = state === 'error' && ABSENT.test(err) ? absent + 1 : 0;
+    if (state === 'error' && absent !== 1) { absent = 0; [...jobs.keys()].forEach(pause); } // le serveur refuse ou ne répond plus : on n'essaie pas les suivants
     if (j.again && state === 'pause') api.start(j);
   }
   async function pump() {
