@@ -8,7 +8,7 @@ import { prog, likes, likeKey, isLiked, HEART, progKey, progPct, progSub, keysOf
 import { S } from './state.js';
 import { guideMenu } from './guide.js';
 import { outsideClose, toast } from './ui.js';
-import { loadArt, hash, hover } from './heroui.js';
+import { loadArt, hash, hover, warmInfo } from './heroui.js';
 import { armPreview, stopPreview } from './preview.js';
 import { top, byAdded, byRating, rowHints, open } from './detailui.js';
 import { src, strip } from './playback.js';
@@ -188,6 +188,8 @@ export function wireCards(el) {
     if (c._at && c._at > Date.now() / 1000) return guideMenu(c); // guide à une heure à venir : le programme, pas le direct
     open(c._item, c);
   });
+  // Doigt posé ou souris appuyée : la liste d'épisodes est demandée avant même le relâchement du clic.
+  el.addEventListener('pointerdown', (e) => { const c = e.target.closest ? e.target.closest('.card, .cr') : null; if (c && c._item && c._item.type !== 'live') warmInfo(c._item); }, { passive: true });
   // Clic droit (PC) ou appui long (téléphone) sur une affiche de « Poursuivre la lecture » : menu pour la retirer.
   el.addEventListener('contextmenu', (e) => {
     const c = e.target.closest ? e.target.closest('.card, .cr') : null;

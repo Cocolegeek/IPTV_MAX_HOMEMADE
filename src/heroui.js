@@ -154,7 +154,7 @@ function bindHeroSwipe(hero) {
 const infoMem = new Map();
 const infoKey = (it) => it.type + verId(it);
 export function infoReady(it) { const h = infoMem.get(infoKey(it)); return h && h.v && Date.now() - h.at < 180000 && (it.type !== 'series' || Object.keys(h.v.seasons || {}).length) ? h.v : null; } // une liste vide n'est jamais gardée
-function warmInfo(it) {
+export function warmInfo(it) {
   if (!it || it.type === 'live') return;
   details(it).catch(() => {});
   const k = infoKey(it), old = infoMem.get(k);
@@ -167,7 +167,7 @@ function warmInfo(it) {
 }
 export function hover(c, it) {
   clearTimeout(S.heroT); clearTimeout(S.warmT);
-  S.warmT = setTimeout(() => { if (S.heroItem === it && !$('.modal') && !playerOpen()) warmInfo(it); }, 700);
+  S.warmT = setTimeout(() => { if (S.heroItem === it && !$('.modal') && !playerOpen()) warmInfo(it); }, 300);
   S.heroT = setTimeout(async () => {
     S.heroItem = it;
     // Bannière sortie de l'écran (rangées du bas) : rien à redessiner. Elle est remise à jour en remontant.
