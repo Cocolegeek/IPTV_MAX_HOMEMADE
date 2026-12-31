@@ -19,7 +19,7 @@ import { index } from './searchui.js';
 import { touchUi, barDrag, holdFast, tchTap, tchTools, tchInit } from './touchui.js';
 import { episodesPanel, qualityPanel, showOsd, onTime, skipIntro, introSeeked, introReset } from './playerpanels.js';
 import { afterPlayback } from './endscreen.js';
-import { app, panes, showTab, clearCat, catSel, sortSel, leaveDownloads } from './app.js';
+import { app, panes, showTab, clearCat, picked, leaveDownloads } from './app.js';
 import { trouble, busyLine } from './subscription.js';
 import { confirmPop } from './ui.js';
 import * as dls from './downloads.js';
@@ -341,7 +341,7 @@ export const goBack = () => {
     return 'exit';
   }
   // Films, Séries : Retour sort d'abord de la catégorie choisie.
-  if ((S.tab === 'movies' || S.tab === 'series') && (catSel[S.tab] || sortSel[S.tab]) && !$('.tab.focus')) return clearCat(S.tab);
+  if ((S.tab === 'movies' || S.tab === 'series') && picked(S.tab) && !$('.tab.focus')) return clearCat(S.tab);
   // Sport, Guide, Chaînes : un premier Retour remonte à la barre de choix, le suivant va au menu.
   const st = $('#main .p-live .sptabs .spt.sel'), sc = current();
   if (st && sc && sc.closest('.p-live .rows') && !sc.closest('.sptabs')) { $('#main').scrollTop = 0; focus(st, false); return; }

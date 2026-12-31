@@ -32,7 +32,7 @@ import { homeRowInit } from './homerow.js';
 import { buildTv, resetTv } from './tvtab.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { refreshDiscover } from './discover.js';
-import { studioRows, isStudio, refreshStudios, catLabel } from './studios.js';
+import { studioRows, setMood, refreshStudios, studioItems, stuSel } from './studios.js';
 import { SORTS, sortOf } from './sorts.js';
 import { mustChoose, whoView } from './profilesui.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
@@ -491,7 +491,7 @@ export function leaveDownloads() {
 export const downloadsOnly = () => offlineMode === 'chosen';
 if (canDownload) addEventListener('online', () => { if (offlineMode !== true) return; offlineMode = false; document.documentElement.classList.remove('offline'); for (const k in panes) dropPane(k); boot(); });
 function shell() {
-  app.innerHTML = `<div class="amb"></div><header class="phbar"><button class="ph-mark" aria-label="Accueil">${logoMark()}</button><h1 id="phtitle"></h1><button data-f class="ph-dl" aria-label="Téléchargements">${tabIcon('downloads')}<i></i></button><button data-f class="ph-set" aria-label="Réglages">${tabIcon('settings')}</button></header><header class="topbar">
+  app.innerHTML = `<div class="mood"></div><div class="amb"></div><header class="phbar"><button class="ph-mark" aria-label="Accueil">${logoMark()}</button><h1 id="phtitle"></h1><button data-f class="ph-dl" aria-label="Téléchargements">${tabIcon('downloads')}<i></i></button><button data-f class="ph-set" aria-label="Réglages">${tabIcon('settings')}</button></header><header class="topbar">
     <button data-f class="logo" aria-label="Accueil">${logoMark()}<span class="wm">${wordmark()}</span></button>
     <nav>${tabs.map(([k, l]) => `<button data-f data-tab="${k}" class="tab${k === 'downloads' ? ' dl-tab' : ''}" aria-label="${l}">${tabIcon(k)}<span>${k === 'search' ? '<b class="lg">Recherche</b><b class="sh">Recherche</b>' : l}</span></button>`).join('')}</nav>
   </header><main class="view scroll-y" id="main"></main>`;
@@ -522,10 +522,11 @@ function goHome() {
 export function showTab(t, enter) {
   if (offlineMode && t !== 'settings') t = 'downloads'; // sans réseau : rien d'autre à montrer
   if (S.pending) { S.cat = S.pending; S.pending = null; for (const k in panes) dropPane(k); setTimeout(prepareIndex, 3000); }
+  setTimeout(setMood, 0); // après l'affichage : la teinte suit l'onglet et le choix réellement montrés
   // Studio, plateforme, catégorie ou tri : valables tant qu'on reste dans l'onglet (une fiche ou une lecture n'en sort pas) ; effacés en le quittant.
   const from = S.tab;
-  if (from !== t && (from === 'movies' || from === 'series') && (catSel[from] || sortSel[from])) {
-    catSel[from] = null; sortSel[from] = ''; dropPane(from);
+  if (from !== t && (from === 'movies' || from === 'series') && picked(from)) {
+    catSel[from] = null; stuSel[from] = null; sortSel[from] = ''; dropPane(from);
     setTimeout(() => later(() => prebuild(from)), 1200); // refait hors écran : l'onglet s'ouvre aussi vite que d'habitude
   }
   // Un appui sur l'onglet TV (en venant d'ailleurs ou depuis la recherche) revient toujours au menu TV par défaut : recherche, groupe et catégorie effacés.
@@ -610,7 +611,7 @@ function buildCatalogPane(t, pane) {
     if (idx >= host.children.length - 2) more();
   });
   // Catégorie ou tri choisi : on arrive sur les titres ; sinon sur la première vignette de la page.
-  pane._entry = () => (cat2 && (sortSel[t] || (catSel[t] && !isStudio(catSel[t]))) && host.querySelector('.card')) || host.querySelector('.card, .stu');
+  pane._entry = () => (cat2 && (sortSel[t] || catSel[t]) && host.querySelector('.card')) || host.querySelector('.card, .stu');
   return pane._entry();
 }
 
@@ -619,26 +620,28 @@ function buildCatalogPane(t, pane) {
 // ---------- catégories ----------
 const SORT_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>';
 function catBar(t) {
-  const lbl = catSel[t] ? esc(catLabel(t, catSel[t])) : '<span class="cl">Toutes les catégories</span><span class="cs">Catégories</span>';
-  const b = h(`<div class="catbar"><button data-f class="btn chip cat-pick">${lbl} ▾</button><button data-f class="btn chip cat-sort${sortSel[t] ? ' on' : ''}" aria-label="Trier">${SORT_ICO}<span>${esc(sortSel[t] ? sortOf(sortSel[t]).label : 'Trier')}</span></button>${catSel[t] || sortSel[t] ? '<button data-f class="btn chip cat-clear" aria-label="Tout afficher">✕</button>' : ''}</div>`);
+  const lbl = catSel[t] ? esc(catSel[t]) : '<span class="cl">Toutes les catégories</span><span class="cs">Catégories</span>';
+  const b = h(`<div class="catbar"><button data-f class="btn chip cat-pick">${lbl} ▾</button><button data-f class="btn chip cat-sort${sortSel[t] ? ' on' : ''}" aria-label="Trier">${SORT_ICO}<span>${esc(sortSel[t] ? sortOf(sortSel[t]).label : 'Trier')}</span></button>${picked(t) ? '<button data-f class="btn chip cat-clear" aria-label="Tout afficher">✕</button>' : ''}</div>`);
   $('.cat-sort', b).onclick = () => pickSort(t);
   $('.cat-pick', b).onclick = () => pickCat(t);
   const x = $('.cat-clear', b); if (x) x.onclick = () => clearCat(t);
   return b;
 }
-export function setCat(t, name) { catSel[t] = name; if (t === 'live') { S.tvView = 'chan'; S.tvTheme = null; } dropPane(t); showTab(t); }
+export const picked = (t) => !!(catSel[t] || sortSel[t] || stuSel[t]); // quelque chose restreint ou trie l'onglet
+export function setCat(t, name) { catSel[t] = name; if (stuSel[t] && !studioItems(t).length) stuSel[t] = null; if (t === 'live') { S.tvView = 'chan'; S.tvTheme = null; } dropPane(t); showTab(t); }
 
 // Studio ou plateforme : seuls les titres changent. La page reste à la même hauteur, les rangées de logos aussi, et la sélection reste sur la vignette touchée.
-export function swapStudio(t, sel, k) {
+export function swapStudio(t, k) {
   const main = $('#main'), y = main.scrollTop, xs = [...main.querySelectorAll('.studios .row-scroll')].map((r) => r.scrollLeft);
-  setCat(t, catSel[t] === sel ? null : sel);
+  stuSel[t] = stuSel[t] === k ? null : k;
+  setCat(t, catSel[t]);
   if (panes[t]) { const st = panes[t].el.style; st.animation = 'none'; st.minHeight = y + main.clientHeight + 'px'; } // peu de titres : la page garde assez de hauteur pour ne pas remonter
   main.querySelectorAll('.studios .row-scroll').forEach((r, i) => { r.scrollLeft = xs[i] || 0; });
   const c = main.querySelector('.stu[data-k="' + k + '"]');
   if (c) focus(c, false, document.documentElement.classList.contains('touch'));
   main.scrollTop = y;
 }
-export function clearCat(t) { sortSel[t] = ''; setCat(t, null); }
+export function clearCat(t) { sortSel[t] = ''; stuSel[t] = null; setCat(t, null); }
 function pickSort(t) {
   const m = h('<div class="modal catpick pop"><div class="cp-in"><div class="cp-head"><h2>Trier</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"></div></div></div>');
   [{ id: '', label: 'Ordre habituel' }].concat(SORTS).forEach((s) => {

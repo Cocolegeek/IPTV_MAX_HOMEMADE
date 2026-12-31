@@ -404,7 +404,7 @@ export function person(id) {
 export const byDate = (list) => list.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 // Titres d'un studio (`ids`) ou d'une plateforme (`net`, `prov` : voir src/studios.js), les plus populaires d'abord (1 000 au plus par liste), avec
 // son nom et son logo en clair. null si une réponse manque : on ne garde jamais une liste incomplète.
-export async function studioTitles(kind, { ids, net, prov }) {
+export async function studioTitles(kind, { ids, net, prov, logo }) {
   const key = tmdbKey.get();
   if (!key) return null;
   const ask = async (path) => { await slot(); try { return await tmdbGet(path, key, 'fr-FR'); } finally { free(); } };
@@ -423,7 +423,7 @@ export async function studioTitles(kind, { ids, net, prov }) {
       j.results.forEach((x) => list.push({ kind, id: x.id, title: x.title || x.name || '', original: x.original_title || x.original_name || '', year: String(x.release_date || x.first_air_date || '').slice(0, 4) }));
     }
   }
-  return { name: who.name || '', logo: img(who.logo_path, 'w300_filter(duotone,ffffff,bababa)'), list };
+  return { name: who.name || '', logo: img(logo || who.logo_path, 'w300_filter(duotone,ffffff,bababa)'), list };
 }
 // Les films d'une saga (collection TMDB), dans l'ordre de sortie.
 const collMem = new Map();

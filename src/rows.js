@@ -15,8 +15,8 @@ import { top, byAdded, byRating, rowHints, open } from './detailui.js';
 import { src, strip } from './playback.js';
 import { slimLive } from './livetv.js';
 import { discoverRows } from './discover.js';
-import { app, panes, catSel, sortSel } from './app.js';
-import { isStudio, catLabel, studioItems } from './studios.js';
+import { app, panes, catSel, sortSel, picked } from './app.js';
+import { stuSel, stuName, studioItems } from './studios.js';
 import { sortItems, sortOf } from './sorts.js';
 
 // Un film en plusieurs versions apparaît dans la catégorie de chacune de ses versions (`cats`).
@@ -95,7 +95,7 @@ export function resumeMenu(c) {
 }
 // Rangées épinglées en tête d'un onglet : Poursuivre la lecture (absente pendant une recherche ou une catégorie).
 export function pinRows(t) {
-  if (catSel[t] || sortSel[t]) return [];
+  if (picked(t)) return [];
   const types = t === 'movies' ? ['movie'] : t === 'series' ? ['series'] : ['movie', 'series'];
   const rows = [];
   const uniq = (x, i, a) => a.indexOf(x) === i; // deux versions d'un même titre réuni : une seule carte
@@ -107,11 +107,11 @@ export function pinRows(t) {
 }
 export function buildRows(t) {
   const rows = [];
-  if (catSel[t] || sortSel[t]) {
-    // Une seule catégorie (ou un studio, ou tout l'onglet trié) : toutes ses entrées, en rangées successives.
-    const found = catSel[t] && !isStudio(catSel[t]) && byCat(S.cat[t]).find(([k]) => k === catSel[t]);
-    const items = sortItems(!catSel[t] ? S.cat[t] : isStudio(catSel[t]) ? studioItems(t, catSel[t]) : found ? found[1] : [], sortSel[t]);
-    const title = catSel[t] ? catLabel(t, catSel[t]) : sortOf(sortSel[t]).label;
+  if (picked(t)) {
+    // Une catégorie, un studio (ou les deux), ou tout l'onglet trié : toutes ses entrées, en rangées successives.
+    const found = catSel[t] && byCat(S.cat[t]).find(([k]) => k === catSel[t]);
+    const items = sortItems(stuSel[t] ? studioItems(t) : !catSel[t] ? S.cat[t] : found ? found[1] : [], sortSel[t]);
+    const title = [stuSel[t] && stuName(t), catSel[t]].filter(Boolean).join(' · ') || sortOf(sortSel[t]).label;
     for (let i = 0; i < items.length; i += 12) rows.push({ title: i ? '' : title, items: items.slice(i, i + 12), wide: t === 'live' });
     return rows;
   }
