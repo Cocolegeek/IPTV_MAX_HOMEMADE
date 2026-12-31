@@ -183,12 +183,10 @@ public class PlayerActivity extends AppCompatActivity {
     private LinearLayout previewBox;
     private ImageView previewImg;
     private TextView previewTime;
-    private final ExecutorService frames = Executors.newSingleThreadExecutor();
-    private android.media.MediaMetadataRetriever mmr;
-    private int frameToken, frameFails;
-    private boolean framesOff, thumbsOn;
-    private long frameAt;
-    private String frameUri, frameAgent;
+    private Frames frames; // une image toutes les 10 s, gardée en mémoire (voir Frames.java)
+    private boolean framesOff, thumbsOn, framesReady;
+    private int frameShown = -1, frameDir = 1, frameGrab = -1;
+    private long frameFrom;
     // Aperçu en direct : pendant un déplacement (doigt ou flèches) la vidéo elle-même suit la position visée (lecture en pause,
     // saut à l'image-clé la plus proche, un saut à la fois dès que l'image précédente est affichée) : aucune 2e connexion, aucun chargement d'aperçu.
     private boolean liveScrub, liveBusy, liveWasPlaying;
@@ -197,11 +195,10 @@ public class PlayerActivity extends AppCompatActivity {
         liveBusy = false;
         pumpLive();
     };
-    private volatile boolean frameBusy;
     private int scrubWait;
     /** Fin du déplacement : si une image d'aperçu est en route, on l'attend un peu (2,6 s au plus) pour qu'elle soit vue avant de sauter. */
     private void commitScrub() {
-        if (tvScrub && !framesOff && frameBusy && scrubWait < 2600) {
+        if (tvScrub && !framesOff && frames != null && frames.busy() && scrubWait < 2600) {
             scrubWait += 150;
             handler.postDelayed(scrubCommit, 150);
             return;
@@ -210,8 +207,6 @@ public class PlayerActivity extends AppCompatActivity {
         endScrub(true);
     }
     private final Runnable scrubCommit = this::commitScrub;
-    private final Runnable frameGo = this::fetchFrame;
-    private final Runnable frameRelease = this::releaseFrames;
     private int introLen;
     private int creditsLead;
     private int introStart = -1;
@@ -272,6 +267,7 @@ public class PlayerActivity extends AppCompatActivity {
         @Override
         public void run() {
             refresh();
+            keepFrame();
             if (!liveScrub && !tvScrub && System.currentTimeMillis() - sentAt > 10000) sendProgress();
             handler.postDelayed(this, 500);
         }
@@ -952,8 +948,8 @@ public class PlayerActivity extends AppCompatActivity {
                     mode = 4;
                     bar.big = true;
                     scrubLiveStart();
-                    handler.removeCallbacks(frameRelease);
-                    frameAt = -100000;
+                    frameShown = -1;
+                    frameFrom = player.getCurrentPosition();
                     if (previewImg != null) previewImg.setVisibility(View.GONE);
                 }
             }
@@ -977,8 +973,7 @@ public class PlayerActivity extends AppCompatActivity {
                 // Aperçus actifs : la vignette suit le doigt et la vidéo attend le relâchement. Sinon la vidéo suit elle-même.
                 scrubPos = seekTo;
                 if (phone && previewBox != null) {
-                    // Nouvelle image seulement si le doigt a vraiment bougé, pour ne pas annuler sans cesse celle qui arrive.
-                    if (Math.abs(seekTo - frameAt) > 5000) requestFrame();
+                    requestFrame();
                     if (!framesOff) placePreview();
                     if (framesOff) scrubLiveTo(seekTo);
                 } else scrubLiveTo(seekTo);
@@ -2461,7 +2456,8 @@ public class PlayerActivity extends AppCompatActivity {
             tvScrub = true;
             scrubPos = player.getCurrentPosition();
             bar.big = true;
-            handler.removeCallbacks(frameRelease);
+            frameShown = -1;
+            frameFrom = scrubPos;
             scrubLiveStart();
             if (previewImg != null) previewImg.setVisibility(View.GONE);
         }
@@ -2525,110 +2521,105 @@ public class PlayerActivity extends AppCompatActivity {
         previewBox.setVisibility(View.VISIBLE);
     }
 
-    /** Fin du déplacement au doigt : la vignette disparaît et la 2e connexion au serveur se referme peu après. */
+    /** Fin du déplacement au doigt : la vignette disparaît et plus aucune image n'est demandée. */
     private void hidePreview() {
-        handler.removeCallbacks(frameGo);
-        frameToken++;
-        frameBusy = false;
+        if (frames != null) frames.pause();
         if (previewBox != null) previewBox.setVisibility(View.GONE);
-        handler.removeCallbacks(frameRelease);
-        handler.postDelayed(frameRelease, 4000);
     }
 
     private void endScrub(boolean commit) {
         if (!tvScrub) return;
         handler.removeCallbacks(scrubCommit);
-        handler.removeCallbacks(frameGo);
-        frameToken++;
-        frameBusy = false;
         tvScrub = false;
         bar.big = bar.isFocused();
-        if (previewBox != null) previewBox.setVisibility(View.GONE);
+        hidePreview();
         scrubLiveEnd(commit, scrubPos);
-        handler.removeCallbacks(frameRelease);
-        handler.postDelayed(frameRelease, 4000);
         showControls(true);
     }
 
-    /** Image du film à la position visée, prise après une courte pause. Un seul accès à la fois ; abandonné si le serveur refuse. */
-    private void requestFrame() {
-        if (framesOff || live || player == null) return;
-        androidx.media3.common.MediaItem item = player.getCurrentMediaItem();
-        if (item == null || item.localConfiguration == null) return;
-        String u = item.localConfiguration.uri.toString();
-        String low = u.toLowerCase(Locale.ROOT);
+    /** Adresse du film en cours si l'on peut en tirer des images, sinon null. */
+    private String frameUri() {
+        if (framesOff || live || player == null) return null;
+        MediaItem item = player.getCurrentMediaItem();
+        long dur = player.getDuration();
+        if (item == null || item.localConfiguration == null || dur == C.TIME_UNSET || dur <= 0) return null;
+        String u = item.localConfiguration.uri.toString(), low = u.toLowerCase(Locale.ROOT);
         if (!(low.startsWith("http://") || low.startsWith("https://")) || low.contains(".m3u8")) {
             framesOff = true;
             previewImg.setVisibility(View.GONE);
-            return;
+            return null;
         }
-        frameUri = u;
-        frameAgent = getIntent().getStringExtra("userAgent");
-        frameAt = scrubPos;
-        frameToken++;
-        frameBusy = true;
-        handler.removeCallbacks(frameGo);
-        handler.postDelayed(frameGo, 200);
-    }
+        if (frames == null) frames = new Frames(Math.min(480, dp(216)), new Frames.Listener() {
+            @Override
+            public void onFrame() { showFrame(); }
 
-    private void fetchFrame() {
-        final int tok = frameToken;
-        final long at = frameAt;
-        final String uri = frameUri, agent = frameAgent;
-        if (uri == null) return;
-        frames.execute(() -> {
-            try {
-                if (tok != frameToken) return;
-                if (mmr == null) {
-                    mmr = new android.media.MediaMetadataRetriever();
-                    HashMap<String, String> h = new HashMap<>();
-                    if (agent != null) h.put("User-Agent", agent);
-                    mmr.setDataSource(uri, h);
-                }
-                Bitmap b = mmr.getFrameAtTime(at * 1000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-                if (b == null) throw new IllegalStateException("pas d'image");
-                final Bitmap sm = Bitmap.createScaledBitmap(b, dp(216), Math.max(1, b.getHeight() * dp(216) / Math.max(1, b.getWidth())), true);
-                frameFails = 0;
-                handler.post(() -> {
-                    if (tok != frameToken) return;
-                    frameBusy = false;
-                    if ((tvScrub || mode == 4) && previewImg != null) {
-                        previewImg.setImageBitmap(sm);
-                        previewImg.setVisibility(View.VISIBLE);
-                        // Télécommande : l'image est là, on la laisse voir un instant avant de valider la position.
-                        if (tvScrub) {
-                            handler.removeCallbacks(scrubCommit);
-                            handler.postDelayed(scrubCommit, 500);
-                        }
-                    }
-                });
-            } catch (final Throwable t) {
-                frameFails++;
-                try { if (mmr != null) mmr.release(); } catch (Throwable ignored) { }
-                mmr = null;
-                handler.post(() -> {
-                    if (tok != frameToken) return;
-                    frameBusy = false;
-                    if (frameFails >= 2) {
-                        framesOff = true;
-                        if (previewImg != null) previewImg.setVisibility(View.GONE);
-                        Toast.makeText(this, "Aperçus d'images indisponibles pour cette vidéo (" + t.getClass().getSimpleName() + ")", Toast.LENGTH_LONG).show();
-                        if (tvScrub || mode == 4) scrubLiveTo(scrubPos);
-                        if (mode == 4 && previewBox != null) previewBox.setVisibility(View.GONE);
-                    }
-                });
+            @Override
+            public void onFail(Throwable t) {
+                framesOff = true;
+                previewImg.setVisibility(View.GONE);
+                Toast.makeText(PlayerActivity.this, "Aperçus d'images indisponibles pour cette vidéo (" + t.getClass().getSimpleName() + ")", Toast.LENGTH_LONG).show();
+                if (tvScrub || mode == 4) scrubLiveTo(scrubPos);
+                if (mode == 4 && previewBox != null) previewBox.setVisibility(View.GONE);
             }
         });
+        if (frames.film(u, dur)) { framesReady = false; frameGrab = frameShown = -1; }
+        return u;
     }
 
-    private void releaseFrames() {
-        frames.execute(() -> {
-            try {
-                if (mmr != null) mmr.release();
-            } catch (Throwable ignored) {
-            }
-            mmr = null;
-        });
+    /** Image du film à la position visée : aussitôt si elle est en mémoire, sinon demandée. */
+    private void requestFrame() {
+        if (frameUri() == null) return;
+        int s = frames.clamp(scrubPos);
+        if (scrubPos != frameFrom) frameDir = scrubPos > frameFrom ? 1 : -1;
+        frameFrom = scrubPos;
+        android.util.Log.i("FluxFrame", "demande " + scrubPos / 1000);
+        frames.aim(s, frameDir, getIntent().getStringExtra("userAgent"));
+        showFrame();
+    }
+
+    /** La case visée si elle est là ; sinon la plus proche (ou la dernière montrée), assombrie, le temps que la bonne arrive. */
+    private void showFrame() {
+        if (frames == null || framesOff || previewImg == null || !(tvScrub || mode == 4)) return;
+        int s = frames.clamp(scrubPos), n = frames.near(s);
+        if (n == s) previewImg.clearColorFilter(); else previewImg.setColorFilter(0x80000000);
+        if (n < 0 || n == frameShown) return;
+        Bitmap b = frames.image(n);
+        if (b == null) return;
+        frameShown = n;
+        previewImg.setImageBitmap(b);
+        previewImg.setVisibility(View.VISIBLE);
+        if (n != s) return;
+        android.util.Log.i("FluxFrame", "affichée " + n * Frames.STEP / 1000);
+        // Télécommande : l'image est là, on la laisse voir un instant avant de valider la position.
+        if (tvScrub) {
+            handler.removeCallbacks(scrubCommit);
+            handler.postDelayed(scrubCommit, Math.max(500, holdLast + 800 - android.os.SystemClock.uptimeMillis()));
+        }
+    }
+
+    /** Pendant la lecture : l'image à l'écran est gardée toutes les 10 s (revenir en arrière ne demande alors rien au serveur), et la table du film est lue une fois, quand la vidéo a de l'avance. */
+    private void keepFrame() {
+        if (framesOff || live || liveScrub || !(player instanceof ExoPlayer) || !player.isPlaying()) return;
+        String u = frameUri();
+        if (u == null) return;
+        if (!framesReady && player.getTotalBufferedDuration() > 15000) {
+            framesReady = true;
+            if (getIntent().getIntExtra("conns", 0) != 1) frames.prepare(Frames.slot(player.getCurrentPosition()) + 1, getIntent().getStringExtra("userAgent")); // abonnement à une seule connexion : pas pendant la lecture
+        }
+        long pos = player.getCurrentPosition();
+        int s = Frames.slot(pos);
+        if (android.os.Build.VERSION.SDK_INT < 24 || s == frameGrab || Math.abs(pos - s * Frames.STEP) > 1500 || frames.has(s) || view == null || !(view.getVideoSurfaceView() instanceof android.view.SurfaceView)) return;
+        android.view.SurfaceView sv = (android.view.SurfaceView) view.getVideoSurfaceView();
+        androidx.media3.common.Format f = ((ExoPlayer) player).getVideoFormat();
+        if (sv.getWidth() <= 0 || sv.getHeight() <= 0 || !sv.getHolder().getSurface().isValid() || f == null || androidx.media3.common.ColorInfo.isTransferHdr(f.colorInfo)) return;
+        frameGrab = s;
+        int w = Math.min(480, dp(216));
+        try {
+            Bitmap b = Bitmap.createBitmap(w, Math.max(1, sv.getHeight() * w / sv.getWidth()), Bitmap.Config.ARGB_8888);
+            android.view.PixelCopy.request(sv, b, r -> { if (r == android.view.PixelCopy.SUCCESS && frames != null) frames.keep(u, s, b); }, handler);
+        } catch (IllegalArgumentException ignored) {
+            // Surface disparue entre-temps.
+        }
     }
 
     /** Direct rembobinable (HLS avec fenêtre de lecture) : de combien on est en retard sur le direct, en ms ; -1 si le flux ne se rembobine pas. */
@@ -2943,6 +2934,7 @@ public class PlayerActivity extends AppCompatActivity {
         applyLanguagePrefs();
         thumbsOn = getIntent().getBooleanExtra("thumbs", false);
         framesOff = !thumbsOn;
+        framesReady = false;
         autoNextOn = getIntent().getBooleanExtra("autoNext", true);
         introLen = learnedIl > 0 ? learnedIl : getIntent().getIntExtra("skipIl", 0);
         introStart = learnedIs >= 0 ? learnedIs : getIntent().getIntExtra("skipIs", -1);
@@ -3494,16 +3486,14 @@ public class PlayerActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        releaseFrames();
-        frames.shutdown();
+        if (frames != null) frames.release();
         super.onDestroy();
     }
 
     @Override
     protected void onStop() {
         handler.removeCallbacks(scrubCommit);
-        handler.removeCallbacks(frameGo);
-        frameToken++;
+        if (frames != null) frames.pause();
         tvScrub = false;
         // Libère la connexion au serveur (abonnements limités à un flux).
         remember();

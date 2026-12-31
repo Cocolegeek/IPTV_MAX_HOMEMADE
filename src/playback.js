@@ -194,7 +194,7 @@ async function playOnDevice(q, i, resume) {
       // Direct : place de cette fenêtre dans la liste complète et chaîne regardée juste avant (numéros, « chaîne précédente »).
       base: from, total: q.length, last: isLive ? lastChannel(q, i) : -1,
       marks: isLive ? '' : pack(list),
-      thumbs: !!S.st.thumbs, autoNext: !!S.st.autoNext, skipIl: skGet(q[i]).il || 0, skipIs: skGet(q[i]).is == null ? -1 : skGet(q[i]).is, skipCr: skGet(q[i]).cr || 0,
+      thumbs: !!S.st.thumbs, conns: (kv.get('acctInfo', null) || {}).max || 0, autoNext: !!S.st.autoNext, skipIl: skGet(q[i]).il || 0, skipIs: skGet(q[i]).is == null ? -1 : skGet(q[i]).is, skipCr: skGet(q[i]).cr || 0,
       mini: isLive && miniWanted(),
       engine: S.st.engine || 'exo', origLang, audioMode: S.st.audioMode || 'auto', buffer: S.st.buffer || (isLive ? 15 : 45), maxQuality: S.st.maxQuality || LIVE_CAP, aspect: S.st.aspect, subSize: S.st.subSize, subColor: S.st.subColor, subFont: S.st.subFont, subBold: !!S.st.subBold, subPos: S.st.subPos, subBg: S.st.subBg,
     };

@@ -18,6 +18,8 @@ export const MOVIES = [
   { id: 104, name: 'Banc AVI ancien', ext: 'avi', v: ['mpeg4'], a: ['libmp3lame'] },
   { id: 105, name: 'Banc WMV ancien', ext: 'wmv', v: ['wmv2'], a: ['wmav2'] },
   { id: 106, name: 'Banc fichier absent', ext: 'mp4', missing: true },
+  // 25 min, une image clé toutes les 5 s, servi comme chez un fournisseur : redirection puis réponse lente (aperçu d'image pendant l'avance).
+  { id: 107, name: 'Banc film long', ext: 'mkv', long: true },
 ];
 
 // Chaînes : nom et programme en cours ('' = chaîne sans guide).
@@ -49,6 +51,12 @@ function build() {
   for (const m of MOVIES) {
     const out = join(DIR, `${m.id}.${m.ext}`);
     if (m.missing || existsSync(out)) continue;
+    if (m.long) {
+      const part = join(DIR, 'part.mkv');
+      ff(['-f', 'lavfi', '-i', `testsrc2=size=1280x720:rate=25:duration=${SECONDS}`, '-f', 'lavfi', '-i', `sine=frequency=440:duration=${SECONDS}`, '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-b:v', '3M', '-g', '125', '-c:a', 'aac', part]);
+      ff(['-stream_loop', '9', '-i', part, '-c', 'copy', out]);
+      continue;
+    }
     const n = m.a.length;
     const args = source(SECONDS, n);
     if (m.subs) args.push('-i', srt);
@@ -118,6 +126,8 @@ export function start() {
     }
     const [, kind, , , name = ''] = u.pathname.split('/');
     if (kind === 'vue') return send(req, res, join(DIR, basename(u.pathname)));
+    if (kind === 'movie' && name === '107.mkv') return setTimeout(() => { res.writeHead(302, { location: `/loin/${name}` }); res.end(); }, 120);
+    if (kind === 'loin') { console.log(`[banc] film long ${req.headers.range || 'entier'}`); return setTimeout(() => send(req, res, join(DIR, basename(u.pathname))), 250); }
     if (kind === 'movie') return send(req, res, join(DIR, basename(name)));
     if (kind === 'series') return send(req, res, join(DIR, /\.mkv$/.test(name) ? '102.mkv' : '101.mp4'));
     if (kind === 'live' && /^[2-9]\.m3u8$/.test(name)) { res.writeHead(200, { 'content-type': TYPES.m3u8, 'cache-control': 'no-store', 'access-control-allow-origin': '*' }); return res.end(sliding()); }

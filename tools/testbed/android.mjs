@@ -313,6 +313,45 @@ async function tvModeShots() {
     console.log(`mode TV retiré : page ${await ev("innerWidth + 'x' + innerHeight + ' ' + document.documentElement.className")}`);
   } catch (e) { console.log(`mode TV : ${e.message.slice(0, 160)}`); diag('mode TV'); }
 }
+// Aperçu d'image pendant l'avance (« [apercu] ») : délai entre l'appui et l'image, lu dans le journal FluxFrame ; planche APERCU.
+async function previewShots() {
+  const film = "[...document.querySelectorAll('.card')].find((c) => c._item && c._item.name === 'Banc film long')";
+  let n = 0;
+  const snap = (name) => shot(`shots/apercu-${String(++n).padStart(2, '0')}-${name}.png`);
+  const said = (what) => { console.log(`aperçu : ${what}`); for (const m of adb('logcat', '-d', '-s', 'FluxFrame:I', 'FluxSeek:I').toString().matchAll(/(\d\d:\d\d\.\d+).*?Flux(?:Frame|Seek)\s*: (.*)/g)) console.log(`  ${m[1]} ${m[2]}`); adb('logcat', '-c'); };
+  try {
+    await setup('exo');
+    await ev("document.querySelector('.tab[data-tab=\"movies\"]').click()"); await waitFor(`!!(${film})`);
+    await ev(`(${film}).click()`); await waitFor("!!document.querySelector('.modal.detail .btn.primary')"); await sleep(800);
+    adb('logcat', '-c'); await ev("document.querySelector('.modal.detail .btn.primary').click()");
+    await sleep(25000); said('lecture lancée depuis 25 s');
+    if (support === 'tv') {
+      key(22); await sleep(500); snap('un-appui'); await sleep(4500); said('droite, une fois');
+      for (let i = 0; i < 4; i++) { key(22); await sleep(350); } snap('quatre-appuis'); await sleep(5000); said('droite, quatre fois');
+      key(21); await sleep(400); snap('gauche'); await sleep(4500); said('gauche, une fois');
+      for (let i = 0; i < 25; i++) key(22); snap('vingt-cinq'); await sleep(900); snap('vingt-cinq-pose'); await sleep(5000); said('droite, vingt-cinq fois de suite');
+      for (let i = 0; i < 6; i++) { key(21); await sleep(350); } snap('retour'); await sleep(5000); said('gauche, six fois');
+    } else {
+      showControls(); await sleep(700);
+      const png = adb('exec-out', 'screencap', '-p'), w = png.readUInt32BE(16), h = png.readUInt32BE(20); snap('commandes');
+      const y = String(Math.round(h * +(process.env.BARRE || 0.812)));
+      const drag = spawn('adb', ['shell', 'input', 'swipe', String(Math.round(w * 0.2)), y, String(Math.round(w * 0.6)), y, '5000']), lifted = new Promise((ok) => drag.on('exit', ok));
+      await sleep(2000); snap('doigt'); await sleep(1800); snap('doigt-2'); await lifted; await sleep(3000); said('glissement de 5 s');
+    }
+    if (support === 'tv') for (const name of ['Banc MP4 standard', 'Banc MKV dernière génération', 'Banc AVI ancien']) { // autres formats : une image, ou la vidéo qui suit la barre
+      await home(); await ev("document.querySelectorAll('.modal').forEach((m) => m._close && m._close())");
+      const other = `[...document.querySelectorAll('.card')].find((c) => c._item && c._item.name === '${name}')`;
+      await waitFor(`!!(${other})`); await ev(`(${other}).click()`); await waitFor("!!document.querySelector('.modal.detail .btn.primary')"); await sleep(800);
+      adb('logcat', '-c'); await ev("document.querySelector('.modal.detail .btn.primary').click()"); await sleep(14000);
+      for (let i = 0; i < 3; i++) { key(22); await sleep(300); } await sleep(300); snap('format'); await sleep(3500); said(name);
+    }
+    snap('lecture'); console.log(`aperçu : au premier plan ${inPlayer() ? 'lecteur' : front()}`);
+  } catch (e) { console.log('aperçu : ' + e.message.slice(0, 160)); diag('aperçu'); }
+  console.log('aperçu, demandes au serveur : ' + readFileSync('shots/serveur.log', 'utf8').split('\n').filter((l) => /film long/.test(l)).length);
+  await home();
+  sheet('APERCU', /^apercu-.*\.png$/, 800, 450, '2x4', 4);
+}
+if (process.env.SEUL === 'apercu') { await previewShots(); ws.close(); server.kill(); await new Promise((ok) => process.stdout.write('\n', ok)); await sleep(1500); process.exit(0); }
 if (process.env.SEUL === 'direct') { // essai court : « [direct] » dans le message du commit
   await liveShots('exo');
   if (support === 'phone') await tvModeShots(); else await miniShots('mini');
