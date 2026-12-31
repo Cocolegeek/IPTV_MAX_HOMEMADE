@@ -1,6 +1,11 @@
 <!-- Journal détaillé de toutes les sessions (≈150 Ko). Ne pas le lire en entier : chercher avec `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`. Le résumé à jour est MEMORY.md. -->
 # État du projet (au 5 décembre 2026)
 
+- **Tris, studios et plateformes (31 déc., demande utilisateur)** :
+  - *Tri* : bouton de largeur fixe à droite des catégories (icône seule au téléphone), valable aussi sans catégorie. Année ou note inconnue toujours à la fin ; « Blade Runner 2049 » n'est pas une année. ✕ ou Retour remettent catégorie et tri à zéro.
+  - *Studios* (`BRANDS`) : le serveur ne donne pas de résumé dans la liste des films, donc on part de TMDB (`with_companies`, `with_networks`, 500 titres au plus par marque), retrouvés par numéro TMDB ou titre et année (`matchTrend`). Environ 200 à 300 requêtes TMDB par semaine, aucune au fournisseur ; suspendu en lecture, repris là où il s'était arrêté. Vignette affichée à partir de 4 titres. Logos TMDB passés en clair par son filtre d'image.
+  - *Première fois* : la rangée apparaît à l'ouverture suivante de l'onglet, environ une minute après le démarrage.
+
 - **Fiche acteur : ordre des titres (30 déc., demande utilisateur)** : les affiches reconnues par la recherche souple étaient ajoutées à la fin, hors de l'ordre de popularité ; tout est maintenant trié ensemble (`pop` TMDB), avec l'année sous le titre. « Pas dans ton catalogue » : les 80 titres les plus populaires, du plus récent au plus ancien, sans date à la fin (`byDate`, `tests/filmographie.test.js`). Choix : année seulement sur cette fiche, pas sur les vignettes des autres pages. Essai Chromium TV et téléphone, faux TMDB.
 
 - **Lecteur du direct refait (30 déc., demande utilisateur : « pas clean le lecteur direct, celui série film est mieux ; hyper beau, ultra propre, navigation nickel »)** :

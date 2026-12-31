@@ -364,6 +364,22 @@ export function person(id) {
 }
 // Filmographie, du plus récent au plus ancien ; un titre sans date connue passe à la fin.
 export const byDate = (list) => list.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+// Titres d'un studio (films) ou d'une plateforme (séries), les plus populaires d'abord (500 au plus), avec son nom et son logo en clair.
+export async function studioTitles(kind, ids) {
+  const key = tmdbKey.get();
+  if (!key) return null;
+  const ask = async (path) => { await slot(); try { return await tmdbGet(path, key, 'fr-FR'); } finally { free(); } };
+  const who = await ask(`${kind === 'movie' ? 'company' : 'network'}/${ids[0]}`);
+  if (!who || !who.id) return null;
+  const list = [];
+  for (let n = 1, of = 1; n <= of; n++) {
+    const j = await ask(`discover/${kind}?${kind === 'movie' ? 'with_companies' : 'with_networks'}=${ids.join('%7C')}&sort_by=popularity.desc&page=${n}`);
+    if (!j || !j.results) return null;
+    of = Math.min(25, j.total_pages || 1);
+    j.results.forEach((x) => list.push({ kind, id: x.id, title: x.title || x.name || '', original: x.original_title || x.original_name || '', year: String(x.release_date || x.first_air_date || '').slice(0, 4) }));
+  }
+  return { name: who.name || '', logo: img(who.logo_path, 'w300_filter(duotone,ffffff,bababa)'), list };
+}
 // Les films d'une saga (collection TMDB), dans l'ordre de sortie.
 const collMem = new Map();
 export function collection(id) {
