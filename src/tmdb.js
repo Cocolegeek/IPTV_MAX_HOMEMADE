@@ -364,19 +364,26 @@ export function person(id) {
 }
 // Filmographie, du plus récent au plus ancien ; un titre sans date connue passe à la fin.
 export const byDate = (list) => list.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-// Titres d'un studio (films) ou d'une plateforme (séries), les plus populaires d'abord (500 au plus), avec son nom et son logo en clair.
-export async function studioTitles(kind, ids) {
+// Titres d'un studio (`ids`) ou d'une plateforme (`net`, `prov` : voir src/studios.js), les plus populaires d'abord (1 000 au plus par liste), avec
+// son nom et son logo en clair. null si une réponse manque : on ne garde jamais une liste incomplète.
+export async function studioTitles(kind, { ids, net, prov }) {
   const key = tmdbKey.get();
   if (!key) return null;
   const ask = async (path) => { await slot(); try { return await tmdbGet(path, key, 'fr-FR'); } finally { free(); } };
-  const who = await ask(`${kind === 'movie' ? 'company' : 'network'}/${ids[0]}`);
+  const who = await ask(ids ? `company/${ids[0]}` : `network/${net[0]}`);
   if (!who || !who.id) return null;
+  const wanted = [];
+  if (ids) wanted.push('with_companies=' + ids.join('%7C'));
+  if (net && kind === 'tv') wanted.push('with_networks=' + net.join('%7C'));
+  if (prov) wanted.push('watch_region=FR&with_watch_monetization_types=flatrate&with_watch_providers=' + prov);
   const list = [];
-  for (let n = 1, of = 1; n <= of; n++) {
-    const j = await ask(`discover/${kind}?${kind === 'movie' ? 'with_companies' : 'with_networks'}=${ids.join('%7C')}&sort_by=popularity.desc&page=${n}`);
-    if (!j || !j.results) return null;
-    of = Math.min(25, j.total_pages || 1);
-    j.results.forEach((x) => list.push({ kind, id: x.id, title: x.title || x.name || '', original: x.original_title || x.original_name || '', year: String(x.release_date || x.first_air_date || '').slice(0, 4) }));
+  for (const w of wanted) {
+    for (let n = 1, of = 1; n <= of; n++) {
+      const j = await ask(`discover/${kind}?${w}&sort_by=popularity.desc&page=${n}`);
+      if (!j || !j.results) return null;
+      of = Math.min(50, j.total_pages || 1);
+      j.results.forEach((x) => list.push({ kind, id: x.id, title: x.title || x.name || '', original: x.original_title || x.original_name || '', year: String(x.release_date || x.first_air_date || '').slice(0, 4) }));
+    }
   }
   return { name: who.name || '', logo: img(who.logo_path, 'w300_filter(duotone,ffffff,bababa)'), list };
 }

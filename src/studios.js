@@ -1,5 +1,6 @@
-// Studios (Films) et plateformes (Séries) : une vignette par marque, seulement si le catalogue contient assez de ses titres.
-// Les titres de chaque marque viennent de TMDB (jamais du serveur du fournisseur), retrouvés dans le catalogue puis gardés une semaine.
+// Studios et plateformes (Films, Séries) : une vignette par marque, seulement si le catalogue contient assez de ses titres.
+// Les titres viennent de TMDB (jamais du serveur du fournisseur), retrouvés dans le catalogue puis gardés une semaine. Plateforme : ce qu'elle propose
+// en ce moment en France (données JustWatch, par TMDB) ; pour les séries, ses propres productions passent d'abord.
 import { kv } from './store.js';
 import { h, esc } from './dom.js';
 import { S } from './state.js';
@@ -9,28 +10,29 @@ import { titleMap } from './detailui.js';
 import { fresh, getImage } from './rows.js';
 import { ckey, dropPane, setCat } from './app.js';
 
-// `ids` : numéros TMDB (le premier donne le logo) ; `is` : le nom TMDB doit correspondre, sinon la marque est ignorée.
-const BRANDS = {
-  movies: [
-    { k: 'disney', name: 'Disney', ids: [2, 6125], is: /disney/i },
-    { k: 'pixar', name: 'Pixar', ids: [3], is: /pixar/i },
-    { k: 'marvel', name: 'Marvel', ids: [420, 7505], is: /marvel/i },
-    { k: 'dreamworks', name: 'DreamWorks', ids: [521], is: /dreamworks/i },
-    { k: 'dc', name: 'DC', ids: [9993, 128064, 184898, 429], is: /\bdc\b/i },
-    { k: 'lucasfilm', name: 'Lucasfilm', ids: [1], is: /lucasfilm/i },
-    { k: 'illumination', name: 'Illumination', ids: [6704], is: /illumination/i },
-    { k: 'ghibli', name: 'Studio Ghibli', ids: [10342], is: /ghibli/i },
-  ],
-  series: [
-    { k: 'netflix', name: 'Netflix', ids: [213], is: /netflix/i },
-    { k: 'disneyplus', name: 'Disney+', ids: [2739], is: /disney/i },
-    { k: 'prime', name: 'Prime Video', ids: [1024], is: /prime|amazon/i },
-    { k: 'appletv', name: 'Apple TV', ids: [2552], is: /apple/i },
-    { k: 'hbo', name: 'HBO', ids: [49], is: /hbo/i },
-    { k: 'paramountplus', name: 'Paramount+', ids: [4330], is: /paramount/i },
-    { k: 'canal', name: 'Canal+', ids: [285], is: /canal/i },
-  ],
-};
+// `ids` : studios TMDB ; `net` : chaînes ou plateformes de production TMDB (séries) ; `prov` : catalogue français de la plateforme ; le premier numéro
+// donne le logo ; `is` : le nom TMDB doit correspondre, sinon la marque est ignorée.
+const PLATFORMS = [
+  { k: 'netflix', name: 'Netflix', net: [213], prov: 8, is: /netflix/i },
+  { k: 'hbo', name: 'HBO Max', net: [3186, 49], prov: 1899, is: /hbo/i },
+  { k: 'disneyplus', name: 'Disney+', net: [2739], prov: 337, is: /disney/i },
+  { k: 'prime', name: 'Prime Video', net: [1024], prov: 119, is: /prime|amazon/i },
+  { k: 'appletv', name: 'Apple TV', net: [2552], prov: 350, is: /apple/i },
+  { k: 'canal', name: 'Canal+', net: [285], prov: 381, is: /canal/i },
+  { k: 'paramountplus', name: 'Paramount+', net: [4330], prov: 531, is: /paramount/i },
+];
+const STUDIOS = [
+  { k: 'disney', name: 'Disney', ids: [2, 6125], is: /disney/i },
+  { k: 'pixar', name: 'Pixar', ids: [3], is: /pixar/i },
+  { k: 'marvel', name: 'Marvel', ids: [420, 7505], is: /marvel/i },
+  { k: 'dreamworks', name: 'DreamWorks', ids: [521], is: /dreamworks/i },
+  { k: 'dc', name: 'DC', ids: [9993, 128064, 184898, 429], is: /\bdc\b/i },
+  { k: 'lucasfilm', name: 'Lucasfilm', ids: [1], is: /lucasfilm/i },
+  { k: 'illumination', name: 'Illumination', ids: [6704], is: /illumination/i },
+  { k: 'ghibli', name: 'Studio Ghibli', ids: [10342], is: /ghibli/i },
+];
+const BRANDS = { movies: STUDIOS.concat(PLATFORMS), series: PLATFORMS };
+const VER = 2; // à augmenter quand la façon de trouver les titres change : les listes gardées sont refaites
 const MIN = 4, WEEK = 7 * 864e5;
 const PRE = 'studio:'; // choix de catégorie « studio:pixar », distinct d'une catégorie du serveur portant le même nom
 const store = () => { const d = kv.get('studios', null); return d && S.acct && d.of === ckey() ? d : { of: S.acct ? ckey() : '', by: {} }; };
@@ -42,10 +44,11 @@ const itemsOf = (t, e) => { const type = t === 'movies' ? 'movie' : 'series'; re
 export function studioItems(t, sel) { const b = brand(t, sel), e = b && store().by[t + b.k]; return e ? itemsOf(t, e) : []; }
 
 // Rangée de vignettes : logo clair sur fond sombre ; le nom écrit tant que le logo n'est pas là (ou s'il n'existe pas).
-export function studioRow(t) {
-  const by = store().by, l = (BRANDS[t] || []).filter((b) => { const e = by[t + b.k]; return e && itemsOf(t, e).length >= MIN; });
-  if (l.length < 2) return null;
-  const el = h(`<section class="row studios"><h2>${t === 'movies' ? 'Studios' : 'Plateformes'}</h2><div class="row-scroll"></div></section>`);
+export const studioRows = (t) => (t === 'movies' ? [['Studios', STUDIOS], ['Plateformes', PLATFORMS]] : [['Plateformes', PLATFORMS]]).map(([title, l]) => brandRow(t, title, l)).filter(Boolean);
+function brandRow(t, title, brands) {
+  const by = store().by, l = brands.filter((b) => { const e = by[t + b.k]; return e && itemsOf(t, e).length >= MIN; });
+  if (!l.length) return null;
+  const el = h(`<section class="row studios"><h2>${title}</h2><div class="row-scroll"></div></section>`);
   l.forEach((b) => {
     const c = h(`<div class="stu" data-f role="button" aria-label="${esc(b.name)}"><b>${esc(b.name)}</b></div>`), logo = by[t + b.k].logo;
     if (logo) getImage(logo, (u) => { const i = h('<i></i>'); i.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; c.innerHTML = ''; c.appendChild(i); });
@@ -66,12 +69,12 @@ export async function refreshStudios() {
       let changed = false;
       for (const b of c[t].length ? BRANDS[t] : []) {
         const old = store().by[t + b.k];
-        if (old && Date.now() - old.at < WEEK) continue;
+        if (old && old.v === VER && Date.now() - old.at < WEEK) continue;
         if (S.playing || S.cat !== c || !S.acct || ckey() !== of) return;
-        const r = await studioTitles(t === 'movies' ? 'movie' : 'tv', b.ids).catch(() => null);
+        const r = await studioTitles(t === 'movies' ? 'movie' : 'tv', b).catch(() => null);
         if (!r || S.cat !== c || !S.acct || ckey() !== of) return;
         const found = b.is.test(r.name) ? matchTrend(r.list, c.movies, c.series, (k) => titleMap(k === 'movie' ? c.movies : c.series)) : [];
-        const d = store(); d.by[t + b.k] = { at: Date.now(), logo: r.logo, ids: found.map((x) => x.id) };
+        const d = store(); d.by[t + b.k] = { v: VER, at: Date.now(), logo: r.logo, ids: found.map((x) => x.id) };
         kv.set('studios', d); changed = true;
       }
       if (changed && S.tab !== t) dropPane(t); // l'onglet affiché ne change pas sous les yeux

@@ -5,9 +5,10 @@ export const NOTES = [
   { v: '3.54', d: '2026-12-31', items: [
     'Chaînes en direct sur TV : les flèches servent seulement à passer d\'un bouton à l\'autre. Pour changer de chaîne, Retour ou « Chaînes ».',
   ] },
-  { v: '3.53', d: '2026-12-31', items: [
+  { v: '3.55', d: '2026-12-31', items: [
     'Films et séries à trier comme tu veux : plus récents, plus anciens, mieux notés, moins bien notés ou derniers ajouts.',
-    'Retrouve d’un coup les films Disney, Pixar, Marvel, DreamWorks… et les séries Netflix, HBO, Disney+, Prime Video…',
+    'Retrouve d’un coup les films Disney, Pixar, Marvel, DreamWorks…',
+    'Films et séries par plateforme : ce qui est en ce moment sur Netflix, HBO Max, Disney+, Prime Video… et dans ton catalogue.',
   ] },
   { v: '3.51', d: '2026-12-30', items: [
     'Lecteur des chaînes en direct refait, dans le style des films et séries : programme en cours avec ses horaires, liste des chaînes, retour au direct.',

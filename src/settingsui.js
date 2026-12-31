@@ -193,6 +193,7 @@ async function copyText(t) {
 // « À propos » : identité, licence, crédits des données, composants, puis le diagnostic. Les mentions obligatoires sont toutes ici (détail : NOTICE.md).
 const CREDITS = [
   ['TMDB', 'Affiches, visuels, synopsis, distributions, avis'],
+  ['JustWatch', 'Catalogues des plateformes en France, par TMDB'],
   ['TVmaze', 'Séries, épisodes et images · CC BY-SA 4.0'],
   ['TheIntroDB', 'Repères d’intro, de résumé et de générique'],
   ['ESPN', 'Matchs, scores et écussons'],

@@ -32,7 +32,7 @@ import { homeRowInit } from './homerow.js';
 import { buildTv, resetTv } from './tvtab.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { refreshDiscover } from './discover.js';
-import { studioRow, refreshStudios, catLabel } from './studios.js';
+import { studioRows, refreshStudios, catLabel } from './studios.js';
 import { SORTS, sortOf } from './sorts.js';
 import { mustChoose, whoView } from './profilesui.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
@@ -575,8 +575,7 @@ function buildCatalogPane(t, pane) {
     const at = host.firstChild;
     pinned.forEach((e) => host.insertBefore(e, at));
   };
-  const stu = (t === 'movies' || t === 'series') && !catSel[t] && !sortSel[t] ? studioRow(t) : null;
-  if (stu) host.appendChild(stu); // sous la reprise et les favoris, avant les catégories
+  if ((t === 'movies' || t === 'series') && !catSel[t] && !sortSel[t]) studioRows(t).forEach((r) => host.appendChild(r)); // sous la reprise et les favoris, avant les catégories
   pane._pin = renderPin;
   renderPin();
   more();
