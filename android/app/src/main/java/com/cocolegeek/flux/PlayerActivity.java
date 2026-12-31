@@ -145,10 +145,11 @@ public class PlayerActivity extends AppCompatActivity {
     private View otherPill; // pastille « Autres… » (télévision) : le focus y revient à la fermeture de la barre
     // Télévision, film ou série : commandes façon Netflix (icônes en haut à gauche, titre en haut à droite, lecture + barre en bas, choix de langue en boutons).
     private boolean tvVod;
-    /** Télévision, direct : même mise en page que film / série. Haut / bas changent de chaîne ; OK, gauche ou droite donnent la main aux boutons. */
+    /** Télévision, direct : même mise en page que film / série. Flèches et OK servent seulement aux boutons ; Retour ou « Chaînes » pour changer de chaîne. */
     private boolean tvLive;
-    /** Direct sur télévision : vrai quand les flèches parcourent les boutons, faux quand elles changent de chaîne (bandeau d'information seul). */
+    /** Direct sur télévision : vrai quand les commandes ont été appelées à la télécommande, faux pour le bandeau affiché tout seul. */
     private boolean tvNav;
+    private boolean liveWake; // direct : l'appui en cours a fait apparaître les commandes
     private boolean liveList; // direct : plusieurs chaînes dans la liste
     /** Direct : programme en cours de chaque chaîne, « début|fin|titre » (heures en secondes), "" si inconnu ; complété par l'application pendant la lecture. */
     private String[] progs = new String[0];
@@ -360,7 +361,7 @@ public class PlayerActivity extends AppCompatActivity {
         String[] pg = getIntent().getStringArrayExtra("progs");
         if (pg != null) progs = pg;
         if (tvLive) {
-            // Sans bouton choisi, la sélection reste sur le fond : le bandeau d'une chaîne ne montre aucun bouton en blanc.
+            // Commandes masquées : la sélection reste sur le fond.
             root.setFocusable(true);
             if (android.os.Build.VERSION.SDK_INT >= 26) root.setDefaultFocusHighlightEnabled(false);
         }
@@ -374,7 +375,7 @@ public class PlayerActivity extends AppCompatActivity {
         FrameLayout t = new FrameLayout(this);
         t.setBackground(fade(true));
         if (!phone) {
-            // Télévision : retour, puis -10 s et épisode suivant (film / série) ou chaîne précédente, suivante et -10 s (direct) en haut à gauche
+            // Télévision : retour, puis -10 s et épisode suivant (film / série) ou -10 s (direct) en haut à gauche
             // (le nom de l'icône sélectionnée dessous) ; titre en haut à droite.
             t.setPadding(dp(40), dp(26), dp(40), dp(60));
             t.setClipChildren(false);
@@ -397,15 +398,6 @@ public class PlayerActivity extends AppCompatActivity {
             });
             icons.addView(back, topIconParams());
             labelOnFocus(back, "Retour");
-            if (channels) {
-                Icon before = new Icon(this, Icon.PREV), after = new Icon(this, Icon.NEXT);
-                before.setOnClickListener(v -> channel(true, true));
-                after.setOnClickListener(v -> channel(false, true));
-                icons.addView(before, topIconParams());
-                icons.addView(after, topIconParams());
-                labelOnFocus(before, "Chaîne précédente");
-                labelOnFocus(after, "Chaîne suivante");
-            }
             icons.addView(rew, topIconParams()); // direct : en dernier, il n'existe que si la chaîne permet de reculer (rien ne se décale)
             labelOnFocus(rew, "Reculer de 10 s");
             if (live) { liveRew = rew; rew.setVisibility(View.INVISIBLE); }
@@ -1013,8 +1005,7 @@ public class PlayerActivity extends AppCompatActivity {
         });
         setContentView(root);
         // Télécommande : la sélection démarre sur lecture / pause (et non sur le bouton retour, premier de la liste).
-        if (tvLive) root.requestFocus();
-        else if (!phone && playIcon != null) playIcon.requestFocus();
+        if (!phone && playIcon != null) playIcon.requestFocus();
     }
 
     private LinearLayout.LayoutParams topIconParams() {
@@ -1794,7 +1785,7 @@ public class PlayerActivity extends AppCompatActivity {
         for (int i = 0; i < player.getMediaItemCount(); i++) {
             final int at = i;
             Runnable go = () -> {
-                if (live) { // la nouvelle chaîne s'affiche avec son bandeau ; haut / bas zappent de nouveau
+                if (live) { // la nouvelle chaîne s'affiche avec son bandeau
                     panelFrom = null;
                     closePanel();
                     goChannel(base + at);
@@ -2699,12 +2690,10 @@ public class PlayerActivity extends AppCompatActivity {
         handler.removeCallbacks(autoHide);
         if (!show) tvNav = false;
         if (show) {
-            // Direct : sans la main aux boutons, aucun n'est sélectionné (les flèches changent de chaîne).
-            if (tvLive && !tvNav) root.requestFocus();
             // Télécommande : à chaque réapparition des commandes, la sélection revient sur lecture / pause (et non sur retour).
-            if (!wasShown && !phone && !tvLive && playIcon != null && playIcon.isFocusable()) playIcon.requestFocus();
+            if (!wasShown && !phone && playIcon != null && playIcon.isFocusable()) playIcon.requestFocus();
             refresh();
-            handler.postDelayed(autoHide, tvNav ? 6000 : 3500); // direct : boutons parcourus, on laisse le temps de choisir (ensuite haut / bas changent de chaîne)
+            handler.postDelayed(autoHide, tvNav ? 6000 : 3500); // direct : boutons parcourus, on laisse le temps de choisir
         }
     }
 
@@ -3226,7 +3215,8 @@ public class PlayerActivity extends AppCompatActivity {
         }
         if (code == KeyEvent.KEYCODE_BACK) {
             // Un premier Retour masque les contrôles, le suivant quitte la vidéo.
-            if (controls) {
+            // Direct : le bandeau qui s'affiche seul à l'ouverture d'une chaîne ne compte pas, Retour revient aussitôt à la liste des chaînes.
+            if (controls && !(tvLive && !tvNav)) {
                 if (!down) showControls(false);
                 return true;
             }
@@ -3277,7 +3267,7 @@ public class PlayerActivity extends AppCompatActivity {
             }
             return true;
         }
-        // En direct : haut/bas (ou CH+/CH-) changent de chaîne.
+        // En direct : CH+/CH- changent de chaîne (haut / bas aussi hors télévision, au clavier).
         if (live) {
             if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_MEDIA_PREVIOUS) return channel(true, down);
             if (code == KeyEvent.KEYCODE_CHANNEL_DOWN || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_MEDIA_NEXT) return channel(false, down);
@@ -3343,24 +3333,28 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     /**
-     * Direct sur télévision. Sans bouton sélectionné : haut / bas changent de chaîne ; OK, gauche ou droite donnent la main aux boutons, sur lecture / pause.
-     * Ensuite : gauche / droite dans une rangée, haut / bas d'une rangée à l'autre (icônes du haut, lecture, pastilles), OK valide, Retour rend la main.
-     * Sur lecture / pause, gauche / droite reculent et avancent de 10 s, comme pour un film.
+     * Direct sur télévision (demande de Corentin : télécommande avec seulement flèches, OK et Retour). Les flèches ne changent jamais de chaîne :
+     * elles affichent les commandes, puis vont d'un bouton à l'autre. Gauche / droite dans une rangée, haut / bas d'une rangée à l'autre
+     * (icônes du haut, lecture, pastilles). Bas arrive toujours sur « Chaînes ». Sur lecture / pause, gauche / droite reculent et avancent de 10 s, comme pour un film.
      */
     private boolean liveKey(KeyEvent event, int code, boolean down, int rep, View foc) {
         boolean up = code == KeyEvent.KEYCODE_DPAD_UP, dn = code == KeyEvent.KEYCODE_DPAD_DOWN;
         boolean left = code == KeyEvent.KEYCODE_DPAD_LEFT, right = code == KeyEvent.KEYCODE_DPAD_RIGHT;
-        if (!controls || !tvNav) {
-            if (up || dn) return channel(up, down);
+        if (down && rep == 0) liveWake = !controls;
+        if (liveWake) { // cet appui ne fait qu'afficher les commandes, même s'il dure
             if (down && rep == 0) {
                 tvNav = true;
                 showControls(true);
-                playIcon.requestFocus();
+                View first = dn ? firstTool() : null;
+                (first != null ? first : playIcon).requestFocus();
             }
             return true;
         }
+        if (down) {
+            tvNav = true;
+            showControls(true);
+        }
         if (foc == null || foc == root || !isCtl(foc)) { playIcon.requestFocus(); foc = playIcon; }
-        if (down) showControls(true);
         if (!up && !dn && !left && !right) return super.dispatchKeyEvent(event); // OK
         if (!down) return true;
         android.view.ViewGroup rowIn = (android.view.ViewGroup) foc.getParent();
@@ -3372,11 +3366,15 @@ public class PlayerActivity extends AppCompatActivity {
             }
             to = nextIn(rowIn, rowIn.indexOfChild(foc) + (left ? -1 : 1), left ? -1 : 1);
         } else if (foc == playIcon) {
-            android.view.ViewGroup in = up ? topIcons : pills;
-            to = nextIn(in, 0, 1);
+            to = up ? nextIn(topIcons, 0, 1) : firstTool();
         } else if (rowIn == pills ? up : dn) to = playIcon;
         if (to != null) to.requestFocus();
         return true;
+    }
+
+    /** Direct : bouton atteint par « bas » depuis lecture / pause (« Chaînes » s'il y en a plusieurs), toujours le même. */
+    private View firstTool() {
+        return tvTool != null && tvTool.getParent() == pills && tvTool.isFocusable() ? tvTool : nextIn(pills, 0, 1);
     }
 
     /** Premier bouton sélectionnable d'une rangée, à partir de `at` dans le sens `step`. */

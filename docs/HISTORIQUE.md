@@ -1,6 +1,12 @@
 <!-- Journal détaillé de toutes les sessions (≈150 Ko). Ne pas le lire en entier : chercher avec `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`. Le résumé à jour est MEMORY.md. -->
 # État du projet (au 5 décembre 2026)
 
+- **Lecteur du direct à la télécommande Google TV (31 déc., demande utilisateur : « je veux pas switch de chaîne avec haut et bas, juste naviguer dans les boutons ; pour changer de chaîne, Retour ou Chaînes »)** :
+  - *Télécommande* : Google TV Streamer, donc flèches, OK, Retour ; ni lecture / pause, ni CH+/-, ni chiffres, ni menu.
+  - *Lecteur* (`liveKey`, `PlayerActivity.java`) : une flèche ou OK affiche les commandes sans rien faire d'autre (`liveWake`), sélection sur lecture ; « bas » arrive toujours sur « Chaînes » (`firstTool`), donc bas puis OK ouvre la liste. Icônes chaîne précédente / suivante retirées sur TV. Retour : ferme les commandes appelées par l'utilisateur, sinon (bandeau affiché tout seul, `tvNav` faux) revient aussitôt à la liste, sur la chaîne regardée. CH+/- et chiffres gardés pour les télécommandes qui en ont.
+  - *Autres écrans TV* : parcours automatique dans Chromium 960x540 (accueil, TV et ses trois pages, films, séries, recherche, réglages, fiches) : tout est atteignable aux flèches et Retour ramène au menu. Rien à corriger.
+  - Ordinateur et téléphone inchangés.
+
 - **Fiche acteur : ordre des titres (30 déc., demande utilisateur)** : les affiches reconnues par la recherche souple étaient ajoutées à la fin, hors de l'ordre de popularité ; tout est maintenant trié ensemble (`pop` TMDB), avec l'année sous le titre. « Pas dans ton catalogue » : les 80 titres les plus populaires, du plus récent au plus ancien, sans date à la fin (`byDate`, `tests/filmographie.test.js`). Choix : année seulement sur cette fiche, pas sur les vignettes des autres pages. Essai Chromium TV et téléphone, faux TMDB.
 
 - **Lecteur du direct refait (30 déc., demande utilisateur : « pas clean le lecteur direct, celui série film est mieux ; hyper beau, ultra propre, navigation nickel »)** :

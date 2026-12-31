@@ -2,8 +2,11 @@
 // Règle (Corentin, 30/12/2026) : seulement ce qui change l'usage, en phrases courtes ; jamais les corrections, retouches ou réglages de détail.
 // `v` : version où tout le bloc est disponible. Ajouter en tête, avec le numéro de la prochaine version ; compléter le bloc s'il est du même jour.
 export const NOTES = [
+  { v: '3.53', d: '2026-12-31', items: [
+    'Chaînes en direct sur TV : les flèches servent seulement à passer d\'un bouton à l\'autre. Pour changer de chaîne, Retour ou « Chaînes ».',
+  ] },
   { v: '3.51', d: '2026-12-30', items: [
-    'Lecteur des chaînes en direct refait, dans le style des films et séries : programme en cours avec ses horaires, liste des chaînes, retour au direct. Sur TV, haut et bas changent de chaîne, OK ouvre les commandes.',
+    'Lecteur des chaînes en direct refait, dans le style des films et séries : programme en cours avec ses horaires, liste des chaînes, retour au direct.',
   ] },
   { v: '3.47', d: '2026-12-30', items: [
     'Connexion sur TV : scanne le QR code et remplis tout sur ton téléphone, ou utilise le nouveau clavier de la télé. Avec tes identifiants ou juste ton lien M3U.',

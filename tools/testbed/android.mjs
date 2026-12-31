@@ -243,21 +243,23 @@ async function liveShots(engine) {
     await waitFor(`!!(${card})`);
     await ev(`(${card}).click()`);
     if (support === 'tv') {
+      // Télécommande Google TV : flèches, OK et Retour seulement. Les flèches ne changent jamais de chaîne.
+      const seen = () => ev("(() => { const f = document.querySelector('.focus'); return f && f._item ? f._item.name : f ? f.className : ''; })()");
       await sleep(2500); await snap('ouverture', 0);
-      await sleep(8000);
-      key(20); await snap('zap-bas', 2500); // chaîne suivante, bandeau sans bouton choisi
-      key(19); await sleep(6000); await snap('masque', 0);
-      key(23); await snap('ok-lecture');
-      key(20); await snap('bas-pastilles');
-      key(22); await snap('droite');
-      key(19); key(19); await snap('icones-haut');
-      key(22); await snap('haut-droite');
-      key(20); key(21); await sleep(1500); key(21); await snap('recul', 1200);
-      key(20); await snap('revenir-choisi');
+      await sleep(8000); await snap('masque', 0);
+      key(20); await snap('bas-chaines');
+      key(19); key(19); await snap('haut-retour');
+      key(22); await snap('haut-recul');
+      key(20); key(20); key(22); await snap('bas-droite');
+      await sleep(8000); key(19); await snap('haut-lecture');
+      await sleep(500); key(21); await sleep(1500); key(21); await snap('recul', 1200);
+      key(20); key(21); await snap('revenir-choisi');
       key(23); await snap('direct-repris', 1500);
       key(20); key(23); await snap('liste-chaines', 1500);
-      key(20); key(20); key(23); await snap('chaine-choisie', 4000);
-      key(23); key(20); for (let i = 0; i < 4; i++) key(22);
+      key(20); key(20); key(23); await snap('chaine-choisie', 2500);
+      key(4); await snap('retour-liste', 2000); // bandeau encore affiché : un seul Retour suffit
+      console.log(`direct ${engine} : après Retour, ${inPlayer() ? 'encore dans le lecteur' : 'application'}, sélection « ${await seen()} »`);
+      key(23); await sleep(6500); key(20); for (let i = 0; i < 4; i++) key(22);
       key(23); await snap('reglages', 1200);
       key(4); await snap('retour-reglages');
     } else {
