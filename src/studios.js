@@ -8,7 +8,7 @@ import { studioTitles } from './tmdb.js';
 import { matchTrend } from './trends.js';
 import { titleMap } from './detailui.js';
 import { fresh, getImage } from './rows.js';
-import { ckey, dropPane, setCat } from './app.js';
+import { ckey, dropPane, swapStudio, catSel } from './app.js';
 
 // `ids` : studios TMDB ; `net` : chaînes ou plateformes de production TMDB (séries) ; `prov` : catalogue français de la plateforme ; le premier numéro
 // donne le logo ; `is` : le nom TMDB doit correspondre, sinon la marque est ignorée.
@@ -52,7 +52,9 @@ function brandRow(t, title, brands) {
   l.forEach((b) => {
     const c = h(`<div class="stu" data-f role="button" aria-label="${esc(b.name)}"><b>${esc(b.name)}</b></div>`), logo = by[t + b.k].logo;
     if (logo) getImage(logo, (u) => { const i = h('<i></i>'); i.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; c.innerHTML = ''; c.appendChild(i); });
-    c.onclick = () => setCat(t, PRE + b.k);
+    c.dataset.k = b.k;
+    if (catSel[t] === PRE + b.k) { c.classList.add('on'); c.setAttribute('aria-pressed', 'true'); el.classList.add('has-on'); }
+    c.onclick = () => swapStudio(t, PRE + b.k, b.k); // la vignette active, touchée de nouveau, enlève le choix
     el.lastElementChild.appendChild(c);
   });
   return el;

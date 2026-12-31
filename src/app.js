@@ -32,7 +32,7 @@ import { homeRowInit } from './homerow.js';
 import { buildTv, resetTv } from './tvtab.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { refreshDiscover } from './discover.js';
-import { studioRows, refreshStudios, catLabel } from './studios.js';
+import { studioRows, isStudio, refreshStudios, catLabel } from './studios.js';
 import { SORTS, sortOf } from './sorts.js';
 import { mustChoose, whoView } from './profilesui.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
@@ -585,10 +585,11 @@ function buildCatalogPane(t, pane) {
   const renderPin = () => {
     pinned.forEach((e) => e.remove());
     pinned = pinRows(t).map((r) => rowEl(r));
-    const at = host.firstChild;
+    const at = [...host.children].filter((e) => !e.classList.contains('studios'))[0] || null; // sous les studios et les plateformes
     pinned.forEach((e) => host.insertBefore(e, at));
   };
-  if ((t === 'movies' || t === 'series') && !catSel[t] && !sortSel[t]) studioRows(t).forEach((r) => host.appendChild(r)); // sous la reprise et les favoris, avant les catégories
+  const cat2 = t === 'movies' || t === 'series';
+  if (cat2) studioRows(t).forEach((r) => host.appendChild(r)); // toujours là et toujours en premier : une fois un choix fait, on en change au même endroit
   pane._pin = renderPin;
   renderPin();
   more();
@@ -608,7 +609,9 @@ function buildCatalogPane(t, pane) {
     let idx = 0; for (let e = row; e.previousElementSibling; e = e.previousElementSibling) idx++;
     if (idx >= host.children.length - 2) more();
   });
-  return host.querySelector('.card, .stu');
+  // Catégorie ou tri choisi : on arrive sur les titres ; sinon sur la première vignette de la page.
+  pane._entry = () => (cat2 && (sortSel[t] || (catSel[t] && !isStudio(catSel[t]))) && host.querySelector('.card')) || host.querySelector('.card, .stu');
+  return pane._entry();
 }
 
 
@@ -625,6 +628,16 @@ function catBar(t) {
 }
 export function setCat(t, name) { catSel[t] = name; if (t === 'live') { S.tvView = 'chan'; S.tvTheme = null; } dropPane(t); showTab(t); }
 
+// Studio ou plateforme : seuls les titres changent. La page reste à la même hauteur, les rangées de logos aussi, et la sélection reste sur la vignette touchée.
+export function swapStudio(t, sel, k) {
+  const main = $('#main'), y = main.scrollTop, xs = [...main.querySelectorAll('.studios .row-scroll')].map((r) => r.scrollLeft);
+  setCat(t, catSel[t] === sel ? null : sel);
+  if (panes[t]) panes[t].el.style.animation = 'none';
+  main.querySelectorAll('.studios .row-scroll').forEach((r, i) => { r.scrollLeft = xs[i] || 0; });
+  const c = main.querySelector('.stu[data-k="' + k + '"]');
+  if (c) focus(c, false, document.documentElement.classList.contains('touch'));
+  main.scrollTop = y;
+}
 export function clearCat(t) { sortSel[t] = ''; setCat(t, null); }
 function pickSort(t) {
   const m = h('<div class="modal catpick pop"><div class="cp-in"><div class="cp-head"><h2>Trier</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"></div></div></div>');

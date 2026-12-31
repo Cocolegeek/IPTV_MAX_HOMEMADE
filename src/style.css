@@ -2425,3 +2425,8 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
 .cr.tune:after,.cr.air:after{content:"";position:absolute;top:1.15rem;right:1rem;width:.5rem;height:.5rem;border-radius:50%;background:#ee1c25}
 .cr.tune:after{opacity:.35}
 .cr.tune .cr-t b,.cr.air .cr-t b{padding-right:1.2rem}
+/* Vignette active : cerclée de blanc, les autres de sa rangée en retrait. */
+.stu.on{background:linear-gradient(150deg,#3d4459,#262b3a);box-shadow:0 0 0 2px #fff}
+.has-on .stu:not(.on):not(.focus) i,.has-on .stu:not(.on):not(.focus) b,.touch .has-on .stu:not(.on) i{opacity:.5}
+.touch .stu.on.focus{background:linear-gradient(150deg,#3d4459,#262b3a);box-shadow:0 0 0 2px #fff}
+.stu.on.focus{box-shadow:0 0 0 4px #fff,0 14px 34px rgba(0,0,0,.6)}
