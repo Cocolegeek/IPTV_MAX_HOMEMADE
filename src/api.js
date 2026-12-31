@@ -171,7 +171,7 @@ async function bgRun() {
   for (let j; (j = bgQ.shift());) { await j.run(); await pause(j.soon ? 400 : 1200); }
   bgOn = false;
 }
-function quiet(fn, soon) {
+export function quiet(fn, soon) {
   return new Promise((ok, ko) => {
     const run = async () => {
       if (Date.now() < bgPause) return ko(new Error('pause'));
@@ -182,11 +182,11 @@ function quiet(fn, soon) {
     bgQ.splice(at, 0, { run, soon: !!soon }); bgRun();
   });
 }
-const maybeQuiet = (bg, fn) => (bg ? quiet(fn) : fn());
 
-export async function seriesInfo(a, id, bg) {
+// Fiches : à demander par `src/fiches.js`, qui les garde. Ces deux appels rejettent si le serveur ne répond pas.
+export async function seriesInfo(a, id) {
   if (a.demo) return a.m3u ? demoEpisodes(id, m3uUrls) : demoSeries();
-  const j = await maybeQuiet(bg, () => call(a, 'get_series_info', '&series_id=' + id));
+  const j = await call(a, 'get_series_info', '&series_id=' + id);
   const seasons = {};
   Object.entries(j.episodes || {}).forEach(([s, eps]) => {
     seasons[s] = eps.map((e) => ({ id: e.id, title: e.title, num: e.episode_num, ext: e.container_extension || 'mp4', plot: e.info && e.info.plot, img: e.info && e.info.movie_image, dur: e.info && e.info.duration, ...(e.info && +e.info.bitrate > 0 ? { bitrate: +e.info.bitrate, duration_secs: +e.info.duration_secs || 0 } : {}) }));
@@ -194,9 +194,9 @@ export async function seriesInfo(a, id, bg) {
   return { seasons, info: j.info || {} };
 }
 
-export async function vodInfo(a, id, bg) {
+export async function vodInfo(a, id) {
   if (a.demo) return {};
-  try { const j = await maybeQuiet(bg, () => call(a, 'get_vod_info', '&vod_id=' + id)); return j.info || {}; } catch { return bg ? null : {}; }
+  return (await call(a, 'get_vod_info', '&vod_id=' + id)).info || {};
 }
 
 // Fuseau horaire du serveur (pour les adresses de replay), lu une fois.

@@ -216,7 +216,11 @@ export const seen = window.IntersectionObserver && new IntersectionObserver((ent
 export function whenVisible(el, load) { if (!seen) return load(); el._load = load; seen.observe(el); }
 // File de chargement des images : 6 à la fois, décodées avant affichage (pas de saccade), abandon au bout de 15 s.
 export const imgQ = [];
-export const imgBad = new Set(), imgOk = new Set();
+export const imgOk = new Set();
+// Image en échec : nouvel essai après 10 minutes, ou dès que le réseau revient (avant : perdue jusqu'à la prochaine ouverture).
+const bad = new Map();
+export const imgBad = { has: (u) => { const t = bad.get(u); if (t && Date.now() - t > 6e5) bad.delete(u); return bad.has(u); }, add: (u) => { if (navigator.onLine !== false) bad.set(u, Date.now()); } };
+addEventListener('online', () => bad.clear());
 export function getImage(src, ok, fail, first) {
   if (imgBad.has(src)) { if (fail) fail(); return; }
   if (imgOk.has(src)) { ok(src); return; } // déjà reçue (affichée ou préchargée) : posée tout de suite, sans repasser par la file

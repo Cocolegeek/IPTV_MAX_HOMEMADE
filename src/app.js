@@ -11,7 +11,7 @@ import { versionLabel } from './version.js';
 import { logoMark, wordmark, startIntro, startInstall, prepareAudio } from './screens.js';
 import { cnReady } from './pumpkin.js';
 import { focus, current, onBack, onMenu, onKey, onLongOk } from './nav.js';
-import { idbGet, idbSet } from './cache.js';
+import { idbGet, idbSet, keepPrune } from './cache.js';
 import { $, h, esc } from './dom.js';
 import { tabIcon, EYE } from './icons.js';
 import { canDownload, all as dlAll, onDownloads } from './downloads.js';
@@ -309,6 +309,7 @@ function warmUp() {
   if (!isNative) setTimeout(() => { import('hls.js').catch(() => {}); import('mpegts.js').catch(() => {}); }, 1200);
   // 2) Programmes en cours : demandés page par page, pour ce qui est à l'écran, jamais d'avance (le serveur du fournisseur supporte mal les rafales).
   setTimeout(() => { refreshDiscover().catch(() => {}); }, 12000); // tendances et suggestions de l'accueil, prêtes pour la prochaine ouverture
+  setTimeout(keepPrune, 30000); // place prise par les fiches gardées
   setTimeout(() => { refreshStudios().catch(() => {}); }, 20000); // studios et plateformes : une fois par semaine, TMDB seulement
   // 3) Fiches TMDB (affiche, langue, résumé) des premiers titres de Films et de Séries.
   setTimeout(() => {
@@ -330,7 +331,8 @@ function preloadWarm(report, budget, minMs) {
     const add = (x) => { if (x && !seen.has(x)) { seen.add(x); chans.push(x); } };
     if (S.cat && S.cat.live) { liveRecent().forEach(add); liveFlat().slice(0, 10).forEach(add); }
     chans.slice(0, 6).forEach((x) => { epgN++; epgNow(x).then(() => { epgDone++; }, () => { epgDone++; }); });
-    const hdBg = (u) => (u && !S.st.lowPower ? u.replace('/t/p/w1280', '/t/p/original') : u);
+    // Grandes images : la version légère seulement ; la 4K (plusieurs Mo) n'est chargée que pour le titre réellement affiché (`updateHero`). Téléphone : la bannière montre l'affiche.
+    const wide = (u) => (matchMedia('(max-width:640px)').matches ? null : u);
     // Les premières affiches de chaque onglet, à tour de rôle (si le temps manque, chaque onglet en a eu sa part).
     const collect = () => {
       const cols = ['home', 'movies', 'series', 'live'].map((t) => {
@@ -349,7 +351,7 @@ function preloadWarm(report, budget, minMs) {
         [...pn.el.querySelectorAll('.card')].slice(0, 8).forEach((c) => {
           if (!c._item) return;
           enN++;
-          enrich(c._item).then((e) => { enDone++; if (e && list) [hdBg(e.backdrop), e.poster].forEach((u) => { if (u && !imgOk.has(u) && !imgBad.has(u) && !list.includes(u)) list.push(u); }); }, () => { enDone++; });
+          enrich(c._item).then((e) => { enDone++; if (e && list) [wide(e.backdrop), e.poster].forEach((u) => { if (u && !imgOk.has(u) && !imgBad.has(u) && !list.includes(u)) list.push(u); }); }, () => { enDone++; });
         });
       });
     };
@@ -438,12 +440,17 @@ async function boot(fresh) {
 const CAT_TTL = 3 * 3600 * 1000;
 const catAt = () => (kv.get('catAt', {})[ckey()] || 0);
 const markCat = () => { const m = kv.get('catAt', {}); m[ckey()] = Date.now(); kv.set('catAt', m); };
+let catTry = 0;
 export async function refreshCatalog() {
   const a = S.acct;
   if (Date.now() - catAt() < CAT_TTL) return;
+  catTry = Date.now();
   try {
     await api.login(a); // garde à jour la fin de l'abonnement
     const next = await api.loadCatalog(a);
+    if (S.acct !== a) return;
+    // Liste revenue vide alors qu'elle ne l'était pas (serveur en travaux) : on garde celle qu'on a.
+    ['live', 'movies', 'series'].forEach((t) => { const had = (S.pending || S.cat)[t]; if (!next[t].length && had.length) next[t] = had; });
     markCat();
     if (S.acct !== a || catSig(next) === catSig(S.pending || S.cat)) return;
     S.pending = next; idbSet(ckey(), next);
@@ -948,6 +955,11 @@ setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 15 * 60000);
 setInterval(renderUpdate, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+// Appli laissée ouverte des jours (télé en veille) : le catalogue se met à jour au retour, avec la même limite de 3 h, jamais pendant une lecture.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  setTimeout(() => { if (!document.hidden && S.cat && S.acct && !S.acct.demo && !offlineMode && !S.playing && !playerOpen() && Date.now() - catTry > 10 * 60e3) refreshCatalog(); }, 6000);
+});
 // Progression ou favoris reçus d'un autre appareil : les rangées de l'accueil se mettent à jour.
 onRemoteChange(() => { document.dispatchEvent(new Event('teams')); Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); }); });
 watchDesktopUpdate((d) => { const was = S.desk && S.desk.state; S.desk = d; renderUpdate(); if (d.state === 'ready' && was !== 'ready') toast('Mise à jour prête : redémarre pour l’installer'); });

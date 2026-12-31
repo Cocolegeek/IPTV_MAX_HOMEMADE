@@ -10,6 +10,8 @@ import { NOTES } from './notes.js';
 import { logoMark, wordmark, fillNotes } from './screens.js';
 import { focus, current } from './nav.js';
 import { idbSet } from './cache.js';
+import * as fiches from './fiches.js';
+import { clearTmdb } from './tmdb.js';
 import * as epg from './epg.js';
 import { $, h, esc } from './dom.js';
 import { fmt } from './format.js';
@@ -320,7 +322,7 @@ export function settingsView(main) {
       const s = section(b, '');
       ['buffer', 'liveFormat', 'livePreview'].concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => s.appendChild(opt(k)));
       const c = section(b, '');
-      c.appendChild(actionRow('Vider le cache', '', (r) => { localStorage.removeItem('tmdbCache'); idbSet(ckey(), null); idbSet('spfeeds', null); epg.clear(); r.querySelector('b').textContent = 'Cache vidé'; }, '', 'cache'));
+      c.appendChild(actionRow('Vider le cache', '', (r) => { clearTmdb(); fiches.clear(); idbSet(ckey(), null); idbSet('spfeeds', null); idbSet('sporttv', null); epg.clear(); r.querySelector('b').textContent = 'Cache vidé'; }, '', 'cache'));
     }],
   };
   const ICON = { lecture: 'play', soustitres: 'text', apparence: 'eye', compte: 'user', application: 'info', avance: 'tune' };
@@ -334,7 +336,7 @@ export function settingsView(main) {
       list.appendChild(r);
     });
     const out = section(box, '');
-    out.appendChild(actionRow('Se déconnecter', esc(demo ? 'Mode démonstration' : host()), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { epg.clear(); idbSet(ckey(), null); account.clear(); kv.set('acctInfo', null); S.acct = null; loginView(); }), 'danger', 'out'));
+    out.appendChild(actionRow('Se déconnecter', esc(demo ? 'Mode démonstration' : host()), () => confirmPop('Se déconnecter ?', 'Tu devras saisir de nouveau tes identifiants. Le catalogue gardé sur cet appareil sera effacé.', 'Se déconnecter', () => { epg.clear(); fiches.clear(); idbSet(ckey(), null); account.clear(); kv.set('acctInfo', null); S.acct = null; loginView(); }), 'danger', 'out'));
   }
   if (isTv) {
     // Valeurs d'un réglage : la coche suit le choix, l'aperçu des sous-titres aussi ; on reste dans la liste, Retour en sort.

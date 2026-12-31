@@ -1,13 +1,35 @@
 // Enrichissement TMDB : poster, fond HD, synopsis, note. Résultats mis en cache localement.
 import { tmdbKey, kv } from './store.js';
+import { idbGet, idbSet, kept, keepClear } from './cache.js';
 
-const cache = kv.get('tmdbCache', {});
-// Sauvegarde différée (une écriture groupée au lieu d'une toutes les 10 réponses), aussi à la fermeture.
+// Titres → fiche courte (affiche, fond, note), gardés dans IndexedDB : le stockage local (5 Mo, partagé avec la progression et les réglages) ne les
+// porte plus. Un titre trouvé est relu aussitôt et rafraîchi au bout de 30 jours ; un titre introuvable est cherché de nouveau après 3 jours.
+// Au-delà de `CAP`, les titres vus il y a le plus longtemps s'en vont.
+const HIT = 30 * 864e5, MISS = 3 * 864e5, CAP = 4000, KEY = 'tmdb';
+const cache = new Map();
+const old = (e) => Date.now() - (e.at || 0) > (e.none ? MISS : HIT);
+/** Contenu de l'ancien stockage : les « introuvables » (parfois de simples refus de TMDB) sont oubliés, les âges répartis pour ne pas tout redemander d'un coup. */
+export const fromOld = (o) => Object.keys(o || {}).filter((k) => o[k]).map((k) => [k, { ...o[k], at: Date.now() - Math.floor(Math.random() * HIT) }]);
+let loaded = false; // rien n'est réécrit tant que le contenu gardé n'est pas relu
+const ready = Promise.race([idbGet(KEY), new Promise((ok) => setTimeout(ok, 3000))]).then(async (l) => {
+  loaded = l !== undefined;
+  const was = kv.get('tmdbCache', null);
+  const list = Array.isArray(l) ? l : fromOld(was);
+  const now = [...cache]; cache.clear(); // réponses arrivées entre-temps : les plus récentes, à la fin
+  list.concat(now).forEach(([k, e]) => cache.set(k, e));
+  if (was && (Array.isArray(l) || await idbSet(KEY, [...cache]))) localStorage.removeItem('tmdbCache');
+}).catch(() => {});
+// Sauvegarde différée (une écriture groupée), aussi à la fermeture.
 let saveT = 0;
-const flush = () => { clearTimeout(saveT); saveT = 0; const keys = Object.keys(cache); if (keys.length > 2500) keys.slice(0, 500).forEach((k) => delete cache[k]); kv.set('tmdbCache', cache); };
-const save = () => { if (!saveT) saveT = setTimeout(flush, 3000); };
+const flush = () => { clearTimeout(saveT); saveT = 0; if (!loaded) return; for (const k of cache.keys()) { if (cache.size <= CAP) break; cache.delete(k); } idbSet(KEY, [...cache]); };
+const save = () => { if (!saveT) saveT = setTimeout(flush, 5000); };
 addEventListener('pagehide', () => saveT && flush());
 document.addEventListener('visibilitychange', () => document.hidden && saveT && flush());
+const keep = (ck, out) => { cache.delete(ck); cache.set(ck, out ? Object.assign(out, { at: Date.now() }) : { none: 1, at: Date.now() }); save(); };
+// Entrée gardée (undefined si absente ou périmée) ; relue, elle redevient la plus récente.
+const recall = (ck) => { const e = cache.get(ck); if (!e || (e.none && old(e))) return undefined; cache.delete(ck); cache.set(ck, e); return e; };
+/** « Vider le cache ». */
+export function clearTmdb() { clearTimeout(saveT); saveT = 0; cache.clear(); [detailMem, personMem, collMem, stillMem].forEach((m) => m.clear()); localStorage.removeItem('tmdbCache'); localStorage.removeItem('trend'); idbSet(KEY, null); return keepClear('t:'); }
 // Au plus 3 requêtes TMDB à la fois, et une seule requête par titre même demandé plusieurs fois.
 let active = 0; const waiting = [];
 const slot = () => new Promise((ok) => { if (active < 3) { active++; ok(); } else waiting.push(ok); });
@@ -91,13 +113,15 @@ export async function enrich(item) {
   if (!title) return null;
   const tid = +item.tid || 0; // numéro TMDB donné par le serveur : la bonne fiche, même pour un titre ambigu
   const ck = tid ? `${item.type}:#${tid}` : `${item.type}:${title}:${year}`;
-  if (cache[ck] !== undefined) return cache[ck];
-  if (inflight.has(ck)) return inflight.get(ck);
+  await ready;
+  const e = recall(ck);
+  if (e && (e.none || !old(e))) return e.none ? null : e;
+  if (inflight.has(ck)) return e || inflight.get(ck);
   const p = lookup(item, title, year, ck, tid);
   const clear = () => inflight.delete(ck);
   p.then(clear, clear);
   inflight.set(ck, p);
-  return p;
+  return e || p; // fiche de plus de 30 jours : montrée tout de suite, rafraîchie derrière
 }
 
 const same = (a, b) => !!a && a.toLowerCase().replace(/[^a-z0-9à-ÿ]/g, '') === String(b || '').toLowerCase().replace(/[^a-z0-9à-ÿ]/g, '');
@@ -110,6 +134,7 @@ async function lookup(item, title, year, ck, tid) {
     let m = null;
     if (tid) {
       const d = await fetch(`https://api.themoviedb.org/3/${kind}/${tid}?api_key=${encodeURIComponent(key)}&language=fr-FR`);
+      if (!d.ok && d.status !== 404) throw new Error('tmdb ' + d.status); // refus passager : rien n'est retenu
       const x = d.ok ? await d.json() : null;
       // Le serveur se trompe parfois de numéro : si l'année et le titre diffèrent tous les deux, on cherche par le titre.
       const y = x && +String(x.release_date || x.first_air_date || '').slice(0, 4);
@@ -117,12 +142,15 @@ async function lookup(item, title, year, ck, tid) {
     }
     if (!m) {
       const r = await fetch(`https://api.themoviedb.org/3/search/${kind}?api_key=${encodeURIComponent(key)}&language=fr-FR&query=${encodeURIComponent(title)}${yp}`);
+      if (!r.ok) throw new Error('tmdb ' + r.status);
       const j = await r.json();
       m = (j.results || [])[0];
     }
     const out = m ? { id: m.id, kind, lang: m.original_language, poster: img(m.poster_path, 'w342'), backdrop: img(m.backdrop_path, 'w1280'), plot: m.overview, rating: m.vote_average, year: (m.release_date || m.first_air_date || '').slice(0, 4), title: m.title || m.name } : null;
     if (out && m.seasons) keepLast(out, m); // fiche complète déjà reçue : pas de seconde demande
-    cache[ck] = out; save();
+    const was = cache.get(ck);
+    if (out && was && was.id === out.id && !out.lastAt && was.lastAt) { out.last = was.last; out.lastAt = was.lastAt; if (was.over) out.over = 1; }
+    keep(ck, out);
     return out;
   } catch { return null; } finally { free(); }
 }
@@ -168,7 +196,9 @@ export async function programArt(title) {
   const cands = programTitles(title);
   if (!cands.length) return null;
   const ck = 'prog3:' + cands[0].toLowerCase();
-  if (cache[ck] !== undefined) return cache[ck];
+  await ready;
+  const e = recall(ck);
+  if (e && !old(e)) return e.none ? null : e;
   if (inflight.has(ck)) return inflight.get(ck);
   const p = (async () => {
     let out = null;
@@ -177,6 +207,7 @@ export async function programArt(title) {
       await slot();
       try {
         const r = await fetch(`https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(key)}&language=fr-FR&query=${encodeURIComponent(t)}`);
+        if (!r.ok) throw new Error('tmdb ' + r.status);
         const j = await r.json();
         const want = tvNorm(t);
         const m = (j.results || []).find((x) => (x.media_type === 'movie' || x.media_type === 'tv') && (x.backdrop_path || x.poster_path)
@@ -190,7 +221,7 @@ export async function programArt(title) {
       const v = await tvmazeShow(t).catch(() => null);
       if (v && v.image) out = { poster: v.image.medium || v.image.original, backdrop: null };
     }
-    cache[ck] = out; save();
+    keep(ck, out);
     return out;
   })();
   const clear = () => inflight.delete(ck);
@@ -240,6 +271,8 @@ export function tvmazeShow(title) {
 
 // Vignettes des épisodes d'une saison : TMDB (images « still »), sinon TVmaze. Renvoie { numéro d'épisode : url } (peut être vide).
 const stillMem = new Map();
+// Mémoire vive : les plus anciennes réponses sortent (elles restent sur l'appareil).
+const bound = (m, n) => { if (m.size >= n) m.delete(m.keys().next().value); return m; };
 const noTags = (t) => String(t || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&rsquo;/g, '’').replace(/\s+/g, ' ').trim();
 // Résumés des épisodes d'une saison : français d'abord, anglais pour ceux qui manquent (TMDB), sinon TVmaze. { numéro : texte }
 export function episodePlots(item, season) { return seasonData(item, season).then((d) => d.plots); }
@@ -247,7 +280,8 @@ export function episodeStills(item, season) { return seasonData(item, season).th
 function seasonData(item, season) {
   const mk = item.type + item.id + ':' + season;
   if (stillMem.has(mk)) return stillMem.get(mk);
-  const p = (async () => {
+  let partial = false; // une source n'a pas répondu : montré, mais pas gardé
+  const ask = async () => {
     const stills = {}, plots = {};
     const key = tmdbKey.get();
     const { title } = cleanTitle(item.name);
@@ -265,7 +299,7 @@ function seasonData(item, season) {
             }
           } finally { free(); }
         }
-      } catch { /* repli sur TVmaze */ }
+      } catch (e) { if (e.status !== 404) partial = true; /* repli sur TVmaze */ }
     }
     if ((!Object.keys(stills).length || !Object.keys(plots).length) && title) {
       // Une saison à la fois (une série comme « Plus belle la vie » compte des milliers d'épisodes).
@@ -284,8 +318,11 @@ function seasonData(item, season) {
       } catch { /* pas de repli */ }
     }
     return { stills, plots };
-  })();
-  stillMem.set(mk, p);
+  };
+  // Un jour : les images des nouveaux épisodes arrivent vite.
+  const { title: t0, year: y0 } = cleanTitle(item.name);
+  const p = kept(`t:s:${item.tid || t0 + ':' + (y0 || '')}:${season}`, 864e5, ask, (o) => !partial && (Object.keys(o.stills).length > 0 || Object.keys(o.plots).length > 0));
+  bound(stillMem, 60).set(mk, p);
   p.then((o) => { if (!Object.keys(o.stills).length && !Object.keys(o.plots).length) setTimeout(() => stillMem.delete(mk), 60000); }, () => stillMem.delete(mk)); // vide : on redemande dans la minute
   return p;
 }
@@ -328,6 +365,7 @@ export async function searchPeople(query, signal) {
 const detailMem = new Map();
 const tmdbGet = async (path, key, lang) => {
   const r = await fetch(`https://api.themoviedb.org/3/${path}${path.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(key)}${lang ? '&language=' + lang : ''}`);
+  if (!r.ok) throw Object.assign(new Error('tmdb ' + r.status), { status: r.status }); // un refus n'est jamais pris pour une fiche vide
   return r.json();
 };
 // Fiche d'un(e) acteur(trice) : biographie et filmographie (films et séries, du plus populaire au moins populaire ; voir aussi `byDate`). Émissions et journaux télévisés écartés.
@@ -336,7 +374,7 @@ export function person(id) {
   const key = tmdbKey.get();
   if (!key || !id) return Promise.resolve(null);
   if (personMem.has(id)) return personMem.get(id);
-  const p = (async () => {
+  const p = kept('t:p:' + id, 14 * 864e5, async () => {
     await slot();
     try {
       const j = await tmdbGet(`person/${encodeURIComponent(id)}?append_to_response=combined_credits`, key, 'fr-FR');
@@ -357,8 +395,8 @@ export function person(id) {
         .sort((a, b) => b.pop - a.pop);
       return { id: j.id, name: j.name, photo: img(j.profile_path, 'w342'), bio: String(j.biography || '').trim(), born: j.birthday || '', died: j.deathday || '', gender: j.gender || 0, job: j.known_for_department || '', credits };
     } catch { return null; } finally { free(); }
-  })();
-  personMem.set(id, p);
+  });
+  bound(personMem, 30).set(id, p);
   p.then((v) => { if (!v) personMem.delete(id); });
   return p;
 }
@@ -393,15 +431,15 @@ export function collection(id) {
   const key = tmdbKey.get();
   if (!key || !id) return Promise.resolve([]);
   if (collMem.has(id)) return collMem.get(id);
-  const p = (async () => {
+  const p = kept('t:c:' + id, 14 * 864e5, async () => {
     await slot();
     try {
       const j = await tmdbGet(`collection/${encodeURIComponent(id)}`, key, 'fr-FR');
       return ((j && j.parts) || []).slice().sort((a, b) => String(a.release_date || '9').localeCompare(String(b.release_date || '9')))
         .map((m) => ({ title: m.title || m.name, original: m.original_title || m.original_name, year: String(m.release_date || '').slice(0, 4) }));
     } catch { return null; } finally { free(); }
-  })();
-  collMem.set(id, p);
+  });
+  bound(collMem, 30).set(id, p);
   p.then((v) => { if (!v) collMem.delete(id); });
   return p;
 }
@@ -442,7 +480,8 @@ export async function details(item) {
   }
   const mk = kind + ':' + id;
   if (detailMem.has(mk)) return detailMem.get(mk);
-  const p = (async () => {
+  // Films : 14 jours. Séries : 3 jours (nouvelles saisons).
+  const p = kept('t:d:' + mk, (kind === 'movie' ? 14 : 3) * 864e5, async () => {
     await slot();
     try {
       const j = await tmdbGet(`${kind}/${id}?append_to_response=credits,recommendations,similar,videos&include_video_language=fr,en`, key, 'fr-FR');
@@ -461,8 +500,8 @@ export async function details(item) {
         near: near.map((m) => ({ title: m.title || m.name, original: m.original_title || m.original_name, year: String(m.release_date || m.first_air_date || '').slice(0, 4) })),
       };
     } catch { return null; } finally { free(); }
-  })();
-  detailMem.set(mk, p);
+  });
+  bound(detailMem, 60).set(mk, p);
   p.then((v) => { if (!v) detailMem.delete(mk); });
   return p;
 }

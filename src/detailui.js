@@ -1,7 +1,6 @@
 // Fiche d’un film ou d’une série, acteurs, saisons, titres proches.
 import { dlButton, seasonButton, downloadMany, launch, fileUrl } from './downloadsui.js';
 import { fileSize, sumSizes, sizeLabel } from './dlsize.js';
-import * as api from './api.js';
 import { yearSpan, details, collection, person, byDate, cleanTitle, nice, episodeStills, episodePlots } from './tmdb.js';
 import { createIndex, norm } from './search.js';
 import { focus, current } from './nav.js';
@@ -13,7 +12,8 @@ import { epName, hours, clock, age, fmt } from './format.js';
 import { S } from './state.js';
 import { toast } from './ui.js';
 import { trailerScreen } from './native.js';
-import { hash, infoReady } from './heroui.js';
+import { hash } from './heroui.js';
+import { info as ficheOf, infoReady, refresh } from './fiches.js';
 import { app } from './app.js';
 import { likeButton, rowEl, titleOf2, cardEl, wireCards, seen, getImage, epBar } from './rows.js';
 import { pushRecent } from './livetv.js';
@@ -440,7 +440,7 @@ export async function open(it, card) {
   if (bg) { const im = new Image(), on = () => { im.onload = im.onerror = null; m.classList.add('bd-on'); }; im.onload = im.onerror = on; im.src = bg; setTimeout(on, 900); } else m.classList.add('bd-on');
   const warm = infoReady(it);
   const noInfo = (e) => ({ seasons: {}, info: {}, err: (e && e.message) || '' });
-  const infoP = warm ? Promise.resolve(warm) : it.type === 'series' ? api.seriesInfo(S.acct, verId(it)).catch(noInfo) : api.vodInfo(S.acct, it.id);
+  const infoP = warm ? Promise.resolve(warm) : it.type === 'series' ? ficheOf('series', verId(it), it.added).catch(noInfo) : ficheOf('movie', it.id).catch(() => ({}));
   plotMore(m);
   fillDetails(m, it, infoP);
   const close = () => closeDetail(m, lastFocus);
@@ -454,7 +454,7 @@ export async function open(it, card) {
   let db = null, setVerUi = () => {};
   const many = it.vars && it.vars.length > 1;
   // Film en plusieurs versions : le bouton demande laquelle, avec sa taille ; la fiche (et la lecture) passent sur la version téléchargée.
-  const askFilm = (b) => askVersion(it.vars, chosen(it).id, (v) => fileSize('m' + v.id, () => (String(v.id) === String(it.id) ? infoP : api.vodInfo(S.acct, v.id)), fileUrl(it, v)),
+  const askFilm = (b) => askVersion(it.vars, chosen(it).id, (v) => fileSize('m' + v.id, () => (String(v.id) === String(it.id) ? infoP : ficheOf('movie', v.id).catch(() => ({}))), fileUrl(it, v)),
     (id) => { rememberQ(it, id); setVerUi(id); b._draw(); launch(it); }, b);
   if (it.type === 'movie') { db = dlButton(it, false, many ? askFilm : null); if (db) { db.classList.add('chip'); sec.appendChild(db); } }
   // Place selon la largeur, et de nouveau si elle change fiche ouverte (rotation : la bande-annonce passe en paysage puis revient).
@@ -488,7 +488,7 @@ export async function open(it, card) {
       if (!Object.keys(got.seasons).length) {
         for (const v of (it.vars || [])) {
           if (String(v.id) === String(verId(it))) continue;
-          const g = await api.seriesInfo(S.acct, v.id).catch(noInfo);
+          const g = await ficheOf('series', v.id, it.added).catch(noInfo);
           if (Object.keys(g.seasons).length) { setVer(it, v.id); got = g; break; }
         }
       }
@@ -496,13 +496,13 @@ export async function open(it, card) {
     };
     if (!Object.keys(info.seasons).length) { info = await refill(info); }
     const infos = new Map(); // versions déjà demandées pour connaître leur taille
-    const infoOf = async (id) => { if (String(id) === String(verId(it))) return info; if (!infos.has(id)) infos.set(id, await api.seriesInfo(S.acct, id).catch(noInfo)); return infos.get(id); };
+    const infoOf = async (id) => { if (String(id) === String(verId(it))) return info; if (!infos.has(id)) infos.set(id, await ficheOf('series', id, it.added).catch(noInfo)); return infos.get(id); };
     const switchVer = async (id) => {
       setVer(it, id);
       const n = ++turn;
       act.classList.add('wait'); // les boutons gardent leur place pendant le chargement de l'autre version
       $('#eps', m).innerHTML = '<div class="sk ep-sk"></div><div class="sk ep-sk"></div><div class="sk ep-sk"></div>';
-      const kept = infos.get(id), got = kept && Object.keys(kept.seasons).length ? kept : await api.seriesInfo(S.acct, id).catch(noInfo);
+      const kept = infos.get(id), got = kept && Object.keys(kept.seasons).length ? kept : await ficheOf('series', id, it.added).catch(noInfo);
       if (!m.parentNode || n !== turn) return;
       info = got;
       act.classList.remove('wait');
@@ -522,7 +522,8 @@ export async function open(it, card) {
       const eps = take(info);
       if (eps.length) downloadMany(eps); else toast('Indisponible dans cette version');
     }, b);
-    const render = (changed) => {
+    let shown = null; // saison affichée
+    const render = (changed, keepS) => {
       const seasons = Object.keys(info.seasons);
       m.querySelectorAll('.sn-bar, .ep-head').forEach((e) => e.remove());
       $('#eps', m).innerHTML = '';
@@ -531,7 +532,7 @@ export async function open(it, card) {
         $('.btn', box).onclick = async () => {
           const n = ++turn;
           $('#eps', m).innerHTML = '<div class="sk ep-sk"></div><div class="sk ep-sk"></div><div class="sk ep-sk"></div>';
-          const got = await refill(await api.seriesInfo(S.acct, verId(it)).catch(noInfo));
+          const got = await refill(await ficheOf('series', verId(it), it.added).catch(noInfo));
           if (!m.parentNode || n !== turn) return;
           info = got; render(true);
         };
@@ -542,7 +543,7 @@ export async function open(it, card) {
       { const f0 = seasons.length && info.seasons[seasons[0]][0], lg = f0 && langOf(f0.title); if (lg) { m.dataset.lang = lg; withLang(m); } }
       if (info.info && info.info.plot && !it.plot) { $('.plot', m).textContent = info.info.plot; plotMore(m); }
       const queueOf = (s) => episodesOf(it, info, s);
-      let shown = seasons[0];
+      shown = seasons[0];
       // Télécharger la saison affichée, ou toute la série : la feuille dit combien d'épisodes avant de lancer.
       const nEp = (n) => n + ' épisode' + (n > 1 ? 's' : '');
       const dlB = seasons.length ? seasonButton(() => (info.seasons[shown] ? queueOf(shown) : []), (from) => {
@@ -587,7 +588,7 @@ export async function open(it, card) {
         const s0 = seasons[0];
         mainBtn(`Lecture · S${s0} É${info.seasons[s0][0].num}`, () => { const q = queueOf(s0); leaveFor(m); play(q[0], q, 0); });
       } else { const b = $('.btn.primary', act); if (b) b.remove(); }
-      const startS = at >= 0 ? pr.ep.season : seasons[0];
+      const startS = keepS && info.seasons[keepS] ? keepS : at >= 0 ? pr.ep.season : seasons[0];
       const side = document.documentElement.classList.contains('side');
       const head = h('<div class="ep-head"><h3>Épisodes</h3></div>');
       if (seasons.length && !(side && seasons.length > 1)) eps.parentNode.insertBefore(head, eps);
@@ -629,6 +630,16 @@ export async function open(it, card) {
       }
     };
     render(false);
+    // Liste venue du cache et ancienne : redemandée une fois, et redessinée sur place (saison, défilement et sélection gardés) si elle a changé.
+    { const n = turn, vid = String(verId(it));
+      refresh(it).then((got) => {
+        if (!got || !m.isConnected || n !== turn || vid !== String(verId(it)) || S.playing || [...document.querySelectorAll('.modal')].pop() !== m) return;
+        const box = $('.d-card', m), top = box.scrollTop, f = m.contains(current()) ? current() : null, main = f && f.classList.contains('primary'), ep = f && f._ep, sn = f && f._s;
+        info = got; render(true, shown);
+        box.scrollTop = top;
+        if (f && !f.isConnected) focus((main && $('.btn.primary', act)) || [...m.querySelectorAll('.ep, .sn')].filter((e) => (ep ? e._ep === ep : sn && e._s === sn))[0] || $('.btn.primary', act) || like, false, onTouch());
+        box.scrollTop = top;
+      }); }
     if (want) { const b = $('.btn.primary', act); if (b && b.classList.contains('wait')) { b.classList.remove('wait'); const l = $('span', b); if (l) l.textContent = 'Lecture'; } else if (b) b.click(); }
   }
 }

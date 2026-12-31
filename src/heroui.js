@@ -1,8 +1,7 @@
 // Bandeau d’accueil et informations du fournisseur sur un titre.
 import { verId } from './library.js';
-import * as api from './api.js';
 import { enrich, details, nice } from './tmdb.js';
-import { idbGet, idbSet } from './cache.js';
+import { infoQuiet } from './fiches.js';
 import { $, h } from './dom.js';
 import { cleanCat } from './channels.js';
 import { S } from './state.js';
@@ -56,18 +55,11 @@ function providerInfo(it) {
   const k = it.type + it.id;
   if (piMem.has(k)) return piMem.get(k);
   const p = (async () => {
-    // Fiche déjà reçue du serveur dans les 14 derniers jours : aucune requête.
-    const ck = 'pi:' + ckey() + ':' + k;
-    const old = await idbGet(ck);
-    if (old && old.v && Date.now() - old.at < 14 * 864e5) return old.v;
-    try {
-      const i = it.type === 'series' ? (await api.seriesInfo(S.acct, it.id, true)).info : await api.vodInfo(S.acct, it.id, true);
-      if (!i) throw new Error('indisponible'); // pas de mémorisation d'un échec : nouvel essai plus tard
-      const bd = [].concat(i.backdrop_path || [])[0];
-      const v = { backdrop: /^https?:\/\//i.test(bd || '') ? bd : null, poster: i.movie_image || i.cover, plot: i.plot || i.description, rating: +i.rating || 0, year: String(i.releasedate || i.releaseDate || '').slice(0, 4) };
-      idbSet(ck, { v, at: Date.now() });
-      return v;
-    } catch { piMem.delete(k); return null; }
+    // Fiche gardée (celle qui s'ouvrira au clic) : un seul appel au serveur pour la bannière et la fiche.
+    const r = await infoQuiet(it.type, verId(it), it.added), i = r && (it.type === 'series' ? r.info : r);
+    if (!i) { piMem.delete(k); return null; } // un échec n'est pas retenu : nouvel essai plus tard
+    const bd = [].concat(i.backdrop_path || [])[0];
+    return { backdrop: /^https?:\/\//i.test(bd || '') ? bd : null, poster: i.movie_image || i.cover, plot: i.plot || i.description, rating: +i.rating || 0, year: String(i.releasedate || i.releaseDate || '').slice(0, 4) };
   })();
   piMem.set(k, p);
   return p;
@@ -148,22 +140,13 @@ export function bindSwipe(hero, parts, can, go) {
     } else snap();
   }, { passive: true });
 }
-// Préchargement de la fiche : quand on s'attarde sur un titre (~0,7 s), sa fiche TMDB et sa liste d'épisodes sont demandées d'avance.
-// Les appels au serveur IPTV passent par la file discrète (un à la fois, espacés, suspendus en cas d'erreur) ; au clic, on n'utilise
-// que ce qui est déjà arrivé, sans jamais attendre un préchargement en cours.
-const infoMem = new Map();
-const infoKey = (it) => it.type + verId(it);
-export function infoReady(it) { const h = infoMem.get(infoKey(it)); return h && h.v && Date.now() - h.at < 180000 && (it.type !== 'series' || Object.keys(h.v.seasons || {}).length) ? h.v : null; } // une liste vide n'est jamais gardée
+// Préchargement de la fiche : quand on s'attarde sur un titre (~0,3 s) ou au premier contact, sa fiche TMDB et sa liste d'épisodes sont préparées.
+// Déjà gardées sur l'appareil : relues, sans appel. Sinon le serveur IPTV est appelé par la file discrète (un à la fois, espacés, suspendus en cas
+// d'erreur) ; au clic, on n'utilise que ce qui est déjà arrivé, sans jamais attendre un préchargement encore dans la file.
 export function warmInfo(it) {
   if (!it || it.type === 'live') return;
   details(it).catch(() => {});
-  const k = infoKey(it), old = infoMem.get(k);
-  if (old && (old.busy || Date.now() - old.at < 180000)) return;
-  const rec = { busy: true, at: Date.now(), v: null };
-  infoMem.set(k, rec);
-  (it.type === 'series' ? api.seriesInfo(S.acct, verId(it), true) : api.vodInfo(S.acct, it.id, true))
-    .then((v) => { rec.v = v || null; rec.at = Date.now(); }).catch(() => {}).then(() => { rec.busy = false; if (!rec.v) infoMem.delete(k); });
-  if (infoMem.size > 40) infoMem.delete(infoMem.keys().next().value);
+  infoQuiet(it.type, verId(it), it.added);
 }
 export function hover(c, it) {
   clearTimeout(S.heroT); clearTimeout(S.warmT);

@@ -1,11 +1,10 @@
 // Fin d’une lecture : retour à la fiche, et la suite proposée quand la vidéo est allée au bout (épisode suivant, sinon titres similaires).
-import * as api from './api.js';
 import { focus, current } from './nav.js';
 import { $, h } from './dom.js';
 import { S } from './state.js';
 import { app } from './app.js';
 import { rowEl, titleOf2 } from './rows.js';
-import { infoReady } from './heroui.js';
+import { info as ficheOf } from './fiches.js';
 import { verId } from './library.js';
 import { open, backToCard, leaveFor, similarTo, episodesOf } from './detailui.js';
 import { play, saveProgress } from './playback.js';
@@ -13,7 +12,7 @@ import { play, saveProgress } from './playback.js';
 // Épisode qui suit `ep`, saisons suivantes comprises (la file du lecteur s’arrête à la fin d’une saison).
 async function nextEpisode(ep) {
   try {
-    const info = infoReady(ep.parent) || await api.seriesInfo(S.acct, verId(ep.parent));
+    const info = await ficheOf('series', verId(ep.parent), ep.parent.added);
     const seasons = Object.keys(info.seasons);
     let n = seasons.indexOf(String(ep.season));
     if (n < 0) return null;
