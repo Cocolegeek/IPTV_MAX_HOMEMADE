@@ -67,17 +67,18 @@ export async function refreshStudios() {
   try {
     for (const t of ['movies', 'series']) {
       let changed = false;
-      for (const b of c[t].length ? BRANDS[t] : []) {
-        const old = store().by[t + b.k];
-        if (old && old.v === VER && Date.now() - old.at < WEEK) continue;
-        if (S.playing || S.cat !== c || !S.acct || ckey() !== of) return;
-        const r = await studioTitles(t === 'movies' ? 'movie' : 'tv', b).catch(() => null);
-        if (!r || S.cat !== c || !S.acct || ckey() !== of) return;
-        const found = b.is.test(r.name) ? matchTrend(r.list, c.movies, c.series, (k) => titleMap(k === 'movie' ? c.movies : c.series)) : [];
-        const d = store(); d.by[t + b.k] = { v: VER, at: Date.now(), logo: r.logo, ids: found.map((x) => x.id) };
-        kv.set('studios', d); changed = true;
-      }
-      if (changed && S.tab !== t) dropPane(t); // l'onglet affiché ne change pas sous les yeux
+      try {
+        for (const b of c[t].length ? BRANDS[t] : []) {
+          const old = store().by[t + b.k];
+          if (old && old.v === VER && Date.now() - old.at < WEEK) continue;
+          if (S.playing || S.cat !== c || !S.acct || ckey() !== of) return;
+          const r = await studioTitles(t === 'movies' ? 'movie' : 'tv', b).catch(() => null);
+          if (!r || S.cat !== c || !S.acct || ckey() !== of) return;
+          const found = b.is.test(r.name) ? matchTrend(r.list, c.movies, c.series, (k) => titleMap(k === 'movie' ? c.movies : c.series)) : [];
+          const d = store(); d.by[t + b.k] = { v: VER, at: Date.now(), logo: r.logo, ids: found.map((x) => x.id) };
+          kv.set('studios', d); changed = true;
+        }
+      } finally { if (changed && S.tab !== t) dropPane(t); } // même interrompu : les marques déjà trouvées s'affichent ; l'onglet affiché ne change pas sous les yeux
     }
   } finally { busy = false; }
 }

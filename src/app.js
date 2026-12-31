@@ -522,6 +522,12 @@ function goHome() {
 export function showTab(t, enter) {
   if (offlineMode && t !== 'settings') t = 'downloads'; // sans réseau : rien d'autre à montrer
   if (S.pending) { S.cat = S.pending; S.pending = null; for (const k in panes) dropPane(k); setTimeout(prepareIndex, 3000); }
+  // Studio, plateforme, catégorie ou tri : valables tant qu'on reste dans l'onglet (une fiche ou une lecture n'en sort pas) ; effacés en le quittant.
+  const from = S.tab;
+  if (from !== t && (from === 'movies' || from === 'series') && (catSel[from] || sortSel[from])) {
+    catSel[from] = null; sortSel[from] = ''; dropPane(from);
+    setTimeout(() => later(() => prebuild(from)), 1200); // refait hors écran : l'onglet s'ouvre aussi vite que d'habitude
+  }
   // Un appui sur l'onglet TV (en venant d'ailleurs ou depuis la recherche) revient toujours au menu TV par défaut : recherche, groupe et catégorie effacés.
   if (t === 'live' && enter) { resetTv(); dropPane('live'); }
   const main = $('#main');
