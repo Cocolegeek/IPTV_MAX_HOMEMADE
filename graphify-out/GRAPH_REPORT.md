@@ -1,7 +1,7 @@
 # Graph Report - IPTV_MAX_HOMEMADE  (2026-12-31)
 
 ## Corpus Check
-- 190 files · ~259,899 words
+- 190 files · ~260,098 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 33 file(s) not represented in the graph (top: .xml 9, .woff2 9, (none) 5)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `95941f7a`
+- Built from commit: `df2de08a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -723,16 +723,16 @@ Nodes (6): demoEpisodes(), demoVod(), img(), MOVIES, SHOWS, url()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `État du projet (au 5 décembre 2026)` connect `État du projet (au 5 décembre 2026)` to `potimarron.lua`, `PlayerActivity`, `api.js`, `tmdb.js`, `quality.js`, `detailui.js`, `tvpage.js`, `tvtab.js`, `nav.js`, `mpv.js`, `main.js`, `screens.js`, `settingsui.js`, `Icon`, `livetv.js`, `details`, `catalog.test.js`, `playback.js`, `Lot « Direct, séries, réglages » (3 déc.)`, `app.js`, `channels.js`, `rows.js`, `heroui.js`, `sportRows`, `sportdata.js`, `downloadsui.js`, `athletes.js`, `norm`, `Player.Listener`, `com.getcapacitor.PluginCall`, `.refresh`, `Potimarron : rendu 3D, animation et logos`, `core.test.js`, `bande-annonce.mjs`?**
-  _High betweenness centrality (0.253) - this node is a cross-community bridge._
+  _High betweenness centrality (0.244) - this node is a cross-community bridge._
 - **Are the 8 inferred relationships involving `PlayerActivity` (e.g. with `23 déc. 2026 : bascule des lecteurs Android, catalogue nettoyé` and `27 déc. 2026 : film absent de « Poursuivre la lecture » (signalé par Aurèle, Windows)`) actually correct?**
   _`PlayerActivity` has 8 INFERRED edges - model-reasoned connections that need verification._
 - **Should `potimarron.lua` be split into smaller, more focused modules?**
   _Cohesion score 0.05126646403242148 - nodes in this community are weakly interconnected._
 - **Why does `PlayerActivity` connect `PlayerActivity` to `PlayerActivity.java`, `detailui.js`, `Icon`, `DownloadService`, `catalog.test.js`, `État du projet (au 5 décembre 2026)`, `Lot « Direct, séries, réglages » (3 déc.)`, `VlcPlayer`, `heroui.js`, `Player.Listener`, `MiniPlayer.java`, `.refresh`, `Pick`, `TvMode`?**
-  _High betweenness centrality (0.161) - this node is a cross-community bridge._
+  _High betweenness centrality (0.175) - this node is a cross-community bridge._
 - **Are the 145 inferred relationships involving `Lot « Direct, séries, réglages » (3 déc.)` (e.g. with `.immersive()` and `NativePlayerPlugin`) actually correct?**
   _`Lot « Direct, séries, réglages » (3 déc.)` has 145 INFERRED edges - model-reasoned connections that need verification._
 - **Should `DownloadService.java` be split into smaller, more focused modules?**
   _Cohesion score 0.09116809116809117 - nodes in this community are weakly interconnected._
 - **Why does `Lot « Direct, séries, réglages » (3 déc.)` connect `Lot « Direct, séries, réglages » (3 déc.)` to `potimarron.lua`, `PlayerActivity`, `api.js`, `tmdb.js`, `detailui.js`, `tvtab.js`, `nav.js`, `screens.js`, `settingsui.js`, `livetv.js`, `details`, `catalog.test.js`, `État du projet (au 5 décembre 2026)`, `playback.js`, `app.js`, `channels.js`, `esc`, `rows.js`, `heroui.js`, `fiches.js`, `downloadsui.js`, `ref_node_fs`, `athletes.js`, `Player.Listener`, `com.getcapacitor.PluginCall`, `.refresh`, `groupLive`, `bande-annonce.mjs`, `enrich`, `TvMode`?**
-  _High betweenness centrality (0.132) - this node is a cross-community bridge._
+  _High betweenness centrality (0.145) - this node is a cross-community bridge._

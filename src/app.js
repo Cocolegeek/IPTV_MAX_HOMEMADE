@@ -632,7 +632,7 @@ export function setCat(t, name) { catSel[t] = name; if (t === 'live') { S.tvView
 export function swapStudio(t, sel, k) {
   const main = $('#main'), y = main.scrollTop, xs = [...main.querySelectorAll('.studios .row-scroll')].map((r) => r.scrollLeft);
   setCat(t, catSel[t] === sel ? null : sel);
-  if (panes[t]) panes[t].el.style.animation = 'none';
+  if (panes[t]) { const st = panes[t].el.style; st.animation = 'none'; st.minHeight = y + main.clientHeight + 'px'; } // peu de titres : la page garde assez de hauteur pour ne pas remonter
   main.querySelectorAll('.studios .row-scroll').forEach((r, i) => { r.scrollLeft = xs[i] || 0; });
   const c = main.querySelector('.stu[data-k="' + k + '"]');
   if (c) focus(c, false, document.documentElement.classList.contains('touch'));

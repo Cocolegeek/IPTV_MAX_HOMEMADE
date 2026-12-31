@@ -2412,7 +2412,7 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
 .stu{-webkit-flex:0 0 auto;flex:0 0 auto;position:relative;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;width:14rem;height:7.9rem;margin-right:.75rem;padding:1.5rem 2rem;box-sizing:border-box;border-radius:.7rem;background:#1a1d27;background:linear-gradient(150deg,#232734,#151821);cursor:pointer;transition:transform .18s ease-out}
 .stu i{display:block;width:100%;height:100%;background-size:contain;background-position:center;background-repeat:no-repeat}
 .stu b{font-size:1.25rem;font-weight:700;text-align:center;color:#fff}
-.stu.focus{z-index:2;-webkit-transform:scale(1.06);transform:scale(1.06);background:linear-gradient(150deg,#353b4d,#222735);box-shadow:0 0 0 3px #fff,0 14px 34px rgba(0,0,0,.6)}
+.stu.focus{z-index:2;-webkit-transform:scale(1.06);transform:scale(1.06);background:var(--b);box-shadow:0 0 0 3px #fff,0 14px 34px rgba(0,0,0,.6)}
 .touch .stu.focus,.low .stu.focus{-webkit-transform:none;transform:none}
 .touch .stu.focus{box-shadow:none;background:linear-gradient(150deg,#232734,#151821)}
 @media (max-width:640px){.stu{width:9rem;height:5.1rem;margin-right:.55rem;padding:1rem 1.2rem}.stu b{font-size:1rem}}
@@ -2425,8 +2425,11 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
 .cr.tune:after,.cr.air:after{content:"";position:absolute;top:1.15rem;right:1rem;width:.5rem;height:.5rem;border-radius:50%;background:#ee1c25}
 .cr.tune:after{opacity:.35}
 .cr.tune .cr-t b,.cr.air .cr-t b{padding-right:1.2rem}
-/* Vignette active : cerclée de blanc, les autres de sa rangée en retrait. */
-.stu.on{background:linear-gradient(150deg,#3d4459,#262b3a);box-shadow:0 0 0 2px #fff}
-.has-on .stu:not(.on):not(.focus) i,.has-on .stu:not(.on):not(.focus) b,.touch .has-on .stu:not(.on) i{opacity:.5}
-.touch .stu.on.focus{background:linear-gradient(150deg,#3d4459,#262b3a);box-shadow:0 0 0 2px #fff}
+/* Vignette choisie : couleur de la marque, logo tout blanc, cerclée ; les autres de sa rangée en retrait. */
+.stu.on,.touch .stu.on.focus{background:var(--b);box-shadow:0 0 0 2px #fff}
 .stu.on.focus{box-shadow:0 0 0 4px #fff,0 14px 34px rgba(0,0,0,.6)}
+.stu.on i,.stu.focus i{filter:brightness(0) invert(1)}
+.touch .stu.focus:not(.on) i{filter:none}
+.has-on .stu:not(.on):not(.focus) i,.has-on .stu:not(.on):not(.focus) b,.touch .has-on .stu:not(.on) i{opacity:.5}
+.stu.raw{isolation:isolate}
+.stu.raw i,.stu.raw.on i,.stu.raw.focus i{filter:none;mix-blend-mode:screen}

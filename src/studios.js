@@ -11,25 +11,25 @@ import { fresh, getImage } from './rows.js';
 import { ckey, dropPane, swapStudio, catSel } from './app.js';
 
 // `ids` : studios TMDB ; `net` : chaînes ou plateformes de production TMDB (séries) ; `prov` : catalogue français de la plateforme ; le premier numéro
-// donne le logo ; `is` : le nom TMDB doit correspondre, sinon la marque est ignorée.
+// donne le logo ; `c` : couleurs de la marque ; `raw` : lettres blanches sur un pavé noir, le logo d'origine est gardé et le noir s'efface (style.css) ; `is` : le nom TMDB doit correspondre, sinon la marque est ignorée.
 const PLATFORMS = [
-  { k: 'netflix', name: 'Netflix', net: [213], prov: 8, is: /netflix/i },
-  { k: 'hbo', name: 'HBO Max', net: [3186, 49], prov: 1899, is: /hbo/i },
-  { k: 'disneyplus', name: 'Disney+', net: [2739], prov: 337, is: /disney/i },
-  { k: 'prime', name: 'Prime Video', net: [1024], prov: 119, is: /prime|amazon/i },
-  { k: 'appletv', name: 'Apple TV', net: [2552], prov: 350, is: /apple/i },
-  { k: 'canal', name: 'Canal+', net: [285], prov: 381, is: /canal/i },
-  { k: 'paramountplus', name: 'Paramount+', net: [4330], prov: 531, is: /paramount/i },
+  { k: 'netflix', name: 'Netflix', net: [213], prov: 8, c: '#e50914,#8d060d', is: /netflix/i },
+  { k: 'hbo', name: 'HBO Max', net: [3186, 49], prov: 1899, c: '#7a35f0,#3b129a', is: /hbo/i },
+  { k: 'disneyplus', name: 'Disney+', net: [2739], prov: 337, c: '#13829a,#07313f', is: /disney/i },
+  { k: 'prime', name: 'Prime Video', net: [1024], prov: 119, c: '#1a86ff,#0b4fae', is: /prime|amazon/i },
+  { k: 'appletv', name: 'Apple TV', net: [2552], prov: 350, c: '#6b7280,#30343d', is: /apple/i },
+  { k: 'canal', name: 'Canal+', raw: true, net: [285], prov: 381, c: '#2a2a2a,#000000', is: /canal/i },
+  { k: 'paramountplus', name: 'Paramount+', net: [4330], prov: 531, c: '#1470ff,#0a3f9e', is: /paramount/i },
 ];
 const STUDIOS = [
-  { k: 'disney', name: 'Disney', ids: [2, 6125], is: /disney/i },
-  { k: 'pixar', name: 'Pixar', ids: [3], is: /pixar/i },
-  { k: 'marvel', name: 'Marvel', ids: [420, 7505], is: /marvel/i },
-  { k: 'dreamworks', name: 'DreamWorks', ids: [521], is: /dreamworks/i },
-  { k: 'dc', name: 'DC', ids: [9993, 128064, 184898, 429], is: /\bdc\b/i },
-  { k: 'lucasfilm', name: 'Lucasfilm', ids: [1], is: /lucasfilm/i },
-  { k: 'illumination', name: 'Illumination', ids: [6704], is: /illumination/i },
-  { k: 'ghibli', name: 'Studio Ghibli', ids: [10342], is: /ghibli/i },
+  { k: 'disney', name: 'Disney', ids: [2, 6125], c: '#1c46c4,#0a1f6b', is: /disney/i },
+  { k: 'pixar', name: 'Pixar', ids: [3], c: '#3f8fd6,#1b5490', is: /pixar/i },
+  { k: 'marvel', name: 'Marvel', ids: [420, 7505], c: '#ec1d24,#9d0f14', is: /marvel/i },
+  { k: 'dreamworks', name: 'DreamWorks', ids: [521], c: '#2f6fd0,#123a80', is: /dreamworks/i },
+  { k: 'dc', name: 'DC', ids: [9993, 128064, 184898, 429], c: '#0a7cf5,#0547a0', is: /\bdc\b/i },
+  { k: 'lucasfilm', name: 'Lucasfilm', ids: [1], c: '#a8843a,#5f4716', is: /lucasfilm/i },
+  { k: 'illumination', name: 'Illumination', ids: [6704], c: '#dca30c,#96690a', is: /illumination/i },
+  { k: 'ghibli', name: 'Studio Ghibli', ids: [10342], c: '#46a5c9,#216a88', is: /ghibli/i },
 ];
 const BRANDS = { movies: STUDIOS.concat(PLATFORMS), series: PLATFORMS };
 const VER = 2; // à augmenter quand la façon de trouver les titres change : les listes gardées sont refaites
@@ -43,14 +43,16 @@ export const catLabel = (t, sel) => { const b = brand(t, sel); return b ? b.name
 const itemsOf = (t, e) => { const type = t === 'movies' ? 'movie' : 'series'; return e.ids.map((id) => fresh({ type, id })).filter((x, i, a) => x.name && a.indexOf(x) === i); };
 export function studioItems(t, sel) { const b = brand(t, sel), e = b && store().by[t + b.k]; return e ? itemsOf(t, e) : []; }
 
-// Rangée de vignettes : logo clair sur fond sombre ; le nom écrit tant que le logo n'est pas là (ou s'il n'existe pas).
+// Rangée de vignettes : logo clair sur fond sombre, couleur de la marque sur la vignette sélectionnée ou choisie ; le nom écrit tant que le logo n'est pas là (ou s'il n'existe pas).
 export const studioRows = (t) => (t === 'movies' ? [['Studios', STUDIOS], ['Plateformes', PLATFORMS]] : [['Plateformes', PLATFORMS]]).map(([title, l]) => brandRow(t, title, l)).filter(Boolean);
 function brandRow(t, title, brands) {
   const by = store().by, l = brands.filter((b) => { const e = by[t + b.k]; return e && itemsOf(t, e).length >= MIN; });
   if (!l.length) return null;
   const el = h(`<section class="row studios"><h2>${title}</h2><div class="row-scroll"></div></section>`);
   l.forEach((b) => {
-    const c = h(`<div class="stu" data-f role="button" aria-label="${esc(b.name)}"><b>${esc(b.name)}</b></div>`), logo = by[t + b.k].logo;
+    const c = h(`<div class="stu" data-f role="button" aria-label="${esc(b.name)}"><b>${esc(b.name)}</b></div>`), logo = b.raw ? (by[t + b.k].logo || '').replace(/_filter\([^)]*\)/, '') : by[t + b.k].logo;
+    c.style.setProperty('--b', `linear-gradient(150deg,${b.c})`);
+    if (b.raw) c.classList.add('raw');
     if (logo) getImage(logo, (u) => { const i = h('<i></i>'); i.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; c.innerHTML = ''; c.appendChild(i); });
     c.dataset.k = b.k;
     if (catSel[t] === PRE + b.k) { c.classList.add('on'); c.setAttribute('aria-pressed', 'true'); el.classList.add('has-on'); }
