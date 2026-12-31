@@ -51,7 +51,12 @@ S.tab = 'home';
 document.documentElement.classList.toggle('low', S.st.lowPower);
 // Menu : barre du haut, ou barre latérale (télévision par défaut). Jamais sur téléphone : il garde sa barre du bas et sa recherche en liste.
 // Taille du texte : tout est en rem, la page entière suit.
-export const applyText = () => document.documentElement.style.setProperty('--ui', { l: 1.12, xl: 1.25 }[S.st.uiSize] || 1);
+export const applyText = () => {
+  const el = document.documentElement;
+  el.style.setProperty('--ui', { l: 1.12, xl: 1.25 }[S.st.uiSize] || 1);
+  el.classList.toggle('short', window.innerHeight / parseFloat(getComputedStyle(el).fontSize) < 44.5); // peu de hauteur pour la taille du texte : bannière resserrée (style.css)
+};
+addEventListener('resize', () => applyText());
 applyText();
 document.documentElement.classList.toggle('istv', !!isTv);
 // Téléphone : barre latérale seulement en paysage (écran plus large que 640 px), par défaut (réglable) ; en portrait il garde sa barre du bas.

@@ -2437,3 +2437,14 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
 .mood,.mood i{position:fixed;top:0;right:0;bottom:0;left:0;z-index:0;pointer-events:none}
 .mood i{opacity:0;transition:opacity .5s ease-out}
 .low .mood i{transition:none}
+/* Films et Séries sur télévision, écran bas par rapport au texte (960 x 540, courant sur les boîtiers, ou interface agrandie ; classe `short` posée par applyText) :
+   bannière resserrée, titre sur une ligne, toujours un espace net sous les filtres. */
+@media (min-width:641px){
+  html.side.short .p-movies .hero,html.side.short .p-series .hero{min-height:15.8rem}
+  html.side.short .hero .catbar.on-hero{top:1rem}
+  html.side.short .hero .catbar .chip{height:2.5rem}
+  html.side.short .p-movies .hero-txt,html.side.short .p-series .hero-txt{bottom:1.4rem;max-width:44rem}
+  html.side.short .p-movies .hero p,html.side.short .p-series .hero p{display:none}
+  html.side.short .p-movies .hero h1,html.side.short .p-series .hero h1{font-size:calc(2rem * var(--ts,1));line-height:1.15;margin:0 0 .2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  html.side.short .p-movies .hero-actions,html.side.short .p-series .hero-actions{margin-top:.6rem}
+}
