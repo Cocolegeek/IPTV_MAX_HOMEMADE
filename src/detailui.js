@@ -59,6 +59,7 @@ export function titleMap(list) {
   if (t.at < list.length) { clearTimeout(t.t); t.t = 0; fillTitles(t, list.length); }
   return t.map;
 }
+export const titlesReady = (list) => titleState(list).at >= list.length;
 export function warmTitles(list, then) {
   const t = titleState(list);
   const run = () => { t.t = 0; fillTitles(t, Math.min(list.length, t.at + 700)); if (t.at < list.length) t.t = setTimeout(run, 20); else if (then) then(); };

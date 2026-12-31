@@ -180,9 +180,9 @@
     "semantic_hash": ""
   },
   "src/app.js": {
-    "mtime": 1798723882.7061577,
-    "seen": 1798723919.676051,
-    "ast_hash": "10d29090ed1b0d0e1e35edd0076289f1",
+    "mtime": 1798724170.5517657,
+    "seen": 1798724285.1286237,
+    "ast_hash": "5dff0df73c673ed8fcc4db2208843b81",
     "semantic_hash": ""
   },
   "src/cache.js": {
@@ -252,9 +252,9 @@
     "semantic_hash": ""
   },
   "src/tmdb.js": {
-    "mtime": 1798706940.7665238,
-    "seen": 1798707344.758237,
-    "ast_hash": "29fc9b325b94ca3c498e38ecd30c15f4",
+    "mtime": 1798724170.5500906,
+    "seen": 1798724285.1287339,
+    "ast_hash": "b7496ce79c7be5f7b2866c42ba63c54a",
     "semantic_hash": ""
   },
   "src/update.js": {
@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "MEMORY.md": {
-    "mtime": 1798707164.270662,
-    "seen": 1798707344.7583053,
-    "ast_hash": "29e5d89a1fae2c34736fe6c059e6097f",
+    "mtime": 1798724282.3934712,
+    "seen": 1798724285.128845,
+    "ast_hash": "1ba5664ceed7f198e32e2b74caa22ac2",
     "semantic_hash": ""
   },
   "NOTICE.md": {
@@ -732,9 +732,9 @@
     "semantic_hash": ""
   },
   "docs/HISTORIQUE.md": {
-    "mtime": 1798723915.8630886,
-    "seen": 1798723919.6761787,
-    "ast_hash": "7f820d24b217f8089c5977fd318609be",
+    "mtime": 1798724282.392728,
+    "seen": 1798724285.128854,
+    "ast_hash": "cb0f780ec35dbf55d0415f99111a5262",
     "semantic_hash": ""
   },
   ".github/dependabot.yml": {
@@ -798,9 +798,9 @@
     "semantic_hash": ""
   },
   "src/detailui.js": {
-    "mtime": 1798704778.4540176,
-    "seen": 1798704931.5043187,
-    "ast_hash": "6799491312563a242f00625a471b5935",
+    "mtime": 1798724170.5495553,
+    "seen": 1798724285.128638,
+    "ast_hash": "1ea44f781610b65b12bf542e7ddad718",
     "semantic_hash": ""
   },
   "src/dom.js": {
@@ -1230,9 +1230,9 @@
     "semantic_hash": ""
   },
   "src/trends.js": {
-    "mtime": 1798656122.6679683,
-    "seen": 1798681579.739826,
-    "ast_hash": "8cc0a3aaf391f30e1ddce4e687245b8e",
+    "mtime": 1798724170.548916,
+    "seen": 1798724285.1287384,
+    "ast_hash": "526f81e83f148a95aa57517f73da02f4",
     "semantic_hash": ""
   },
   "tests/features.test.js": {
@@ -1542,9 +1542,9 @@
     "semantic_hash": ""
   },
   "src/studios.js": {
-    "mtime": 1798707164.265178,
-    "seen": 1798707344.7582302,
-    "ast_hash": "5b0a98f461e7bc1d63961cea624a2c89",
+    "mtime": 1798724207.1114511,
+    "seen": 1798724285.1287231,
+    "ast_hash": "56caba962879b34cc5d66304975e62fc",
     "semantic_hash": ""
   },
   "tests/tris.test.js": {
@@ -1587,6 +1587,192 @@
     "mtime": 1798704778.4580176,
     "seen": 1798704931.504396,
     "ast_hash": "e8040a15278bbf0bd1ffdfd76c332763",
+    "semantic_hash": ""
+  },
+  "public/studios.json": {
+    "mtime": 1798724129.1615727,
+    "seen": 1798724285.1286137,
+    "ast_hash": "b401ae1b19500815e4bae3147bde58f0",
+    "semantic_hash": ""
+  },
+  "src/brands.js": {
+    "mtime": 1798724108.1535518,
+    "seen": 1798724285.1286283,
+    "ast_hash": "8fc59a04fef9f3b92fe673ddc28f0cdf",
+    "semantic_hash": ""
+  },
+  "tests/studios.test.js": {
+    "mtime": 1798724170.553574,
+    "seen": 1798724285.1287909,
+    "ast_hash": "aa9a2842bd810beda9826658fd2e137d",
+    "semantic_hash": ""
+  },
+  "tools/studios/build.mjs": {
+    "mtime": 1798724108.1618278,
+    "seen": 1798724285.128827,
+    "ast_hash": "74967478e534f2263b9a15e471dd4386",
+    "semantic_hash": ""
+  },
+  "public/studios/amazon.png": {
+    "mtime": 1798724120.3255723,
+    "seen": 1798724285.128955,
+    "ast_hash": "98304d0e903b433fa22f458b406eee21",
+    "semantic_hash": ""
+  },
+  "public/studios/appletv.png": {
+    "mtime": 1798724121.0175724,
+    "seen": 1798724285.128957,
+    "ast_hash": "365d891e98b6d0f673d89f44e407bb5f",
+    "semantic_hash": ""
+  },
+  "public/studios/canal.png": {
+    "mtime": 1798724121.0855722,
+    "seen": 1798724285.1289587,
+    "ast_hash": "bb2010ee78197857fe8571a5c68bbb2c",
+    "semantic_hash": ""
+  },
+  "public/studios/columbia.png": {
+    "mtime": 1798724119.7695723,
+    "seen": 1798724285.12896,
+    "ast_hash": "dd4aaf16037e604926c01ebde5398f88",
+    "semantic_hash": ""
+  },
+  "public/studios/dc.png": {
+    "mtime": 1798724119.9735723,
+    "seen": 1798724285.128961,
+    "ast_hash": "7b7ade729cf29be727e3e0926cbc4e5e",
+    "semantic_hash": ""
+  },
+  "public/studios/disney.png": {
+    "mtime": 1798724119.3415723,
+    "seen": 1798724285.1289623,
+    "ast_hash": "f82653f594f40bb72c1c7f15068c9e99",
+    "semantic_hash": ""
+  },
+  "public/studios/disneyplus.png": {
+    "mtime": 1798724120.8775723,
+    "seen": 1798724285.1289635,
+    "ast_hash": "560470625a801e0e5f95643a757ebf9c",
+    "semantic_hash": ""
+  },
+  "public/studios/dreamworks.png": {
+    "mtime": 1798724119.9055722,
+    "seen": 1798724285.1289647,
+    "ast_hash": "340e7a1412eb03bd1ff304e137d0daff",
+    "semantic_hash": ""
+  },
+  "public/studios/fox.png": {
+    "mtime": 1798724119.8375723,
+    "seen": 1798724285.1289659,
+    "ast_hash": "dfc73baf1c09aeb0c7439d6e0c594aa7",
+    "semantic_hash": ""
+  },
+  "public/studios/ghibli.png": {
+    "mtime": 1798724120.5215724,
+    "seen": 1798724285.1289668,
+    "ast_hash": "96c7af9e2a17595b5f6a111e9415be33",
+    "semantic_hash": ""
+  },
+  "public/studios/hbo.png": {
+    "mtime": 1798724120.8135724,
+    "seen": 1798724285.1289682,
+    "ast_hash": "4d109d3f5334729186b487d1e73ccc7a",
+    "semantic_hash": ""
+  },
+  "public/studios/hbofilms.png": {
+    "mtime": 1798724120.3935723,
+    "seen": 1798724285.1289694,
+    "ast_hash": "6e9d0c8e76a3870a32197597d4772cb3",
+    "semantic_hash": ""
+  },
+  "public/studios/illumination.png": {
+    "mtime": 1798724120.1015723,
+    "seen": 1798724285.1289704,
+    "ast_hash": "a5be8cb9201fd3880dfecad2f0c051dd",
+    "semantic_hash": ""
+  },
+  "public/studios/lionsgate.png": {
+    "mtime": 1798724120.1695724,
+    "seen": 1798724285.1289718,
+    "ast_hash": "ee04578e78aca5b32c32b164e83d7adc",
+    "semantic_hash": ""
+  },
+  "public/studios/lucasfilm.png": {
+    "mtime": 1798724120.0375724,
+    "seen": 1798724285.128973,
+    "ast_hash": "f63cb2dac2cef015b4532420bfcaa62e",
+    "semantic_hash": ""
+  },
+  "public/studios/marvel.png": {
+    "mtime": 1798724119.4855723,
+    "seen": 1798724285.1289744,
+    "ast_hash": "f87642091cc5e5f92a08bbd89a9a2445",
+    "semantic_hash": ""
+  },
+  "public/studios/netflix.png": {
+    "mtime": 1798724120.7535722,
+    "seen": 1798724285.1289756,
+    "ast_hash": "ad3950ecfb1bbf71bae5b5b256e860ed",
+    "semantic_hash": ""
+  },
+  "public/studios/netflixfilms.png": {
+    "mtime": 1798724120.2535722,
+    "seen": 1798724285.1289766,
+    "ast_hash": "e3d5d8c95a505abfdbcdf84978fd11a3",
+    "semantic_hash": ""
+  },
+  "public/studios/paramount.png": {
+    "mtime": 1798724119.6975722,
+    "seen": 1798724285.1289778,
+    "ast_hash": "d5e0027868d7d559d212665a9f1e2132",
+    "semantic_hash": ""
+  },
+  "public/studios/paramountplus.png": {
+    "mtime": 1798724121.1495724,
+    "seen": 1798724285.1289787,
+    "ast_hash": "ddb4a2d94c2db175740de8058e592102",
+    "semantic_hash": ""
+  },
+  "public/studios/pathe.png": {
+    "mtime": 1798724120.4575722,
+    "seen": 1798724285.1289797,
+    "ast_hash": "aabf5df5bcd4737d2e2428f3316f1f7b",
+    "semantic_hash": ""
+  },
+  "public/studios/pixar.png": {
+    "mtime": 1798724119.4135723,
+    "seen": 1798724285.1289809,
+    "ast_hash": "9e14990807431e9de63fa9c8b9124c23",
+    "semantic_hash": ""
+  },
+  "public/studios/prime.png": {
+    "mtime": 1798724120.9495723,
+    "seen": 1798724285.128982,
+    "ast_hash": "21744010be079f1b8f161e5828b2d880",
+    "semantic_hash": ""
+  },
+  "public/studios/toei.png": {
+    "mtime": 1798724120.6775723,
+    "seen": 1798724285.1289835,
+    "ast_hash": "a33074154e5de67fc21c32a93cf02a1e",
+    "semantic_hash": ""
+  },
+  "public/studios/toho.png": {
+    "mtime": 1798724120.5895722,
+    "seen": 1798724285.128985,
+    "ast_hash": "0f5a3ce3d413f12849e6412366ebaebc",
+    "semantic_hash": ""
+  },
+  "public/studios/universal.png": {
+    "mtime": 1798724119.5615723,
+    "seen": 1798724285.1289864,
+    "ast_hash": "2bc7e97d5ca8776b5bfed1506c3f2b64",
+    "semantic_hash": ""
+  },
+  "public/studios/warner.png": {
+    "mtime": 1798724119.6295722,
+    "seen": 1798724285.1289878,
+    "ast_hash": "3c473523a8f0b133e6ef13144bf1a657",
     "semantic_hash": ""
   },
   "desktop/package-lock.json": {

@@ -32,7 +32,7 @@ import { homeRowInit } from './homerow.js';
 import { buildTv, resetTv } from './tvtab.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { refreshDiscover } from './discover.js';
-import { studioRows, setMood, refreshStudios, studioItems, stuSel } from './studios.js';
+import { studioRows, setMood, seedStudios, refreshStudios, studioItems, stuSel } from './studios.js';
 import { SORTS, sortOf } from './sorts.js';
 import { mustChoose, whoView } from './profilesui.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
@@ -304,6 +304,7 @@ const idleImages = (max) => new Promise((ok) => {
 });
 // Pendant l'animation : titres de l'accueil enrichis (TMDB) et autres onglets préconstruits, pour que tout soit prêt ensuite.
 function warmUp() {
+  seedStudios().catch(() => {}); // studios et plateformes prêts avant qu'on ouvre Films
   const first = (panes.home && panes.home.el.querySelectorAll('.card')) || [];
   [...first].slice(0, 10).forEach((c) => enrich(c._item));
   ['movies', 'series', 'live'].forEach((t) => later(() => prebuild(t)));
@@ -378,7 +379,7 @@ function preloadWarm(report, budget, minMs) {
 }
 // Titre montré par la bannière à l'arrivée sur un onglet (la première vignette peut être un studio, sans titre).
 const leadItem = (pane, f) => f._item || (pane.querySelector('.card') || {})._item;
-function prebuild(t) {
+export function prebuild(t) {
   if (panes[t] || !S.cat) return;
   const p = { el: h(`<div class="pane p-${t}"></div>`), scroll: 0, rows: null, focusEl: null };
   panes[t] = p;
