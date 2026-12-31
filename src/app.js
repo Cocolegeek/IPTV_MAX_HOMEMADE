@@ -32,6 +32,8 @@ import { homeRowInit } from './homerow.js';
 import { buildTv, resetTv } from './tvtab.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { refreshDiscover } from './discover.js';
+import { studioRow, refreshStudios, catLabel } from './studios.js';
+import { SORTS, sortOf } from './sorts.js';
 import { mustChoose, whoView } from './profilesui.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
 
@@ -307,6 +309,7 @@ function warmUp() {
   if (!isNative) setTimeout(() => { import('hls.js').catch(() => {}); import('mpegts.js').catch(() => {}); }, 1200);
   // 2) Programmes en cours : demandés page par page, pour ce qui est à l'écran, jamais d'avance (le serveur du fournisseur supporte mal les rafales).
   setTimeout(() => { refreshDiscover().catch(() => {}); }, 12000); // tendances et suggestions de l'accueil, prêtes pour la prochaine ouverture
+  setTimeout(() => { refreshStudios().catch(() => {}); }, 20000); // studios et plateformes : une fois par semaine, TMDB seulement
   // 3) Fiches TMDB (affiche, langue, résumé) des premiers titres de Films et de Séries.
   setTimeout(() => {
     ['movies', 'series'].forEach((t) => { const p = panes[t]; if (p) [...p.el.querySelectorAll('.card')].slice(0, 10).forEach((c) => c._item && enrich(c._item)); });
@@ -366,6 +369,8 @@ function preloadWarm(report, budget, minMs) {
     }, 120);
   });
 }
+// Titre montré par la bannière à l'arrivée sur un onglet (la première vignette peut être un studio, sans titre).
+const leadItem = (pane, f) => f._item || (pane.querySelector('.card') || {})._item;
 function prebuild(t) {
   if (panes[t] || !S.cat) return;
   const p = { el: h(`<div class="pane p-${t}"></div>`), scroll: 0, rows: null, focusEl: null };
@@ -373,7 +378,7 @@ function prebuild(t) {
   const first = buildCatalogPane(t, p.el);
   const hr = $('#hero', p.el);
   // Pas de bannière sur l'onglet Direct : sans cette garde, il écrasait celle de l'accueil.
-  if (first && hr && !p.el._feat) updateHero(first._item, hr);
+  if (first && hr && !p.el._feat) updateHero(leadItem(p.el, first), hr);
 }
 const quickIntro = () => new URLSearchParams(location.search).has('nointro') || S.st.lowPower || S.st.intro === false;
 // Laisse la scène d'ouverture afficher sa première image avant la construction de l'accueil (qui occupe le fil principal un moment) : les animations,
@@ -535,8 +540,8 @@ export function showTab(t, enter) {
     main.scrollTop = 0;
     p.el.querySelectorAll('.row-scroll').forEach((r) => { r.scrollLeft = 0; });
     p.focusEl = null; p.scroll = 0;
-    const f = (p.el._entry && p.el._entry()) || p.el.querySelector('.card');
-    if (f) { fcs(f, false); const fi = t !== 'live' && ((!document.documentElement.classList.contains('side') && p.el._feat) || f._item); if (fi) { S.heroItem = fi; updateHero(fi); } }
+    const f = (p.el._entry && p.el._entry()) || p.el.querySelector('.card, .stu');
+    if (f) { fcs(f, false); const fi = t !== 'live' && ((!document.documentElement.classList.contains('side') && p.el._feat) || leadItem(p.el, f)); if (fi) { S.heroItem = fi; updateHero(fi); } }
     return;
   }
   p = { el: h(`<div class="pane p-${t}"></div>`), scroll: 0, rows: null, focusEl: null };
@@ -547,7 +552,7 @@ export function showTab(t, enter) {
   if (t === 'search') return searchView(p.el);
   panes[t] = p;
   const first = buildCatalogPane(t, p.el);
-  if (first) { fcs(first, false); if (t === 'live') return; if (!p.el._feat || document.documentElement.classList.contains('side')) { S.heroItem = first._item; updateHero(first._item); } else { S.heroItem = p.el._feat; updateHero(p.el._feat); } }
+  if (first) { fcs(first, false); if (t === 'live') return; if (!p.el._feat || document.documentElement.classList.contains('side')) { S.heroItem = leadItem(p.el, first); updateHero(S.heroItem); } else { S.heroItem = p.el._feat; updateHero(p.el._feat); } }
 }
 function buildCatalogPane(t, pane) {
   if (t === 'live') return buildTv(pane);
@@ -570,6 +575,8 @@ function buildCatalogPane(t, pane) {
     const at = host.firstChild;
     pinned.forEach((e) => host.insertBefore(e, at));
   };
+  const stu = (t === 'movies' || t === 'series') && !catSel[t] && !sortSel[t] ? studioRow(t) : null;
+  if (stu) host.appendChild(stu); // sous la reprise et les favoris, avant les catégories
   pane._pin = renderPin;
   renderPin();
   more();
@@ -589,22 +596,38 @@ function buildCatalogPane(t, pane) {
     let idx = 0; for (let e = row; e.previousElementSibling; e = e.previousElementSibling) idx++;
     if (idx >= host.children.length - 2) more();
   });
-  return host.querySelector('.card');
+  return host.querySelector('.card, .stu');
 }
 
 
 
 // ---------- catégories ----------
+const SORT_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>';
 function catBar(t) {
-  const lbl = catSel[t] ? esc(catSel[t]) : '<span class="cl">Toutes les catégories</span><span class="cs">Catégories</span>';
-  const b = h(`<div class="catbar"><button data-f class="btn chip cat-pick">${lbl} ▾</button>${catSel[t] ? '<button data-f class="btn chip cat-clear">✕</button>' : ''}</div>`);
+  const lbl = catSel[t] ? esc(catLabel(t, catSel[t])) : '<span class="cl">Toutes les catégories</span><span class="cs">Catégories</span>';
+  const b = h(`<div class="catbar"><button data-f class="btn chip cat-pick">${lbl} ▾</button><button data-f class="btn chip cat-sort${sortSel[t] ? ' on' : ''}" aria-label="Trier">${SORT_ICO}<span>${esc(sortSel[t] ? sortOf(sortSel[t]).label : 'Trier')}</span></button>${catSel[t] || sortSel[t] ? '<button data-f class="btn chip cat-clear" aria-label="Tout afficher">✕</button>' : ''}</div>`);
+  $('.cat-sort', b).onclick = () => pickSort(t);
   $('.cat-pick', b).onclick = () => pickCat(t);
-  const x = $('.cat-clear', b); if (x) x.onclick = () => setCat(t, null);
+  const x = $('.cat-clear', b); if (x) x.onclick = () => clearCat(t);
   return b;
 }
 export function setCat(t, name) { catSel[t] = name; if (t === 'live') { S.tvView = 'chan'; S.tvTheme = null; } dropPane(t); showTab(t); }
 
-
+export function clearCat(t) { sortSel[t] = ''; setCat(t, null); }
+function pickSort(t) {
+  const m = h('<div class="modal catpick pop"><div class="cp-in"><div class="cp-head"><h2>Trier</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"></div></div></div>');
+  [{ id: '', label: 'Ordre habituel' }].concat(SORTS).forEach((s) => {
+    const b = h(`<button data-f class="btn cp-item${sortSel[t] === s.id ? ' primary' : ''}">${esc(s.label)}</button>`);
+    b.onclick = () => { m.remove(); sortSel[t] = s.id; setCat(t, catSel[t]); };
+    $('.cp-list', m).appendChild(b);
+  });
+  const last = current();
+  app.appendChild(m);
+  m._close = () => { m.remove(); if (last && last.isConnected) focus(last); };
+  $('.d-close', m).onclick = m._close;
+  outsideClose(m);
+  focus($('.cp-item.primary', m));
+}
 export function pickCat(t) {
   const groups = byCat(S.cat[t]).sort((a, b) => a[0].localeCompare(b[0], 'fr'));
   const m = h('<div class="modal catpick pop"><div class="cp-in"><div class="cp-head"><h2>Catégories</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><input data-f class="cp-q" placeholder="Rechercher une catégorie" autocomplete="off"><div class="cp-list scroll-y"></div></div></div>');
@@ -649,6 +672,7 @@ S.toastT = 0;
 
 
 export const catSel = { movies: null, series: null, live: null };
+export const sortSel = { movies: '', series: '' }; // tri choisi dans Films et dans Séries (src/sorts.js), vide : ordre habituel
 
 S.lg = null;
 
