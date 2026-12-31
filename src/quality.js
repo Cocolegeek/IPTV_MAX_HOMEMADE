@@ -71,6 +71,8 @@ const PLUS_RE = /((?:FHD|UHD|HD|SD|4K)\s*)\++/gi; // « FHD+ », « FHD++ » : u
 const GENERIC_RE = /^(?:(?:events?|match(?:s|es)?|ppv|live|multiplex|sports?|direct|tv|hd)\d*)+$/;
 // Régions de France 3 écrites de deux façons par le serveur (« NORD PDC » et « NORD PAS-DE-CALAIS »…).
 const ALIAS = { bnormandie: 'bassenormandie', champardenne: 'champagneardenne', languedocrou: 'languedocroussillon', nordpdc: 'nordpasdecalais', parisidf: 'parisiledefrance', paysdeloire: 'paysdelaloire', poitouchar: 'potoucharentes', provalpes: 'provencealpes' };
+// Même chaîne écrite au singulier et au pluriel.
+const TWIN = { season: 'seasons', discoveryinvestigations: 'discoveryinvestigation' };
 export function liveParse(name) {
   let n = String(name || '');
   if (ODD.test(n)) n = n.normalize('NFKC'); // « ᴴᴰ » → « HD », « ⁶⁰ᶠᵖˢ » → « 60fps » (NFKC : les « é » restent entiers)
@@ -86,6 +88,7 @@ export function liveParse(name) {
   n = n.replace(/\s*\+\+/g, ' ');
   let k = norm(baseName(n)).replace(/ /g, '');
   k = k.replace(/^france3(.+)$/, (m, r) => 'france3' + (ALIAS[r] || r));
+  k = TWIN[k] || k;
   if (cc && GENERIC_RE.test(k)) k = cc + ':' + k;
   return { k, cc };
 }

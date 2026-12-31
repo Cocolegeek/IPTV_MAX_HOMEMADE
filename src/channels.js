@@ -5,13 +5,14 @@ import { norm } from './search.js';
 // ---------- rangées ----------
 // Nom de catégorie sans les mentions entre parenthèses ou crochets ( NETFLIX | PRIME … ), qui n'apportent rien à l'écran ;
 // écrit tout en capitales par le serveur, il passe en minuscules avec une majuscule à chaque mot (« FILMS D'ACTION » → « Films D'action »), sauf sigles et mots avec chiffre (4K, UHD, TV…).
-const ccMem = new Map(), ACRO = /^(tv|hd|fhd|uhd|vod|vf|vo|vostfr|hdr|hevc|uk|usa|fr|dc|bbc|cnn|hbo|mtv|rtl|nrj|ocs|bfm|rmc|nba|nfl|nhl|mlb|mls|ufc|wwe|atp|wta|pga|uefa|fifa|f1|us|ppv|epl)$/i;
+const ccMem = new Map(), ACRO = /^(tv|hd|fhd|uhd|vod|vf|vo|vostfr|hdr|hevc|uk|usa|fr|dc|bbc|cnn|hbo|mtv|rtl|nrj|ocs|bfm|rmc|nba|nfl|nhl|mlb|mls|ufc|wwe|atp|wta|pga|uefa|fifa|f1|us|ppv|epl|tlc|kto|idf|cgtn|mcm|rfm|rts|rtb|crtv|rti|cnbc|nhk)$/i;
 // Mots de liaison laissés en minuscules (« Films d'action », « Séries et émissions »).
 const SMALL = /^(de|du|des|la|le|les|et|en|au|aux|à|un|une|sur|the|of|and)$/i;
 const LATIN = /[A-Za-zÀ-ÿ]/, OTHER = /[\u0370-\u1fff\u3040-\u9fff]/;
 // Un mot : majuscule initiale si le serveur l'a écrit tout en capitales ou tout en minuscules ; sigles et mots à chiffres inchangés ; « BrutX » (casse mixte) respecté.
 // Noms français que le serveur écrit sans accent (« L'equipe Cinema » → « L'Équipe Cinéma »).
 const FIX = { equipe: 'Équipe', cinema: 'Cinéma', series: 'Séries', decouverte: 'Découverte', cherie: 'Chérie' };
+const WORD2 = /^(?:le|la|un|il|in|go|my|on|up|by|au|du|de|et|si|no)$/i; // mots de deux lettres, pas des sigles
 const casing = (w, first) => {
   const letters = w.replace(/[^A-Za-zÀ-ÿ]/g, '');
   if (!letters) return w;
@@ -23,7 +24,7 @@ const casing = (w, first) => {
   if (!up && !low) return w;
   if (ACRO.test(letters)) return w.toUpperCase();
   if (!first && (SMALL.test(letters) || /^[dl]'/i.test(w))) return w.toLowerCase();
-  if (up && letters.length <= 2) return w;
+  if (up && letters.length <= 2 && !WORD2.test(letters)) return w;
   return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
 };
 // Nom de catégorie présenté de la même façon partout : sans mentions entre parenthèses ou crochets, séparateurs du serveur ( | , - ) remplacés par une virgule,
@@ -53,9 +54,26 @@ export const LIVE_GROUPS = [
   ['Musique', /music|musique|mtv|\bclips?\b|\bnrj\b|trace|radio|mezzo/i],
   ['Documentaires', /docu|discovery|nat ?geo|histoire|plan[eè]te|science|voyage|animaux|\bcstar\b|ushuaia/i],
 ];
-// Direct, onglet « Tout » : une seule liste de chaînes, sans catégories, dans l'ordre de la télécommande (TF1, France 2, France 3, Canal+…),
-// puis toutes les autres dans l'ordre du serveur.
-export const PRIO = ['tf1', 'france 2', 'france 3', 'canal+', 'france 5', 'm6', 'arte', 'c8', 'w9', 'tmc', 'tfx', 'nrj 12', 'lcp', 'france 4', 'bfm tv', 'cnews', 'cstar', 'gulli', 'tf1 series films', 'l equipe', '6ter', 'rmc story', 'rmc decouverte', 'cherie 25', 'lci', 'franceinfo'];
+// Chaînes françaises classiques, sous leur nom d'antenne et dans l'ordre de la liste : les gratuites (numérotation de la TNT depuis juin 2025,
+// Canal+ gardée à sa place historique), puis les grandes chaînes des bouquets. Toutes les autres suivent dans l'ordre du serveur.
+const CLASSICS = ['TF1', 'France 2', 'France 3', 'Canal+', 'France 5', 'M6', 'Arte', 'France 4', 'LCP', 'W9', 'TMC', 'TFX', 'Gulli', 'BFM TV', 'CNews', 'LCI', 'franceinfo', 'CStar', 'T18', 'Novo19', 'TF1 Séries Films', 'L\'Équipe', '6ter', 'RMC Story', 'RMC Découverte', 'RMC Life', 'C8', 'NRJ 12', 'Chérie 25',
+  'Canal+ Box Office', 'Canal+ Cinéma(s)', 'Canal+ Grand Écran', 'Canal+ Séries', 'Canal+ Sport', 'Canal+ Foot', 'Canal+ Sport 360', 'Canal+ Docs', 'Canal+ Kids', 'Ligue 1+', 'beIN SPORTS 1', 'beIN SPORTS 2', 'beIN SPORTS 3', 'Eurosport 1', 'Eurosport 2', 'RMC Sport 1', 'RMC Sport 2',
+  'Paris Première', 'Téva', 'RTL9', 'TV Breizh', '13e Rue', 'Syfy', 'Série Club', 'AB1', 'Warner TV', 'Comédie+', 'Comedy Central', 'Polar+', 'TCM Cinéma', 'Ciné+ OCS', 'Ciné+ Frisson', 'Ciné+ Émotion', 'Ciné+ Family', 'Ciné+ Festival', 'Ciné+ Classic',
+  'National Geographic', 'National Geographic Wild', 'Discovery Channel', 'Discovery Investigation', 'Planète+', 'Planète+ Aventure', 'Planète+ Crime', 'Ushuaïa TV', 'Histoire TV', 'Toute l\'Histoire', 'Science & Vie TV', 'Animaux', 'Seasons', 'Trek',
+  'TV5 Monde', 'France 24', 'Euronews', 'BFM Business', 'La Chaîne Météo', 'M6 Music', 'MTV', 'NRJ Hits', 'Disney Channel', 'Disney Junior', 'Nickelodeon', 'Cartoon Network', 'Canal J', 'TiJi', 'Piwi+', 'Télétoon+', 'Boomerang'];
+// Écritures du serveur ramenées au nom d'antenne (clés : `flatKey`).
+const WRITTEN = { canalcinema: 'canalcinemas', lachainelequipe: 'lequipe', '13emerue': '13erue', comediecentralfrance: 'comedycentral', comedycentralfrance: 'comedycentral', warnerbrostv: 'warnertv', nationalgeo: 'nationalgeographic', nationalgeowild: 'nationalgeographicwild', planetecrimeinvestigation: 'planetecrime', histoire: 'histoiretv', scienceetvie: 'scienceetvietv', ligue1lachaine: 'ligue1', mtvfrance: 'mtv', lachaineparlementaire: 'lcp', publicsenat: 'lcp' };
+const flatKey = (n) => { const k = norm(n).replace(/ /g, ''); return WRITTEN[k] || k; };
+const CLASSIC = new Map(CLASSICS.map((n, i) => [flatKey(n), { n, i }]));
+const LOCAL = /^(?:france ?3 |bfm (?:lyon|marseille|dici|nice|toulon|grand|normandie|alsace|paris|var))|24 ?24$/;
+/** Place d'une chaîne dans la liste complète : classiques, autres françaises, régionales et boucles, bouquets gratuits en ligne, francophones, puis étrangères. */
+export const liveRank = (x) => {
+  if (!isHome(x)) return 6e5;
+  const n = baseName(chBase(x.name)), c = CLASSIC.get(flatKey(n)), cat = norm(x.catName || '');
+  if (/\b(?:afrique|suisse|suisses|belges?|mls)\b/.test(cat)) return 5e5;
+  if (c) return c.i;
+  return /^(?:pluto|rakuten)\b/.test(cat) ? 4e5 : LOCAL.test(norm(n)) ? 3e5 : 1e5;
+};
 const CTRY = /^\s*[\[(]?(?:fr|fra|france|be|ch|ca)[\])]?\s*[|:\-–]+\s*/i;
 // Pays en préfixe du nom (« |DE| Sky », « [AR] beIN », « UK: Sky Sports ») : mis à part pour ne pas encombrer titres et légendes.
 const CC_RE = /^\s*[\[(|]\s*([a-z]{2,3})\s*[\])|]\s*[-–:]?\s*|^\s*(fr|de|uk|us|es|it|pt|nl|be|ch|ca|ar|tr|pl|ro|ru|gr|se|no|dk|fi|ma|dz|tn|al|at|ie)\s*[:|\-–]+\s+/i;
@@ -71,6 +89,7 @@ export const capLive = (it, label) => {
     BRANDS[k].split(' ').forEach((b, i) => { if (w[i] && norm(w[i]) === norm(b)) w[i] = b; });
   });
   let cap = w.join(' ').replace(/(\d)(fhd|uhd|hd|sd|4k)/i, '$1 $2').replace(/\s+\+$/, '') || it.name;
+  const known = CLASSIC.get(flatKey(cap)); if (known && isHome(it)) cap = known.n;
   // Rangée d'une marque : le nom de la chaîne commence toujours par la marque (« Match 1 » sous Ligue 1+ → « Ligue 1+ Match 1 »).
   if (label) {
     if (norm(cap).indexOf(norm(label)) < 0) cap = label + ' ' + cap;
@@ -113,6 +132,8 @@ const uniqRows = (items, key) => { const k = new Set(); return items.filter((x) 
 const LAND = { USA: 'États-Unis', EN: 'Royaume-Uni', GB: 'Royaume-Uni', HR: 'Croatie', CZ: 'Tchéquie', ZA: 'Afrique du Sud', SW: 'Suède', BH: 'Bosnie', BG: 'Bulgarie', HU: 'Hongrie', RS: 'Serbie', IL: 'Israël', DE: 'Allemagne', UK: 'Royaume-Uni', US: 'États-Unis', ES: 'Espagne', IT: 'Italie', PT: 'Portugal', NL: 'Pays-Bas', BE: 'Belgique', CH: 'Suisse', CA: 'Canada', AR: 'Monde arabe', TR: 'Turquie', PL: 'Pologne', RO: 'Roumanie', RU: 'Russie', GR: 'Grèce', SE: 'Suède', NO: 'Norvège', DK: 'Danemark', FI: 'Finlande', MA: 'Maroc', DZ: 'Algérie', TN: 'Tunisie', AL: 'Albanie', AT: 'Autriche', IE: 'Irlande', AF: 'Afrique', IN: 'Inde', AU: 'Australie', BR: 'Brésil' };
 // « NBA LEAGUE PASS 14 HD LOS ANGELES CLIPPERS [ Match Time Only ] » : seule l'équipe compte.
 export const passTeam = (it) => { const m = /league\s*pass\s*\d*\s*(?:u?hd|fhd|sd|4k|hevc)?\s*([^\[(|]*)/i.exec(it.name || ''), t = m && m[1].trim(); return t ? t.split(/\s+/).map((w) => (/^\d/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())).join(' ') : capLive(it, ''); };
+/** Pays d'une chaîne étrangère, en toutes lettres (« Espagne ») ; vide pour une française. */
+export const landOf = (x) => { const c = ccOf(x.name).cc; return isHome(x) ? '' : LAND[c] || c; };
 export const isHome = (x) => { const c = ccOf(x.name).cc; return c === 'FR' || c === ''; };
 export function brandRows(g) {
   const seen = new Set(), by = new Map(), top = SPORT_BRANDS.map(() => []);

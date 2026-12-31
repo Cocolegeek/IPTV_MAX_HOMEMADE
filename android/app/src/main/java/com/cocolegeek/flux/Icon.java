@@ -21,7 +21,7 @@ class Icon extends View {
     Icon(Context c, int kind) {
         super(c);
         this.kind = kind;
-        setFocusable(true);
+        TvMode.focus(this);
         setClickable(true);
     }
 

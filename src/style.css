@@ -2416,3 +2416,12 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
 .touch .stu.focus,.low .stu.focus{-webkit-transform:none;transform:none}
 .touch .stu.focus{box-shadow:none;background:linear-gradient(150deg,#232734,#151821)}
 @media (max-width:640px){.stu{width:9rem;height:5.1rem;margin-right:.55rem;padding:1rem 1.2rem}.stu b{font-size:1rem}}
+/* Télévision : la chaîne sélectionnée joue dans la vignette de droite (src/mini.js) ; elle prend toute la colonne, le programme et la suite dessous. */
+@media (min-width:900px){
+  html.istv .tvp-a.art{width:100%;padding-top:56.25%}
+  html.istv .tvp-d{display:none}
+  html.istv .tvp-n{margin-top:.8rem}
+}
+.cr.tune:after,.cr.air:after{content:"";position:absolute;top:1.15rem;right:1rem;width:.5rem;height:.5rem;border-radius:50%;background:#ee1c25}
+.cr.tune:after{opacity:.35}
+.cr.tune .cr-t b,.cr.air .cr-t b{padding-right:1.2rem}

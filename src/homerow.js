@@ -1,14 +1,14 @@
 // Accueil Google TV / Android TV : rangée « Continuer à regarder » avec les dernières chaînes regardées (Watch Next), un clic relance la chaîne.
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App } from '@capacitor/app';
-import { isTv } from './native.js';
+import { isTv, tvForced } from './native.js';
 import { S } from './state.js';
 import { capLive } from './channels.js';
 import { liveRecent } from './livetv.js';
 import { fresh } from './rows.js';
 import { open } from './detailui.js';
 
-const on = Capacitor.getPlatform() === 'android' && isTv;
+const on = Capacitor.getPlatform() === 'android' && isTv && !tvForced;
 const row = on ? registerPlugin('HomeRow') : null;
 
 // Envoie les 5 dernières chaînes à l'accueil de la télé.

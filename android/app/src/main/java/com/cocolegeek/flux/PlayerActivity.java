@@ -362,7 +362,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (pg != null) progs = pg;
         if (tvLive) {
             // Commandes masquées : la sélection reste sur le fond.
-            root.setFocusable(true);
+            TvMode.focus(root);
             if (android.os.Build.VERSION.SDK_INT >= 26) root.setDefaultFocusHighlightEnabled(false);
         }
         heads = getIntent().getStringArrayExtra("heads");
@@ -709,7 +709,7 @@ public class PlayerActivity extends AppCompatActivity {
         igb.setColor(0xE02B2B2B);
         igb.setCornerRadius(dp(40));
         ignore.setBackground(igb);
-        ignore.setFocusable(true);
+        TvMode.focus(ignore);
         ignore.setClickable(true);
         ignore.setOnFocusChangeListener((v, f) -> igb.setColor(f ? 0xF04A4A4A : 0xE02B2B2B));
         ignore.setOnClickListener(v -> dismissNext());
@@ -734,7 +734,7 @@ public class PlayerActivity extends AppCompatActivity {
         ring.setCornerRadius(dp(40));
         ring.setStroke(dp(3), tvVod ? 0xFF000000 : Color.TRANSPARENT); // télécommande : OK valide, l'anneau le montre
         go.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] { gob, nextFill, ring }));
-        go.setFocusable(true);
+        TvMode.focus(go);
         go.setClickable(true);
         go.setOnFocusChangeListener((v, f) -> ring.setStroke(dp(3), f || tvVod ? 0xFF000000 : Color.TRANSPARENT));
         go.setOnClickListener(v -> playNextNow());
@@ -1033,7 +1033,7 @@ public class PlayerActivity extends AppCompatActivity {
         p.setPadding(dp(16), dp(9), dp(16), dp(9));
         p.setBackground(focusable(on ? 0x99000000 : 0x66000000, 0xFFFFFFFF, dp(22)));
         p.setTag("pill");
-        p.setFocusable(true);
+        TvMode.focus(p);
         p.setClickable(true);
         p.setOnClickListener(v -> {
             action.run();
@@ -1238,7 +1238,7 @@ public class PlayerActivity extends AppCompatActivity {
             r.setPadding(dp(14), dp(12), dp(14), dp(12));
             r.setBackground(focusable(0x00000000, 0x33FFFFFF, dp(10)));
         }
-        r.setFocusable(true);
+        TvMode.focus(r);
         r.setClickable(true);
         r.setOnClickListener(v -> action.run());
         target.addView(r);
@@ -1604,14 +1604,20 @@ public class PlayerActivity extends AppCompatActivity {
      * ExoPlayer n'a pas de réglage de décalage : les moteurs de sous-titres sont enveloppés, seule l'heure qu'on leur donne change.
      * Leur fin de lecture ne doit pas retarder celle du film : ils sont finis dès que toutes les répliques sont lues.
      */
-    private Renderer delayed(Renderer r) {
+    /** Décalage choisi dans le lecteur affiché (aucun dans la vignette). */
+    private static long delayNow() {
+        PlayerActivity a = showing.get();
+        return a == null || a.isFinishing() ? 0 : a.subDelayUs;
+    }
+
+    private static Renderer delayed(Renderer r) {
         return (Renderer) Proxy.newProxyInstance(Renderer.class.getClassLoader(), new Class<?>[] {Renderer.class}, (self, m, a) -> {
             String name = m.getName();
             if ("equals".equals(name)) return self == a[0];
             if ("hashCode".equals(name)) return System.identityHashCode(self);
             if ("isEnded".equals(name)) return r.isEnded() || r.hasReadStreamToEnd();
             try {
-                return "render".equals(name) ? m.invoke(r, (Long) a[0] - subDelayUs, a[1]) : m.invoke(r, a);
+                return "render".equals(name) ? m.invoke(r, (Long) a[0] - delayNow(), a[1]) : m.invoke(r, a);
             } catch (InvocationTargetException e) {
                 throw e.getCause() == null ? e : e.getCause();
             }
@@ -1883,7 +1889,7 @@ public class PlayerActivity extends AppCompatActivity {
             r.addView(dot, new LinearLayout.LayoutParams(dp(8), dp(8)));
         }
         r.setOnFocusChangeListener((v, on) -> tt.setTextColor(on || selected ? Color.WHITE : 0xD6FFFFFF));
-        r.setFocusable(true);
+        TvMode.focus(r);
         r.setClickable(true);
         r.setOnClickListener(v -> action.run());
         target.addView(r);
@@ -1980,7 +1986,7 @@ public class PlayerActivity extends AppCompatActivity {
             th.animate().scaleX(on ? 1.06f : 1f).scaleY(on ? 1.06f : 1f).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
             tt.setTextColor(on ? Color.WHITE : 0xD6FFFFFF);
         });
-        r.setFocusable(true);
+        TvMode.focus(r);
         r.setClickable(true);
         r.setOnClickListener(v -> action.run());
         target.addView(r);
@@ -2088,11 +2094,14 @@ public class PlayerActivity extends AppCompatActivity {
         }
     }
 
-    /** Télévision (ou boîtier Android TV) : on garde les commandes pensées pour la télécommande. */
+    /** Télévision, boîtier Android TV ou « Mode TV » du téléphone : commandes pensées pour la télécommande. */
     private boolean isTv() {
-        android.app.UiModeManager ui = (android.app.UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
-        if (ui != null && ui.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION) return true;
-        return getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK);
+        return TvMode.real(this) || TvMode.on(this);
+    }
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(TvMode.wrap(base));
     }
 
     private static boolean overView(View v, MotionEvent e, int pad) {
@@ -2149,7 +2158,7 @@ public class PlayerActivity extends AppCompatActivity {
         t.setOrientation(LinearLayout.HORIZONTAL);
         t.setGravity(Gravity.CENTER);
         t.setClickable(true);
-        t.setFocusable(true);
+        TvMode.focus(t);
         t.setOnClickListener(v -> action.run());
         Icon ic = new Icon(this, kind);
         ic.setClickable(false);
@@ -2207,7 +2216,7 @@ public class PlayerActivity extends AppCompatActivity {
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(30), dp(12), dp(30), dp(12));
         t.setBackground(focusable(primary ? Color.WHITE : 0xFF3A3A40, primary ? Color.WHITE : 0xFF55555C, dp(8)));
-        t.setFocusable(true);
+        TvMode.focus(t);
         t.setClickable(true);
         return t;
     }
@@ -2225,7 +2234,7 @@ public class PlayerActivity extends AppCompatActivity {
         } else {
             r.setBackground(focusable(0x00000000, 0x33FFFFFF, dp(10)));
         }
-        r.setFocusable(true);
+        TvMode.focus(r);
         r.setClickable(true);
         r.setOnClickListener(v -> action.run());
         col.addView(r);
@@ -2799,7 +2808,7 @@ public class PlayerActivity extends AppCompatActivity {
             setIfChanged(liveBadge, badgeText(behind));
             if (tvLive && liveBadge.isFocusable() != behind) {
                 boolean had = liveBadge.isFocused();
-                liveBadge.setFocusable(behind);
+                if (behind) TvMode.focus(liveBadge); else liveBadge.setFocusable(false);
                 if (had && !behind) playIcon.requestFocus();
             }
             if (liveRew != null) liveRew.setVisibility(lag >= 0 ? View.VISIBLE : View.INVISIBLE);
@@ -2822,6 +2831,7 @@ public class PlayerActivity extends AppCompatActivity {
         position = saved != null ? saved.getLong("position") : (long) (getIntent().getDoubleExtra("position", 0) * 1000);
         showing = new java.lang.ref.WeakReference<>(this);
         buildUi();
+        TvMode.frame(this);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), root);
         bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
@@ -2837,13 +2847,14 @@ public class PlayerActivity extends AppCompatActivity {
         if (focus && root != null) WindowCompat.getInsetsController(getWindow(), root).hide(WindowInsetsCompat.Type.systemBars());
     }
 
-    private ExoPlayer createExo(String agent, int buffer) {
+    /** Le même lecteur pour le plein écran et pour la vignette de la page Chaînes (MiniPlayer) : l'un reprend l'autre sans recharger. */
+    static ExoPlayer createExo(Context app, boolean live, String agent, int buffer) {
         // Délais plus larges que les 8 s par défaut : les serveurs IPTV répondent parfois lentement, surtout au changement de chaîne.
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(15000).setReadTimeoutMs(15000);
         if (agent != null) http.setUserAgent(agent);
         // Décodeur FFmpeg en secours pour les sons que l'appareil ne sait pas lire (AC3, E-AC3, DTS…).
-        DefaultRenderersFactory renderers = new DefaultRenderersFactory(this) {
+        DefaultRenderersFactory renderers = new DefaultRenderersFactory(app) {
             @Override
             protected void buildTextRenderers(Context context, TextOutput output, Looper looper, int mode, ArrayList<Renderer> out) {
                 int first = out.size();
@@ -2853,14 +2864,14 @@ public class PlayerActivity extends AppCompatActivity {
         }
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 .setEnableDecoderFallback(true);
-        return new ExoPlayer.Builder(this, renderers)
+        return new ExoPlayer.Builder(app, renderers)
                 .setAudioAttributes(AudioAttributes.DEFAULT, true)
                 .setHandleAudioBecomingNoisy(true)
                 // En direct : tampon plus grand (jusqu'à ~3 min, plafonné à 48 Mo) pour que la pause garde ce qui passe, et 60 s déjà vues gardées pour reculer sans recharger.
                 .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(buffer, live ? 180000 : buffer * 2, 2500, 5000)
                         .setTargetBufferBytes(live ? 48 * 1024 * 1024 : C.LENGTH_UNSET)
                         .setBackBuffer(live ? 60000 : 20000, true).build()) // films : 20 s déjà vues gardées en mémoire, un petit retour en arrière est instantané
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(this, new DefaultExtractorsFactory()
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(app, new DefaultExtractorsFactory()
                         // Flux MPEG-TS des fournisseurs IPTV : démarrage et reprise plus tolérants.
                         .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS))
                         .setDataSourceFactory(http)
@@ -2879,6 +2890,11 @@ public class PlayerActivity extends AppCompatActivity {
         // Lancé en secours de l'autre moteur : une erreur s'affiche au lieu de repartir dans l'autre sens.
         noFallback = getIntent().getBooleanExtra("fallback", false);
         everReady = false;
+        String[] urls = getIntent().getStringArrayExtra("urls");
+        int at = Math.max(0, Math.min(index, urls.length - 1));
+        // Chaîne déjà en cours dans la vignette de la page Chaînes : le même lecteur continue ici, sans nouvelle connexion.
+        ExoPlayer mini = live && !vlcEngine() ? MiniPlayer.take(urls[at]) : null;
+        if (mini == null) MiniPlayer.stop();
         if (vlcEngine()) {
             try {
                 vlc = new VlcPlayer(this, vlcVideo, VlcPlayer.options(live, buffer, getIntent().getStringExtra("subSize"),
@@ -2894,7 +2910,7 @@ public class PlayerActivity extends AppCompatActivity {
             player = vlc;
             vlc.setSubtitleDelay(subDelayUs);
         } else {
-            player = createExo(agent, buffer * 1000);
+            player = mini != null ? mini : createExo(getApplicationContext(), live, agent, buffer * 1000);
         }
         int maxQuality = getIntent().getIntExtra("maxQuality", 0);
         if (maxQuality > 0) {
@@ -2905,7 +2921,6 @@ public class PlayerActivity extends AppCompatActivity {
         zoomed = "cover".equals(aspect);
         resize(zoomed ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 : "fill".equals(aspect) ? AspectRatioFrameLayout.RESIZE_MODE_FILL : AspectRatioFrameLayout.RESIZE_MODE_FIT);
-        String[] urls = getIntent().getStringArrayExtra("urls");
         String[] titles = getIntent().getStringArrayExtra("titles");
         alts = getIntent().getStringArrayExtra("alts");
         variantData = getIntent().getStringArrayExtra("variants");
@@ -2946,7 +2961,7 @@ public class PlayerActivity extends AppCompatActivity {
             }
         } catch (RuntimeException e) { marks = new double[0][]; }
         if (player instanceof ExoPlayer) ((ExoPlayer) player).setPauseAtEndOfMediaItems(!autoNextOn);
-        player.addListener(new Player.Listener() {
+        player.addListener(events = new Player.Listener() {
             @Override
             public void onPlayerError(PlaybackException error) {
                 // Pause ou retard plus longs que la fenêtre du direct : on reprend au direct.
@@ -3057,8 +3072,22 @@ public class PlayerActivity extends AppCompatActivity {
             }
         });
         if (view != null) view.setPlayer(player);
-        player.setMediaItems(items, Math.max(0, Math.min(index, items.size() - 1)), live ? C.TIME_UNSET : position);
-        player.prepare();
+        if (mini != null) {
+            // La chaîne en cours garde son flux ; les autres sont ajoutées autour d'elle.
+            MediaItem now = mini.getCurrentMediaItem();
+            if (now != null && now.localConfiguration != null) {
+                if (!now.localConfiguration.uri.toString().equals(urls[at])) retried.add(at); // déjà sur l'adresse de secours
+                mini.replaceMediaItem(0, new MediaItem.Builder().setUri(now.localConfiguration.uri).setMediaMetadata(items.get(at).mediaMetadata).build());
+            }
+            mini.addMediaItems(items.subList(at + 1, items.size()));
+            mini.addMediaItems(0, items.subList(0, at));
+            curChannel = base + at;
+            everReady = mini.getPlaybackState() == Player.STATE_READY;
+            refresh();
+        } else {
+            player.setMediaItems(items, at, live ? C.TIME_UNSET : position);
+            player.prepare();
+        }
         player.play();
         watchStart();
         // Film ou série (nouveau ou repris) : rien n'a démarré après 25 s → l'autre moteur prend le relais.
@@ -3090,6 +3119,8 @@ public class PlayerActivity extends AppCompatActivity {
         }, 12000);
     }
 
+    private Player.Listener events;
+    private boolean handed; // le lecteur continue dans la vignette de la page Chaînes : ne pas le libérer
     private long zapAt;
     private int keyRep; // répétitions de la touche en cours (0 : appui neuf)
 
@@ -3443,6 +3474,13 @@ public class PlayerActivity extends AppCompatActivity {
                 .putExtra("failed", failed)
                 .putExtra("position", position / 1000.0)
                 .putExtra("duration", duration / 1000.0));
+        // Retour à la page Chaînes : la chaîne continue dans la vignette.
+        if (!handed && live && !failed && jump < 0 && player instanceof ExoPlayer && getIntent().getBooleanExtra("mini", false)
+                && player.getPlayerError() == null && player.getPlaybackState() != Player.STATE_IDLE) {
+            handed = true;
+            player.removeListener(events);
+            MiniPlayer.give((ExoPlayer) player);
+        }
         super.finish();
     }
 
@@ -3474,7 +3512,7 @@ public class PlayerActivity extends AppCompatActivity {
         typed = "";
         if (player != null) {
             if (view != null) view.setPlayer(null);
-            player.release();
+            if (!handed) player.release();
             player = null;
             vlc = null;
         }

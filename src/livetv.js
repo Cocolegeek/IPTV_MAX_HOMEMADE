@@ -4,7 +4,7 @@ import * as api from './api.js';
 import { kv } from './store.js';
 import { programArt } from './tmdb.js';
 import { norm } from './search.js';
-import { cleanCat, LIVE_GROUPS, PRIO, chName, chBase, isHome, isSportCh, eventInfo } from './channels.js';
+import { cleanCat, LIVE_GROUPS, chName, liveRank, isHome, isSportCh, eventInfo } from './channels.js';
 import { baseName } from './quality.js';
 import { hm } from './format.js';
 import { S } from './state.js';
@@ -28,10 +28,7 @@ export function liveGroups() {
 }
 export function liveFlat() {
   if (S.lf && S.lf.cat === S.cat) return S.lf.list;
-  // Nom sans pays, bouquet ni qualité (« |FR| CANAL+ FHD » → « canal ») ; une homonyme étrangère ne passe pas devant.
-  const prio = PRIO.map(norm);
-  const rank = (x) => { if (!isHome(x)) return 1e6; const n = norm(baseName(chBase(x.name))), i = prio.indexOf(n); return i >= 0 ? i : /^france 3 /.test(n) ? 900 : 1e5; };
-  const list = S.cat.live.map((x, i) => ({ x, i, r: rank(x) })).sort((a, b) => a.r - b.r || a.i - b.i).map((e) => e.x);
+  const list = S.cat.live.map((x, i) => ({ x, i, r: liveRank(x) })).sort((a, b) => a.r - b.r || a.i - b.i).map((e) => e.x);
   S.lf = { cat: S.cat, list };
   return list;
 }

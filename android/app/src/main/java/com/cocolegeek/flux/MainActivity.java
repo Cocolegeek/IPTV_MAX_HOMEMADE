@@ -23,9 +23,16 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PairPlugin.class);
         super.onCreate(savedInstanceState);
         immersive();
+        TvMode.frame(this);
         // Affiches et miniatures : servies depuis le cache dès qu'elles y sont (le réseau seulement si absentes).
         WebView web = getBridge().getWebView();
         if (web != null) {
+            if (TvMode.on(this)) {
+                // Page large de 960 points, comme sur une télévision, quelle que soit la densité de l'écran (voir src/native.js).
+                web.getSettings().setUseWideViewPort(true);
+                web.getSettings().setLoadWithOverviewMode(true);
+                web.getSettings().setTextZoom(100);
+            }
             web.setVerticalScrollBarEnabled(false);
             web.setHorizontalScrollBarEnabled(false);
             web.setScrollBarStyle(android.view.View.SCROLLBARS_INSIDE_OVERLAY);
@@ -40,6 +47,13 @@ public class MainActivity extends BridgeActivity {
                 }
             });
         }
+    }
+
+    /** Application quittée : la vignette de la page Chaînes rend la connexion. Le lecteur plein écran, lui, l'a déjà reprise. */
+    @Override
+    public void onStop() {
+        MiniPlayer.stop();
+        super.onStop();
     }
 
     static volatile boolean trailerKeys;

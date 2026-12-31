@@ -3,7 +3,7 @@ import { logText } from './log.js';
 import { account, settings, kv, defaults } from './store.js';
 import { login } from './api.js';
 import { infoLine, useLine } from './subscription.js';
-import { isNative, isPhone, isTv } from './native.js';
+import { isNative, isPhone, isTv, hasMini, canForceTv, tvForced, setTvMode } from './native.js';
 import { findUpdate, installUpdate, installDesktop, downloadDesktop, checkDesktop } from './update.js';
 import { versionLabel, showVersion } from './version.js';
 import { NOTES } from './notes.js';
@@ -53,6 +53,7 @@ const IC = {
   live: svgI('<circle cx="12" cy="12" r="1.7"/><path d="M8 8.2a5.4 5.4 0 0 0 0 7.6M16 8.2a5.4 5.4 0 0 1 0 7.6M5 5.2a9.6 9.6 0 0 0 0 13.6M19 5.2a9.6 9.6 0 0 1 0 13.6"/>'),
   img: svgI('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/>'),
   eng: svgI('<circle cx="12" cy="12" r="3"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/>'),
+  tv: svgI('<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8.5 20.5h7"/>'),
   eye: svgI('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
 };
 const CHEV = '<svg viewBox="0 0 10 16" width="9" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l6 6-6 6"/></svg>';
@@ -82,7 +83,8 @@ const OPT = {
   lowPower: { kind: 'switch', ic: 'motion', label: 'Animations réduites' },
   buffer: { kind: 'seg', ic: 'buf', label: 'Mémoire tampon', vals: [0, 10, 20, 30, 60, 90], fmt: (v) => (v ? v + ' s' : 'Auto') },
   liveFormat: { kind: 'seg', ic: 'live', label: 'Format du direct', vals: ['auto', 'm3u8', 'ts'], fmt: (v) => ({ auto: 'Auto', ts: 'MPEG-TS', m3u8: 'HLS' }[v]) },
-  livePreview: { kind: 'switch', ic: 'eye', label: 'Aperçu des chaînes', hint: 'Utilise une 2ᵉ connexion' },
+  livePreview: { kind: 'switch', ic: 'eye', label: 'Aperçu des chaînes', hint: hasMini ? '' : 'Utilise une 2ᵉ connexion' },
+  tvMode: { kind: 'switch', ic: 'tv', label: 'Mode TV', hint: 'Interface de la télé, en paysage', get: () => tvForced, set: setTvMode },
   thumbs: { kind: 'switch', ic: 'img', label: 'Aperçus pendant l’avance', hint: 'Utilise une 2ᵉ connexion' },
   engine: { kind: 'seg', ic: 'eng', label: 'Moteur vidéo', vals: ['exo', 'vlc'], fmt: (v) => ({ exo: 'ExoPlayer', vlc: 'VLC' }[v]) },
   sync: { kind: 'switch', ic: 'sync', label: 'Synchroniser mes appareils' },
@@ -320,7 +322,7 @@ export function settingsView(main) {
     }],
     avance: ['Avancé', (b) => {
       const s = section(b, '');
-      ['buffer', 'liveFormat', 'livePreview'].concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : []).forEach((k) => s.appendChild(opt(k)));
+      ['buffer', 'liveFormat', 'livePreview'].concat(isNative && !window.fluxDesktop ? ['thumbs', 'engine'] : [], canForceTv ? ['tvMode'] : []).forEach((k) => s.appendChild(opt(k)));
       const c = section(b, '');
       c.appendChild(actionRow('Vider le cache', '', (r) => { clearTmdb(); fiches.clear(); idbSet(ckey(), null); idbSet('spfeeds', null); idbSet('sporttv', null); epg.clear(); r.querySelector('b').textContent = 'Cache vidé'; }, '', 'cache'));
     }],

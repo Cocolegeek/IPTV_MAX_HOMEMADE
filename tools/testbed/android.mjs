@@ -73,7 +73,7 @@ const waitFor = async (expression, ms = 30000) => {
 async function setup(engine, extra = {}) {
   const acct = JSON.stringify({ server: SERVER, user: 'demo', pass: 'demo' });
   const st = JSON.stringify({ intro: false, introSound: false, sync: false, autoNext: false, engine, ...extra });
-  await ev(`localStorage.setItem('acct', ${JSON.stringify(acct)}); localStorage.setItem('settings', ${JSON.stringify(st)}); localStorage.removeItem('prog'); location.href = location.origin + '/?nointro'`);
+  await ev(`localStorage.setItem('acct', ${JSON.stringify(acct)}); localStorage.setItem('settings', ${JSON.stringify(st)}); localStorage.removeItem('prog'); location.href = location.origin + '/?nointro&navdebug'`);
   await sleep(3000);
   await waitFor("!!document.querySelector('.tab')", 90000);
   await ev('window.alert = (m) => console.log("alerte", m)');
@@ -273,10 +273,50 @@ async function liveShots(engine) {
   } catch (e) { console.log(`direct ${engine} : ${e.message.slice(0, 120)}`); diag('direct ' + engine); }
   await home();
 }
+// Page Chaînes, interface de la télévision (vraie TV, ou « Mode TV » du téléphone) : la chaîne sélectionnée joue dans la vignette, OK la passe
+// en plein écran et Retour l'y ramène avec le même lecteur (« lecteurs créés » : un seul par chaîne). `tap` : touches de la télécommande à l'écran.
+async function miniShots(label, tap) {
+  let n = 0;
+  const snap = async (name, ms = 700) => { await sleep(ms); shot(`shots/direct-${label}-${String(++n).padStart(2, '0')}-${name}.png`); };
+  const press = tap || key, inits = () => (adb('logcat', '-d', '-s', 'ExoPlayerImpl:I').toString().match(/: Init /g) || []).length;
+  const state = () => ev("(() => { const f = document.querySelector('.focus'), a = document.querySelector('.cr.air, .cr.tune'); return (f && f._item ? f._item.name : f ? f.className : '') + ' / ' + (a ? a._item.name + (a.classList.contains('air') ? ' joue' : ' charge') : 'rien'); })()");
+  try {
+    adb('logcat', '-c');
+    await ev("document.querySelector('.tab[data-tab=\"live\"]').click()");
+    await waitFor("!!document.querySelector('.cr')");
+    await sleep(1500);
+    await ev("window.__nav && window.__nav.focus(document.querySelector('.cr'))");
+    press(20); await sleep(300); press(20); await sleep(300); press(20); await waitFor("!!document.querySelector('.cr.air')", 20000).catch(() => {});
+    await snap('vignette', 1500); console.log(`vignette ${label} : ${await state()}, lecteurs créés ${inits()}`);
+    const before = inits();
+    press(23); await snap('plein-ecran-debut', 900); await snap('plein-ecran', 3000);
+    console.log(`vignette ${label} : OK, ${inPlayer() ? 'lecteur' : front()}, lecteurs créés en plus ${inits() - before}`);
+    await sleep(5000); press(4); await sleep(1500); if (inPlayer()) { press(4); await sleep(1500); }
+    await snap('retour', 500); console.log(`vignette ${label} : Retour, ${inPlayer() ? 'encore dans le lecteur' : 'page'}, ${await state()}, lecteurs créés en plus ${inits() - before}`);
+    press(19); await snap('chaine-du-dessus', 4000); console.log(`vignette ${label} : haut, ${await state()}, lecteurs créés en plus ${inits() - before}`);
+    press(21); await snap('menu', 1200); console.log(`vignette ${label} : menu, ${await state()}`);
+  } catch (e) { console.log(`vignette ${label} : ${e.message.slice(0, 160)}`); diag('vignette ' + label); }
+  await home();
+}
+// « Mode TV » du téléphone : activé comme dans Réglages, Avancé, parcouru avec la télécommande à l'écran, puis retiré.
+async function tvModeShots() {
+  const swap = async (on) => { await ev(`window.Capacitor.nativePromise('NativePlayer', 'tvMode', { on: ${on} })`).catch(() => {}); try { ws.close(); } catch { /* déjà fermée */ } await sleep(9000); ws = await connect(); attach(); await waitFor("!!document.querySelector('.tab')", 60000); await sleep(2000); };
+  try {
+    await setup('exo'); await swap(true);
+    const png = adb('exec-out', 'screencap', '-p'), w = png.readUInt32BE(16), h = png.readUInt32BE(20), tv = Math.min(h * 16 / 9, w - h * 0.36), pw = w - tv, big = Math.min(pw * 0.44, h * 0.3), x = tv + pw / 2, y = h * 0.44;
+    const at = { 19: [x, y - big * 0.72], 20: [x, y + big * 0.72], 21: [x - big * 0.72, y], 22: [x + big * 0.72, y], 23: [x, y], 4: [x, y + big + big * 0.36 * 1.75] };
+    shot('shots/direct-modetv-00-accueil.png');
+    console.log(`mode TV : écran ${w}x${h}, page ${await ev("innerWidth + 'x' + innerHeight + ' ' + document.documentElement.className")}`);
+    await miniShots('modetv', (k) => adb('shell', 'input', 'tap', ...at[k].map((v) => String(Math.round(v)))));
+    await swap(false);
+    shot('shots/direct-modetv-99-telephone.png');
+    console.log(`mode TV retiré : page ${await ev("innerWidth + 'x' + innerHeight + ' ' + document.documentElement.className")}`);
+  } catch (e) { console.log(`mode TV : ${e.message.slice(0, 160)}`); diag('mode TV'); }
+}
 if (process.env.SEUL === 'direct') { // essai court : « [direct] » dans le message du commit
   await liveShots('exo');
-  if (support === 'phone') await liveShots('vlc');
-  sheet('DIRECT', /^direct-.*\.png$/, 800, 450, support === 'tv' ? '3x5' : '2x4', 4);
+  if (support === 'phone') await tvModeShots(); else await miniShots('mini');
+  sheet('DIRECT', /^direct-.*\.png$/, 800, 450, support === 'tv' ? '3x7' : '3x5', 4);
   ws.close(); server.kill(); await new Promise((ok) => process.stdout.write('\n', ok)); await sleep(1500); process.exit(0);
 }
 
@@ -411,7 +451,7 @@ sheet('PLANCHE', /^\d.*\.png$/, 384, 216, '4x4', 7);
 // Seconde planche : une ligne par moteur (ExoPlayer en haut, VLC en bas), mêmes écrans dans le même ordre.
 sheet('VISUEL', /^ui-.*-[ab]-.*\.png$/, 640, 360, '4x2', 5);
 // Troisième planche : polices des sous-titres (ExoPlayer en haut, VLC en bas ; ordre : gras-haut, mono, sans, serif).
-sheet('DIRECT', /^direct-.*\.png$/, 800, 450, support === 'tv' ? '3x5' : '2x4', 4);
+sheet('DIRECT', /^direct-.*\.png$/, 800, 450, support === 'tv' ? '3x7' : '3x5', 4);
 sheet('FIN', /^fin-.*\.png$/, 640, 360, '3x4', 6);
 sheet('POLICE', /^ui-.*-police-.*\.png$/, 640, 360, '4x2', 5);
 process.exitCode = results.every((r) => r.ok) ? 0 : 1; // sans process.exit : la fin du journal (planche) serait coupée

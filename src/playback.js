@@ -26,6 +26,7 @@ import * as dls from './downloads.js';
 const dlLocal = (x) => { if (x.type === 'live') return ''; const f = dls.localUrl(x.type === 'ep' ? x : src(x)); return f; };
 import { log } from './log.js';
 import { stopPreview } from './preview.js';
+import { releaseMini, miniBack, miniWanted } from './mini.js';
 import { closeAudio } from './screens.js';
 
 export function play(it, q, i, resume) {
@@ -141,7 +142,7 @@ onWantProgramme(async (i) => { const it = progList && progList[i]; return S.play
 async function playOnDevice(q, i, resume) {
   stopPreview();
   if (S.playing) return;
-  S.playing = true;
+  S.playing = true; releaseMini();
   showLoading(titleOf(q[i]));
   // Fenêtre autour du titre choisi : une liste de chaînes complète serait trop lourde à transmettre.
   const from = Math.max(0, i - 100), list = q.slice(from, i + 100);
@@ -194,6 +195,7 @@ async function playOnDevice(q, i, resume) {
       base: from, total: q.length, last: isLive ? lastChannel(q, i) : -1,
       marks: isLive ? '' : pack(list),
       thumbs: !!S.st.thumbs, autoNext: !!S.st.autoNext, skipIl: skGet(q[i]).il || 0, skipIs: skGet(q[i]).is == null ? -1 : skGet(q[i]).is, skipCr: skGet(q[i]).cr || 0,
+      mini: isLive && miniWanted(),
       engine: S.st.engine || 'exo', origLang, audioMode: S.st.audioMode || 'auto', buffer: S.st.buffer || (isLive ? 15 : 45), maxQuality: S.st.maxQuality || LIVE_CAP, aspect: S.st.aspect, subSize: S.st.subSize, subColor: S.st.subColor, subFont: S.st.subFont, subBold: !!S.st.subBold, subPos: S.st.subPos, subBg: S.st.subBg,
     };
     progList = list;
@@ -221,7 +223,7 @@ async function playOnDevice(q, i, resume) {
   }
   hideLoading();
   dls.unsuspend();
-  S.playing = false;
+  S.playing = false; miniBack();
   if (S.tab === 'home' && panes.home && panes.home.el._pin) panes.home.el._pin(); // accueil affiché : seule la rangée de reprise est refaite, on reste à sa place
   else { delete panes.home; if (S.tab === 'home' && $('#main') && !$('.modal')) showTab('home'); }
   await afterPlayback(seen, ended);

@@ -1,4 +1,5 @@
 // Rangées et cartes du catalogue : construction, images, favoris, reprise.
+import { tvForced } from './native.js';
 import { kv } from './store.js';
 import { cleanTitle, nice } from './tmdb.js';
 import { focus, current } from './nav.js';
@@ -207,12 +208,17 @@ export function wireCards(el) {
 // Miniatures chargées seulement quand la carte approche de l'écran (marge : un écran en hauteur, deux en largeur).
 // (La marge ne s'applique pas à l'intérieur d'une rangée qui défile : on précharge donc aussi les 8 affiches suivantes.)
 const fire = (c) => { const f = c._load; if (f) { c._load = null; seen.unobserve(c); f(); } };
-export const seen = window.IntersectionObserver && new IntersectionObserver((entries) => entries.forEach((e) => {
-  if (!e.isIntersecting) return;
-  fire(e.target);
-  let n = e.target.nextElementSibling;
-  for (let k = 0; k < 12 && n; k++, n = n.nextElementSibling) fire(n);
-}), { rootMargin: '700px 1600px' });
+const near = (el) => { fire(el); let n = el.nextElementSibling; for (let k = 0; k < 12 && n; k++, n = n.nextElementSibling) fire(n); };
+// « Mode TV » du téléphone : dans la page agrandie à 960 points, l'IntersectionObserver de la WebView ne signale rien (vu sur émulateur) ; mêmes marges, vérifiées quatre fois par seconde.
+const byHand = () => {
+  const wait = new Set();
+  setInterval(() => { if (document.hidden) return; wait.forEach((el) => {
+    if (!el.isConnected || !el._load) { if (!el._load) wait.delete(el); return; }
+    const r = el.getBoundingClientRect(); if ((r.width || r.height) && r.top < innerHeight + 700 && r.bottom > -700 && r.left < innerWidth + 1600 && r.right > -1600) near(el);
+  }); }, 250);
+  return { observe: (el) => wait.add(el), unobserve: (el) => wait.delete(el) };
+};
+export const seen = tvForced ? byHand() : window.IntersectionObserver && new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) near(e.target); }), { rootMargin: '700px 1600px' });
 export function whenVisible(el, load) { if (!seen) return load(); el._load = load; seen.observe(el); }
 // File de chargement des images : 6 à la fois, décodées avant affichage (pas de saccade), abandon au bout de 15 s.
 export const imgQ = [];

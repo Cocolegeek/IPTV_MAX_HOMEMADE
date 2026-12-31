@@ -57,6 +57,45 @@ public class NativePlayerPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Page Chaînes sur télévision : la chaîne choisie joue dans la vignette, posée sur la page (coordonnées de la page, large de `vw`). */
+    @PluginMethod
+    public void mini(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            MiniPlayer.start(getActivity(), getBridge().getWebView(), call);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void miniStop(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            MiniPlayer.stop();
+            call.resolve();
+        });
+    }
+
+    /** La vignette joue (« on ») ou la chaîne ne répond pas (« off »). */
+    static void miniState(String state) {
+        NativePlayerPlugin p = current.get();
+        if (p == null) return;
+        JSObject out = new JSObject();
+        out.put("state", state);
+        p.notifyListeners("mini", out);
+    }
+
+    /** « Mode TV » du téléphone : retenu sur l'appareil, puis l'application redémarre dans l'autre interface. */
+    @PluginMethod
+    public void tvMode(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        call.resolve();
+        getActivity().runOnUiThread(() -> {
+            MiniPlayer.stop();
+            TvMode.set(getContext(), on);
+            Intent i = getContext().getPackageManager().getLaunchIntentForPackage(getContext().getPackageName());
+            if (i != null) getContext().startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        });
+    }
+
     @PluginMethod
     public void minimize(PluginCall call) {
         getActivity().moveTaskToBack(true);
@@ -95,6 +134,7 @@ public class NativePlayerPlugin extends Plugin {
             intent.putExtra("index", call.getInt("index", 0));
             intent.putExtra("position", call.getDouble("position", 0.0));
             intent.putExtra("live", Boolean.TRUE.equals(call.getBoolean("live", false)));
+            intent.putExtra("mini", Boolean.TRUE.equals(call.getBoolean("mini", false)));
             intent.putExtra("thumbs", Boolean.TRUE.equals(call.getBoolean("thumbs", false)));
             intent.putExtra("autoNext", Boolean.TRUE.equals(call.getBoolean("autoNext", true)));
             intent.putExtra("skipIl", call.getInt("skipIl", 0));

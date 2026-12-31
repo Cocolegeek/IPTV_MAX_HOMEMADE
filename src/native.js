@@ -8,6 +8,11 @@ export const isNative = !!desktop || Capacitor.isNativePlatform();
 const TV_UA = /\bTV\b|BRAVIA|\bAFT[A-Z]+|Chromecast|SHIELD|SmartTV|Tizen|Web0S|HbbTV|Viera/i;
 const saysTv = !!(window.fluxDevice && window.fluxDevice.isTv());
 export const isTv = saysTv || (Capacitor.getPlatform() === 'android' && navigator.maxTouchPoints === 0) || TV_UA.test(navigator.userAgent);
+// « Mode TV » (Réglages, Avancé) : un téléphone ou une tablette Android montre l'interface de la télé (TvMode.java). La page fait alors 960 points de large, comme sur une télévision.
+const dev = window.fluxDevice || {};
+export const tvForced = !!(dev.forced && dev.forced());
+export const canForceTv = !!(dev.canForce && dev.canForce());
+if (tvForced) { const v = document.querySelector('meta[name=viewport]'); if (v) v.setAttribute('content', 'width=960'); }
 // Téléphone : écran tactile et appareil « Mobile » (ou tactile de petite taille). Un téléphone n'a jamais la barre latérale ni le clavier de télécommande,
 // quel que soit le réglage « Menu » : un boîtier sans écran tactile ou une télé reconnue ne sont jamais pris pour un téléphone.
 export const isPhone = !saysTv && !TV_UA.test(navigator.userAgent) && navigator.maxTouchPoints > 0
@@ -20,6 +25,13 @@ export const playNative = (options) => player.play({ ...options, userAgent });
 export const onNativeProgress = (cb) => { if (desktop) { if (desktop.onProgress) desktop.onProgress(cb); } else if (Capacitor.isNativePlatform()) player.addListener('progress', cb); };
 // Direct sur Android : le lecteur demande le programme en cours d'une chaîne ({ index }), `cb` renvoie « début|fin|titre » ou ''. L'ordinateur le lit lui-même (desktop/mpv.js).
 export const onWantProgramme = (cb) => { if (!desktop && Capacitor.isNativePlatform()) player.addListener('wantProgramme', async (p) => { const value = await cb(p.index); if (value) player.programme({ index: p.index, value }).catch(() => {}); }); };
+
+export const setTvMode = (on) => player.tvMode({ on }).catch(() => {});
+// Vignette de la page Chaînes (télévision) : voir src/mini.js.
+export const hasMini = isTv && Capacitor.getPlatform() === 'android' && !desktop;
+export const miniPlay = (o) => player.mini({ ...o, userAgent }).catch(() => {});
+export const miniStop = () => player.miniStop().catch(() => {});
+export const onMini = (cb) => { if (hasMini) player.addListener('mini', cb); };
 
 // Bande-annonce : l'image remplit l'écran d'elle-même. Téléphone et tablette : paysage ; ordinateur : plein écran ; TV : télécommande traduite pour YouTube.
 export function trailerScreen(on, el) {

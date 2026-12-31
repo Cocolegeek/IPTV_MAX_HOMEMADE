@@ -2,6 +2,11 @@
 // Règle (Corentin, 30/12/2026) : seulement ce qui change l'usage, en phrases courtes ; jamais les corrections, retouches ou réglages de détail.
 // `v` : version où tout le bloc est disponible. Ajouter en tête, avec le numéro de la prochaine version ; compléter le bloc s'il est du même jour.
 export const NOTES = [
+  { v: '3.58', d: '2026-12-31', items: [
+    'Chaînes sur TV : la chaîne sélectionnée joue tout de suite dans la vignette, avec le son. OK la met en plein écran, Retour revient à la liste sans la couper.',
+    'Liste des chaînes remise au propre : TF1, France 2, France 3… en premier, chaque chaîne une seule fois.',
+    'Mode TV sur téléphone (Réglages, Avancé) : l\'interface de la télé, avec une télécommande à l\'écran.',
+  ] },
   { v: '3.55', d: '2026-12-31', items: [
     'Films et séries par plateforme : ce qui est en ce moment sur Netflix, HBO Max, Disney+, Prime Video… et dans ton catalogue.',
   ] },
