@@ -1,0 +1,1 @@
+{"name":"page3d","private":true,"type":"module","scripts":{"build":"esbuild scene.js --bundle --minify --format=iife --target=es2019 --legal-comments=eof --outfile=../../public/telecharger/scene.js"},"devDependencies":{"esbuild":"0.25.5","three":"0.176.0"}}
