@@ -32,7 +32,7 @@ import { homeRowInit } from './homerow.js';
 import { buildTv, resetTv } from './tvtab.js';
 import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { refreshDiscover } from './discover.js';
-import { studioRows, setMood, seedStudios, refreshStudios, studioItems, stuSel } from './studios.js';
+import { studioRow, setMood, seedStudios, refreshStudios, studioItems, stuSel } from './studios.js';
 import { SORTS, sortOf } from './sorts.js';
 import { mustChoose, whoView } from './profilesui.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
@@ -304,7 +304,7 @@ const idleImages = (max) => new Promise((ok) => {
 });
 // Pendant l'animation : titres de l'accueil enrichis (TMDB) et autres onglets préconstruits, pour que tout soit prêt ensuite.
 function warmUp() {
-  seedStudios().catch(() => {}); // studios et plateformes prêts avant qu'on ouvre Films
+  seedStudios().catch(() => {}); // studios prêts avant qu'on ouvre Films
   const first = (panes.home && panes.home.el.querySelectorAll('.card')) || [];
   [...first].slice(0, 10).forEach((c) => enrich(c._item));
   ['movies', 'series', 'live'].forEach((t) => later(() => prebuild(t)));
@@ -316,7 +316,7 @@ function warmUp() {
   // 2) Programmes en cours : demandés page par page, pour ce qui est à l'écran, jamais d'avance (le serveur du fournisseur supporte mal les rafales).
   setTimeout(() => { refreshDiscover().catch(() => {}); }, 12000); // tendances et suggestions de l'accueil, prêtes pour la prochaine ouverture
   setTimeout(keepPrune, 30000); // place prise par les fiches gardées
-  setTimeout(() => { refreshStudios().catch(() => {}); }, 20000); // studios et plateformes : une fois par semaine, TMDB seulement
+  setTimeout(() => { refreshStudios().catch(() => {}); }, 20000); // studios : une fois par semaine, TMDB seulement
   // 3) Fiches TMDB (affiche, langue, résumé) des premiers titres de Films et de Séries.
   setTimeout(() => {
     ['movies', 'series'].forEach((t) => { const p = panes[t]; if (p) [...p.el.querySelectorAll('.card')].slice(0, 10).forEach((c) => c._item && enrich(c._item)); });
@@ -529,7 +529,7 @@ export function showTab(t, enter) {
   if (offlineMode && t !== 'settings') t = 'downloads'; // sans réseau : rien d'autre à montrer
   if (S.pending) { S.cat = S.pending; S.pending = null; for (const k in panes) dropPane(k); setTimeout(prepareIndex, 3000); }
   setTimeout(setMood, 0); // après l'affichage : la teinte suit l'onglet et le choix réellement montrés
-  // Studio, plateforme, catégorie ou tri : valables tant qu'on reste dans l'onglet (une fiche ou une lecture n'en sort pas) ; effacés en le quittant.
+  // Studio, catégorie ou tri : valables tant qu'on reste dans l'onglet (une fiche ou une lecture n'en sort pas) ; effacés en le quittant.
   const from = S.tab;
   if (from !== t && (from === 'movies' || from === 'series') && picked(from)) {
     catSel[from] = null; stuSel[from] = null; sortSel[from] = ''; dropPane(from);
@@ -592,11 +592,11 @@ function buildCatalogPane(t, pane) {
   const renderPin = () => {
     pinned.forEach((e) => e.remove());
     pinned = pinRows(t).map((r) => rowEl(r));
-    const at = [...host.children].filter((e) => !e.classList.contains('studios'))[0] || null; // sous les studios et les plateformes
+    const at = [...host.children].filter((e) => !e.classList.contains('studios'))[0] || null; // sous les studios
     pinned.forEach((e) => host.insertBefore(e, at));
   };
   const cat2 = t === 'movies' || t === 'series';
-  if (cat2) studioRows(t).forEach((r) => host.appendChild(r)); // toujours là et toujours en premier : une fois un choix fait, on en change au même endroit
+  const stu = cat2 && studioRow(t); if (stu) host.appendChild(stu); // toujours là et toujours en premier : une fois un choix fait, on en change au même endroit
   pane._pin = renderPin;
   renderPin();
   more();
@@ -636,7 +636,7 @@ function catBar(t) {
 export const picked = (t) => !!(catSel[t] || sortSel[t] || stuSel[t]); // quelque chose restreint ou trie l'onglet
 export function setCat(t, name) { catSel[t] = name; if (stuSel[t] && !studioItems(t).length) stuSel[t] = null; if (t === 'live') { S.tvView = 'chan'; S.tvTheme = null; } dropPane(t); showTab(t); }
 
-// Studio ou plateforme : seuls les titres changent. La page reste à la même hauteur, les rangées de logos aussi, et la sélection reste sur la vignette touchée.
+// Studio : seuls les titres changent. La page reste à la même hauteur, la rangée de logos aussi, et la sélection reste sur la vignette touchée.
 export function swapStudio(t, k) {
   const main = $('#main'), y = main.scrollTop, xs = [...main.querySelectorAll('.studios .row-scroll')].map((r) => r.scrollLeft);
   stuSel[t] = stuSel[t] === k ? null : k;

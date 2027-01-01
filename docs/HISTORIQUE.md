@@ -692,3 +692,10 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - `editDlg` : couleur, prénom, suppression (jamais le profil d'origine). TV : classe `tvl` pour reprendre les touches et les colonnes de l'écran de connexion (`tvKeys`), majuscule d'office au début d'un mot, clavier physique accepté.
 - `profiles.js` : `renameProfile(p, nom, couleur)` et `dropProfile(p)` marchent sur un profil fermé (données sous `data:<id>`). Couleur `c` figée à la première modification. Renommer le profil ouvert relance `syncStart`.
 - Mouvement : opacité et transform seulement ; coupé en mode économie (`.low`). Flou derrière la fenêtre : ni sur TV ni en mode économie.
+
+## 1er janv. 2027 (soir) : une seule rangée « Studios », seulement les producteurs
+- Demande de Corentin : deux rangées alourdissaient la lecture ; garder ceux qui produisent leurs films (Netflix compris), pas les plateformes. Sortis : HBO Max, Disney+, Prime Video, Apple TV, Paramount+ et le catalogue français de Netflix. Ajoutés : Apple Studios, StudioCanal (films) ; Canal+ reste en séries, pour ses créations.
+- `src/brands.js` : `ids` / `tv` (studios TMDB), `net` (chaîne pour laquelle la série a été créée). Lu par l'application et par `tools/studios/build.mjs`.
+- Netflix, films : TMDB ne le cite presque jamais comme producteur. `madeBy` exige 100 pays ou plus, 5 pays au plus en location ou vente, 8 au plus sur un autre abonnement, et une sortie Netflix dans les 200 jours. Le seul nombre de pays laissait passer Fight Club (126 pays, vendu dans 52) ou Chihiro. Limite : quelques films étrangers achetés en exclusivité mondiale restent (The Gallerist…), et Annihilation manque (Paramount aux États-Unis).
+- TMDB répète et oublie des titres au-delà de quelques pages : l'outil interroge mois par mois depuis 2015 (The Irishman manquait).
+- Rafraîchissement hebdomadaire : liste livrée + sorties récentes vérifiées (9 appels au total dans l'essai). `STAMP` : une liste livrée plus récente remplace celle en cache.

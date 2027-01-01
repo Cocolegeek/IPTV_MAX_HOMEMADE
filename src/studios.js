@@ -1,21 +1,21 @@
-// Studios et plateformes (Films, Séries) : une vignette par marque, seulement si le catalogue contient assez de ses titres.
-// Les titres viennent de TMDB (jamais du serveur du fournisseur), retrouvés dans le catalogue puis gardés une semaine. Plateforme : ce qu'elle propose
-// en ce moment en France (données JustWatch, par TMDB) ; pour les séries, ses propres productions passent d'abord.
+// Studios (Films, Séries) : une vignette par studio qui produit, seulement si le catalogue contient assez de ses titres.
+// Les titres viennent de TMDB (jamais du serveur du fournisseur), retrouvés dans le catalogue puis gardés une semaine.
 import { kv } from './store.js';
 import { h, esc } from './dom.js';
 import { S } from './state.js';
-import { studioTitles } from './tmdb.js';
+import { studioTitles, isMadeBy } from './tmdb.js';
 import { matcher } from './trends.js';
 import { titleMap, warmTitles, titlesReady } from './detailui.js';
 import { fresh, preImage, byCat, later } from './rows.js';
 import { ckey, dropPane, prebuild, showTab, swapStudio, catSel, picked } from './app.js';
-import { BRANDS, STUDIOS, PLATFORMS } from './brands.js';
+import { BRANDS } from './brands.js';
+import { STAMP } from './studios-stamp.js';
 
-const VER = 2; // à augmenter quand la façon de trouver les titres change : les listes gardées sont refaites
+const VER = 3; // à augmenter quand la façon de trouver les titres change : les listes gardées sont refaites
 const MIN = 4, WEEK = 7 * 864e5;
 const store = () => { const d = kv.get('studios', null); return d && S.acct && d.of === ckey() ? d : { of: S.acct ? ckey() : '', by: {} }; };
 
-export const stuSel = { movies: null, series: null }; // studio ou plateforme choisi, croisé avec la catégorie
+export const stuSel = { movies: null, series: null }; // studio choisi, croisé avec la catégorie
 export const stuName = (t) => { const b = BRANDS[t] && BRANDS[t].find((x) => x.k === stuSel[t]); return b ? b.name : ''; };
 // Titres d'une marque présents dans le catalogue, gardés en mémoire tant que ni l'un ni l'autre ne change.
 const mem = new Map();
@@ -45,13 +45,13 @@ export function setMood() {
   setTimeout(() => old.forEach((x) => x.remove()), 600); // l'ancienne teinte reste dessous le temps du fondu
 }
 
-// Rangée de vignettes : logo clair sur fond sombre, couleur de la marque sur la vignette sélectionnée ou choisie .
+// Rangée de vignettes : logo clair sur fond sombre, couleur de la marque sur la vignette sélectionnée ou choisie.
 // Avec une catégorie, seules les marques qui y ont un titre restent, dans le même ordre.
-export const studioRows = (t) => { const by = store().by, only = catItems(t); return (t === 'movies' ? [['Studios', STUDIOS], ['Plateformes', PLATFORMS]] : [['Plateformes', PLATFORMS]]).map(([title, l]) => brandRow(t, title, l, by, only)).filter(Boolean); };
-function brandRow(t, title, brands, by, only) {
-  const l = brands.filter((b) => { const e = by[t + b.k], x = e ? itemsOf(t, b.k, e) : []; return x.length >= MIN && (!only || x.some((i) => only.has(i))); });
+export function studioRow(t) {
+  const by = store().by, only = catItems(t);
+  const l = BRANDS[t].filter((b) => { const e = by[t + b.k], x = e ? itemsOf(t, b.k, e) : []; return x.length >= MIN && (!only || x.some((i) => only.has(i))); });
   if (!l.length) return null;
-  const el = h(`<section class="row studios"><h2>${title}</h2><div class="row-scroll"></div></section>`);
+  const el = h(`<section class="row studios"><h2>Studios</h2><div class="row-scroll"></div></section>`);
   l.forEach((b) => {
     const c = h(`<div class="stu" data-f role="button" aria-label="${esc(b.name)}"><i style="background-image:url(${logoOf(b)})"></i></div>`); // logo livré avec l'application
     c.style.setProperty('--b', `linear-gradient(150deg,${b.c})`);
@@ -67,22 +67,24 @@ function brandRow(t, title, brands, by, only) {
 // Première ouverture : listes et logos livrés avec l'application (public/studios.json, voir tools/studios/build.mjs), rien n'est attendu du réseau.
 // D'abord par numéro TMDB (immédiat), puis par titre dès que le dictionnaire des titres est prêt.
 const now = (c, of) => S.cat === c && S.acct && ckey() === of;
-const todo = (e) => !e || e.v !== VER || e.quick;
+const todo = (e) => !e || e.v !== VER || e.quick || e.at < STAMP; // `STAMP` : date des listes livrées avec cette version
+const bundle = () => fetch('studios.json').then((r) => r.json()).catch(() => null);
+const rawTitle = (raw, kind, n) => { const [id, title, original, year] = raw[kind][n]; return { kind, id, title, original, year }; };
 const put = (l, make) => { const d = store(); l.forEach(([t, b]) => { d.by[t + b.k] = make(t, b); }); kv.set('studios', d); };
 let logos = false;
 export async function seedStudios() {
   if (!S.cat || !S.acct) return;
-  if (!logos) { logos = true; BRANDS.movies.forEach((b) => preImage(logoOf(b), () => {})); }
+  if (!logos) { logos = true; new Set(BRANDS.movies.concat(BRANDS.series)).forEach((b) => preImage(logoOf(b), () => {})); }
   const c = S.cat, of = ckey(), by = store().by;
   const need = Object.keys(BRANDS).flatMap((t) => (c[t].length ? BRANDS[t].map((b) => [t, b]) : [])).filter(([t, b]) => todo(by[t + b.k]));
   if (!need.length) return;
-  const raw = await fetch('studios.json').then((r) => r.json()).catch(() => null);
+  const raw = await bundle();
   const again = () => { if (S.cat && S.acct && ckey() === of) setTimeout(() => seedStudios().catch(() => {}), 500); }; // catalogue rafraîchi entre-temps : on reprend avec le nouveau
   if (!raw) return;
   if (!now(c, of)) return again();
   const run = (find, quick) => {
     const got = { movie: [], tv: [] };
-    const one = (kind, n) => { if (got[kind][n] === undefined) { const [id, title, original, year] = raw[kind][n]; got[kind][n] = find({ kind, id, title, original, year }) || null; } return got[kind][n]; };
+    const one = (kind, n) => { if (got[kind][n] === undefined) got[kind][n] = find(rawTitle(raw, kind, n)) || null; return got[kind][n]; };
     const cur = store().by; // une liste rafraîchie entre-temps par TMDB est gardée
     put(need.filter(([t, b]) => raw.lists[t + b.k] && todo(cur[t + b.k])), (t, b) => ({ v: VER, at: raw.at, quick, ids: [...new Set(raw.lists[t + b.k].map((n) => one(t === 'movies' ? 'movie' : 'tv', n)).filter(Boolean))].map((x) => x.id) }));
     ['movies', 'series'].forEach(show);
@@ -112,10 +114,20 @@ export async function refreshStudios() {
           const old = store().by[t + b.k];
           if (old && old.v === VER && Date.now() - old.at < WEEK) continue;
           if (S.playing || S.cat !== c || !S.acct || ckey() !== of) return;
-          const r = await studioTitles(t === 'movies' ? 'movie' : 'tv', b).catch(() => null);
+          // Films Netflix : la liste livrée avec l'application, plus les sorties depuis (vérifiées pour ceux du catalogue seulement).
+          const raw = t === 'movies' && b.world ? await bundle() : null, since = raw && new Date(raw.at - 60 * 864e5).toISOString().slice(0, 10);
+          if (b.world && t === 'movies' && !raw) continue;
+          const r = await studioTitles(t === 'movies' ? 'movie' : 'tv', b, since).catch(() => null);
           if (!r || S.cat !== c || !S.acct || ckey() !== of) return;
           find = find || matcher(c.movies, c.series, (k) => titleMap(k === 'movie' ? c.movies : c.series));
-          const found = b.is.test(r.name) ? [...new Set(r.list.map(find).filter(Boolean))] : [];
+          let l = r.list;
+          if (raw) {
+            const own = raw.lists[t + b.k].map((n) => rawTitle(raw, 'movie', n)), had = new Set(own.map((x) => x.id)), fresh2 = [];
+            for (const x of l) if (!had.has(x.id) && find(x) && (await isMadeBy(x.id, b.world).catch(() => false))) fresh2.push(x);
+            if (S.cat !== c || !S.acct || ckey() !== of) return;
+            l = fresh2.concat(own);
+          }
+          const found = b.is.test(r.name) ? [...new Set(l.map(find).filter(Boolean))] : [];
           put([[t, b]], () => ({ v: VER, at: Date.now(), ids: found.map((x) => x.id) })); changed = true;
         }
       } finally { if (changed && S.tab !== t) dropPane(t); } // même interrompu : les marques déjà trouvées s'affichent ; l'onglet affiché ne change pas sous les yeux
