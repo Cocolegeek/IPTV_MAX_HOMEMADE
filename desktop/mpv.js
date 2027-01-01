@@ -47,7 +47,7 @@ function args(o, pipe) {
   // Interface maison (mpv-ui/potimarron.lua) si le script est présent ; sinon l'interface de base de mpv.
   const ui = !!(o.ui && fs.existsSync(o.ui));
   const list = [
-    '--no-config', '--no-terminal', '--ytdl=no', '--idle=yes', '--force-window=immediate', '--fs',
+    '--no-config', '--no-terminal', '--ytdl=no', '--idle=yes', '--force-window=immediate', ...(o.wid ? ['--wid=' + o.wid] : []), ...(!o.wid || o.fs ? ['--fs'] : []),
     '--input-ipc-server=' + pipe, '--user-agent=' + o.userAgent, 
     '--cache=yes', '--demuxer-max-bytes=512MiB', '--demuxer-max-back-bytes=64MiB', '--audio-channels=auto-safe', '--cache-secs=' + buffer, '--demuxer-readahead-secs=' + buffer, '--hwdec=auto-safe',
     '--keep-open=no', '--osc=' + (ui ? 'no' : 'yes'), '--osd-bar=' + (ui ? 'no' : 'yes'), '--border=yes', '--osd-level=1', '--osd-duration=1800', '--osd-font-size=34', '--osd-bar-w=70',
@@ -121,6 +121,8 @@ async function fetchEpg(liveUrl, userAgent) {
 // Mac : si le lecteur plante avant la première image (affichage Metal), il est relancé avec l'affichage OpenGL de mpv, gardé jusqu'à la fermeture du logiciel.
 let safeVideo = false;
 function play(bin, o, launch = spawn, platform = process.platform) {
+  // Lecteur dans la fenêtre de l'application (`wid`) qui ne démarre pas : même vidéo dans sa propre fenêtre, comme avant.
+  if (o.wid) return playOnce(bin, o, launch).catch((e) => { if (!e.failed) throw e; if (o.onDetached) o.onDetached(); return play(bin, { ...o, wid: '' }, launch, platform); });
   if (platform !== 'darwin') return playOnce(bin, o, launch);
   return playOnce(bin, { ...o, safeVideo }, launch).catch((e) => {
     if (!e.crashed || safeVideo) throw e;
@@ -130,8 +132,9 @@ function play(bin, o, launch = spawn, platform = process.platform) {
 }
 
 // Linux : les variables posées par notre AppImage (dossier, bibliothèques) ne doivent pas égarer celle de mpv.
-function linuxEnv() {
+function linuxEnv(wid) {
   const env = { ...process.env };
+  if (wid) delete env.WAYLAND_DISPLAY; // la fenêtre de l'application est une fenêtre X11, mpv aussi
   ['APPDIR', 'APPIMAGE', 'ARGV0', 'OWD', 'LD_LIBRARY_PATH'].forEach((k) => delete env[k]);
   return env;
 }
@@ -170,7 +173,7 @@ function playOnce(bin, o, launch) {
   };
 
   return new Promise((resolve, reject) => {
-    const proc = launch(bin, args(o, pipe), { stdio: 'ignore', ...(process.platform === 'linux' ? { env: linuxEnv() } : {}) });
+    const proc = launch(bin, args(o, pipe), { stdio: 'ignore', ...(process.platform === 'linux' ? { env: linuxEnv(o.wid) } : {}) });
     child = proc;
     // Windows : le lecteur passe avant l'interface de l'application (catalogue, affiches, mises à jour) pendant la lecture.
     if (process.platform === 'win32' && proc && proc.pid) { try { require('os').setPriority(proc.pid, require('os').constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* sans droit : on garde la priorité normale */ } }
@@ -187,7 +190,7 @@ function playOnce(bin, o, launch) {
       if (socket) socket.destroy();
       stillJobs.length = 0;
       if (stillDir) fs.rm(stillDir, { recursive: true, force: true }, () => {});
-      if (child === proc) child = null;
+      if (child === proc) { child = null; remote = null; }
       if (error) { proc.kill(); reject(error); } else resolve(state);
     };
     proc.once('error', () => finish(new Error('Lecteur vidéo introuvable')));
@@ -195,13 +198,14 @@ function playOnce(bin, o, launch) {
     // Un plantage donne un signal et pas de code ; SIGTERM vient de nous (fermeture), pas d’un plantage.
     proc.once('exit', (code, signal) => setTimeout(() => {
       const crashed = !!signal && !/^SIG(TERM|INT|HUP)$/.test(signal);
-      finish((code || crashed) && !state.position ? Object.assign(new Error('Le lecteur vidéo a échoué'), { crashed }) : null);
+      finish((code || crashed) && !state.position ? Object.assign(new Error('Le lecteur vidéo a échoué'), { crashed, failed: true }) : null);
     }, 50));
 
     connect(pipe, proc).then((s) => {
       if (done) return s.destroy();
       socket = s;
       const send = (...command) => { if (!socket.destroyed) socket.write(JSON.stringify({ command }) + '\n'); };
+      remote = send;
       // Titres de la liste (épisodes) pour le menu « Épisodes » et la carte « Épisode suivant ».
       const sendTitles = () => {
         if (!o.ui) return;
@@ -276,6 +280,7 @@ function playOnce(bin, o, launch) {
             if (o.onProgress && !o.live && state.position > 5 && state.duration > 0 && Date.now() - lastProg > 10000) { lastProg = Date.now(); try { o.onProgress({ index: state.index, position: state.position, duration: state.duration }); } catch { /* ignoré */ } }
           }
           else if (msg.name === 'duration' && msg.data > 0) state.duration = msg.data;
+          else if (msg.name === 'fullscreen' && typeof msg.data === 'boolean' && o.onFullscreen) o.onFullscreen(msg.data);
         } else if (msg.event === 'client-message') {
           const name = msg.args && msg.args[0];
           const step = { 'flux-prev': -1, 'flux-next': 1 }[name];
@@ -377,11 +382,15 @@ function playOnce(bin, o, launch) {
         ['UP', 'PGUP'].forEach((key) => send('keybind', key, 'script-message flux-prev'));
         ['DOWN', 'PGDWN'].forEach((key) => send('keybind', key, 'script-message flux-next'));
       }
-      ['time-pos', 'duration'].forEach((name, i) => send('observe_property', i + 1, name));
+      ['time-pos', 'duration', ...(o.wid ? ['fullscreen'] : [])].forEach((name, i) => send('observe_property', i + 1, name));
       open(start);
     }).catch(finish);
   });
 }
+
+// Commande envoyée au lecteur en cours (touches de la page, plein écran de la fenêtre) ; sans effet s'il n'y en a pas.
+let remote = null;
+const tell = (...command) => { if (remote) remote(...command); };
 
 const stop = () => { if (child) child.kill(); };
 
@@ -392,4 +401,4 @@ const mpvBin = (dir, platform = process.platform) => {
   return path.join(dir, ...(platform === 'win32' ? ['mpv.exe'] : platform === 'darwin' ? ['mpv.app', 'Contents', 'MacOS', 'mpv'] : ['mpv']));
 };
 
-module.exports = { mpvBin, play, stop, args, replayUrl, serverStamp };
+module.exports = { mpvBin, play, stop, tell, args, replayUrl, serverStamp };
