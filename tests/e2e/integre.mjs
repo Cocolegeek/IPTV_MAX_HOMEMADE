@@ -63,6 +63,11 @@ try {
   key('Escape'); await sleep(3000); note('Échap : sort du plein écran, la lecture continue', !(await ratio()).full && !(await page.evaluate(() => window._r)));
   // Clic dans l'image (le lecteur peut prendre le clavier), puis touche.
   click(...await at(0.5, 0.35)); await sleep(1500); look('4-clic', [mid]);
+  // La souris atteint le lecteur : ses commandes apparaissent (bas de l'image assombri).
+  const low = await at(0.5, 0.84), [m1, m2] = [await at(0.4, 0.5), await at(0.45, 0.55)];
+  if (win32) [c] = ps(`${MOUSE}${DRAW} [W.M]::SetCursorPos(${m1}); Start-Sleep -m 150; [W.M]::SetCursorPos(${m2}); Start-Sleep -m 900; $g.CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${path.resolve('shots', 'integre-4b-souris.png')}'); $c=$i.GetPixel(${low}); "$($c.R),$($c.G),$($c.B)"`).split(/\r?\n/).map((l) => l.split(',').map(Number));
+  else { execFileSync('xdotool', ['mousemove', ...m1.map(String)]); await sleep(150); execFileSync('xdotool', ['mousemove', ...m2.map(String)]); await sleep(900); [c] = look('4b-souris', [low]); }
+  note('la souris affiche les commandes', c[0] > 20 && c[0] < 225, c);
   key('Escape'); let r = await result();
   note('Échap : la lecture se ferme, position rendue', r && !r.err && r.position > 325 && r.position < 420, JSON.stringify(r).slice(0, 90));
   console.log('touches reçues :', (await main(() => globalThis.touches)).join(', '));

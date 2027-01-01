@@ -1,6 +1,15 @@
 <!-- Journal détaillé de toutes les sessions (≈150 Ko). Ne pas le lire en entier : chercher avec `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`. Le résumé à jour est MEMORY.md. -->
 # État du projet (au 5 décembre 2026)
 
+- **Ordinateur : lecteur dans la fenêtre de l'application (1er janv., demande utilisateur : « chiant que ça ouvre une fenêtre autre », « harmoniser »)** :
+  - *Comment* : mpv reste un processus à part mais dessine dans la fenêtre d'Electron (`--wid`, `handle()` dans `desktop/main.js`, variable `inside`). Plus de plein écran d'office : la lecture garde la taille de la fenêtre ; F, double-clic ou le bouton passent TOUTE la fenêtre en plein écran (propriété `fullscreen` de mpv recopiée sur la fenêtre et inversement) ; à la fin, la fenêtre reprend l'état d'avant.
+  - *Windows* : une fenêtre enfant naît SOUS celles de Chromium (écran noir) ; `potimarron.lua` la fait passer devant (`SetWindowPos` par le ffi de LuaJIT, sans dépendance).
+  - *Clavier* : tant que la page a le clavier, chaque touche est transmise (`desktop/keys.js`, commande `keypress`, répétitions comprises pour les flèches) ; ne pas compter sur `keyUp`, Windows ne l'envoie pas après un `preventDefault`.
+  - *Linux* : fenêtre X11 forcée (XWayland sous Wayland). Le mpv 0.37 d'Ubuntu ne sait pas s'y poser avec `vo=gpu` : essayer avec celui livré (`MPV_URL` de `linux.yml`, déplié dans `desktop/vendor/mpv`).
+  - *Mac* : inchangé, macOS ne laisse pas un autre programme dessiner dans la fenêtre ; il faudrait libmpv dans l'application (module natif).
+  - *Repli* : si mpv ne démarre pas dans la fenêtre, il rouvre la sienne. Pendant la lecture, la page est masquée et figée (`insertCSS`).
+  - *Essai* : `tests/e2e/integre.mjs`, vrai Windows par `lecteur-integre.yml` (captures `SHOT:` dans le journal), Linux sous Xvfb avec openbox.
+
 - **Début des vidéos chargé depuis la fiche (1er janv., demande utilisateur : « commencer à charger le début en arrière-plan », « que en wifi »)** :
   - *Quoi* (`src/ahead.js`, `Ahead.java`) : 1,2 s après l'affichage de la fiche, un ExoPlayer muet et sans image lit ~15 s (32 Mo au plus) de ce que lancerait Lecture ou Reprendre, les écrit dans `cacheDir/debut` (128 Mo, les plus anciens partent), puis ferme la connexion. Le vrai lecteur lit ce cache puis le serveur (`Ahead.reading`) ; autre vidéo = source habituelle, sans cache.
   - *Conditions* : Android, moteur ExoPlayer, Wi-Fi ou câble non limité ; pas pendant un téléchargement ; pas d'abonnement à une connexion, et toujours une connexion libre en plus (`spare`, un appel `login` par minute au plus). Arrêt si la fiche est quittée ou recouverte.
