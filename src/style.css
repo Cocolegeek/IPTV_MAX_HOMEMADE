@@ -1262,17 +1262,85 @@ html.touch .sk-intro{right:1rem;bottom:9rem}
 .lg-delay button{flex:0 0 auto;width:2.5rem;padding:0;height:2.5rem;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:1.3rem}
 
 /* Profils */
-.who{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:2rem 1rem;text-align:center;animation:fadeIn .25s ease-out both}
-.who h1{margin:0 0 2rem;font-size:2rem}
-.who-l{display:flex;flex-wrap:wrap;justify-content:center;max-width:60rem}
-.who-p{width:8.5rem;margin:.6rem;padding:1rem .5rem;border:0;border-radius:1.2rem;background:none;color:var(--mut);font-family:inherit;font-size:1.05rem;transition:transform .15s}
-.who-p span{display:block;margin-top:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.who-f{display:flex;align-items:center;justify-content:center;width:6rem;height:6rem;margin:0 auto;border-radius:50%;color:#fff;font-size:2.4rem;font-style:normal;font-weight:700}
-.who-p.focus,.who-p:hover{color:#fff}
-.who-p.focus{transform:scale(1.08)}
-.who-p.focus .who-f{box-shadow:0 0 0 4px #fff}
-.opt .who-n.who-n{display:flex;flex-direction:row;align-items:center}
-.who-n .who-f{flex:0 0 auto;width:2rem;height:2rem;margin:0 .8rem 0 0;font-size:.95rem}
+/* Même fond que l'application, à peine assombri ; le verre est sur les portraits. */
+.modal.who{background:#0b0c11 url(./img/bg4k-s.webp) center/cover no-repeat;animation:fadeIn .3s ease-out both}
+@media (min-width:1400px){.modal.who{background-image:url(./img/bg4k.webp)}}
+.who-in{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:center;align-items:center;min-height:100%;box-sizing:border-box;padding:2.5rem 1rem;text-align:center}
+.who-in::before,.who-in::after{content:"";-webkit-flex:1 0 0;flex:1 0 0}
+.who h1{margin:0 0 2.4rem;font-size:2.3rem;font-weight:700;letter-spacing:-.01em}
+.who-l{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-justify-content:center;justify-content:center;max-width:62rem}
+.who-p{width:9rem;margin:0 .9rem 1.6rem;padding:0;border:0;background:none;color:rgba(255,255,255,.72);font-family:inherit;font-size:1.08rem;font-weight:600;cursor:pointer;-webkit-animation:rise .4s ease-out both;animation:rise .4s ease-out both}
+.who-p:nth-child(2){-webkit-animation-delay:.05s;animation-delay:.05s}.who-p:nth-child(3){-webkit-animation-delay:.1s;animation-delay:.1s}.who-p:nth-child(4){-webkit-animation-delay:.15s;animation-delay:.15s}.who-p:nth-child(n+5){-webkit-animation-delay:.2s;animation-delay:.2s}
+.who-l.still .who-p{-webkit-animation:none;animation:none}
+.who-p>span{display:block;margin-top:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:color .18s}
+.who-f{position:relative;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;box-sizing:border-box;width:9rem;height:9rem;margin:0 auto;border:1px solid rgba(255,255,255,.2);border-radius:2rem;color:#fff;font-size:3.5rem;font-style:normal;font-weight:700;line-height:1;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 .8rem 2rem rgba(0,0,0,.3);transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s}
+.who-f.add{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.who svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.who-f.add svg{width:3rem;height:3rem;color:rgba(255,255,255,.75)}
+.who-f em{display:none;position:absolute;top:0;right:0;bottom:0;left:0;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;border-radius:inherit;background:rgba(8,9,14,.55);font-size:2.4rem}
+.who.edit .who-f{color:transparent}.who.edit .who-f.add{color:#fff}
+.who.edit .who-f em{color:#fff;display:-webkit-flex;display:flex}
+.who-p.focus{color:#fff;outline:0}
+.who-p.focus .who-f{-webkit-transform:scale(1.07);transform:scale(1.07);box-shadow:0 0 0 .2rem #fff,0 1.2rem 2.6rem rgba(0,0,0,.45)}
+.who-m{margin-top:1rem;padding:.75rem 1.7rem;border-radius:2rem;font-weight:600}
+.touch .who-p.focus{color:rgba(255,255,255,.72)}
+.touch .who-p.focus .who-f{-webkit-transform:none;transform:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 .8rem 2rem rgba(0,0,0,.3)}
+.touch .who-p:active .who-f{-webkit-transform:scale(.95);transform:scale(.95)}
+.low .who-f{transition:none}
+@media (max-width:640px){
+  .who h1{margin-bottom:2rem;font-size:1.8rem}
+  .who-l{max-width:20rem}
+  .who-p{width:7.6rem;margin:0 1rem 1.5rem}
+  .who-f{width:7.6rem;height:7.6rem;border-radius:1.8rem;font-size:3rem}
+}
+@media (max-height:600px){
+  .who-in{padding-top:1.2rem;padding-bottom:1.2rem}
+  .who h1{margin-bottom:1.6rem}
+}
+@media (max-height:479px){
+  .who h1{margin-bottom:1rem;font-size:1.5rem}
+  .who-p{width:6rem;margin-bottom:.8rem}.who-f{width:6rem;height:6rem;border-radius:1.4rem;font-size:2.4rem}.who-p>span{margin-top:.6rem}.who-m{margin-top:.2rem}
+}
+/* Lumière derrière les portraits, à la couleur du profil sélectionné */
+.who-g{position:fixed;top:0;right:0;bottom:0;left:0;overflow:hidden;pointer-events:none}
+.who-g i{position:absolute;left:50%;top:50%;width:130vmax;height:90vmax;margin:-45vmax 0 0 -65vmax;opacity:0;transition:opacity .6s ease-out}
+.who-g i.on{opacity:1}
+.who-in{position:relative}
+.who h1,.who-m{transition:opacity .25s}
+.who-p{transition:opacity .25s}
+.who.going h1,.who.going .who-m,.who.going .who-p:not(.go),.who.going .go>span{opacity:0;-webkit-animation:none;animation:none}
+.who.going .go{position:relative;z-index:2;-webkit-animation:none;animation:none}
+.who.going .go .who-f{transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .22s,box-shadow .3s;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 2rem 5rem rgba(0,0,0,.5)}
+.who.gone .go .who-f{opacity:0}
+.low .who-g i{transition:none}
+/* Créer ou modifier un profil */
+html .whoed .cp-in,html.side .whoed .cp-in{max-width:25rem;padding:1.8rem 1.6rem 1.6rem;border:1px solid rgba(255,255,255,.14);border-radius:1.6rem;background:#11131b;text-align:center}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  html:not(.low):not(.istv) .modal.whoed{background:rgba(5,6,9,.45);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3)}
+  html:not(.low):not(.istv) .whoed .cp-in{background:rgba(24,26,36,.55)}
+}
+.whoed .d-close{position:absolute;top:.9rem;right:.9rem}
+.whoed .who-f{width:6.4rem;height:6.4rem;margin-bottom:1.3rem;border-radius:1.5rem;font-size:2.6rem}
+.who-c{display:-webkit-flex;display:flex;-webkit-justify-content:center;justify-content:center;margin:0 0 1.2rem}
+.who-c button{width:2.4rem;height:2.4rem;margin:0 .32rem;padding:0;border:2px solid transparent;border-radius:50%;background-clip:padding-box;cursor:pointer;transition:transform .15s}
+.who-c button.on{box-shadow:0 0 0 2px rgba(255,255,255,.55)}
+.who-c button.focus{outline:0;-webkit-transform:scale(1.18);transform:scale(1.18);box-shadow:0 0 0 3px #fff}
+.touch .who-c button.focus{-webkit-transform:none;transform:none;box-shadow:none}
+.touch .who-c button.on{box-shadow:0 0 0 2px #fff}
+.whoed .cp-q{margin:0;text-align:center}
+.whoed .cf-t{min-height:1.4rem;margin:.45rem 0 .55rem;color:#ff8f8f}
+.whoed .ed-del{display:block;width:100%;margin-top:.7rem;background:none;border-color:transparent;box-shadow:none;color:#ff8f8f}
+.whoed .ed-del.focus{background:#fff;color:#c2111a}
+.touch .whoed .ed-del.focus{background:none;color:#ff8f8f}
+@media (max-height:479px){
+  html .whoed:not(.tvl) .cp-in,html.side .whoed:not(.tvl) .cp-in{max-height:94vh;padding:.9rem 1.4rem .6rem;overflow-y:auto}
+  .whoed .who-f{width:3.6rem;height:3.6rem;margin-bottom:.7rem;border-radius:1rem;font-size:1.6rem}.who-c{margin-bottom:.8rem}.whoed .cf-t{margin:.2rem 0}.whoed .ed-del{margin-top:.2rem}
+}
+/* Télévision : la saisie à gauche, le clavier intégré à droite. */
+html .whoed.tvl .cp-in,html.side .whoed.tvl .cp-in{-webkit-flex-direction:row;flex-direction:row;-webkit-align-items:center;align-items:center;max-width:56rem;padding:1.8rem}
+.whoed.tvl .lc-form{-webkit-flex:0 0 18rem;flex:0 0 18rem;width:18rem}
+.whoed.tvl .lc-kb{min-height:0}
+.whoed.tvl .fld,.whoed.tvl .fld .ft{text-align:center}
 
 /* ===== Recherche : champ, puces, récentes, état vide (téléphone) et finitions du clavier TV ===== */
 .sf-ico{flex:0 0 auto;width:1.3rem;height:1.3rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

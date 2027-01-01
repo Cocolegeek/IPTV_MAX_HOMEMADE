@@ -326,6 +326,7 @@ export const goBack = () => {
   const ds = $('.modal.dl-series'); if (ds) return ds._close();
   const wn = $('.modal.whatsnew'); if (wn) return wn._close();
   const po = $('.modal.pickopt'); if (po) return po._close();
+  const wh = $('.modal.who'); if (wh) return wh._back();
   const cp = $('.modal.catpick'); if (cp) return cp._close();
   const en = $('.modal.endnext'); if (en) return en._close();
   const dm = document.querySelectorAll('.modal.detail'), m = dm[dm.length - 1]; if (m) return m._back ? m._back() : m._close(); // la fiche ou l'acteur du dessus : Retour revient à la précédente s'il y en a une

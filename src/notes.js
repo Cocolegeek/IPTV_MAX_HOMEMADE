@@ -2,6 +2,9 @@
 // Règle (Corentin, 30/12/2026) : seulement ce qui change l'usage, en phrases courtes ; jamais les corrections, retouches ou réglages de détail.
 // `v` : version où tout le bloc est disponible. Ajouter en tête, avec le numéro de la prochaine version ; compléter le bloc s'il est du même jour.
 export const NOTES = [
+  { v: '3.70', d: '2027-01-01', items: [
+    '« Qui regarde ? » refait : choisis ton profil à l\'ouverture, ajoute, modifie ou supprime un profil sur place, chacun avec sa couleur.',
+  ] },
   { v: '3.65', d: '2026-12-31', items: [
     'Avancer ou reculer dans un film sur Android : l\'image suit la barre, avec un aperçu toutes les 10 secondes.',
   ] },

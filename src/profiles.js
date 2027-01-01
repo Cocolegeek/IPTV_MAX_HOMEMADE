@@ -3,7 +3,7 @@
 import { kv } from './store.js';
 
 const OWN = ['prog', 'eps', 'likes', 'teams', 'liveRecent', 'liveQ', 'serVer', 'skips', 'syncDead', 'recentQ', 'discover', 'profile'];
-const MAIN = 'm'; // profil d'origine : sa clé de synchronisation ne change jamais, même renommé
+const MAIN = 'm'; // profil d'origine : toujours là, ne se supprime pas
 const clean = (n) => String(n || '').trim().slice(0, 30);
 
 export const profiles = () => kv.get('profiles', null) || [{ id: MAIN, name: clean(kv.get('profile', '')) || 'Moi' }];
@@ -12,16 +12,25 @@ export const isMain = (p) => p.id === MAIN;
 // Nom refusé : phrase à afficher ; vide si le nom convient.
 export const nameError = (name, self) => (!clean(name) ? 'Écris un prénom.' : profiles().some((p) => p !== self && (!self || p.id !== self.id) && p.name.toLowerCase() === clean(name).toLowerCase()) ? 'Ce nom est déjà pris.' : '');
 
-export function addProfile(name) {
-  const l = profiles(), p = { id: 'p' + Date.now().toString(36), name: clean(name) };
+export function addProfile(name, tint) {
+  const l = profiles(), p = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: clean(name), c: tint == null ? freeTint() : tint };
   kv.set('profiles', l.concat(p));
   // Le nom sépare aussi les personnes dans la synchronisation : le même nom sur un autre appareil retrouve les mêmes données.
   kv.set('data:' + p.id, { profile: JSON.stringify(p.name) });
   return p;
 }
-export function renameProfile(p, name) {
-  kv.set('profiles', profiles().map((x) => (x.id === p.id ? { ...x, name: clean(name) } : x)));
-  if (!isMain(p)) kv.set('profile', clean(name)); // seul le profil ouvert se renomme
+// Couleur : numéro dans la palette (profilesui.js) ; les profils d'avant n'en ont pas, leur place dans la liste en tient lieu.
+export const TINT_N = 6;
+export const tintOf = (p) => { const i = p.c == null ? profiles().findIndex((x) => x.id === p.id) : p.c; return Math.max(0, i) % TINT_N; };
+export const freeTint = () => { const l = profiles(), used = l.map(tintOf); for (let i = 0; i < TINT_N; i++) if (used.indexOf(i) < 0) return i; return l.length % TINT_N; };
+// Modifie n'importe quel profil, ouvert ou non.
+export function renameProfile(p, name, tint) {
+  const n = clean(name), c = tint == null ? tintOf(p) : tint;
+  // Couleurs figées d'abord : supprimer ou modifier un profil ne change jamais celle des autres.
+  kv.set('profiles', profiles().map((x) => (x.id === p.id ? { ...x, name: n, c } : { ...x, c: tintOf(x) })));
+  if (isMain(p) || n === p.name) return;
+  if (p.id === currentProfile().id) kv.set('profile', n);
+  else kv.set('data:' + p.id, { ...kv.get('data:' + p.id, {}), profile: JSON.stringify(n) });
 }
 export function useProfile(p) {
   const cur = currentProfile();
@@ -33,11 +42,10 @@ export function useProfile(p) {
   localStorage.removeItem('data:' + p.id);
   kv.set('profileId', p.id);
 }
-// Supprime le profil ouvert et revient au profil d'origine.
-export function dropProfile() {
-  const p = currentProfile();
+// Supprime un profil (celui qui est ouvert par défaut, et on revient alors au profil d'origine).
+export function dropProfile(p = currentProfile()) {
   if (isMain(p)) return;
-  useProfile(profiles().filter(isMain)[0]);
-  kv.set('profiles', profiles().filter((x) => x.id !== p.id));
+  if (p.id === currentProfile().id) useProfile(profiles().filter(isMain)[0]);
+  kv.set('profiles', profiles().map((x) => ({ ...x, c: tintOf(x) })).filter((x) => x.id !== p.id));
   localStorage.removeItem('data:' + p.id);
 }

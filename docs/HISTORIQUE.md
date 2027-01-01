@@ -685,3 +685,10 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - Correctifs : `src/sha256.js` (empreinte en JS, identique à celle du navigateur, testée) et l'en-tête ajouté dans `desktop/main.js`.
 - Clé : identifiant + mot de passe + prénom affiché du profil (`currentProfile().name`, sans majuscules), pour le profil d'origine comme pour un profil ajouté. « Moi » = sans nom, clé d'avant. Renommer le profil change donc sa clé au prochain envoi ; les données locales suivent et fusionnent.
 - Le retour du focus sur la fenêtre relance la synchronisation (au plus une fois par minute) ; l'avancement des épisodes reçu rafraîchit l'écran.
+
+## 1er janv. 2027 (soir) : « Qui regarde ? » façon Netflix
+- Demande de Corentin : choisir son compte au démarrage, en ajouter ou le modifier au même endroit, très soigné, fond de l'application et transparences, au doigt, à la souris, au clavier et à la télécommande. Lecture retenue : compte = profil (même abonnement) ; plusieurs abonnements non faits.
+- `whoScreen` (`src/profilesui.js`) est une `.modal.who` : `nav.js` y garde les flèches et Tab, `goBack` appelle `_back` (gestion → choix → « exit » au démarrage, fermeture depuis les Réglages). Un seul profil : pas d'écran à l'ouverture.
+- `editDlg` : couleur, prénom, suppression (jamais le profil d'origine). TV : classe `tvl` pour reprendre les touches et les colonnes de l'écran de connexion (`tvKeys`), majuscule d'office au début d'un mot, clavier physique accepté.
+- `profiles.js` : `renameProfile(p, nom, couleur)` et `dropProfile(p)` marchent sur un profil fermé (données sous `data:<id>`). Couleur `c` figée à la première modification. Renommer le profil ouvert relance `syncStart`.
+- Mouvement : opacité et transform seulement ; coupé en mode économie (`.low`). Flou derrière la fenêtre : ni sur TV ni en mode économie.
