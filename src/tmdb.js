@@ -1,4 +1,5 @@
 // Enrichissement TMDB : poster, fond HD, synopsis, note. Résultats mis en cache localement.
+import { ask, onProv, madeBy, madeQuery } from './brands.js';
 import { tmdbKey, kv } from './store.js';
 import { idbGet, idbSet, kept, keepClear } from './cache.js';
 
@@ -402,29 +403,26 @@ export function person(id) {
 }
 // Filmographie, du plus récent au plus ancien ; un titre sans date connue passe à la fin.
 export const byDate = (list) => list.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-// Titres d'un studio (`ids`) ou d'une plateforme (`net`, `prov` : voir src/studios.js), les plus populaires d'abord (1 000 au plus par liste), avec
-// son nom. null si une réponse manque : on ne garde jamais une liste incomplète.
-export async function studioTitles(kind, { ids, net, prov }) {
+// Titres d'un studio (voir src/brands.js), les plus populaires d'abord (1 000 au plus par liste), avec son nom. null si une réponse manque : on ne garde
+// jamais une liste incomplète. `since` (AAAA-MM-JJ) : seulement les films sortis depuis, sur la plateforme `world` en France.
+export async function studioTitles(kind, b, since) {
   const key = tmdbKey.get();
   if (!key) return null;
-  const ask = async (path) => { await slot(); try { return await tmdbGet(path, key, 'fr-FR'); } finally { free(); } };
-  const who = await ask(ids ? `company/${ids[0]}` : `network/${net[0]}`);
+  const q = ask(kind, b), who = await studioAsk(q.who, key);
   if (!who || !who.id) return null;
-  const wanted = [];
-  if (ids) wanted.push('with_companies=' + ids.join('%7C'));
-  if (net && kind === 'tv') wanted.push('with_networks=' + net.join('%7C'));
-  if (prov) wanted.push('watch_region=FR&with_watch_monetization_types=flatrate&with_watch_providers=' + prov);
   const list = [];
-  for (const w of wanted) {
+  for (const w of since ? [onProv(b.world) + '&primary_release_date.gte=' + since] : q.lists) {
     for (let n = 1, of = 1; n <= of; n++) {
-      const j = await ask(`discover/${kind}?${w}&sort_by=popularity.desc&page=${n}`);
+      const j = await studioAsk(`discover/${kind}?${w}&sort_by=popularity.desc&page=${n}`, key);
       if (!j || !j.results) return null;
-      of = Math.min(50, j.total_pages || 1);
-      j.results.forEach((x) => list.push({ kind, id: x.id, title: x.title || x.name || '', original: x.original_title || x.original_name || '', year: String(x.release_date || x.first_air_date || '').slice(0, 4) }));
+      of = Math.min(since ? 10 : 50, j.total_pages || 1);
+      j.results.forEach((x) => list.push({ kind, id: x.id, pop: x.popularity || 0, title: x.title || x.name || '', original: x.original_title || x.original_name || '', year: String(x.release_date || x.first_air_date || '').slice(0, 4) }));
     }
   }
-  return { name: who.name || '', list };
+  return { name: who.name || '', list: list.sort((x, y) => y.pop - x.pop) };
 }
+const studioAsk = async (path, key) => { await slot(); try { return await tmdbGet(path, key, 'fr-FR'); } finally { free(); } };
+export const isMadeBy = async (id, prov) => madeBy(await studioAsk(madeQuery(id), tmdbKey.get()), prov);
 // Les films d'une saga (collection TMDB), dans l'ordre de sortie.
 const collMem = new Map();
 export function collection(id) {

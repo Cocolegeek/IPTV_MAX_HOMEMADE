@@ -1,7 +1,7 @@
 // Lecteur dans la fenêtre de l'application (Windows, Linux) : le vrai logiciel, le vrai mpv, de vraies touches et un vrai clic. L'image de l'écran fait foi.
 //   node tests/e2e/integre.mjs      (page copiée dans desktop/app, mpv dans desktop/vendor/mpv ; Linux : xvfb, openbox, xdotool, imagemagick)
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -31,13 +31,14 @@ function look(name, pts) {
   execFileSync('import', ['-window', 'root', file]);
   return pts.map(([x, y]) => execFileSync('convert', [file, '-format', `%[fx:int(255*p{${x},${y}}.r)],%[fx:int(255*p{${x},${y}}.g)],%[fx:int(255*p{${x},${y}}.b)]`, 'info:']).toString().split(',').map(Number));
 }
-const KEYS = { Right: '{RIGHT}', Escape: '{ESC}', f: 'f', space: ' ' };
+const KEYS = { Right: '{RIGHT}', Escape: '{ESC}', f: 'f', m: 'm', Down: '{DOWN}', space: ' ' };
 const key = (k) => (win32 ? ps(`Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('${KEYS[k]}')`) : execFileSync('xdotool', ['key', k]));
 const click = (x, y) => (win32 ? ps(`${MOUSE} [W.M]::SetCursorPos(${x},${y}); Start-Sleep -m 200; [W.M]::mouse_event(2,0,0,0,0); [W.M]::mouse_event(4,0,0,0,0)`) : execFileSync('xdotool', ['mousemove', String(x), String(y), 'click', '1']));
 
 const res = [], note = (nom, ok, got = '') => { res.push(!!ok); console.log(`${ok ? 'OK   ' : 'ÉCART'} ${nom} ${got}`); };
 const red = (c) => c[0] > 170 && c[1] < 70 && c[2] < 70;
-const app = await _electron.launch({ executablePath: exe, args: [...(win32 ? [] : ['--no-sandbox']), '--user-data-dir=' + mkdtempSync(path.join(tmpdir(), 'integre-')), path.resolve('desktop')] });
+const data = mkdtempSync(path.join(tmpdir(), 'integre-'));
+const app = await _electron.launch({ executablePath: exe, args: [...(win32 ? [] : ['--no-sandbox']), '--user-data-dir=' + data, path.resolve('desktop')] });
 app.process().stderr.on('data', (d) => { if (process.env.BAVARD) process.stderr.write(d); });
 const stuck = setTimeout(() => { console.log('ÉCART essai bloqué'); app.process().kill('SIGKILL'); process.exit(1); }, 240000);
 try {
@@ -68,18 +69,22 @@ try {
   if (win32) [c] = ps(`${MOUSE}${DRAW} [W.M]::SetCursorPos(${m1}); Start-Sleep -m 150; [W.M]::SetCursorPos(${m2}); Start-Sleep -m 900; $g.CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${path.resolve('shots', 'integre-4b-souris.png')}'); $c=$i.GetPixel(${low}); "$($c.R),$($c.G),$($c.B)"`).split(/\r?\n/).slice(-1).map((l) => l.split(',').map(Number));
   else { execFileSync('xdotool', ['mousemove', ...m1.map(String)]); await sleep(150); execFileSync('xdotool', ['mousemove', ...m2.map(String)]); await sleep(900); [c] = look('4b-souris', [low]); }
   note('la souris affiche les commandes', c[0] > 20 && c[0] < 225, c);
+  key('m'); await sleep(400); key('Down'); await sleep(400); key('Down'); await sleep(600);
   key('Escape'); let r = await result();
   note('Échap : la lecture se ferme, position rendue', r && !r.err && r.position > 325 && r.position < 420, JSON.stringify(r).slice(0, 90));
   console.log('touches reçues :', (await main(() => globalThis.touches)).join(', '));
   await sleep(1200); [c] = look('5-retour', [await at(0.5, 0.4)]);
   note('la page est revenue', !red(c) && await page.evaluate(() => getComputedStyle(document.body).visibility === 'visible' && document.hasFocus()), c);
   note('une seule fenêtre', (await ratio()).all === 1);
+  const son = () => JSON.parse(readFileSync(path.join(data, 'son.json'), 'utf8'));
+  note('volume et muet gardés', son().volume === 90 && son().mute === true, JSON.stringify(son()));
   // Deuxième lecture, fermée après un clic.
   await play(); [c] = look('6-deuxieme', [await at(0.5, 0.4)]); note('deuxième lecture', red(c), c);
   // Flèche maintenue 2 s : l'avance accélère, et s'arrête avec la touche.
   if (win32) ps(`Add-Type -Name K -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k,byte s,uint f,int e);'; for($i=0;$i -lt 60;$i++){ [W.K]::keybd_event(0x27,0x4D,1,0); Start-Sleep -m 33 }; [W.K]::keybd_event(0x27,0x4D,3,0)`);
   else { execFileSync('xdotool', ['keydown', 'Right']); await sleep(2000); execFileSync('xdotool', ['keyup', 'Right']); }
   await sleep(2000); key('Escape'); r = await result(); note('flèche maintenue 2 s, puis fermée', r && !r.err && r.position > 340 && r.position < 720, r && r.position);
+  note('deuxième lecture : même volume, toujours muet', son().volume === 90 && son().mute === true, JSON.stringify(son()));
 } catch (e) { note('essai', false, e.stack); }
 clearTimeout(stuck);
 await Promise.race([app.close().catch(() => {}), sleep(5000)]);

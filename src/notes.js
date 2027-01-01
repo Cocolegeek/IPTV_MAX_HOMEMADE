@@ -2,9 +2,14 @@
 // Règle (Corentin, 30/12/2026) : seulement ce qui change l'usage, en phrases courtes ; jamais les corrections, retouches ou réglages de détail.
 // `v` : version où tout le bloc est disponible. Ajouter en tête, avec le numéro de la prochaine version ; compléter le bloc s'il est du même jour.
 export const NOTES = [
-  { v: '3.71', d: '2027-01-01', items: [
+  { v: '3.72', d: '2027-01-01', items: [
     'Windows et Linux : la vidéo joue dans la fenêtre de l\'application. F ou le bouton en bas à droite pour le plein écran.',
     'Android, en Wi-Fi : le début du film ou de l\'épisode se prépare pendant que tu regardes sa fiche.',
+  ] },
+  { v: '3.71', d: '2027-01-01', items: [
+    'Studios : une seule rangée dans Films et Séries, avec ceux qui produisent. Netflix y montre ses propres créations.',
+  ] },
+  { v: '3.70', d: '2027-01-01', items: [
     '« Qui regarde ? » refait : choisis ton profil à l\'ouverture, ajoute, modifie ou supprime un profil sur place, chacun avec sa couleur.',
   ] },
   { v: '3.65', d: '2026-12-31', items: [
@@ -18,9 +23,6 @@ export const NOTES = [
     'Chaînes sur TV : la chaîne sélectionnée joue tout de suite dans la vignette, avec le son. OK la met en plein écran, Retour revient à la liste sans la couper.',
     'Liste des chaînes remise au propre : TF1, France 2, France 3… en premier, chaque chaîne une seule fois.',
     'Mode TV sur téléphone (Réglages, Avancé) : l\'interface de la télé, avec une télécommande à l\'écran.',
-  ] },
-  { v: '3.55', d: '2026-12-31', items: [
-    'Films et séries par plateforme : ce qui est en ce moment sur Netflix, HBO Max, Disney+, Prime Video… et dans ton catalogue.',
   ] },
   { v: '3.54', d: '2026-12-31', items: [
     'Chaînes en direct sur TV : les flèches servent seulement à passer d\'un bouton à l\'autre. Pour changer de chaîne, Retour ou « Chaînes ».',
