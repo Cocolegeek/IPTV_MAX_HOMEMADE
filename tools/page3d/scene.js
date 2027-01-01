@@ -46,11 +46,11 @@ const FRAG = `uniform sampler2D mapA; uniform sampler2D mapB; uniform float mixv
 void main(){
   vec2 uv = vUv;
   vec3 a = texture2D(mapA, uv, -0.45).rgb;
-  vec2 ub = (uv - 0.5) * (1.0 - 0.035 * (1.0 - mixv)) + 0.5;
-  vec3 b = texture2D(mapB, ub, -0.45).rgb;
-  float edge = mixv * 1.5 - 0.25;
-  float k = smoothstep(edge + 0.22, edge - 0.22, uv.x * 0.8 + (1.0 - uv.y) * 0.2);
-  vec3 col = mix(a, b, mixv >= 1.0 ? 1.0 : k);
+  vec3 b = texture2D(mapB, uv, -0.45).rgb;
+  float pos = uv.x * 0.9 + (1.0 - uv.y) * 0.1;
+  float k = mixv >= 1.0 ? 1.0 : smoothstep(mixv * 1.04 - 0.02, mixv * 1.04 - 0.045, pos);
+  vec3 col = mix(a, b, k);
+  col += vec3(0.05) * smoothstep(0.006, 0.0, abs(pos - (mixv * 1.04 - 0.032))) * step(mixv, 0.999);
   vec3 n = normalize(vN), v = normalize(vV);
   float band = vUv.x * 0.75 + vUv.y * 0.55 - 0.62 - n.x * 1.6 + v.x * 0.9;
   col += vec3(0.032) * smoothstep(0.32, 0.0, abs(band)) * smoothstep(0.0, 0.5, vUv.y);
@@ -73,8 +73,8 @@ function makeTv() {
   put(flat(w + 0.035, h + 0.035, 0.022, M.verre), 0, y, 0.0362, g);
   const screen = put(screenMesh(w, h, 0.008), 0, y, 0.0372, g);
   put(slab(w - 0.9, h - 0.6, 0.09, 0.1, 0.03, M.graphite), 0, y - 0.12, -0.07, g);
-  put(slab(0.16, 0.5, 0.045, 0.02, 0.008, M.titane), 0, 0.26, -0.13, g);
-  const foot = put(slab(1.35, 0.46, 0.028, 0.08, 0.008, M.titane), 0, 0.016, -0.02, g);
+  put(slab(0.3, 0.52, 0.05, 0.02, 0.008, M.alu), 0, 0.27, -0.12, g);
+  const foot = put(slab(1.35, 0.46, 0.028, 0.08, 0.008, M.alu), 0, 0.016, -0.02, g);
   foot.rotation.x = -PI / 2;
   return { group: g, screen };
 }
@@ -121,7 +121,6 @@ function makePhone() {
   put(slab(w, h, 0.095, 0.135, 0.026, M.titane), 0, y, 0, g);
   put(flat(w - 0.022, h - 0.022, 0.125, M.verre), 0, y, 0.0485, g);
   const screen = put(screenMesh(sw, sh, 0.105), 0, y, 0.0495, g);
-  put(flat(0.044, 0.044, 0.022, M.verre), 0, y + sh / 2 - 0.045, 0.0505, g);
   put(new Mesh(new BoxGeometry(0.016, 0.24, 0.032), M.titane), w / 2 + 0.002, y + 0.24, 0, g);
   put(new Mesh(new BoxGeometry(0.016, 0.13, 0.032), M.titane), -w / 2 - 0.002, y + 0.42, 0, g);
   put(new Mesh(new BoxGeometry(0.016, 0.13, 0.032), M.titane), -w / 2 - 0.002, y + 0.26, 0, g);
@@ -158,19 +157,19 @@ function studio(renderer) {
   return t;
 }
 
-// ---------- poses : [x, y, z, rotation] par appareil, selon l'appareil mis en avant ----------
+// ---------- poses : [x, y, z, rotation, taille] par appareil, selon l'appareil mis en avant ----------
 const WIDE = {
-  all: { tv: [0.15, 0.55, -1.25, 0], pc: [-1.9, 0, 0.75, 0.38], phone: [2.08, 0, 1.0, -0.36] },
-  tv: { tv: [0, 0, 0.2, -0.13], pc: [-3.2, 0, -1.5, 0.62], phone: [2.95, 0, 0.0, -0.6] },
-  pc: { tv: [-2.2, 0.35, -3.2, 0.36], pc: [0, 0, 0.9, 0.22], phone: [2.45, 0, 0.3, -0.55] },
-  phone: { tv: [-2.3, 0.35, -3.0, 0.34], pc: [2.35, 0, -0.9, -0.6], phone: [0, 0, 1.6, -0.24] },
+  all: { tv: [0, 0.5, -0.55, 0, 1], pc: [-2.05, 0, 0.85, 0.4, 1], phone: [2.2, 0, 1.05, -0.38, 1] },
+  tv: { tv: [0, 0.4, -0.2, -0.08, 1], pc: [-2.15, 0, 0.75, 0.5, 0.6], phone: [2.2, 0, 0.8, -0.5, 0.78] },
+  pc: { tv: [-1.55, 0.55, -1.7, 0.28, 0.8], pc: [0, 0, 0.9, 0.16, 1.08], phone: [2.05, 0, 0.9, -0.45, 0.82] },
+  phone: { tv: [-1.75, 0.35, -1.3, 0.32, 0.68], pc: [1.7, 0, -0.4, -0.45, 0.68], phone: [0, 0, 1.5, -0.18, 1.28] },
+  player: { tv: [-0.25, 0.5, -0.4, 0.06, 1], pc: [-2.35, 0, 0.65, 0.55, 0.56], phone: [1.65, 0.05, 1.2, -0.22, 1.12] },
 };
-// Écran tout en hauteur (téléphone tenu droit) : les appareils se serrent, l'un derrière l'autre.
+// Écran tout en hauteur (téléphone tenu droit) : l'appareil mis en avant seul compte pour le cadrage, les autres dépassent derrière.
 const TALL = {
-  all: { tv: [0, 1.15, -1.3, 0], pc: [-0.5, 0, 0.35, 0.3], phone: [1.05, 0, 1.15, -0.3] },
-  tv: { tv: [0, 0.3, 0.3, -0.1], pc: [-1.4, -0.0, -1.4, 0.55], phone: [1.5, 0, -1.0, -0.55] },
-  pc: { tv: [-1.2, 1.5, -2.4, 0.3], pc: [0, 0, 0.8, 0.16], phone: [1.75, 0, -0.5, -0.55] },
-  phone: { tv: [-1.6, 0.9, -2.4, 0.35], pc: [1.3, 0, -1.4, -0.5], phone: [0, 0, 1.3, -0.2] },
+  all: { tv: [0, 1.15, -1.3, 0, 1], pc: [-0.5, 0, 0.35, 0.3, 1], phone: [1.05, 0, 1.15, -0.3, 1] },
+  phone: { tv: [-0.85, 0.75, -1.5, 0.28, 0.75], pc: [0.9, 0, -0.9, -0.4, 0.62], phone: [0, 0, 1.0, -0.16, 1.15] },
+  player: { tv: [0, 0.75, -0.3, 0, 1], pc: [-1.5, 0, -1.2, 0.5, 0.6], phone: [0.25, 0, 1.0, -0.12, 1.3] },
 };
 
 export function createScene(canvas, { still, reduced } = {}) {
@@ -196,18 +195,31 @@ export function createScene(canvas, { still, reduced } = {}) {
 
   const loader = new TextureLoader(), cache = new Map();
   let small = false;
+  // Mémoire graphique : les téléphones ferment l'onglet au-delà de quelques centaines de Mo, on ne garde que les dernières images.
+  const KEEP = 9;
+  function trim() {
+    const used = new Set();
+    for (const k in dev) { const u = dev[k].screen.material.uniforms; used.add(u.mapA.value); used.add(u.mapB.value); }
+    for (const [url, e] of cache) {
+      if (cache.size <= KEEP) return;
+      if (!e.t || used.has(e.t)) continue;
+      e.t.dispose(); cache.delete(url);
+    }
+  }
   const texture = (name) => {
     const url = BASE + name + (small ? '-s' : '') + '.webp';
-    if (!cache.has(url)) {
-      cache.set(url, new Promise((ok, ko) => loader.load(url, (t) => {
-        t.colorSpace = SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-        t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter;
-        renderer.initTexture(t); ok(t);
-      }, undefined, (e) => { cache.delete(url); ko(e); })));
-    }
-    return cache.get(url);
+    let e = cache.get(url);
+    if (e) { cache.delete(url); cache.set(url, e); return e.p; }
+    e = { t: null };
+    cache.set(url, e);
+    e.p = new Promise((ok, ko) => loader.load(url, (t) => {
+      t.colorSpace = SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter;
+      renderer.initTexture(t); e.t = t; ok(t); setTimeout(trim, 0);
+    }, undefined, (err) => { cache.delete(url); ko(err); }));
+    return e.p;
   };
-  function show(key, name) {
+  function show(key, name, cut) {
     const d = dev[key];
     if (d.want === name) return d.ready;
     d.want = name;
@@ -216,7 +228,7 @@ export function createScene(canvas, { still, reduced } = {}) {
       const u = d.screen.material.uniforms;
       u.mapA.value = u.mapB.value || t;
       u.mapB.value = t;
-      u.mixv.value = u.mapA.value === t || reduced || still ? 1 : 0;
+      u.mixv.value = u.mapA.value === t || cut || reduced || still ? 1 : 0;
       kick();
     }).catch(() => { d.want = ''; });
     return d.ready;
@@ -227,19 +239,24 @@ export function createScene(canvas, { still, reduced } = {}) {
   const cam = { target: new Vector3(0, 1, 0), dist: 12 };
   const probe = new Box3(), size = new Vector3(), center = new Vector3();
   function framing() {
-    const tall = W / H < 0.85, poses = (tall ? TALL : WIDE)[layout];
+    const tall = W / H < 0.85, poses = (tall ? TALL : WIDE)[layout] || WIDE[layout];
+    // Écran large : les trois appareils restent entiers. Écran haut : on cadre celui qui est mis en avant.
+    const only = tall && layout !== 'all' ? (layout === 'player' ? null : layout) : null;
     probe.makeEmpty();
     for (const k in dev) {
-      if (layout !== 'all' && k !== layout) continue;
-      const d = dev[k], p = poses[k], h = d.holder;
+      if (only && k !== only) continue;
+      if (tall && layout === 'player' && k === 'pc') continue;
+      const d = dev[k], p = poses[k], h = d.holder, sc = h.scale.x;
       const px = h.position.clone(), ry = h.rotation.y, gy = d.group.position.y;
-      h.position.set(p[0], p[1], p[2]); h.rotation.y = p[3]; d.group.position.y = 0; h.updateMatrixWorld(true);
+      h.position.set(p[0], p[1], p[2]); h.rotation.y = p[3]; h.scale.setScalar(p[4]);
+      const gx = d.group.position.x, rz = d.group.rotation.z, lie = d.centre ? roll : 0;
+      d.group.rotation.z = lie; d.group.position.set(Math.sin(lie) * (d.centre || 0), (d.centre || 0) * (1 - Math.cos(lie)) * 0.6, 0); h.updateMatrixWorld(true);
       probe.expandByObject(h);
-      h.position.copy(px); h.rotation.y = ry; d.group.position.y = gy; h.updateMatrixWorld(true);
+      h.position.copy(px); h.rotation.y = ry; h.scale.setScalar(sc); d.group.rotation.z = rz; d.group.position.set(gx, gy, 0); h.updateMatrixWorld(true);
     }
     probe.getSize(size); probe.getCenter(center);
     const t = Math.tan(MathUtils.degToRad(camera.fov / 2)), aw = area.w, ah = area.h;
-    const margin = layout === 'all' ? 0.98 : tall ? 1.04 : 1.13;
+    const margin = layout === 'all' ? 0.98 : tall ? 1.02 : 1.02;
     const need = Math.max(size.y / (2 * t * ah), size.x / (2 * t * (W / H) * aw)) * margin + size.z / 2;
     return { target: center.clone(), dist: need, poses };
   }
@@ -249,11 +266,12 @@ export function createScene(canvas, { still, reduced } = {}) {
     const time = (performance.now() - t0) / 1000;
     for (const name in dev) {
       const d = dev[name], p = goal.poses[name];
-      for (let i = 0; i < 4; i++) d.pose[i] += (p[i] - d.pose[i]) * k;
+      for (let i = 0; i < 5; i++) d.pose[i] += (p[i] - d.pose[i]) * k;
       const off = name === 'tv' ? 0 : name === 'pc' ? 2.1 : 4.2;
       const live = reduced || still ? 0 : 1;
       const rise = (1 - intro) ** 3;
       d.holder.position.set(d.pose[0], d.pose[1] - rise * (name === 'tv' ? 0.5 : 0.9), d.pose[2]);
+      d.holder.scale.setScalar(d.pose[4]);
       d.holder.rotation.y = d.pose[3] + live * Math.sin(time * 0.45 + off) * 0.035 + rise * (name === 'pc' ? -0.7 : 0.7);
       const bob = live * (Math.sin(time * 0.7 + off) * 0.5 + 0.5) * (name === 'tv' ? 0.02 : 0.055);
       d.group.position.y = bob;
@@ -262,11 +280,12 @@ export function createScene(canvas, { still, reduced } = {}) {
         turn += (roll - turn) * Math.min(1, k * 1.1);
         d.group.rotation.z = turn;
         d.group.position.x = Math.sin(turn) * d.centre;
-        d.group.position.y = bob + d.centre * (1 - Math.cos(turn)) - Math.abs(Math.sin(turn)) * d.centre * 0.4;
+        d.group.position.y = bob + d.centre * (1 - Math.cos(turn)) * 0.6;
       }
       // Seul l'appareil mis en avant reste en pleine lumière.
       const u = d.screen.material.uniforms.dim;
-      u.value += ((layout === 'all' || layout === name ? 1 : 0.34) - u.value) * Math.min(1, k * 1.4);
+      u.value += ((layout === 'all' || layout === 'player' || layout === name ? 1 : 0.72) - u.value) * Math.min(1, k * 1.4);
+      d.shadow.scale.setScalar(d.pose[4]);
       d.shadow.position.x = d.pose[0]; d.shadow.position.z = d.pose[2] + (name === 'tv' ? 0 : 0.05);
       d.shadow.rotation.z = d.pose[3];
       d.shadow.material.opacity = Math.max(0.2, 0.95 - d.pose[1] * 0.7 - bob * 3) * intro;
@@ -280,14 +299,14 @@ export function createScene(canvas, { still, reduced } = {}) {
   function frame(now) {
     raf = 0;
     if (!visible || document.hidden) return;
-    const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+    const real = (now - (last || now)) / 1000, dt = Math.min(0.05, real); last = now;
     intro = Math.min(1, intro + dt / 1.5);
     apply(reduced || still ? 1 : 1 - Math.exp(-dt * 3.4));
     let moving = false;
     for (const name in dev) {
       const u = dev[name].screen.material.uniforms;
       dev[name].screen.visible = !!u.mapB.value;
-      if (u.mixv.value < 1) { u.mixv.value = Math.min(1, u.mixv.value + dt / 0.85); moving = true; }
+      if (u.mixv.value < 1) { u.mixv.value = Math.min(1, u.mixv.value + Math.min(0.25, real) / 0.55); moving = true; }
     }
     renderer.render(scene, camera);
     if (!reduced && !still) kick(); else if (moving) kick();
@@ -301,7 +320,7 @@ export function createScene(canvas, { still, reduced } = {}) {
       const dpr = Math.min(2, Math.max(window.devicePixelRatio || 1, still ? 2 : 1.5));
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
-      small = !still && Math.max(w, h) * Math.min(window.devicePixelRatio || 1, 2) < 1500;
+      small = !still && (Math.min(w, h) < 900 || w * Math.min(window.devicePixelRatio || 1, 2) < 1600);
       camera.aspect = w / h;
       const cx = area.x + area.w / 2 - 0.5, cy = area.y + area.h / 2 - 0.5;
       camera.setViewOffset(w, h, -cx * w, -cy * h, w, h);
@@ -311,8 +330,8 @@ export function createScene(canvas, { still, reduced } = {}) {
       if (first) { cam.target.copy(goal.target); cam.dist = goal.dist; for (const k in dev) dev[k].pose = [...goal.poses[k]]; }
       kick();
     },
-    focus(name, lying) { layout = name; roll = lying ? -PI / 2 : 0; if (goal) { goal = framing(); kick(); } },
-    screens(set) { return Promise.all(Object.entries(set).map(([k, v]) => show(k, v))); },
+    focus(name) { layout = name; roll = name === 'player' ? -PI / 2 : 0; if (goal) { goal = framing(); kick(); } },
+    screens(set, cut) { return Promise.all(Object.entries(set).map(([k, v]) => show(k, v, cut))); },
     preload(names) { names.forEach((n) => texture(n).catch(() => {})); },
     pointer(x, y) { px = x; py = y; },
     visible(v) { visible = v; last = 0; if (v) kick(); },
@@ -325,7 +344,8 @@ export function createScene(canvas, { still, reduced } = {}) {
     render() { apply(1); for (const name in dev) dev[name].screen.visible = !!dev[name].screen.material.uniforms.mapB.value; renderer.render(scene, camera); },
     kick,
   };
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); document.documentElement.classList.add('no3d'); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); document.documentElement.classList.add('lost'); });
+  canvas.addEventListener('webglcontextrestored', () => { document.documentElement.classList.remove('lost'); scene.environment = studio(renderer); kick(); });
   document.addEventListener('visibilitychange', () => { last = 0; kick(); });
   return api;
 }

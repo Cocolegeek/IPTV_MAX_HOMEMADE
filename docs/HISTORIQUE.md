@@ -722,3 +722,12 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - `avatarLoad` compose sur l'appareil (toile de 512 px) : découpe, lumière par canal, silhouette, fond en dégradé, puis JPEG gardé dans IndexedDB (`av<V>:<id>`). `avatarKeep` garde dans `avs` (stockage local) les seules images portées par un profil, pour un affichage immédiat et hors ligne. Quatre images à la fois, aucune requête ensuite.
 - `logoLoad` : logo en toile (sous-titres de film effacés, blanc forcé pour certains), gardé en `avl<V>:<visuel>` ; sans réseau, le nom de la licence.
 - L'image fixe la couleur de la lumière (`c`). Dernière rangée : le potimarron en six couleurs. Un profil sans image montre le potimarron sur sa couleur.
+
+## 1er janv. 2027 (nuit) : page Télécharger, appareils 3D animés
+- Demande de Corentin : nouvelles interfaces, plus d'écrans pris à d'autres endroits de l'appli, animation « hyper premium ultra HD », pas « AI slop », multisupport, mockups 3D propres et animés, audit par sous-agents.
+- Appareils dessinés en direct avec three.js (`tools/page3d/scene.js`, `npm run build` → `site/telecharger/scene.js`) ; remplace les rendus Blender (`tools/appareils3d`, `public/telecharger/devices.css`, `dev-*.webp` : plus utilisés, non supprimés).
+- Sept chapitres au défilement (`public/telecharger/accueil.js`) : accueil, Qui regarde ?, Films et séries (sélection qui avance image par image), fiches, matchs (foot, basket, rugby, tennis), chaînes et guide, lecteur (téléphone couché).
+- Écrans = vraies captures de l'appli avec un faux serveur (`tools/page3d/captures`, `ecrans.py`) ; lecteur Android pris sur émulateur (workflow « captures-lecteur »), lecteur PC sur mpv.
+- `site/` : fichiers lourds du site seul, copiés par `pages.yml` après la construction, jamais embarqués dans les applications.
+- Replis : sans WebGL ou sans JavaScript, image fixe et titre ; textures limitées à 9 en mémoire. Vérifié dans Chromium (1440×900, 820×1180, 390×844, 360×640, 844×390) ; ni Safari, ni Firefox, ni appareil réel.
+- Appli : sur grand écran moyen (TV 960 px), l'heure du match à la une chevauchait les écussons (`src/style.css`).

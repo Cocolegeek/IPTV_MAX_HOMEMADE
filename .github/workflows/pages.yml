@@ -32,6 +32,8 @@ jobs:
           VITE_TMDB_KEY: ${{ vars.TMDB_KEY }}
           # Adresse du Worker de synchronisation (vide : déduite de PROXY_URL, « flux-proxy » → « flux-sync »)
           VITE_SYNC_URL: ${{ vars.SYNC_URL }}
+      # Fichiers lourds du site seul (scène 3D et captures de la page Télécharger) : hors de public/, pour ne pas alourdir les applications.
+      - run: cp -r site/. dist/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

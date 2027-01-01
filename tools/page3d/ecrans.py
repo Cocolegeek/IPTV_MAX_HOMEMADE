@@ -3,12 +3,13 @@
 import sys, os
 from PIL import Image
 SRC = sys.argv[1]
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../public/telecharger/ecrans')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../site/telecharger/ecrans')
 os.makedirs(OUT, exist_ok=True)
 L = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lecteurs')
 SIZE = {'tv': (2560, 1440), 'pc': (2560, 1600), 'phone': (1170, 2532)}
 NAMES = {'accueil': 'home', 'profils': 'qui', 'films': 'movies', 'series': 'series', 'film': 'fiche', 'serie': 'serie',
-         'foot': 'sport-football', 'basket': 'sport-basket', 'rugby': 'sport-rugby', 'chaines': 'chaines', 'guide': 'guide',
+         'foot': 'sport-football', 'basket': 'sport-basket', 'rugby': 'sport-rugby', 'chaines': 'chaines', 'guide': 'guide', 'tennis': 'sport-tennis',
+         'nav1': 'nav1', 'nav2': 'nav2', 'nav3': 'nav3', 'nav4': 'nav4',
          'lecteur': 'lecteur-film', 'episode': 'lecteur-serie'}
 PLAYER = {('tv', 'lecteur'): 'tv-lecteur-film', ('tv', 'episode'): 'tv-serie-commandes', ('phone', 'lecteur'): 'phone-lecteur-film', ('phone', 'episode'): 'phone-serie-commandes'}
 for dev, (w, h) in SIZE.items():

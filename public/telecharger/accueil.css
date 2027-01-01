@@ -1,12 +1,12 @@
 /* Page Télécharger : scène 3D plein écran qui suit le défilement, tuiles de téléchargement, comparatif. */
-@font-face{font-family:"Plus Jakarta Sans";font-weight:800;font-display:swap;src:url(../fonts/plus-jakarta-sans-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:800;font-display:swap;src:url(plus-jakarta-sans-latin-800-normal.woff2) format("woff2")}
 :root{--bg:#08090d}
 html{overflow-x:hidden}
 .lp{display:block;padding:0;overflow:visible;background:var(--bg)}
 .lp main{width:100%;max-width:none;margin:0}
 
 .bar{position:fixed;z-index:5;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:.9rem 1.25rem;padding-top:calc(.9rem + env(safe-area-inset-top,0px));transition:background .3s}
-.scrolled .bar{background:linear-gradient(rgba(8,9,13,.94),rgba(8,9,13,.6) 70%,rgba(8,9,13,0))}
+.scrolled .bar{background:linear-gradient(var(--bg) 75%,rgba(8,9,13,0))}
 .brand{display:flex;align-items:center}
 .brand img{width:2.5rem;height:2.5rem;margin-right:.7rem}
 .brand .wm{font-size:1.05rem}
@@ -22,10 +22,15 @@ html{overflow-x:hidden}
 #gl{position:absolute;top:0;left:0;width:100%;height:100%;display:block}
 .aura{position:absolute;top:0;left:0;width:100%;height:100%;background:radial-gradient(60% 55% at 66% 44%,rgba(130,34,48,.30),rgba(40,32,70,.16) 55%,transparent 78%)}
 .plan-b{display:none;position:absolute;left:50%;top:12%;width:min(100%,60rem);height:auto;transform:translateX(-50%)}
-.no3d #gl{display:none}
-.no3d .plan-b{display:block}
-.no3d .dots,.no3d .marks,.no3d .cap:not(.accroche){display:none}
-.no3d .cap.accroche{opacity:1;transform:none;visibility:visible}
+.lost #gl{visibility:hidden}
+.lost .plan-b{display:block}
+/* Sans 3D (ni WebGL ni JavaScript) : l'image, le titre dessous, et on enchaîne. */
+.no3d #gl,html:not(.js) #gl{display:none}
+.no3d .pin,html:not(.js) .pin{position:static;height:auto;min-height:0;overflow:visible;padding:5rem 1.25rem 2rem}
+.no3d .plan-b,html:not(.js) .plan-b{position:static;display:block;margin:0 auto;max-width:100%;transform:none}
+.no3d .dots,.no3d .marks,.no3d .shade,.no3d .cap:not(.accroche),html:not(.js) .dots,html:not(.js) .marks,html:not(.js) .cap:not(.accroche){display:none}
+.no3d .pin .cap.accroche,html:not(.js) .pin .cap.accroche{position:static;width:auto;margin:1.5rem auto 0;text-align:center;opacity:1;visibility:visible;transform:none}
+.no3d .cap h1,html:not(.js) .cap h1{margin:0 auto 1.25rem}
 
 .shade{position:absolute;z-index:1;top:0;bottom:0;left:0;width:100%;pointer-events:none;opacity:0;transition:opacity .5s}
 .cap{position:absolute;z-index:2;left:1.25rem;right:1.25rem;bottom:calc(5.25rem + env(safe-area-inset-bottom,0px));text-align:center;opacity:0;visibility:hidden;transform:translateY(1.25rem);transition:opacity .35s,transform .5s cubic-bezier(.2,.8,.2,1),visibility .35s}
@@ -37,7 +42,7 @@ html{overflow-x:hidden}
 .cta .btn{display:inline-flex;height:3.25rem;padding:0 2.25rem;border-radius:2rem;font-size:1.0625rem}
 
 .dots{position:absolute;z-index:3;left:0;right:0;bottom:calc(1.25rem + env(safe-area-inset-bottom,0px));display:flex;justify-content:center}
-.dots button{display:flex;align-items:center;justify-content:center;height:2rem;padding:0 .3rem;border:0;background:none;color:inherit;font:700 .8125rem/1 "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer}
+.dots button{min-width:1.6rem;display:flex;align-items:center;justify-content:center;height:2rem;padding:0 .3rem;border:0;background:none;color:inherit;font:700 .8125rem/1 "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer}
 .dots i{display:block;width:.5rem;height:.5rem;border-radius:1rem;background:rgba(255,255,255,.28);transition:width .3s,background .3s}
 .dots .on i{width:1.6rem;background:#fff}
 .dots span{display:none}
@@ -59,6 +64,7 @@ html{overflow-x:hidden}
   .dots button:hover span{color:#fff}
   .dots .on span{color:#fff;border-color:var(--red2)}
 }
+@media (max-width:380px){.brand .wm{font-size:.78rem}.brand img{width:2rem;height:2rem}.pill{padding:0 .8rem;font-size:.875rem}}
 @media (max-width:420px){.brand .wm{font-size:.9rem}.brand img{margin-right:.5rem}}
 @media (max-height:620px){.cap h1{font-size:1.5rem}.cap h2{font-size:1.5rem}}
 
@@ -138,3 +144,19 @@ td{font-size:.8125rem;line-height:1.3}
 .tile .acts .get{flex:none;width:100%;max-width:none;min-height:3.25rem;font-size:1.0625rem}
 .tile .acts .get+.get{margin:.55rem 0 0}
 .tile[data-os=tv] .acts,.tile[data-os=phone] .acts{margin-top:auto}
+/* Téléphone tenu en largeur. */
+@media (max-height:600px) and (min-aspect-ratio:3/2){
+  .pin,.marks div{min-height:0}
+  .bar{padding-top:.5rem;padding-bottom:.5rem}
+  .cap,.cap.accroche{left:3vw;right:auto;bottom:auto;top:50%;width:32vw;text-align:left;transform:translateY(-40%)}
+  .cap.on{transform:translateY(-50%)}
+  .cap h1{margin:0 0 1rem;font-size:1.5rem}
+  .cap h2{font-size:1.5rem}
+  .cap p{font-size:.875rem}
+  .cta .btn{height:2.75rem;padding:0 1.5rem}
+  .dots{bottom:.25rem}
+  .dots span{display:none}
+  .dots i{display:block}
+  .shade{width:40%;background:linear-gradient(90deg,var(--bg) 0,rgba(8,9,13,.85) 55%,rgba(8,9,13,0))}
+  .pin:not([data-ch="0"]) .shade{opacity:1}
+}
