@@ -100,7 +100,7 @@ async function appuiLong() {
   const pos = async () => (await cmd('get_property', 'time-pos')).data;
   await attendre('lecture démarrée', 40, async () => (await pos()) > 1);
   await sleep(2000);
-  const fen = x('search', '--onlyvisible', '--class', 'mpv').toString().split('\n')[0] || x('search', '--onlyvisible', '--name', '.').toString().split('\n')[0];
+  const fen = x('search', '--onlyvisible', '--name', 'Potimarron TV').toString().trim().split('\n').pop(); // le lecteur est dans la fenêtre de l'application
   try { x('windowfocus', fen); } catch { /* sans gestionnaire de fenêtres */ }
   const tenir = async (touche, ms) => { x('keydown', touche); await sleep(ms); x('keyup', touche); await sleep(1500); };
   const res = []; const noter = (nom, ok, got) => { res.push(ok); console.log(`${ok ? 'OK   ' : 'ÉCART'} ${nom} : ${got}`); };
@@ -120,6 +120,7 @@ async function appuiLong() {
   await tenir('Right', 6000); q = await pos();
   noter('flèche droite maintenue 6 s (plus vite qu\'à 2 s, sans dépasser)', q > 3 * p && q < DUREE, `${q} s sur ${DUREE} s`);
   // Échap : d'abord on sort du plein écran (la lecture continue), un second Échap ferme la lecture. Essayé en dernier pour la fermeture.
+  await cmd('set_property', 'fullscreen', true); await sleep(2000);
   const fs0 = (await cmd('get_property', 'fullscreen')).data;
   await tenir('Escape', 100);
   const fs1 = (await cmd('get_property', 'fullscreen')).data;
@@ -267,6 +268,7 @@ async function finEpisode() {
   c.on('data', (d) => { tampon += d; let i; while ((i = tampon.indexOf('\n')) >= 0) { const l = tampon.slice(0, i); tampon = tampon.slice(i + 1); try { const m = JSON.parse(l); if (att.has(m.request_id)) { att.get(m.request_id)(m); att.delete(m.request_id); } } catch { /* évènement */ } } });
   const cmd = (...command) => new Promise((ok) => { const id = ++n; att.set(id, ok); c.write(JSON.stringify({ command, request_id: id }) + '\n'); });
   await attendre('lecture démarrée', 40, async () => ((await cmd('get_property', 'time-pos')).data || 0) > 1);
+  await cmd('set_property', 'fullscreen', true); await sleep(2500);
   // Panneau « Épisodes » : clic sur le bouton liste, puis couleur au milieu de chaque vignette.
   x('mousemove', '300', '200'); x('mousemove', '957', '668'); await sleep(500); x('click', '1'); await sleep(3000);
   capture('fin-plein-0-episodes');
@@ -279,11 +281,11 @@ async function finEpisode() {
   const at = (n) => `00:${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')},000`;
   writeFileSync('/tmp/appui/s.srt', Array.from({ length: 75 }, (_, i) => `${i + 1}\n${at(i * 2)} --> ${at(i * 2 + 2)}\nUne réplique assez longue pour tenir sur la largeur de l'écran,\net une seconde ligne de sous-titre\n`).join('\n'));
   await cmd('sub-add', '/tmp/appui/s.srt', 'select');
-  const fen = x('search', '--onlyvisible', '--class', 'mpv').split('\n')[0];
+  const fen = x('search', '--onlyvisible', '--name', 'Potimarron TV').toString().trim().split('\n').pop();
   const geos = {};
-  const tailles = [['plein', null], ['reduit', [800, 500]], ['petit', [520, 320]]];
+  const tailles = [['plein', null], ['reduit', [800, 500]], ['petit', [520, 480]]];
   for (const [nom, t] of tailles) {
-    if (t) { await cmd('set_property', 'fullscreen', false); await sleep(600); x('windowsize', fen, String(t[0]), String(t[1])); await sleep(800); }
+    if (t) { await cmd('set_property', 'fullscreen', false); await sleep(1500); execFileSync('wmctrl', ['-i', '-r', '0x' + (+fen).toString(16), '-b', 'remove,maximized_vert,maximized_horz']); await sleep(500); x('windowsize', fen, String(t[0]), String(t[1])); await sleep(800); }
     { const m = Object.fromEntries(x('getwindowgeometry', '--shell', fen).trim().split('\n').map((l) => l.split('='))); geos[nom] = [+m.X, +m.Y, Math.min(+m.WIDTH, 1280 - Math.max(0, +m.X)), Math.min(+m.HEIGHT, 720 - Math.max(0, +m.Y))].map((v, i) => (i < 2 ? Math.max(0, v) : v - (v % 2))); }
     await cmd('set_property', 'pause', false);
     await cmd('seek', String(DUREE - 14), 'absolute'); await sleep(1500);

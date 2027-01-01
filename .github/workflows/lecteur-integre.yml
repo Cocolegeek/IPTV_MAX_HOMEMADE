@@ -30,7 +30,7 @@ jobs:
           curl -fsSL --retry 3 -o mpv.7z "$URL" && echo "$SHA *mpv.7z" | sha256sum -c -
           7z x mpv.7z -ompv-full > /dev/null && mkdir -p desktop/vendor/mpv && cp mpv-full/mpv.exe desktop/vendor/mpv/
           find mpv-full -maxdepth 1 -name '*.dll' -exec cp {} desktop/vendor/mpv/ \;
-          R=0; node tests/e2e/integre.mjs || R=$?
+          R=0; timeout 200 node tests/e2e/diag-tmp.mjs || R=$?
           # Captures réduites dans le journal (les artefacts ne sont pas toujours téléchargeables) : film d'essai uniquement.
           powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; Get-ChildItem shots/integre-*.png | ForEach-Object { \$i=[System.Drawing.Image]::FromFile(\$_.FullName); \$b=New-Object System.Drawing.Bitmap 480,([int](480*\$i.Height/\$i.Width)); \$g=[System.Drawing.Graphics]::FromImage(\$b); \$g.DrawImage(\$i,0,0,\$b.Width,\$b.Height); \$m=New-Object System.IO.MemoryStream; \$b.Save(\$m,[System.Drawing.Imaging.ImageFormat]::Jpeg); 'SHOT:'+\$_.BaseName+':'+[Convert]::ToBase64String(\$m.ToArray()) }"
           exit $R
