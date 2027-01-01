@@ -2,6 +2,7 @@
 const { app, BrowserWindow, ipcMain, protocol, net, session, dialog, Menu, shell, Notification } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
+const fs = require('node:fs');
 const { pathToFileURL } = require('url');
 const mpv = require('./mpv');
 const { mpvKey } = require('./keys');
@@ -233,6 +234,14 @@ function handle() {
 }
 // Écrit tout de suite sur le disque ce que la page vient d'enregistrer (Chromium attend sinon plusieurs secondes, perdues en cas de plantage).
 const keepStorage = () => setTimeout(() => session.defaultSession.flushStorageData(), 400);
+// Volume et muet : gardés d'une vidéo à l'autre et après fermeture, comme Netflix.
+const soundFile = () => path.join(app.getPath('userData'), 'son.json');
+let sound = null;
+function loadSound() {
+  if (!sound) { try { sound = JSON.parse(fs.readFileSync(soundFile(), 'utf8')) || {}; } catch { sound = {}; } }
+  return { volume: Number.isFinite(sound.volume) ? sound.volume : 100, mute: sound.mute === true };
+}
+const saveSound = () => { try { fs.writeFileSync(soundFile(), JSON.stringify(sound)); } catch { /* disque plein : tant pis */ } };
 ipcMain.handle('flux:play', async (event, options) => {
   if (!event.senderFrame || !event.senderFrame.url.startsWith('flux://app/')) throw new Error('Appel refusé');
   if (playing) throw new Error('Une lecture est déjà en cours');
@@ -249,12 +258,13 @@ ipcMain.handle('flux:play', async (event, options) => {
   const hideT = inside ? null : setTimeout(() => { if (playing && win && !win.isDestroyed()) win.setSkipTaskbar(true); }, 900);
   try {
     const bin = mpv.mpvBin(path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, 'vendor'), 'mpv'));
-    return await mpv.play(bin, { ...options, userAgent, wid, fs: wasFull,
+    return await mpv.play(bin, { ...options, userAgent, wid, fs: wasFull, ...loadSound(), onSound: (k, v) => { sound[k] = v; },
       onFullscreen: (on) => { if (inside && win && !win.isDestroyed() && win.isFullScreen() !== on) win.setFullScreen(on); },
       onDetached: () => { trace('lecteur dans sa propre fenêtre'); inside = false; },
       local: (f) => downloads().owns(f), still: require('./stills').still, onProgress: (p) => { if (win && !win.isDestroyed()) win.webContents.send('flux:progress', p); keepStorage(); }, ui: app.isPackaged ? path.join(process.resourcesPath, 'mpv-ui', 'potimarron.lua') : path.join(__dirname, 'mpv-ui', 'potimarron.lua') });
   } finally {
     playing = false;
+    saveSound();
     clearTimeout(hideT);
     if (inside && !closing && win && !win.isDestroyed() && win.isFullScreen() !== wasFull) win.setFullScreen(wasFull);
     inside = false;

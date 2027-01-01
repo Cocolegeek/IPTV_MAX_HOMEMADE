@@ -1,6 +1,10 @@
 <!-- Journal détaillé de toutes les sessions (≈150 Ko). Ne pas le lire en entier : chercher avec `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`. Le résumé à jour est MEMORY.md. -->
 # État du projet (au 5 décembre 2026)
 
+- **Ordinateur : petits comportements copiés sur Netflix (1er janv., soir, demande utilisateur : « les petits détails comme F, l'état par défaut, copie Netflix »)** :
+  - *Source* : aide officielle (help.netflix.com/en/node/24855) : Espace ou Entrée = lecture/pause, F = plein écran, Échap = en sortir, ←/→ = 10 s, ↑/↓ = volume, M = muet, S = passer l'intro. Le reste (départ sans plein écran, volume retenu) n'y est pas écrit : connaissance générale de Netflix.
+  - *Déjà identique* : tout sauf S. *Changé* : S passe l'intro ou le résumé quand le bouton est proposé (rien sinon) ; les sous-titres passent de S à C ; F et M marchent aussi avec Verr. Maj ; volume et muet gardés d'une vidéo à l'autre et après fermeture (`son.json` dans les données de l'application, `loadSound()` dans `desktop/main.js`) ; volume limité à 100 (130 avant, alors que le curseur s'arrêtait à 100).
+  - *Gardé, hors Netflix* : molette = volume, Échap hors plein écran = retour à la fiche, Maj + ←/→ = 60 s, A = audio, N = épisode suivant.
 - **Ordinateur : lecteur dans la fenêtre de l'application (1er janv., demande utilisateur : « chiant que ça ouvre une fenêtre autre », « harmoniser »)** :
   - *Comment* : mpv reste un processus à part mais dessine dans la fenêtre d'Electron (`--wid`, `handle()` dans `desktop/main.js`, variable `inside`). Plus de plein écran d'office : la lecture garde la taille de la fenêtre ; F, double-clic ou le bouton passent TOUTE la fenêtre en plein écran (propriété `fullscreen` de mpv recopiée sur la fenêtre et inversement) ; à la fin, la fenêtre reprend l'état d'avant.
   - *Windows* : une fenêtre enfant naît SOUS celles de Chromium (écran noir) ; `potimarron.lua` la fait passer devant (`SetWindowPos` par le ffi de LuaJIT, sans dépendance) et la réactive (`EnableWindow` : mpv se rend inerte avec `--wid`, aucun clic sinon).
