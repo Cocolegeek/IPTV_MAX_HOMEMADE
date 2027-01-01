@@ -25,7 +25,7 @@ import { confirmPop, outsideClose, toast } from './ui.js';
 import { avPanel } from './playerpanels.js';
 import { syncStart, syncAvailable } from './sync.js';
 import { currentProfile } from './profiles.js';
-import { profilesView } from './profilesui.js';
+import { profilesView, editMe, mePaint } from './profilesui.js';
 import { tvSettings, choiceRow } from './settingstv.js';
 
 // ---------- réglages ----------
@@ -40,6 +40,7 @@ const IC = {
   menu: svgI('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/>'),
   motion: svgI('<path d="M13 3.5 5.5 13.5H12l-1 7 7.5-10H12z"/>'),
   user: svgI('<circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.6-3.6 3.5-5.6 7-5.6s6.4 2 7 5.6"/>'),
+  swap: svgI('<path d="M4.5 9h13M14 5.5 17.5 9 14 12.5M19.5 15.5h-13M10 12l-3.5 3.5L10 19"/>'),
   card: svgI('<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/>'),
   sync: svgI('<path d="M19.5 8A8 8 0 0 0 5 7.5M4.5 4v4h4M4.5 16A8 8 0 0 0 19 16.5M19.5 20v-4h-4"/>'),
   refresh: svgI('<path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v4.5h-4.5"/>'),
@@ -297,7 +298,9 @@ export function settingsView(main) {
     apparence: ['Apparence', (b) => { const s = section(b, ''); ['uiSize', 'intro'].concat([isPhone ? 'menuLand' : 'menu']).concat(['lowPower']).forEach((k) => s.appendChild(opt(k))); }],
     compte: ['Compte', (b) => {
       const s = section(b, '');
-      s.appendChild(actionRow('Profils', esc(currentProfile().name), profilesView, '', 'user'));
+      s.appendChild(actionRow(`<em class="me-name">${esc(currentProfile().name)}</em>`, 'Modifier', editMe, 'me-row', 'user'));
+      s.appendChild(actionRow('Changer de profil', '›', profilesView, '', 'swap'));
+      requestAnimationFrame(mePaint);
       s.appendChild(actionRow('Abonnement', esc(infoLine()), checkAccount, '', 'card'));
       if (syncAvailable()) s.appendChild(opt('sync'));
       s.appendChild(actionRow('Actualiser le catalogue', '', (r) => {
@@ -332,7 +335,7 @@ export function settingsView(main) {
   function rootRows(box, go) {
     const list = section(box, '');
     order.forEach((k) => {
-      const r = actionRow(pages[k][0], k === 'compte' ? esc(currentProfile().name) : '', () => go(k, r), 'rub', ICON[k]);
+      const r = actionRow(pages[k][0], k === 'compte' ? `<em class="me-name">${esc(currentProfile().name)}</em>` : '', () => go(k, r), 'rub', ICON[k]);
       r.dataset.k = k;
       const val = r.querySelector('b'); val.insertAdjacentHTML('beforeend', '<em class="chev">' + CHEV + '</em>');
       list.appendChild(r);

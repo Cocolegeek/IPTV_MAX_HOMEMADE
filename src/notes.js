@@ -2,6 +2,10 @@
 // Règle (Corentin, 30/12/2026) : seulement ce qui change l'usage, en phrases courtes ; jamais les corrections, retouches ou réglages de détail.
 // `v` : version où tout le bloc est disponible. Ajouter en tête, avec le numéro de la prochaine version ; compléter le bloc s'il est du même jour.
 export const NOTES = [
+  { v: '3.74', d: '2027-01-01', items: [
+    'Image de profil : choisis ton personnage de Star Wars, Marvel, Harry Potter, Stranger Things…',
+    'Ton profil est toujours visible, à côté des réglages : un appui pour en changer ou en ajouter un.',
+  ] },
   { v: '3.72', d: '2027-01-01', items: [
     'Windows et Linux : la vidéo joue dans la fenêtre de l\'application. F ou le bouton en bas à droite pour le plein écran.',
     'Android, en Wi-Fi : le début du film ou de l\'épisode se prépare pendant que tu regardes sa fiche.',

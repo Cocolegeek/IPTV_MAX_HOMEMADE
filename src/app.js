@@ -34,7 +34,7 @@ import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { refreshDiscover } from './discover.js';
 import { studioRow, setMood, seedStudios, refreshStudios, studioItems, stuSel } from './studios.js';
 import { SORTS, sortOf } from './sorts.js';
-import { mustChoose, whoView } from './profilesui.js';
+import { mustChoose, whoView, meMount } from './profilesui.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
 
 // Version web seulement : le site se garde en cache (retour instantané, démarrage hors ligne). Inactif dans les applications Android / Windows et en développement.
@@ -497,11 +497,12 @@ export function leaveDownloads() {
 export const downloadsOnly = () => offlineMode === 'chosen';
 if (canDownload) addEventListener('online', () => { if (offlineMode !== true) return; offlineMode = false; document.documentElement.classList.remove('offline'); for (const k in panes) dropPane(k); boot(); });
 function shell() {
-  app.innerHTML = `<div class="mood"></div><div class="amb"></div><header class="phbar"><button class="ph-mark" aria-label="Accueil">${logoMark()}</button><h1 id="phtitle"></h1><button data-f class="ph-dl" aria-label="Téléchargements">${tabIcon('downloads')}<i></i></button><button data-f class="ph-set" aria-label="Réglages">${tabIcon('settings')}</button></header><header class="topbar">
+  app.innerHTML = `<div class="mood"></div><div class="amb"></div><header class="phbar"><button class="ph-mark" aria-label="Accueil">${logoMark()}</button><h1 id="phtitle"></h1><button data-f class="ph-me"></button><button data-f class="ph-dl" aria-label="Téléchargements">${tabIcon('downloads')}<i></i></button><button data-f class="ph-set" aria-label="Réglages">${tabIcon('settings')}</button></header><header class="topbar">
     <button data-f class="logo" aria-label="Accueil">${logoMark()}<span class="wm">${wordmark()}</span></button>
     <nav>${tabs.map(([k, l]) => `<button data-f data-tab="${k}" class="tab${k === 'downloads' ? ' dl-tab' : ''}" aria-label="${l}">${tabIcon(k)}<span>${k === 'search' ? '<b class="lg">Recherche</b><b class="sh">Recherche</b>' : l}</span></button>`).join('')}</nav>
   </header><main class="view scroll-y" id="main"></main>`;
   app.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { dropDetails(); showTab(b.dataset.tab, true); }));
+  meMount();
   app.querySelector('.logo').onclick = () => { dropDetails(); goHome(); };
   app.querySelector('.ph-set').onclick = () => { dropDetails(); showTab('settings'); };
   app.querySelector('.ph-dl').onclick = () => { dropDetails(); showTab('downloads', true); };

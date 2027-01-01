@@ -51,7 +51,7 @@ function args(o, pipe) {
     '--input-ipc-server=' + pipe, '--user-agent=' + o.userAgent, 
     '--cache=yes', '--demuxer-max-bytes=512MiB', '--demuxer-max-back-bytes=64MiB', '--audio-channels=auto-safe', '--cache-secs=' + buffer, '--demuxer-readahead-secs=' + buffer, '--hwdec=auto-safe',
     '--keep-open=no', '--osc=' + (ui ? 'no' : 'yes'), '--osd-bar=' + (ui ? 'no' : 'yes'), '--border=yes', '--osd-level=1', '--osd-duration=1800', '--osd-font-size=34', '--osd-bar-w=70',
-    '--osd-color=#FFFFFF', '--osd-border-size=2', '--cursor-autohide=3000', '--volume-max=130', '--volume=100',
+    '--osd-color=#FFFFFF', '--osd-border-size=2', '--cursor-autohide=3000', '--volume-max=100', '--volume=' + (Number.isFinite(o.volume) ? Math.min(100, Math.max(0, o.volume)) : 100), '--mute=' + (o.mute ? 'yes' : 'no'),
     '--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5', '--network-timeout=20', '--save-position-on-quit=no', '--audio-display=no',
     '--title=${force-media-title} - Potimarron TV',
     '--audio-fallback-to-null=yes', // ordinateur sans sortie audio : la vidéo se lit quand même et se termine normalement
@@ -280,6 +280,7 @@ function playOnce(bin, o, launch) {
             if (o.onProgress && !o.live && state.position > 5 && state.duration > 0 && Date.now() - lastProg > 10000) { lastProg = Date.now(); try { o.onProgress({ index: state.index, position: state.position, duration: state.duration }); } catch { /* ignoré */ } }
           }
           else if (msg.name === 'duration' && msg.data > 0) state.duration = msg.data;
+          else if (msg.name === 'volume' || msg.name === 'mute') { if (msg.data != null && o.onSound) o.onSound(msg.name, msg.data); }
           else if (msg.name === 'fullscreen' && typeof msg.data === 'boolean' && o.onFullscreen) o.onFullscreen(msg.data);
         } else if (msg.event === 'client-message') {
           const name = msg.args && msg.args[0];
@@ -371,8 +372,8 @@ function playOnce(bin, o, launch) {
       send('keybind', 'r', 'osd-auto cycle-values video-aspect-override -1 16:9 4:3 2.35:1');
       send('keybind', 'z', 'osd-auto cycle-values panscan 0 1');
       send('keybind', 'i', 'script-binding stats/display-stats-toggle');
-      send('keybind', 'm', 'cycle mute');
-      send('keybind', 'f', 'cycle fullscreen');
+      ['m', 'M'].forEach((key) => send('keybind', key, 'cycle mute')); // majuscule : Verr. Maj enclenché
+      ['f', 'F'].forEach((key) => send('keybind', key, 'cycle fullscreen'));
       send('keybind', 'MBTN_LEFT_DBL', 'cycle fullscreen');
       if (o.wid) { send('keybind', 'F11', 'cycle fullscreen'); ['MBTN_BACK', 'Alt+LEFT'].forEach((key) => send('keybind', key, 'keypress ESC')); } // mêmes gestes que dans l'application
       if (!o.live) {
@@ -383,7 +384,7 @@ function playOnce(bin, o, launch) {
         ['UP', 'PGUP'].forEach((key) => send('keybind', key, 'script-message flux-prev'));
         ['DOWN', 'PGDWN'].forEach((key) => send('keybind', key, 'script-message flux-next'));
       }
-      ['time-pos', 'duration', ...(o.wid ? ['fullscreen'] : [])].forEach((name, i) => send('observe_property', i + 1, name));
+      ['time-pos', 'duration', 'volume', 'mute', ...(o.wid ? ['fullscreen'] : [])].forEach((name, i) => send('observe_property', i + 1, name));
       open(start);
     }).catch(finish);
   });

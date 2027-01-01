@@ -1667,7 +1667,9 @@ bind('Shift+LEFT', 'pt_sleft', function() if not S.menu then seek_rel(-60) end e
 bind('Shift+RIGHT', 'pt_sright', function() if not S.menu then seek_rel(60) end end, { repeatable = true })
 bind('END', 'pt_golive', function() if o.live and not S.menu then go_live() end end)
 bind('a', 'pt_audio', function() open_langs(1, nil, 'av') end)
-bind('s', 'pt_subs', function() open_langs(2, nil, 'av') end)
+bind('c', 'pt_subs', function() open_langs(2, nil, 'av') end)
+-- Comme Netflix : S passe l'intro (ou le résumé) quand le bouton est proposé.
+for _, k in ipairs({ 's', 'S' }) do bind(k, 'pt_skip_' .. k, function() if not S.menu and intro_due() then skip_intro() end end) end
 bind('Z', 'pt_sub_early', function() sub_delay(-0.1) end, { repeatable = true })
 bind('X', 'pt_sub_late', function() sub_delay(0.1) end, { repeatable = true })
 for d = 0, 9 do
