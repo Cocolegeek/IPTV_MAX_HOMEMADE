@@ -41,11 +41,14 @@ local function f1(n) return string.format('%.1f', n) end
 if o.inside and mp.get_property('platform') == 'windows' then
   local ok, ffi = pcall(require, 'ffi')
   if ok then
-    ffi.cdef 'int SetWindowPos(void *w, void *after, int x, int y, int cx, int cy, unsigned int flags);'
+    ffi.cdef 'int SetWindowPos(void *w, void *after, int x, int y, int cx, int cy, unsigned int flags); int EnableWindow(void *w, int on);'
     local user32 = ffi.load('user32')
     local function front()
       local id = mp.get_property_native('window-id')
-      if id then user32.SetWindowPos(ffi.cast('void *', ffi.cast('intptr_t', id)), nil, 0, 0, 0, 0, 0x4013) end -- sans bouger, sans changer la taille, sans prendre le clavier, sans attendre
+      if not id then return end
+      local w = ffi.cast('void *', ffi.cast('intptr_t', id))
+      user32.EnableWindow(w, 1) -- mpv se rend inerte dans la fenêtre d'un autre : sans cela, ni clic ni survol
+      user32.SetWindowPos(w, nil, 0, 0, 0, 0, 0x4013) -- sans bouger, sans changer la taille, sans prendre le clavier, sans attendre
     end
     for _, p in ipairs({ 'window-id', 'osd-width', 'osd-height', 'fullscreen' }) do mp.observe_property(p, 'native', front) end
   else mp.msg.warn('lecteur intégré : ffi absent') end

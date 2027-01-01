@@ -374,6 +374,7 @@ function playOnce(bin, o, launch) {
       send('keybind', 'm', 'cycle mute');
       send('keybind', 'f', 'cycle fullscreen');
       send('keybind', 'MBTN_LEFT_DBL', 'cycle fullscreen');
+      if (o.wid) { send('keybind', 'F11', 'cycle fullscreen'); ['MBTN_BACK', 'Alt+LEFT'].forEach((key) => send('keybind', key, 'keypress ESC')); } // mêmes gestes que dans l'application
       if (!o.live) {
         send('keybind', 'UP', 'add volume 5');
         send('keybind', 'DOWN', 'add volume -5');

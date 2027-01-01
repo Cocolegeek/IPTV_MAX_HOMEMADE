@@ -3,7 +3,7 @@
 
 - **Ordinateur : lecteur dans la fenêtre de l'application (1er janv., demande utilisateur : « chiant que ça ouvre une fenêtre autre », « harmoniser »)** :
   - *Comment* : mpv reste un processus à part mais dessine dans la fenêtre d'Electron (`--wid`, `handle()` dans `desktop/main.js`, variable `inside`). Plus de plein écran d'office : la lecture garde la taille de la fenêtre ; F, double-clic ou le bouton passent TOUTE la fenêtre en plein écran (propriété `fullscreen` de mpv recopiée sur la fenêtre et inversement) ; à la fin, la fenêtre reprend l'état d'avant.
-  - *Windows* : une fenêtre enfant naît SOUS celles de Chromium (écran noir) ; `potimarron.lua` la fait passer devant (`SetWindowPos` par le ffi de LuaJIT, sans dépendance).
+  - *Windows* : une fenêtre enfant naît SOUS celles de Chromium (écran noir) ; `potimarron.lua` la fait passer devant (`SetWindowPos` par le ffi de LuaJIT, sans dépendance) et la réactive (`EnableWindow` : mpv se rend inerte avec `--wid`, aucun clic sinon).
   - *Clavier* : tant que la page a le clavier, chaque touche est transmise (`desktop/keys.js`, commande `keypress`, répétitions comprises pour les flèches) ; ne pas compter sur `keyUp`, Windows ne l'envoie pas après un `preventDefault`.
   - *Linux* : fenêtre X11 forcée (XWayland sous Wayland). Le mpv 0.37 d'Ubuntu ne sait pas s'y poser avec `vo=gpu` : essayer avec celui livré (`MPV_URL` de `linux.yml`, déplié dans `desktop/vendor/mpv`).
   - *Mac* : inchangé, macOS ne laisse pas un autre programme dessiner dans la fenêtre ; il faudrait libmpv dans l'application (module natif).
