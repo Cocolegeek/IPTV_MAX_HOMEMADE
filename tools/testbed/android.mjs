@@ -387,6 +387,22 @@ async function aheadShots() {
     console.log('debut : fiche refermée aussitôt'); for (const l of lines('FluxAhead')) console.log('  ' + l.trim().slice(0, 160));
   } catch (e) { console.log('debut : ' + e.message.slice(0, 200)); diag('debut'); }
 }
+// Abonnement à une seule connexion : la fiche ne doit rien demander de la vidéo ; avec deux, le début se charge.
+async function aheadRoom() {
+  try {
+    await setup('exo');
+    for (const [max, want] of [[1, false], [2, true]]) {
+      await ev(`localStorage.setItem('acctInfo', JSON.stringify({ exp: 0, status: 'Active', max: ${max}, on: 0, now: 0 }))`);
+      await ev("document.querySelector('.tab[data-tab=\"movies\"]').click()");
+      const card = "[...document.querySelectorAll('.card')].find((c) => c._item && c._item.name === 'Banc MKV deux langues')";
+      await waitFor(`!!(${card})`); adb('logcat', '-c'); await ev(`(${card}).click()`); await sleep(6000);
+      const got = /FluxAhead\s*: prêt/.test(adb('logcat', '-d', '-s', 'FluxAhead:I').toString());
+      results.push({ engine: 'exo', name: `Début d'avance, ${max} connexion${max > 1 ? 's' : ''}`, want: want ? 'chargé' : 'rien', got: got ? 'chargé' : 'rien', image: '-', ok: got === want });
+      console.log(`${got === want ? 'OK   ' : 'ÉCART'} début d'avance, ${max} connexion(s) : ${got ? 'chargé' : 'rien'}`);
+      await ev("document.querySelectorAll('.modal').forEach((m) => m._close && m._close())"); await sleep(1000);
+    }
+  } catch (e) { results.push({ engine: 'exo', name: 'Début d\'avance', want: '', got: e.message.slice(0, 80), image: '-', ok: false }); diag('début d\'avance'); }
+}
 if (process.env.SEUL === 'debut') { await aheadShots(); ws.close(); server.kill(); await new Promise((ok) => process.stdout.write('\n', ok)); await sleep(1500); process.exit(0); }
 if (process.env.SEUL === 'apercu') { await previewShots(); ws.close(); server.kill(); await new Promise((ok) => process.stdout.write('\n', ok)); await sleep(1500); process.exit(0); }
 if (process.env.SEUL === 'direct') { // essai court : « [direct] » dans le message du commit
@@ -461,6 +477,7 @@ async function holdTests() {
   } catch (e) { rec('essai', false, 'erreur : ' + e.message.slice(0, 100)); diag('appui long'); }
   await home();
 }
+await aheadRoom();
 if (support === 'tv') await holdTests();
 
 // Fin d'épisode dans le vrai lecteur : pastilles « Voir le générique » / « Épisode suivant » à plusieurs tailles d'écran et de texte,
