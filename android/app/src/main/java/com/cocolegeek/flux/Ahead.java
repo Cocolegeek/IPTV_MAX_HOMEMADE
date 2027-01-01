@@ -36,6 +36,8 @@ final class Ahead {
     private static Runnable done;
     private static String url; // dernière vidéo chargée d'avance
     private static long at, since;
+    private static long last; // avance à la mesure précédente
+    private static int idle;
     private static boolean full;
 
     private Ahead() { }
@@ -60,6 +62,7 @@ final class Ahead {
         url = uri;
         at = position;
         full = false;
+        last = idle = 0;
         since = SystemClock.uptimeMillis();
         done = then;
         try {
@@ -93,8 +96,10 @@ final class Ahead {
         public void run() {
             if (loader == null) return;
             long got = loader.getTotalBufferedDuration(), spent = SystemClock.uptimeMillis() - since;
-            // Assez d'avance, ou plafond de mémoire atteint (film très lourd) : le chargement s'est arrêté de lui-même.
-            if (got >= AHEAD_MS - 1000 || (got > 0 && !loader.isLoading())) {
+            // Plafond de mémoire atteint (film très lourd) ou fin de la vidéo : plus rien n'arrive depuis 1 s. Une seule mesure ne suffit pas, `isLoading` retombe un instant à chaque Mo.
+            idle = got > last || loader.isLoading() ? 0 : idle + 1;
+            last = got;
+            if (got >= AHEAD_MS - 1000 || (got > 0 && idle >= 4)) {
                 full = true;
                 Log.i("FluxAhead", "prêt : " + got / 1000 + " s à partir de " + at / 1000 + " s, en " + spent + " ms");
                 stop();
