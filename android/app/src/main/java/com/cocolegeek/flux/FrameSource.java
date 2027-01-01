@@ -9,16 +9,17 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * Film lu à la demande pour en tirer des images (Frames) : la connexion n'existe que le temps d'une lecture (`rest` la ferme), l'adresse finale
+ * Film lu à la demande pour en tirer des images (Frames) : une petite demande bornée à la fois (rien n'est coupé en route ; `rest` ferme celle en cours), l'adresse finale
  * (après redirection) et les morceaux déjà lus sont gardés. L'extracteur reste ainsi ouvert pendant tout le film sans occuper le serveur.
  */
 @RequiresApi(23)
 final class FrameSource extends MediaDataSource {
-    private static final int BLOCK = 64 * 1024;
+    private static final int BLOCK = 64 * 1024, ASK = 256 * 1024;
     private final String first, agent;
     private final LruCache<Long, byte[]> blocks = new LruCache<>(128); // 8 Mo
     private String url;
-    private long size = -1, at;
+    private long size = -1, at, left; // `left` : ce qui reste à lire de la réponse en cours
+    private int ask = ASK;
     private HttpURLConnection con;
     private InputStream in;
     private boolean closed;
@@ -56,8 +57,11 @@ final class FrameSource extends MediaDataSource {
         byte[] b = blocks.get(n);
         if (b != null) return b;
         long start = n * BLOCK;
-        // Un peu plus loin dans le flux ouvert : on avance ; sinon nouvelle demande au bon endroit.
-        if (in == null || start < at || start - at > 6 * BLOCK) open(start);
+        // Un peu plus loin dans la réponse en cours : on avance. À sa fin : la suite, par morceaux de plus en plus grands. Ailleurs : petite demande au bon endroit.
+        if (in == null || start < at || start - at > 6 * BLOCK || start - at >= left) {
+            ask = start == at && size >= 0 ? Math.min(ask * 2, 4 << 20) : ASK;
+            open(start);
+        }
         while (true) {
             long k = at / BLOCK;
             b = new byte[BLOCK];
@@ -68,6 +72,7 @@ final class FrameSource extends MediaDataSource {
                 got += r;
             }
             at += got;
+            left -= got;
             bytes += got;
             if (got < BLOCK) {
                 boolean end = size < 0 || at >= size;
@@ -78,6 +83,7 @@ final class FrameSource extends MediaDataSource {
             blocks.put(k, b);
             if (k == n) return b;
             if (in == null) return new byte[0];
+            if (left <= 0) open(at);
         }
     }
 
@@ -104,7 +110,7 @@ final class FrameSource extends MediaDataSource {
             con.setReadTimeout(6000);
             if (agent != null) con.setRequestProperty("User-Agent", agent);
             con.setRequestProperty("Accept-Encoding", "identity");
-            con.setRequestProperty("Range", "bytes=" + start + "-");
+            con.setRequestProperty("Range", "bytes=" + start + "-" + (start + ask - 1));
             int code = con.getResponseCode();
             if (code >= 300 && code < 400 && con.getHeaderField("Location") != null) {
                 url = new URL(new URL(url), con.getHeaderField("Location")).toString();
@@ -119,6 +125,11 @@ final class FrameSource extends MediaDataSource {
             } else if (size < 0 && start == 0) {
                 try { size = Long.parseLong(String.valueOf(con.getHeaderField("Content-Length"))); } catch (NumberFormatException ignored) { }
             }
+            left = Long.MAX_VALUE;
+            try {
+                if (slash >= 0 && range.indexOf('-') > 0) left = Long.parseLong(range.substring(range.indexOf('-') + 1, slash).trim()) - start + 1;
+                else left = Long.parseLong(String.valueOf(con.getHeaderField("Content-Length")));
+            } catch (NumberFormatException ignored) { }
             in = con.getInputStream();
             at = start;
             return;
@@ -128,7 +139,9 @@ final class FrameSource extends MediaDataSource {
 
     /** Rend la connexion au serveur ; la lecture suivante en rouvrira une. */
     synchronized void rest() {
-        if (con != null) con.disconnect();
+        // Réponse lue en entier : rien à couper, la connexion peut resservir pour l'image suivante.
+        if (con != null && left > 0) con.disconnect();
+        else if (in != null) try { in.close(); } catch (IOException ignored) { }
         con = null;
         in = null;
     }

@@ -332,17 +332,18 @@ async function previewShots() {
       for (let i = 0; i < 25; i++) key(22); snap('vingt-cinq'); await sleep(900); snap('vingt-cinq-pose'); await sleep(5000); said('droite, vingt-cinq fois de suite');
       for (let i = 0; i < 6; i++) { key(21); await sleep(350); } snap('retour'); await sleep(5000); said('gauche, six fois');
     } else {
-      showControls(); await sleep(700);
-      const png = adb('exec-out', 'screencap', '-p'), w = png.readUInt32BE(16), h = png.readUInt32BE(20); snap('commandes');
+      const png = adb('exec-out', 'screencap', '-p'), w = png.readUInt32BE(16), h = png.readUInt32BE(20);
+      showControls(); await sleep(700); // les commandes se masquent seules : le doigt suit tout de suite
       const y = String(Math.round(h * +(process.env.BARRE || 0.812)));
       const drag = spawn('adb', ['shell', 'input', 'swipe', String(Math.round(w * 0.2)), y, String(Math.round(w * 0.6)), y, '5000']), lifted = new Promise((ok) => drag.on('exit', ok));
       await sleep(2000); snap('doigt'); await sleep(1800); snap('doigt-2'); await lifted; await sleep(3000); said('glissement de 5 s');
     }
-    if (support === 'tv') for (const name of ['Banc MP4 standard', 'Banc MKV dernière génération', 'Banc AVI ancien']) { // autres formats : une image, ou la vidéo qui suit la barre
+    if (support === 'tv') for (const name of ['Banc MP4 standard', 'Banc MKV dernière génération', 'Banc AVI ancien', 'Banc film long']) { // autres formats : une image, ou la vidéo qui suit la barre
       await home(); await ev("document.querySelectorAll('.modal').forEach((m) => m._close && m._close())");
       const other = `[...document.querySelectorAll('.card')].find((c) => c._item && c._item.name === '${name}')`;
       await waitFor(`!!(${other})`); await ev(`(${other}).click()`); await waitFor("!!document.querySelector('.modal.detail .btn.primary')"); await sleep(800);
-      adb('logcat', '-c'); await ev("document.querySelector('.modal.detail .btn.primary').click()"); await sleep(14000);
+      if (name === 'Banc film long') adb('shell', 'setprop', 'log.tag.FluxLeger', 'DEBUG'); // mode léger : images gardées compressées, décodées à l'avance
+      adb('logcat', '-c'); await ev("document.querySelector('.modal.detail .btn.primary').click()"); await sleep(name === 'Banc film long' ? 30000 : 14000);
       for (let i = 0; i < 3; i++) { key(22); await sleep(300); } await sleep(300); snap('format'); await sleep(3500); said(name);
     }
     snap('lecture'); console.log(`aperçu : au premier plan ${inPlayer() ? 'lecteur' : front()}`);
