@@ -124,7 +124,7 @@ let mx = -1, my = -1;
 addEventListener('mousemove', (e) => {
   if (Math.abs(e.clientX - mx) + Math.abs(e.clientY - my) < 3) return; // un défilement sous une souris immobile ne compte pas
   mx = e.clientX; my = e.clientY;
-  const t = e.target && e.target.closest ? e.target.closest('.card, .cr, .gc, .mt, .cast .c') : null;
+  const t = e.target && e.target.closest ? e.target.closest('.card, .cr, .gc, .mt, .cast .c, .who-p') : null;
   if (!t || t === cur || !t.hasAttribute('data-f') || t.offsetParent === null || !matchMedia('(hover:hover) and (pointer:fine)').matches) return;
   focus(t, false, true);
 }, { passive: true });
@@ -294,7 +294,7 @@ function move(dir) {
   if (scope === document) { const lm = liveMove(dir); if (lm) return focus(lm); }
   // Connexion TV : haut / bas restent dans leur colonne (formulaire ou clavier), ligne par ligne ; le sélecteur s'aborde par le mode choisi.
   // Gauche au bord du clavier : retour au champ en cours de saisie.
-  const lcol = scope === document && cur && cur.isConnected && cur.closest && cur.closest('.tvl .lc-form, .tvl .lc-kb');
+  const lcol = (scope === document || scope.classList.contains('tvl')) && cur && cur.isConnected && cur.closest && cur.closest('.tvl .lc-form, .tvl .lc-kb');
   if (lcol) {
     const midY = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
     const y = midY(cur), all = [...lcol.querySelectorAll(sel)].filter((e) => e.offsetParent !== null);

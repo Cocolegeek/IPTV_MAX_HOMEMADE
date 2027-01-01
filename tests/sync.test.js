@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { webcrypto } from 'node:crypto';
 import { mergeMaps, mergeDead } from '../src/sync.js';
+import { sha256 } from '../src/sha256.js';
 
 describe('fusion', () => {
   it('garde l’entrée la plus récente', () => {
@@ -63,6 +64,17 @@ describe('synchronisation entre deux appareils', () => {
     localStorage.clear(); vi.resetModules(); localStorage.setItem('profile', JSON.stringify('léa'));
     expect(Object.keys((await device()).kv.get('teams', {}))).toEqual(['foot|marseille']);
   });
+  it('même prénom = mêmes données, profil d’origine renommé ou profil ajouté, même sans crypto.subtle (ordinateur)', async () => {
+    vi.stubGlobal('crypto', {});
+    const byUrl = {};
+    vi.stubGlobal('fetch', async (url, opt) => { if (opt && opt.method === 'PUT') { byUrl[url] = opt.body; return { ok: true }; } return { ok: true, json: async () => JSON.parse(byUrl[url] || '{}') }; });
+    localStorage.setItem('profiles', JSON.stringify([{ id: 'm', name: 'Corentin' }]));
+    const a = await device(); a.kv.set('likes', { movie7: { at: Date.now() } }); await vi.advanceTimersByTimeAsync(5000);
+    localStorage.clear(); vi.resetModules();
+    localStorage.setItem('profiles', JSON.stringify([{ id: 'm', name: 'Moi' }, { id: 'p1', name: 'corentin' }]));
+    localStorage.setItem('profileId', '"p1"'); localStorage.setItem('profile', '"corentin"');
+    expect(Object.keys((await device()).kv.get('likes', {}))).toEqual(['movie7']);
+  });
   it('pendant une lecture, la position enregistrée toutes les 10 s n’est envoyée que toutes les 5 min, puis à la sortie', async () => {
     const a = await device();
     let puts = 0; const f = fetch;
@@ -74,5 +86,14 @@ describe('synchronisation entre deux appareils', () => {
     expect(puts).toBe(1);
     at(333); await vi.advanceTimersByTimeAsync(5000);
     expect(puts).toBe(2); expect(JSON.parse(remote.v).prog.movie9.t).toBe(333);
+  });
+});
+
+describe('empreinte', () => {
+  it('identique à celle du navigateur', async () => {
+    for (const t of ['', 'abc', 'u|p|léa', 'x'.repeat(55), 'x'.repeat(56), 'x'.repeat(64), 'é'.repeat(500)]) {
+      const b = await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+      expect(sha256(t)).toBe(Buffer.from(b).toString('hex'));
+    }
   });
 });

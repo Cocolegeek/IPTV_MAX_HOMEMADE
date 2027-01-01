@@ -86,6 +86,7 @@ function openNetwork() {
     if (image) headers['cache-control'] = ['public, max-age=2592000'];
     headers['access-control-allow-origin'] = ['*'];
     headers['access-control-allow-headers'] = ['*'];
+    headers['access-control-allow-methods'] = ['*']; // l'envoi de la synchronisation est un PUT
     done({ responseHeaders: headers });
   });
 }

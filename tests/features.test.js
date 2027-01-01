@@ -106,6 +106,16 @@ describe('profils', () => {
     expect(profiles().length).toBe(1); expect(read('prog').movie1.t).toBe(5); expect(localStorage.getItem('data:' + lea.id)).toBeNull();
     dropProfile(); expect(profiles().length).toBe(1);
   });
+  it('modifier ou supprimer un profil fermé ne touche pas au profil ouvert ; les couleurs restent', () => {
+    localStorage.setItem('prog', JSON.stringify({ movie1: { t: 5 } }));
+    const lea = addProfile('Léa'), tom = addProfile('Tom');
+    expect([lea.c, tom.c]).toEqual([1, 2]);
+    renameProfile(lea, 'Léna', 4);
+    expect(read('profile')).toBeNull(); expect(JSON.parse(read('data:' + lea.id).profile)).toBe('Léna');
+    dropProfile(lea);
+    expect(profiles().map((p) => p.name + p.c)).toEqual(['Moi0', 'Tom2']);
+    expect(read('prog').movie1.t).toBe(5); expect(localStorage.getItem('data:' + lea.id)).toBeNull();
+  });
   it('refuse un nom vide ou déjà pris', () => {
     addProfile('Léa');
     expect(nameError(' ')).toBeTruthy(); expect(nameError('léa')).toBeTruthy(); expect(nameError('Tom')).toBe('');
