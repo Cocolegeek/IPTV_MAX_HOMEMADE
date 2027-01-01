@@ -21,7 +21,7 @@ jobs:
           - { kind: phone, api: 30, target: google_apis, arch: x86_64, profile: pixel_6 }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
