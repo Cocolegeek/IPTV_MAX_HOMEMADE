@@ -73,13 +73,22 @@ final class FrameGrabber {
     /** Se place près de `us` : la table du film est lue, aucune image n'est décodée. */
     void seek(long us) { film.seekTo(us, MediaExtractor.SEEK_TO_CLOSEST_SYNC); }
 
-    Bitmap at(long us) throws IOException {
-        if (codec == null) start();
+    /** L'image clé la plus proche, encore compressée. */
+    byte[] read(long us) throws IOException {
         seek(us);
         if (sample == null) sample = ByteBuffer.allocateDirect(8 << 20);
         sample.clear();
         int size = film.readSampleData(sample, 0);
         if (size <= 0) throw new IOException("pas d'image ici");
+        byte[] b = new byte[size];
+        sample.position(0).limit(size);
+        sample.get(b);
+        return b;
+    }
+
+    Bitmap decode(byte[] data) throws IOException {
+        if (codec == null) start();
+        int size = data.length;
         long limit = System.nanoTime() + 4_000_000_000L;
         synchronized (lock) { arrived = false; }
         boolean sent = false, ended = false;
@@ -91,8 +100,7 @@ final class FrameGrabber {
                     ByteBuffer in = codec.getInputBuffer(i);
                     if (in == null || in.capacity() < size) throw new IOException("image trop lourde");
                     in.clear();
-                    sample.position(0).limit(size);
-                    in.put(sample);
+                    in.put(data);
                     codec.queueInputBuffer(i, 0, size, 0, 0);
                     sent = true;
                 } else if (i >= 0) {

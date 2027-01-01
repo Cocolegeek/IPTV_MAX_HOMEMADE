@@ -186,7 +186,9 @@ public class PlayerActivity extends AppCompatActivity {
     private ImageView previewImg;
     private TextView previewTime;
     private Frames frames; // une image toutes les 10 s, gardée en mémoire (voir Frames.java)
-    private boolean framesOff, thumbsOn, framesReady;
+    private boolean framesOff, thumbsOn;
+    private float dropCalm;
+    private int dropSeen, dropFill, tickFill; // images perdues par la lecture, pendant la préparation des aperçus et hors d'elle
     private int frameShown = -1, frameDir = 1, frameGrab = -1;
     private long frameFrom;
     // Aperçu en direct : pendant un déplacement (doigt ou flèches) la vidéo elle-même suit la position visée (lecture en pause,
@@ -2564,7 +2566,10 @@ public class PlayerActivity extends AppCompatActivity {
                 if (mode == 4 && previewBox != null) previewBox.setVisibility(View.GONE);
             }
         });
-        if (frames.film(u, dur)) { framesReady = false; frameGrab = frameShown = -1; }
+        if (frames.film(u, dur)) {
+            frameGrab = frameShown = -1;
+            if (getSharedPreferences("potimarron", MODE_PRIVATE).getBoolean(lightKey(), false) || android.util.Log.isLoggable("FluxLeger", android.util.Log.DEBUG)) frames.light(); // (propriété : banc d'essai)
+        }
         return u;
     }
 
@@ -2583,7 +2588,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void showFrame() {
         if (frames == null || framesOff || previewImg == null || !(tvScrub || mode == 4)) return;
         int s = frames.clamp(scrubPos), n = frames.near(s);
-        if (n == s) previewImg.clearColorFilter(); else previewImg.setColorFilter(0x80000000);
+        if (n >= 0 && Math.abs(n - s) <= 3) previewImg.clearColorFilter(); else previewImg.setColorFilter(0x59000000);
         if (n < 0 || n == frameShown) return;
         Bitmap b = frames.image(n);
         if (b == null) return;
@@ -2599,15 +2604,41 @@ public class PlayerActivity extends AppCompatActivity {
         }
     }
 
-    /** Pendant la lecture : l'image à l'écran est gardée toutes les 10 s (revenir en arrière ne demande alors rien au serveur), et la table du film est lue une fois, quand la vidéo a de l'avance. */
+    private String lightKey() {
+        androidx.media3.common.Format f = player instanceof ExoPlayer ? ((ExoPlayer) player).getVideoFormat() : null;
+        return f != null && f.height > 1088 ? "apercuLeger4k" : "apercuLeger";
+    }
+
+    /** Préparer les aperçus fait perdre des images à la lecture (puce trop juste) : sur cet appareil et pour cette taille de vidéo, ils ne seront plus décodés que pendant l'avance. */
+    private void watchDrops() {
+        androidx.media3.exoplayer.DecoderCounters c = ((ExoPlayer) player).getVideoDecoderCounters();
+        if (c == null) return;
+        c.ensureUpdated();
+        int lost = Math.max(0, c.droppedBufferCount - dropSeen);
+        dropSeen = c.droppedBufferCount;
+        if (frames.filling()) {
+            tickFill++;
+            dropFill += lost;
+            if (tickFill > 2 && dropFill > 8 && dropFill > tickFill * (dropCalm * 2 + 0.5f) && frames.light()) {
+                android.util.Log.i("FluxFrame", "mode léger : " + dropFill + " images perdues en " + tickFill * 500 + " ms, sinon " + dropCalm);
+                getSharedPreferences("potimarron", MODE_PRIVATE).edit().putBoolean(lightKey(), true).apply();
+            }
+        } else {
+            if (tickFill > 0) android.util.Log.i("FluxFrame", "passage : " + dropFill + " images perdues en " + tickFill * 500 + " ms, sinon " + dropCalm);
+            tickFill = dropFill = 0;
+            dropCalm = dropCalm * 0.8f + lost * 0.2f;
+        }
+    }
+
+    /** Pendant la lecture : l'image à l'écran est gardée toutes les 10 s (revenir en arrière ne demande alors rien au serveur), et les suivantes sont préparées quand la vidéo a de l'avance. */
     private void keepFrame() {
         if (framesOff || live || liveScrub || !(player instanceof ExoPlayer) || !player.isPlaying()) return;
         String u = frameUri();
         if (u == null) return;
-        if (!framesReady && player.getTotalBufferedDuration() > 15000) {
-            framesReady = true;
-            if (getIntent().getIntExtra("conns", 0) != 1) frames.prepare(Frames.slot(player.getCurrentPosition()) + 1, getIntent().getStringExtra("userAgent")); // abonnement à une seule connexion : pas pendant la lecture
-        }
+        watchDrops();
+        // Abonnement à une seule connexion : rien n'est demandé pendant la lecture.
+        if (player.getTotalBufferedDuration() < 10000) { if (frames.filling()) frames.pause(); }
+        else if (player.getTotalBufferedDuration() > 15000 && getIntent().getIntExtra("conns", 0) != 1) frames.fill(Frames.slot(player.getCurrentPosition()), getIntent().getStringExtra("userAgent"));
         long pos = player.getCurrentPosition();
         int s = Frames.slot(pos);
         if (android.os.Build.VERSION.SDK_INT < 24 || s == frameGrab || Math.abs(pos - s * Frames.STEP) > 1500 || frames.has(s) || view == null || !(view.getVideoSurfaceView() instanceof android.view.SurfaceView)) return;
@@ -2950,7 +2981,6 @@ public class PlayerActivity extends AppCompatActivity {
         applyLanguagePrefs();
         thumbsOn = getIntent().getBooleanExtra("thumbs", false);
         framesOff = !thumbsOn;
-        framesReady = false;
         autoNextOn = getIntent().getBooleanExtra("autoNext", true);
         introLen = learnedIl > 0 ? learnedIl : getIntent().getIntExtra("skipIl", 0);
         introStart = learnedIs >= 0 ? learnedIs : getIntent().getIntExtra("skipIs", -1);

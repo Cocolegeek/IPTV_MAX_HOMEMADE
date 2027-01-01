@@ -6,6 +6,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayDeque;
+import java.util.LinkedHashMap;
 import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -13,7 +15,9 @@ import java.util.concurrent.Executors;
 /**
  * Images d'aperçu d'un film pendant l'avance : une toutes les 10 secondes (« case »), gardées en mémoire tant que le film est ouvert.
  * - Le passage déjà regardé est photographié à l'écran, sans rien demander au serveur (`keep`).
- * - Le reste est demandé pendant l'avance seulement, une image à la fois : celle visée, puis les suivantes dans le sens du déplacement.
+ * - Pendant la lecture, quand la vidéo a de l'avance (`fill`), de petits lots préparent les deux minutes qui suivent et une trentaine d'images
+ *   réparties sur tout le film : l'aperçu est là dès l'appui, même en avance rapide.
+ * - Pendant l'avance : celle visée d'abord, puis les suivantes dans le sens du déplacement, une image à la fois.
  * Un appui ne jette jamais l'image en route : elle est gardée et servira.
  */
 final class Frames {
@@ -28,16 +32,22 @@ final class Frames {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final TreeMap<Integer, byte[]> images = new TreeMap<>(); // JPEG d'une quinzaine de Ko : un film entier tient dans une dizaine de Mo
+    private final LinkedHashMap<Integer, byte[]> samples = new LinkedHashMap<>(); // mode léger : images clés gardées compressées, décodées à l'avance seulement
+    private int sampleBytes;
+    private final ArrayDeque<Integer> plan = new ArrayDeque<>(); // lot préparé pendant la lecture
     private final Listener listener;
     private final int width;
     private volatile String uri = "";
     private volatile int want = -1, dir = 1, last;
-    private volatile boolean active, running, dead;
+    private volatile boolean active, running, dead, light;
+    private volatile int fillFails;
+    private long filledAt;
     // Fil de travail seulement.
     private FrameGrabber grabber;
     private FrameSource source;
     private String opened = "";
     private int fails;
+    private long pace;
 
     Frames(int width, Listener listener) {
         this.width = width;
@@ -50,7 +60,11 @@ final class Frames {
     boolean film(String u, long duration) {
         last = (int) (Math.max(0, duration - 2000) / STEP);
         if (u.equals(uri)) return false;
-        synchronized (images) { images.clear(); }
+        synchronized (images) { images.clear(); samples.clear(); sampleBytes = 0; }
+        synchronized (this) { plan.clear(); }
+        fillFails = 0;
+        filledAt = 0;
+        light = false;
         uri = u;
         return true;
     }
@@ -79,26 +93,44 @@ final class Frames {
         want = s;
         if (direction != 0) dir = direction;
         active = true;
+        plan.clear();
+        notifyAll();
         if (!running && !dead) { running = true; worker.execute(() -> work(agent)); }
     }
 
+    /** Un lot est en préparation pendant la lecture. */
+    boolean filling() { return running && !active; }
+
+    /** Le décodage d'avance gêne la lecture : les images sont désormais seulement téléchargées, et décodées à l'avance. Réponse : vrai si c'est nouveau. */
+    boolean light() { boolean was = light; light = true; return !was; }
+
+    private boolean ready(int s) { synchronized (images) { return images.containsKey(s) || samples.containsKey(s); } }
+
+    /** Pendant la lecture, autour de la case `p` : prépare un petit lot si besoin, toutes les 6 s au plus. */
+    synchronized void fill(int p, String agent) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (running || active || dead || fillFails > 1 || (filledAt > 0 && now - filledAt < 6000)) return;
+        plan.clear();
+        boolean near = false;
+        for (int k = 1; k <= 4; k++) near |= p + k <= last && !ready(p + k);
+        int wide = Math.max(6, (last + 9) / 10), gap = Math.max(6, (last + 29) / 30);
+        // Dans l'ordre : juste devant, une dizaine d'images sur tout le film (le doigt peut aller partout), la suite, puis des images plus serrées.
+        if (near) for (int k = 1; k <= 5; k++) add(p + k);
+        for (int s = wide / 2; s <= last; s += wide) add(s);
+        if (near) { add(p - 1); for (int k = 6; k <= 12; k++) add(p + k); }
+        for (int s = gap; s <= last; s += gap) add(s);
+        while (plan.size() > (near ? 16 : 6)) plan.removeLast();
+        if (plan.isEmpty()) return;
+        running = true;
+        worker.execute(() -> work(agent));
+    }
+
+    private void add(int s) { if (s >= 0 && s <= last && !ready(s) && !plan.contains(s)) plan.add(s); }
+
     boolean busy() { return active && running && want >= 0 && !has(want); }
 
-    void pause() { active = false; }
-
-    /** Lit la table du film à l'avance (rien n'est décodé) : la première avance n'attend plus. */
-    void prepare(int s, String agent) {
-        final String u = uri;
-        if (dead) return;
-        worker.execute(() -> {
-            long t0 = android.os.SystemClock.uptimeMillis();
-            try {
-                open(u, agent);
-                grabber.seek(s * STEP * 1000L);
-                Log.i("FluxFrame", "préparé en " + (android.os.SystemClock.uptimeMillis() - t0) + " ms" + spent());
-            } catch (Throwable t) { shut(); } finally { if (source != null) source.rest(); }
-        });
-    }
+    /** Fin de l'avance, ou lecture qui manque de réserve : plus rien n'est demandé. */
+    synchronized void pause() { active = false; plan.clear(); notifyAll(); }
 
     /** Image prise à l'écran pendant la lecture. Une image noire (scène sombre, ou écran qui ne se laisse pas photographier) n'est pas gardée. */
     void keep(String u, int s, Bitmap b) {
@@ -113,38 +145,100 @@ final class Frames {
         });
     }
 
+    private void hold(String u, int s, byte[] data) {
+        synchronized (images) {
+            if (!u.equals(uri)) return;
+            samples.put(s, data);
+            sampleBytes += data.length;
+            java.util.Iterator<byte[]> old = samples.values().iterator();
+            while (sampleBytes > 24 << 20 && old.hasNext()) { sampleBytes -= old.next().length; old.remove(); }
+        }
+    }
+
     private void put(int s, Bitmap b) {
         ByteArrayOutputStream o = new ByteArrayOutputStream(24 * 1024);
         b.compress(Bitmap.CompressFormat.JPEG, 82, o);
         synchronized (images) { images.put(s, o.toByteArray()); }
     }
 
-    /** Prochaine case à charger ; -1 : plus rien, le travail s'arrête (même verrou que `aim`, pour ne perdre aucune demande). */
+    /**
+     * Prochaine case à charger ; -1 : plus rien, le travail s'arrête (même verrou que `aim`, pour ne perdre aucune demande).
+     * Pendant une avance, le décodeur reste prêt 3 s entre deux appuis.
+     */
     private synchronized int next() {
-        int w = want, d = dir;
-        if (active && !dead) for (int k = 0; k <= AHEAD; k++) {
-            int s = w + k * d;
-            if (s >= 0 && s <= last && !has(s)) return s;
+        long until = android.os.SystemClock.uptimeMillis() + 3000;
+        while (!dead) {
+            if (!active) {
+                if (plan.isEmpty()) break;
+                if (pace == 0) return plan.poll();
+                long p = pace; // préparation : autant de repos que de travail, pour que la lecture ne sente rien (une avance l'interrompt)
+                pace = 0;
+                try { wait(p); } catch (InterruptedException e) { break; }
+                continue;
+            }
+            int w = want, d = dir;
+            for (int k = 0; k <= AHEAD; k++) {
+                int s = w + k * d;
+                if (s >= 0 && s <= last && !has(s)) return s;
+            }
+            if (w - d >= 0 && w - d <= last && !has(w - d)) return w - d;
+            synchronized (images) { // mode léger : le reste est déjà là, à décoder seulement (le plus proche d'abord)
+                int best = -1;
+                for (int s : samples.keySet()) if (best < 0 || Math.abs(s - w) < Math.abs(best - w)) best = s;
+                if (best >= 0) return best;
+            }
+            long left = until - android.os.SystemClock.uptimeMillis();
+            if (left <= 0) break;
+            if (source != null) source.rest();
+            try { wait(left); } catch (InterruptedException e) { break; }
         }
         running = false;
+        filledAt = android.os.SystemClock.uptimeMillis();
         return -1;
     }
 
     private void work(String agent) {
         try {
             for (int s = next(); s >= 0; s = next()) {
+                if (has(s)) continue;
                 String u = uri;
+                boolean ahead = !active;
                 long t0 = android.os.SystemClock.uptimeMillis();
+                android.os.Process.setThreadPriority(ahead ? 5 : android.os.Process.THREAD_PRIORITY_DEFAULT);
                 try {
+                    byte[] data;
+                    synchronized (images) {
+                        data = samples.remove(s);
+                        if (data != null) sampleBytes -= data.length;
+                    }
                     open(u, agent);
-                    Bitmap b = grabber.at(s * STEP * 1000L);
+                    if (data == null) data = grabber.read(s * STEP * 1000L);
+                    boolean raw = ahead && light && !active;
+                    if (!raw) try {
+                        Bitmap b = grabber.decode(data);
+                        if (u.equals(uri)) put(s, b);
+                    } catch (Throwable t) {
+                        if (!ahead) throw t;
+                        // Pas de second décodeur pendant la lecture (4K) : l'image reste compressée jusqu'à l'avance.
+                        Log.i("FluxFrame", "mode léger : " + t);
+                        light = raw = true;
+                    }
+                    if (raw) {
+                        grabber.rest();
+                        hold(u, s, data);
+                    }
                     fails = 0;
-                    if (u.equals(uri)) put(s, b);
-                    Log.i("FluxFrame", "chargée " + s * STEP / 1000 + " en " + (android.os.SystemClock.uptimeMillis() - t0) + " ms" + spent());
+                    pace = ahead ? Math.max(200, Math.min(1000, android.os.SystemClock.uptimeMillis() - t0)) : 0;
+                    Log.i("FluxFrame", (raw ? "gardée " : ahead ? "préparée " : "chargée ") + s * STEP / 1000 + " en " + (android.os.SystemClock.uptimeMillis() - t0) + " ms" + spent());
                     main.post(() -> { if (!dead) listener.onFrame(); });
                 } catch (Throwable t) {
                     shut();
-                    if (++fails >= 2) {
+                    Log.i("FluxFrame", "échec " + s * STEP / 1000 + " " + t);
+                    if (ahead) {
+                        // Préparation refusée (serveur ou décodeur occupé) : on n'insiste pas, l'avance elle-même essaiera.
+                        fillFails++;
+                        synchronized (this) { plan.clear(); }
+                    } else if (++fails >= 2) {
                         fails = 0;
                         synchronized (this) { active = false; running = false; }
                         main.post(() -> { if (!dead) listener.onFail(t); });
@@ -185,8 +279,11 @@ final class Frames {
     }
 
     void release() {
-        active = false;
-        dead = true;
+        synchronized (this) {
+            active = false;
+            dead = true;
+            notifyAll();
+        }
         worker.execute(this::shut);
         worker.shutdown();
     }

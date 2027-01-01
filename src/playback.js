@@ -196,7 +196,7 @@ async function playOnDevice(q, i, resume) {
       // Direct : place de cette fenêtre dans la liste complète et chaîne regardée juste avant (numéros, « chaîne précédente »).
       base: from, total: q.length, last: isLive ? lastChannel(q, i) : -1,
       marks: isLive ? '' : pack(list),
-      thumbs: !!S.st.thumbs, conns: (kv.get('acctInfo', null) || {}).max || 0, autoNext: !!S.st.autoNext, skipIl: skGet(q[i]).il || 0, skipIs: skGet(q[i]).is == null ? -1 : skGet(q[i]).is, skipCr: skGet(q[i]).cr || 0,
+      thumbs: !!S.st.thumbs, conns: conns(), autoNext: !!S.st.autoNext, skipIl: skGet(q[i]).il || 0, skipIs: skGet(q[i]).is == null ? -1 : skGet(q[i]).is, skipCr: skGet(q[i]).cr || 0,
       mini: isLive && miniWanted(),
       engine: S.st.engine || 'exo', origLang, audioMode: S.st.audioMode || 'auto', buffer: S.st.buffer || (isLive ? 15 : 45), maxQuality: S.st.maxQuality || LIVE_CAP, aspect: S.st.aspect, subSize: S.st.subSize, subColor: S.st.subColor, subFont: S.st.subFont, subBold: !!S.st.subBold, subPos: S.st.subPos, subBg: S.st.subBg,
     };
@@ -352,3 +352,8 @@ export const goBack = () => {
   if (gs && mnl && cl && cl.closest('.p-live .rows') && mnl.scrollTop > innerHeight * 0.8) { mnl.scrollTop = 0; focus(gs, false); return; }
   const t = document.querySelector('.tab.focus'); if (!t && $('.topbar') && !toMenu()) { focus($('.tab.active') || $('.tab')); const mn = $('#main'); if (mn) mn.scrollTop = 0; }
 };
+/** Connexions de l'abonnement pour le lecteur Android (0 : inconnu). 1 aussi quand les autres appareils ne laissent que celle de la lecture : les aperçus n'en demandent alors pas une de plus. */
+function conns() {
+  const i = kv.get('acctInfo', null) || {};
+  return i.max > 0 && i.on >= i.max - 1 ? 1 : i.max || 0;
+}
