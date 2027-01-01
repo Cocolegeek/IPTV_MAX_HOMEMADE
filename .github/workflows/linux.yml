@@ -47,7 +47,7 @@ jobs:
           ref: ${{ github.event_name == 'push' && github.sha || needs.version.outputs.tag }}
       # Les versions d'avant demandaient libfuse2, absent des Linux récents : on ne les publie pas.
       - run: grep -q '"appimage"' desktop/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -145,7 +145,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       # L'application interroge « la dernière version » : si une plus récente vient de sortir sans ses fichiers Linux, il n'y a rien à essayer ; l'exécution suivante, qui la complète, fera l'essai.
       - id: pret
