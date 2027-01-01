@@ -23,10 +23,18 @@ import { sortItems, sortOf } from './sorts.js';
 const bcMem = new WeakMap(); // catalogue (liste) -> catégories : calculé une seule fois par catalogue (50 000 titres parcourus à chaque ouverture d'onglet sinon)
 export const byCat = (list) => { let r = bcMem.get(list); if (!r) bcMem.set(list, (r = byCat0(list))); return r.slice(); };
 const byCat0 = (list) => { const m = new Map(); list.forEach((i) => { (i.cats || [i.catName]).forEach((cn, n, all) => { const k = cleanCat(cn); if (all.slice(0, n).some((p) => cleanCat(p) === k)) return; if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); }); return [...m]; };
+// `fn` à chaque nouveauté reçue d'un autre appareil, tant que `el` est à l'écran (une fiche peut être retirée puis remise : elle est relue alors).
+export function whenSynced(el, fn) {
+  let was = false;
+  const on = () => { if (el.isConnected) { was = true; fn(); } else if (was) document.removeEventListener('synced', on); };
+  setTimeout(() => { was = was || el.isConnected; }, 2000);
+  document.addEventListener('synced', on);
+}
 export function likeButton(it) {
   const b = h(`<button data-f class="btn like" aria-pressed="false">${HEART}</button>`);
   const draw = () => { const on = isLiked(it); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', on ? 'Retirer de mes favoris' : 'Ajouter à mes favoris'); };
   draw();
+  whenSynced(b, draw);
   b.onclick = () => {
     const m = likes(), k = likeKey(it), live = it.type === 'live';
     if (m[k]) { keysOf(it).forEach((x) => delete m[x]); toast(live ? 'Retirée de tes chaînes' : 'Retiré de tes favoris'); } else { m[keysOf(it)[0]] = { at: Date.now(), item: live ? slimLive(it) : strip(it) }; toast(live ? 'Ajoutée à tes chaînes' : 'Ajouté à tes favoris'); }

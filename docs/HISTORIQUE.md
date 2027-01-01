@@ -740,3 +740,10 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - `site/` : fichiers lourds du site seul, copiés par `pages.yml` après la construction, jamais embarqués dans les applications.
 - Replis : sans WebGL ou sans JavaScript, image fixe et titre ; textures limitées à 9 en mémoire. Vérifié dans Chromium (1440×900, 820×1180, 390×844, 360×640, 844×390) ; ni Safari, ni Firefox, ni appareil réel.
 - Appli : sur grand écran moyen (TV 960 px), l'heure du match à la une chevauchait les écussons (`src/style.css`).
+
+## 2 janv. 2027 : un appareil déjà ouvert se met à jour tout seul
+- `syncTick` (`src/sync.js`) : application visible, le serveur est relu toutes les 30 s (2 min après une heure sans qu'on y touche ; essais espacés jusqu'à 10 min s'il ne répond pas). Rien pendant une lecture qui a déjà un envoi prévu, hors ligne ou en arrière-plan.
+- Quotas gratuits de Cloudflare KV : 100 000 lectures et 1 000 écritures par jour. Une relecture n'écrit rien : environ 160 lectures par heure et par appareil ouvert, 70 au plus au repos. `same` ne tient plus compte de l'ordre des clés (sinon deux appareils se renverraient la même chose sans fin) et `justSent` évite de renvoyer ce que le stockage, lent à se propager, ne montre pas encore.
+- Worker : `cacheTtl` 30 s (minimum permis, 60 s par défaut).
+- Écran : `pinQuiet` (`src/app.js`) garde la sélection, le défilement des rangées et la hauteur ; événement `synced` pour la fiche ouverte (cœur, « Reprendre », traits des épisodes).
+- Vu avec deux pages Chromium (télé, téléphone), le vrai code du Worker et un stockage simulé : 27 à 32 s, sélection immobile. Pas essayé sur appareils réels.

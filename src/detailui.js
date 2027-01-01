@@ -7,16 +7,17 @@ import { createIndex, norm } from './search.js';
 import { focus, current } from './nav.js';
 import { $, h, esc } from './dom.js';
 import { cleanCat } from './channels.js';
-import { progOf, epPct, epResume, verId, setVer } from './library.js';
+import { progOf, epPct, epResume, verId, setVer, keysOf } from './library.js';
 import { langOf } from './tags.js';
 import { epName, hours, clock, age, fmt } from './format.js';
+import { kv } from './store.js';
 import { S } from './state.js';
 import { toast } from './ui.js';
 import { trailerScreen } from './native.js';
 import { hash } from './heroui.js';
 import { info as ficheOf, infoReady, refresh } from './fiches.js';
 import { app } from './app.js';
-import { likeButton, rowEl, titleOf2, cardEl, wireCards, seen, getImage, epBar } from './rows.js';
+import { likeButton, whenSynced, rowEl, titleOf2, cardEl, wireCards, seen, getImage, epBar } from './rows.js';
 import { pushRecent } from './livetv.js';
 import { play, chosen, rememberQ, liveQueue } from './playback.js';
 
@@ -473,10 +474,13 @@ export async function open(it, card) {
     return b;
   };
   if (it.type === 'movie') {
-    const pr = progOf(it);
-    const soon = () => ahead(m, [it], 0, pr && pr.t);
-    focus(mainBtn(pr && pr.t > 30 ? 'Reprendre à ' + fmt(pr.t) : 'Lecture', () => { leaveFor(m); play(it, [it], 0, pr && pr.t); }), false, onTouch());
+    let pr = progOf(it);
+    const soon = () => ahead(m, [it], 0, pr && pr.t), label = () => (pr && pr.t > 30 ? 'Reprendre à ' + fmt(pr.t) : 'Lecture');
+    const go = mainBtn(label(), () => { leaveFor(m); play(it, [it], 0, pr && pr.t); });
+    focus(go, false, onTouch());
     soon();
+    // Regardé entre-temps sur un autre appareil : le même bouton change de texte, sans bouger.
+    whenSynced(m, () => { const t = pr && pr.t; pr = progOf(it); if ((pr && pr.t) === t) return; $('span', go).textContent = label(); soon(); });
     // Plusieurs versions du film : celle qui va démarrer est écrite, et se change ici (le lecteur retient le même choix).
     setVerUi = verField(m, it.vars, () => chosen(it).id, (id) => { rememberQ(it, id); if (db) db._draw(); soon(); }); // le téléchargement suit la version choisie
   } else {
@@ -638,14 +642,19 @@ export async function open(it, card) {
     render(false);
     // Liste venue du cache et ancienne : redemandée une fois, et redessinée sur place (saison, défilement et sélection gardés) si elle a changé.
     { const n = turn, vid = String(verId(it));
-      refresh(it).then((got) => {
-        if (!got || !m.isConnected || n !== turn || vid !== String(verId(it)) || S.playing || [...document.querySelectorAll('.modal')].pop() !== m) return;
+      const redraw = (got) => {
         const box = $('.d-card', m), top = box.scrollTop, f = m.contains(current()) ? current() : null, main = f && f.classList.contains('primary'), ep = f && f._ep, sn = f && f._s;
         info = got; render(true, shown);
         box.scrollTop = top;
         if (f && !f.isConnected) focus((main && $('.btn.primary', act)) || [...m.querySelectorAll('.ep, .sn')].filter((e) => (ep ? e._ep === ep : sn && e._s === sn))[0] || $('.btn.primary', act) || like, false, onTouch());
         box.scrollTop = top;
-      }); }
+      };
+      const calm = () => m.isConnected && !S.playing && [...document.querySelectorAll('.modal')].pop() === m;
+      refresh(it).then((got) => { if (got && calm() && n === turn && vid === String(verId(it))) redraw(got); });
+      // Épisode regardé entre-temps sur un autre appareil : « Reprendre » et les traits rouges suivent.
+      const state = () => { const all = kv.get('eps', {}); return JSON.stringify([progOf(it), keysOf(it).map((k) => all[k])]); };
+      let was = state();
+      whenSynced(m, () => { if (!calm()) return; const now = state(); if (now !== was) { was = now; redraw(info); } }); }
     if (want) { const b = $('.btn.primary', act); if (b && b.classList.contains('wait')) { b.classList.remove('wait'); const l = $('span', b); if (l) l.textContent = 'Lecture'; } else if (b) b.click(); }
   }
 }

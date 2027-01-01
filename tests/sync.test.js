@@ -3,6 +3,8 @@ import { webcrypto } from 'node:crypto';
 import { mergeMaps, mergeDead } from '../src/sync.js';
 import { sha256 } from '../src/sha256.js';
 
+beforeEach(() => { vi.useRealTimers(); }); // les minuteries du test d’avant (un autre « appareil ») s’arrêtent avec lui
+
 describe('fusion', () => {
   it('garde l’entrée la plus récente', () => {
     const r = mergeMaps({ a: { at: 5, t: 1 } }, { a: { at: 9, t: 2 }, b: { at: 1 } }, {});
@@ -86,6 +88,63 @@ describe('synchronisation entre deux appareils', () => {
     expect(puts).toBe(1);
     at(333); await vi.advanceTimersByTimeAsync(5000);
     expect(puts).toBe(2); expect(JSON.parse(remote.v).prog.movie9.t).toBe(333);
+  });
+});
+
+describe('application laissée ouverte', () => {
+  const acct = { server: 'http://srv', user: 'u', pass: 'p' };
+  let cloud, old, lag, n;
+  // Stockage qui, comme celui de Cloudflare, peut rendre une ancienne version pendant `lag` ms.
+  beforeEach(() => {
+    cloud = {}; old = {}; lag = 0; n = { get: 0, put: 0 };
+    vi.resetModules(); vi.useFakeTimers(); vi.stubEnv('VITE_SYNC_URL', 'https://sync.test'); localStorage.clear();
+    vi.stubGlobal('fetch', async (url, o) => {
+      if (o && o.method === 'PUT') { if (url === slotUrl()) n.put++; if (!old[url] || Date.now() - old[url].at > lag) old[url] = { at: Date.now(), v: cloud[url] }; cloud[url] = o.body; return { ok: true }; }
+      n.get++; const late = old[url] && Date.now() - old[url].at < lag;
+      return { ok: true, json: async () => JSON.parse((late ? old[url].v : cloud[url]) || '{}') };
+    });
+  });
+  async function start() {
+    const { kv } = await import('../src/store.js'), sync = await import('../src/sync.js'), got = [];
+    sync.onRemoteChange((k) => got.push(k));
+    await sync.syncStart(acct); await vi.advanceTimersByTimeAsync(5000);
+    return { kv, got };
+  }
+  const slotUrl = () => 'https://sync.test/v1/' + sha256('u|p');
+  it('reçoit ce qu’un autre appareil envoie, sans qu’on y touche, et n’écrit rien tant que rien ne change', async () => {
+    const { kv, got } = await start();
+    await vi.advanceTimersByTimeAsync(120000);
+    const puts = n.put; got.length = 0;
+    cloud[slotUrl()] = JSON.stringify({ v: 1, prog: {}, teams: {}, eps: {}, dead: {}, likes: { movie5: { at: Date.now() } } });
+    await vi.advanceTimersByTimeAsync(45000);
+    expect(Object.keys(kv.get('likes', {}))).toEqual(['movie5']); expect(got).toEqual([['likes']]);
+    await vi.advanceTimersByTimeAsync(600000);
+    expect(n.put - puts).toBeLessThanOrEqual(1); expect(got.length).toBe(1);
+  });
+  it('même contenu rangé dans un autre ordre : rien n’est renvoyé', async () => {
+    const { kv } = await start(), now = Date.now();
+    kv.set('likes', { a: { at: now, x: 1 }, b: { at: now, x: 2 } }); kv.set('likes', {});
+    await vi.advanceTimersByTimeAsync(10000);
+    const d = JSON.parse(cloud[slotUrl()]), puts = n.put;
+    d.dead = { teams: {}, prog: {}, likes: { b: d.dead.likes.b, a: d.dead.likes.a } };
+    cloud[slotUrl()] = JSON.stringify(d);
+    await vi.advanceTimersByTimeAsync(600000);
+    expect(n.put).toBe(puts);
+  });
+  it('ancienne version relue pendant une minute : un seul envoi, et rien n’est perdu', async () => {
+    const { kv } = await start(); await vi.advanceTimersByTimeAsync(100000);
+    lag = 60000; const puts = n.put;
+    kv.set('likes', { movie1: { at: Date.now() } });
+    await vi.advanceTimersByTimeAsync(300000);
+    expect(n.put - puts).toBe(1); expect(Object.keys(kv.get('likes', {}))).toEqual(['movie1']);
+  });
+  it('lectures comptées : moins de 200 par heure, et bien moins quand personne n’y touche', async () => {
+    await start(); n.get = 0; await vi.advanceTimersByTimeAsync(3500000); expect(n.get).toBeLessThan(200);
+    await vi.advanceTimersByTimeAsync(200000); n.get = 0; await vi.advanceTimersByTimeAsync(3600000); expect(n.get).toBeLessThan(70);
+  });
+  it('serveur injoignable : essais espacés', async () => {
+    await start(); let tries = 0; vi.stubGlobal('fetch', async () => { tries++; throw new Error('coupé'); });
+    await vi.advanceTimersByTimeAsync(3600000); expect(tries).toBeLessThan(40); expect(tries).toBeGreaterThan(4);
   });
 });
 

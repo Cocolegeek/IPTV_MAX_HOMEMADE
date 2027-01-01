@@ -19,7 +19,7 @@ export default {
     if (!env.SYNC) return reply('{"error":"stockage non configuré"}', 503);
     const key = m[1];
     if (req.method === 'GET') {
-      const v = await env.SYNC.get(key);
+      const v = await env.SYNC.get(key, { cacheTtl: 30 }); // 60 s par défaut ; 30 est le minimum
       return reply(v || '{}');
     }
     if (req.method === 'PUT') {

@@ -7,7 +7,14 @@ import { log } from './log.js';
 import { OWN, MAIN, profiles, currentProfile, dropLocal, slotName, tintOf, newId } from './profiles.js';
 
 const DEAD_TTL = 180 * 24 * 3600 * 1000; // suppression retenue le temps que les autres appareils la voient
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Égalité sans tenir compte de l'ordre des clés : deux appareils qui rangent la même liste autrement se renverraient sinon la même chose sans fin.
+const sorted = (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, x) => { o[x] = v[x]; return o; }, {}) : v);
+const flat = (x) => JSON.stringify(x, sorted);
+export const same = (a, b) => flat(a) === flat(b);
+// Le stockage de Cloudflare peut relire une ancienne version pendant une minute environ : ce qui vient d'être envoyé ne l'est pas une deuxième fois.
+const SETTLE = 90000, last = {};
+export const justSent = (url, doc) => !!last[url] && Date.now() - last[url].at < SETTLE && last[url].doc === flat(doc);
+export const sent = (url, doc) => { last[url] = { at: Date.now(), doc: flat(doc) }; };
 const byOrder = (a, b) => (a.o || 0) - (b.o || 0) || (a.u < b.u ? -1 : 1);
 
 // `local`, `remote` : { list: { u: { n, c, a, at, o } }, dead: { u: date } }. Le changement le plus récent gagne ; une suppression l'emporte sur ce qui la précède.
@@ -49,6 +56,7 @@ function swap(from, to) {
   Object.keys(back).forEach((k) => localStorage.setItem(k, back[k]));
 }
 
+let told = ''; // dernière ligne écrite au journal : une relecture sans nouveauté n'y ajoute rien
 // `base` : adresse du Worker. `move(de, vers)` : déplace les données d'un prénom renommé ; `wipe(nom)` : efface celles d'un profil supprimé.
 // `cold()` : vrai tant que rien n'est ouvert, tout peut alors changer sur place. Sinon, si le profil ouvert ou l'abonnement change, `reload` demande de relancer.
 // Renvoie { changed, reload }.
@@ -95,7 +103,8 @@ export async function syncProfiles(acct, { base, move, wipe, cold, live }) {
     kv.set('profDead', m.dead);
   }
   const out = { v: 1, list: m.list, dead: m.dead };
-  if (!same([remote.list || {}, remote.dead || {}], [out.list, out.dead])) await call(url, out);
-  log('profils', Object.keys(m.list).length + ' sur cet abonnement');
+  if (!same([remote.list || {}, remote.dead || {}], [out.list, out.dead]) && !justSent(url, out)) { await call(url, out); sent(url, out); }
+  const line = Object.keys(m.list).length + ' sur cet abonnement';
+  if (line !== told) log('profils', told = line);
   return { changed, reload };
 }

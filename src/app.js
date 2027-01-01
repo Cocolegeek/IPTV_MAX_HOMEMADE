@@ -997,7 +997,34 @@ document.addEventListener('visibilitychange', () => {
 // Profils changés sur un autre appareil. Pendant une lecture, on attend : la prochaine synchronisation redemandera.
 onProfiles((gone) => { if (!gone || !(S.playing || playerOpen() || $('.modal.pickopt'))) profilesFresh(gone); });
 // Progression ou favoris reçus d'un autre appareil : les rangées de l'accueil se mettent à jour.
-onRemoteChange(() => { document.dispatchEvent(new Event('teams')); Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); }); });
+// La page peut être sous les yeux de quelqu'un : la sélection, la place dans les rangées et la hauteur à l'écran sont gardées.
+function pinQuiet(el) {
+  const mn = $('#main');
+  if (!mn || !mn.contains(el) || el.classList.contains('p-live')) return el._pin(); // l'onglet TV garde lui-même sa place
+  const key = (c) => c && c._item && c._item.type + c._item.id, secOf = (c) => { const r = c.closest('.row.pinned'); return r ? r.className : ''; }, topOf = (c) => c.getBoundingClientRect().top;
+  const cur = current(), had = !!cur && el.contains(cur), cards = [...el.querySelectorAll('.card')];
+  const mark = had ? cur : cards.filter((c) => topOf(c) > 60)[0], sec = mark && secOf(mark), top = mark && topOf(mark), atTop = mn.scrollTop < 10;
+  const at = mark && mark.parentNode ? [...mark.parentNode.children].indexOf(mark) : 0, lefts = {};
+  el.querySelectorAll('.row.pinned').forEach((r) => { lefts[r.className] = $('.row-scroll', r).scrollLeft; });
+  el._pin();
+  const rows = [...el.querySelectorAll('.row.pinned')];
+  rows.forEach((r) => { if (lefts[r.className]) $('.row-scroll', r).scrollLeft = lefts[r.className]; });
+  if (!mark) return;
+  let to = mark;
+  if (!mark.isConnected) {
+    const left = rows.filter((r) => r.className === sec).map((r) => [...r.querySelectorAll('.card')])[0] || [];
+    to = left.filter((c) => key(c) === key(mark))[0] || left[Math.min(at, left.length - 1)] || el.querySelector('.card, [data-f]');
+    if (had && to) focus(to, false, document.documentElement.classList.contains('touch'));
+  }
+  if (!to) return;
+  const r = to.getBoundingClientRect();
+  if (!atTop || (had && r.bottom > innerHeight - 8)) mn.scrollTop += r.top - top;
+}
+onRemoteChange((kinds) => {
+  if (kinds.indexOf('teams') >= 0) document.dispatchEvent(new Event('teams'));
+  Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) pinQuiet(el); });
+  document.dispatchEvent(new Event('synced')); // fiche ouverte : cœur, « Reprendre » et avancement des épisodes
+});
 watchDesktopUpdate((d) => { const was = S.desk && S.desk.state; S.desk = d; renderUpdate(); if (d.state === 'ready' && was !== 'ready') toast('Mise à jour prête : redémarre pour l’installer'); });
 
 
