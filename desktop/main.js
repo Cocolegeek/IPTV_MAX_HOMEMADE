@@ -4,6 +4,7 @@ const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const mpv = require('./mpv');
+const { mpvKey } = require('./keys');
 const { diagnose } = require('./netdiag');
 const macUpdate = require('./macupdate');
 const isMac = process.platform === 'darwin';
@@ -15,12 +16,15 @@ const root = path.join(__dirname, 'app');
 const home = 'flux://app/index.html';
 let win = null;
 let playing = false;
+let inside = false; // lecture en cours dans la fenêtre de l'application
 let closing = false; // fermeture demandée pendant une lecture
 let update = { state: 'idle' };
 
 // Le son de l'animation de démarrage doit jouer sans clic préalable.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // Même identifiant que l'installeur : la barre des tâches rattache la fenêtre au raccourci et à l'icône du potimarron.
+// Linux : fenêtre X11 (même sous Wayland, par XWayland), sinon mpv ne peut pas dessiner dedans.
+if (process.platform === 'linux' && process.env.DISPLAY) app.commandLine.appendSwitch('ozone-platform', 'x11');
 app.setAppUserModelId('com.cocolegeek.flux');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'flux', privileges: { standard: true, secure: false, supportFetchAPI: true, corsEnabled: true } }]);
@@ -107,12 +111,21 @@ function createWindow() {
     if (i.type === 'keyDown' && !i.isAutoRepeat) closeTrailer();
   });
   // Bouton « précédent » de la souris et Alt+Gauche : comme Échap.
-  const goBack = () => { if (inFrame()) closeTrailer(); else ['keyDown', 'keyUp'].forEach((type) => win.webContents.sendInputEvent({ type, keyCode: 'Escape' })); };
+  const goBack = () => { if (inside) mpv.tell('keypress', 'ESC'); else if (inFrame()) closeTrailer(); else ['keyDown', 'keyUp'].forEach((type) => win.webContents.sendInputEvent({ type, keyCode: 'Escape' })); };
   win.on('app-command', (e, cmd) => { if (cmd === 'browser-backward') goBack(); });
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.alt && input.key === 'ArrowLeft') { goBack(); e.preventDefault(); }
     if (input.type === 'keyDown' && input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
   });
+  // Lecteur dans la fenêtre : les touches que la page reçoit vont au lecteur, une par une (répétition du système comprise pour celles qui se maintiennent).
+  // Ne pas compter sur `keyUp` : Windows ne l'envoie pas quand l'appui a été retenu ici.
+  win.webContents.on('before-input-event', (e, input) => {
+    if (!inside || e.defaultPrevented || input.key === 'F11') return;
+    e.preventDefault();
+    const k = input.type === 'keyDown' ? mpvKey(input) : '';
+    if (k && (!input.isAutoRepeat || /(LEFT|RIGHT|UP|DOWN|PGDWN|^[zxZX])$/.test(k))) mpv.tell('keypress', k);
+  });
+  ['enter-full-screen', 'leave-full-screen'].forEach((n) => win.on(n, () => { if (inside) mpv.tell('set_property', 'fullscreen', win.isFullScreen()); }));
   // Fermée pendant un film : le lecteur s'arrête d'abord et rend sa position ; la page l'enregistre, puis la fenêtre se ferme pour de bon.
   win.on('close', (e) => {
     trace('fenêtre close (playing=' + playing + ')');
@@ -209,7 +222,14 @@ function reveal() {
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
+  win.webContents.focus(); // le clavier était peut-être au lecteur
   trace('reveal');
+}
+// Identifiant de la fenêtre pour `--wid` de mpv ; '' si le lecteur ne peut pas s'y poser (Mac, Linux sans X11).
+function handle() {
+  if (isMac || !win || win.isDestroyed() || (process.platform === 'linux' && !process.env.DISPLAY)) return '';
+  const h = win.getNativeWindowHandle();
+  return String(h.length >= 8 ? h.readBigUInt64LE(0) : h.readUInt32LE(0));
 }
 // Écrit tout de suite sur le disque ce que la page vient d'enregistrer (Chromium attend sinon plusieurs secondes, perdues en cas de plantage).
 const keepStorage = () => setTimeout(() => session.defaultSession.flushStorageData(), 400);
@@ -220,13 +240,26 @@ ipcMain.handle('flux:play', async (event, options) => {
   // Une seule icône dans la barre des tâches : celle du lecteur (mpv, qui a sa fenêtre plein écran). La fenêtre de l'application reste ouverte dessous
   // mais sans bouton ; à la fin de la lecture, même sur erreur, elle est reprise (Windows la réactive tout seul : c'est la fenêtre juste en dessous).
   trace('lecture début');
-  const hideT = setTimeout(() => { if (playing && win && !win.isDestroyed()) win.setSkipTaskbar(true); }, 900);
+  // Windows et Linux : mpv dessine dans la fenêtre même de l'application (`inside`). Mac : impossible depuis un autre programme, il garde la sienne.
+  const wid = handle(), wasFull = win.isFullScreen();
+  let css = null;
+  inside = !!wid;
+  // La page reste dessous : rien à dessiner ni à animer pendant le film.
+  if (inside) css = win.webContents.insertCSS('html{background:#000!important}body{visibility:hidden!important}*,*::before,*::after{animation:none!important;transition:none!important}').catch(() => null);
+  const hideT = inside ? null : setTimeout(() => { if (playing && win && !win.isDestroyed()) win.setSkipTaskbar(true); }, 900);
   try {
     const bin = mpv.mpvBin(path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, 'vendor'), 'mpv'));
-    return await mpv.play(bin, { ...options, userAgent, local: (f) => downloads().owns(f), still: require('./stills').still, onProgress: (p) => { if (win && !win.isDestroyed()) win.webContents.send('flux:progress', p); keepStorage(); }, ui: app.isPackaged ? path.join(process.resourcesPath, 'mpv-ui', 'potimarron.lua') : path.join(__dirname, 'mpv-ui', 'potimarron.lua') });
+    return await mpv.play(bin, { ...options, userAgent, wid, fs: wasFull,
+      onFullscreen: (on) => { if (inside && win && !win.isDestroyed() && win.isFullScreen() !== on) win.setFullScreen(on); },
+      onDetached: () => { trace('lecteur dans sa propre fenêtre'); inside = false; },
+      local: (f) => downloads().owns(f), still: require('./stills').still, onProgress: (p) => { if (win && !win.isDestroyed()) win.webContents.send('flux:progress', p); keepStorage(); }, ui: app.isPackaged ? path.join(process.resourcesPath, 'mpv-ui', 'potimarron.lua') : path.join(__dirname, 'mpv-ui', 'potimarron.lua') });
   } finally {
     playing = false;
     clearTimeout(hideT);
+    if (inside && !closing && win && !win.isDestroyed() && win.isFullScreen() !== wasFull) win.setFullScreen(wasFull);
+    inside = false;
+    const key = await css;
+    if (key && win && !win.isDestroyed()) await win.webContents.removeInsertedCSS(key).catch(() => {});
     trace('lecture fin');
     keepStorage();
     if (closing) setTimeout(() => { if (win && !win.isDestroyed()) win.close(); }, 500); // le temps que la page enregistre la position

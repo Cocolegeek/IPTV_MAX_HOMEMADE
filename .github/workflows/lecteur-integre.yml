@@ -1,0 +1,36 @@
+name: Lecteur intégré (Windows)
+# Lecteur dans la fenêtre du logiciel : vrai Windows, même mpv que release.yml, vraies touches et image de l'écran. Rien n'est publié.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['desktop/**', 'tests/e2e/integre.mjs', '.github/workflows/lecteur-integre.yml']
+permissions:
+  contents: read
+concurrency:
+  group: lecteur-integre-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm ci
+        working-directory: desktop
+      - run: npm i --no-save playwright@1.56.1
+      - name: Lecteur dans la fenêtre
+        shell: bash
+        run: |
+          cp -r dist desktop/app
+          URL=$(sed -n 's/^ *MPV_URL: //p' .github/workflows/release.yml | head -1); SHA=$(sed -n 's/^ *MPV_SHA256: //p' .github/workflows/release.yml | head -1)
+          curl -fsSL --retry 3 -o mpv.7z "$URL" && echo "$SHA *mpv.7z" | sha256sum -c -
+          7z x mpv.7z -ompv-full > /dev/null && mkdir -p desktop/vendor/mpv && cp mpv-full/mpv.exe desktop/vendor/mpv/
+          find mpv-full -maxdepth 1 -name '*.dll' -exec cp {} desktop/vendor/mpv/ \;
+          R=0; node tests/e2e/integre.mjs || R=$?
+          # Captures réduites dans le journal (les artefacts ne sont pas toujours téléchargeables) : film d'essai uniquement.
+          powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; Get-ChildItem shots/integre-*.png | ForEach-Object { \$i=[System.Drawing.Image]::FromFile(\$_.FullName); \$b=New-Object System.Drawing.Bitmap 480,([int](480*\$i.Height/\$i.Width)); \$g=[System.Drawing.Graphics]::FromImage(\$b); \$g.DrawImage(\$i,0,0,\$b.Width,\$b.Height); \$m=New-Object System.IO.MemoryStream; \$b.Save(\$m,[System.Drawing.Imaging.ImageFormat]::Jpeg); 'SHOT:'+\$_.BaseName+':'+[Convert]::ToBase64String(\$m.ToArray()) }"
+          exit $R

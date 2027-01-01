@@ -8,7 +8,7 @@ local mp = require 'mp'
 local options = require 'mp.options'
 local utils = require 'mp.utils'
 
-local o = { live = false, autonext = true, skipil = 0, skipis = -1, skipcr = 0, marks = '' }
+local o = { inside = false, live = false, autonext = true, skipil = 0, skipis = -1, skipcr = 0, marks = '' }
 options.read_options(o, 'potimarron')
 
 local ov = mp.create_osd_overlay('ass-events')
@@ -35,6 +35,24 @@ local S = {
 local function now() return mp.get_time() end
 local function clamp(v, a, b) return math.max(a, math.min(b, v)) end
 local function f1(n) return string.format('%.1f', n) end
+
+-- Windows, lecteur posé dans la fenêtre de l'application (`inside`) : Windows range une fenêtre enfant sous celles qui existent déjà, donc sous la page ;
+-- on la fait passer devant. Recommencé quand la taille change, au cas où la page aurait recréé les siennes.
+if o.inside and mp.get_property('platform') == 'windows' then
+  local ok, ffi = pcall(require, 'ffi')
+  if ok then
+    ffi.cdef 'int SetWindowPos(void *w, void *after, int x, int y, int cx, int cy, unsigned int flags); int EnableWindow(void *w, int on);'
+    local user32 = ffi.load('user32')
+    local function front()
+      local id = mp.get_property_native('window-id')
+      if not id then return end
+      local w = ffi.cast('void *', ffi.cast('intptr_t', id))
+      user32.EnableWindow(w, 1) -- mpv se rend inerte dans la fenêtre d'un autre : sans cela, ni clic ni survol
+      user32.SetWindowPos(w, nil, 0, 0, 0, 0, 0x4013) -- sans bouger, sans changer la taille, sans prendre le clavier, sans attendre
+    end
+    for _, p in ipairs({ 'window-id', 'osd-width', 'osd-height', 'fullscreen' }) do mp.observe_property(p, 'native', front) end
+  else mp.msg.warn('lecteur intégré : ffi absent') end
+end
 
 -- ---------- primitives ASS ----------
 local out
