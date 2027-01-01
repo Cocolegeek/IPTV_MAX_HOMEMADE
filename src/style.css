@@ -1950,7 +1950,7 @@ html .mp .opt .mt-logo{width:4.4rem;height:2.4rem;margin-right:1rem;padding:0;bo
 .touch .mt.focus{background:rgba(255,255,255,.055)}
 .touch .mt.focus:after{border:0}
 .touch .mt:active{background:rgba(255,255,255,.11)}
-@media (min-width:900px) and (max-width:1279px){html.side .ml-m{width:6rem}html.side .ml-s span{font-size:1rem}}
+@media (min-width:900px) and (max-width:1279px){html.side .ml-m{width:6rem}html.side .ml-s span{font-size:1rem}html.side .mb .ml-m{width:10rem}}
 @media (max-width:640px){
   .sp .mt.ml,.sp .mt.ml:nth-child(2n){width:100%;height:auto;min-height:6.4rem;margin:0;padding:.85rem .7rem;border-radius:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
   .sp .mt.ml:first-child{border-radius:1rem 1rem 0 0;box-shadow:none}
