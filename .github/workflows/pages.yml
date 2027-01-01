@@ -34,7 +34,7 @@ jobs:
           VITE_SYNC_URL: ${{ vars.SYNC_URL }}
       # Fichiers lourds du site seul (scène 3D et captures de la page Télécharger) : hors de public/, pour ne pas alourdir les applications.
       - run: cp -r site/. dist/
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
   deploy:
