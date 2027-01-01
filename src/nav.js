@@ -124,7 +124,7 @@ let mx = -1, my = -1;
 addEventListener('mousemove', (e) => {
   if (Math.abs(e.clientX - mx) + Math.abs(e.clientY - my) < 3) return; // un défilement sous une souris immobile ne compte pas
   mx = e.clientX; my = e.clientY;
-  const t = e.target && e.target.closest ? e.target.closest('.card, .cr, .gc, .mt, .cast .c, .who-p') : null;
+  const t = e.target && e.target.closest ? e.target.closest('.card, .cr, .gc, .mt, .cast .c, .who-p, .av') : null;
   if (!t || t === cur || !t.hasAttribute('data-f') || t.offsetParent === null || !matchMedia('(hover:hover) and (pointer:fine)').matches) return;
   focus(t, false, true);
 }, { passive: true });
@@ -230,7 +230,7 @@ function toRail() {
 }
 const railTab = () => (document.documentElement.classList.contains('side') && !document.querySelector('.modal') ? document.querySelector('.topbar .tab.active') || document.querySelector('.topbar .tab') : null);
 function railMove(dir) {
-  const tabs = [...document.querySelectorAll('.topbar .tab')];
+  const tabs = [...document.querySelectorAll('.topbar .tab')].filter((t) => t.offsetParent !== null);
   const i = tabs.indexOf(cur);
   if (dir === 'down' || dir === 'up') { const n = tabs[i + (dir === 'down' ? 1 : -1)]; if (n) focus(n); return; }
   if (dir === 'right') {

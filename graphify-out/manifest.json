@@ -42,8 +42,8 @@
     "semantic_hash": ""
   },
   "android/app/build.gradle": {
-    "mtime": 1798817832.476675,
-    "seen": 1798824127.900422,
+    "mtime": 1798822096.688117,
+    "seen": 1798842200.6500683,
     "ast_hash": "beea98575978a310c1d30239e44683b5",
     "semantic_hash": ""
   },
@@ -54,20 +54,20 @@
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/MainActivity.java": {
-    "mtime": 1798817616.6479363,
-    "seen": 1798824127.9004402,
+    "mtime": 1798822096.692117,
+    "seen": 1798842200.650093,
     "ast_hash": "2694787bac0c7a60e1b26cb69bb318e7",
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/NativePlayerPlugin.java": {
-    "mtime": 1798817832.4764137,
-    "seen": 1798824127.900443,
+    "mtime": 1798822096.692117,
+    "seen": 1798842200.6500974,
     "ast_hash": "8b1a4622dea4d2e02a5ab71b7b0dd31b",
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/PlayerActivity.java": {
-    "mtime": 1798822001.8667512,
-    "seen": 1798824127.9004467,
+    "mtime": 1798822096.692117,
+    "seen": 1798842200.6501036,
     "ast_hash": "ba721009d767821b8e268b3e2ad88b21",
     "semantic_hash": ""
   },
@@ -120,20 +120,20 @@
     "semantic_hash": ""
   },
   "desktop/main.js": {
-    "mtime": 1798839570.032206,
-    "seen": 1798839630.7161038,
+    "mtime": 1798840305.250722,
+    "seen": 1798842200.6501358,
     "ast_hash": "552e7789eaded018ca3d422ae706ba77",
     "semantic_hash": ""
   },
   "desktop/mpv-ui/potimarron.lua": {
-    "mtime": 1798839486.110855,
-    "seen": 1798839630.716105,
+    "mtime": 1798840305.250722,
+    "seen": 1798842200.6501377,
     "ast_hash": "a5d6129bc3cdd575f5929243d4a0a620",
     "semantic_hash": ""
   },
   "desktop/mpv.js": {
-    "mtime": 1798839486.1100361,
-    "seen": 1798839630.7161064,
+    "mtime": 1798840305.250722,
+    "seen": 1798842200.6501396,
     "ast_hash": "dbb1c0848440d17ec09d8410ffed1421",
     "semantic_hash": ""
   },
@@ -144,8 +144,8 @@
     "semantic_hash": ""
   },
   "desktop/package.json": {
-    "mtime": 1798824143.0325494,
-    "seen": 1798839630.7161088,
+    "mtime": 1798839340.9725833,
+    "seen": 1798842200.650143,
     "ast_hash": "7f5498792cec2185c18efd20df12c641",
     "semantic_hash": ""
   },
@@ -174,20 +174,20 @@
     "semantic_hash": ""
   },
   "src/api.js": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.9004931,
+    "mtime": 1798822096.736117,
+    "seen": 1798842200.6501641,
     "ast_hash": "70acf6dc97d6e64f2dc8eb3fb3eea9b7",
     "semantic_hash": ""
   },
   "src/app.js": {
-    "mtime": 1798824098.7891543,
-    "seen": 1798824127.900494,
-    "ast_hash": "da0ed4df51627772356b5eaae36cd516",
+    "mtime": 1798841547.0542943,
+    "seen": 1798842200.6501663,
+    "ast_hash": "877bb2645560c3c578eb1dbcb71101c2",
     "semantic_hash": ""
   },
   "src/cache.js": {
-    "mtime": 1798817616.6759362,
-    "seen": 1798824127.9004993,
+    "mtime": 1798822096.736117,
+    "seen": 1798842200.6501777,
     "ast_hash": "d6e5e524db62e74b6b37f5fed9d88f39",
     "semantic_hash": ""
   },
@@ -198,15 +198,15 @@
     "semantic_hash": ""
   },
   "src/native.js": {
-    "mtime": 1798817832.4768002,
-    "seen": 1798824127.9005346,
+    "mtime": 1798822096.740117,
+    "seen": 1798842200.6502278,
     "ast_hash": "1339a5c6be9f9dcff22d033d82721951",
     "semantic_hash": ""
   },
   "src/nav.js": {
-    "mtime": 1798822812.0707994,
-    "seen": 1798824127.9005358,
-    "ast_hash": "9a5df1fbdb5d411af72db1c8cf65223f",
+    "mtime": 1798842025.2599177,
+    "seen": 1798842200.6502297,
+    "ast_hash": "34e3b114038278bcea40c1d118e19ceb",
     "semantic_hash": ""
   },
   "src/player.js": {
@@ -222,8 +222,8 @@
     "semantic_hash": ""
   },
   "src/quality.js": {
-    "mtime": 1798817616.6759362,
-    "seen": 1798824127.900548,
+    "mtime": 1798822096.740117,
+    "seen": 1798842200.6502476,
     "ast_hash": "d996e57f462ea8a96d1aa5a5331bfb56",
     "semantic_hash": ""
   },
@@ -246,14 +246,14 @@
     "semantic_hash": ""
   },
   "src/style.css": {
-    "mtime": 1798824098.7931545,
-    "seen": 1798824127.9005673,
-    "ast_hash": "6466204acbec2bc612c998186e5e6956",
+    "mtime": 1798842109.7157617,
+    "seen": 1798842200.6503234,
+    "ast_hash": "5d86c0fc74b5d8c538dfc3a216a1fb8f",
     "semantic_hash": ""
   },
   "src/tmdb.js": {
-    "mtime": 1798824098.7931545,
-    "seen": 1798824127.9005735,
+    "mtime": 1798839340.9925833,
+    "seen": 1798842200.6503334,
     "ast_hash": "4bdfa40178304f9dc979c35a56ebe73f",
     "semantic_hash": ""
   },
@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "MEMORY.md": {
-    "mtime": 1798839570.0479095,
-    "seen": 1798839630.71625,
-    "ast_hash": "f987d9655f4f2ca870da793f06e896d0",
+    "mtime": 1798842187.392862,
+    "seen": 1798842200.6504648,
+    "ast_hash": "f855a682b8b7e7122eec24b07fac5472",
     "semantic_hash": ""
   },
   "NOTICE.md": {
@@ -732,9 +732,9 @@
     "semantic_hash": ""
   },
   "docs/HISTORIQUE.md": {
-    "mtime": 1798839570.0473611,
-    "seen": 1798839630.7162538,
-    "ast_hash": "38b532f280a58437651258a59c59ecf8",
+    "mtime": 1798842187.3921611,
+    "seen": 1798842200.6504714,
+    "ast_hash": "9470af377cb7d831ef9d601e222c5ff4",
     "semantic_hash": ""
   },
   ".github/dependabot.yml": {
@@ -774,8 +774,8 @@
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/Icon.java": {
-    "mtime": 1798817616.6479363,
-    "seen": 1798824127.900439,
+    "mtime": 1798822096.692117,
+    "seen": 1798842200.6500905,
     "ast_hash": "65a0fcd0c390792a3c9dcacf1ddb40e1",
     "semantic_hash": ""
   },
@@ -792,14 +792,14 @@
     "semantic_hash": ""
   },
   "src/channels.js": {
-    "mtime": 1798817616.6759362,
-    "seen": 1798824127.9005017,
+    "mtime": 1798822096.736117,
+    "seen": 1798842200.6501813,
     "ast_hash": "e99fabf84debc4ccc95497d98d909191",
     "semantic_hash": ""
   },
   "src/detailui.js": {
-    "mtime": 1798817832.4779568,
-    "seen": 1798824127.9005046,
+    "mtime": 1798822096.736117,
+    "seen": 1798842200.6501856,
     "ast_hash": "63658c40b1c695a1133d198dcce0f341",
     "semantic_hash": ""
   },
@@ -816,8 +816,8 @@
     "semantic_hash": ""
   },
   "src/heroui.js": {
-    "mtime": 1798817616.6759362,
-    "seen": 1798824127.90052,
+    "mtime": 1798822096.736117,
+    "seen": 1798842200.6502051,
     "ast_hash": "81ca00819614c1fa0520a3275c6f615c",
     "semantic_hash": ""
   },
@@ -840,15 +840,15 @@
     "semantic_hash": ""
   },
   "src/livetv.js": {
-    "mtime": 1798817616.6759362,
-    "seen": 1798824127.900529,
+    "mtime": 1798822096.740117,
+    "seen": 1798842200.6502175,
     "ast_hash": "470c6799e1e5df5a1a84f4c57ad8cd2c",
     "semantic_hash": ""
   },
   "src/playback.js": {
-    "mtime": 1798822812.0707994,
-    "seen": 1798824127.9005396,
-    "ast_hash": "08aa86a112b99c223267701d80baeab1",
+    "mtime": 1798842025.2591977,
+    "seen": 1798842200.650236,
+    "ast_hash": "ff5235c6fb5d2c54ad5b7d4c57858dd6",
     "semantic_hash": ""
   },
   "src/playerpanels.js": {
@@ -858,8 +858,8 @@
     "semantic_hash": ""
   },
   "src/rows.js": {
-    "mtime": 1798817616.6759362,
-    "seen": 1798824127.9005494,
+    "mtime": 1798822096.740117,
+    "seen": 1798842200.6502502,
     "ast_hash": "2125cd4b48fe1c9879b9ea97ac5820f0",
     "semantic_hash": ""
   },
@@ -870,9 +870,9 @@
     "semantic_hash": ""
   },
   "src/settingsui.js": {
-    "mtime": 1798824098.7891543,
-    "seen": 1798824127.9005558,
-    "ast_hash": "232b89ced3438a23864d04141c681973",
+    "mtime": 1798841570.7943983,
+    "seen": 1798842200.6502597,
+    "ast_hash": "d2cb54decfabce93accb0ba348ac1c50",
     "semantic_hash": ""
   },
   "src/skip.js": {
@@ -906,14 +906,14 @@
     "semantic_hash": ""
   },
   "src/sync.js": {
-    "mtime": 1798822812.0747995,
-    "seen": 1798824127.9005702,
+    "mtime": 1798822536.5121431,
+    "seen": 1798842200.650328,
     "ast_hash": "4b7817e978e0034d539ebc5eae70106d",
     "semantic_hash": ""
   },
   "tests/sync.test.js": {
-    "mtime": 1798822812.0747995,
-    "seen": 1798824127.900617,
+    "mtime": 1798822536.5121431,
+    "seen": 1798842200.6503952,
     "ast_hash": "8433a652e6fd58e1bc9a19e2828d32ec",
     "semantic_hash": ""
   },
@@ -936,8 +936,8 @@
     "semantic_hash": ""
   },
   "src/homerow.js": {
-    "mtime": 1798817616.6759362,
-    "seen": 1798824127.9005213,
+    "mtime": 1798822096.740117,
+    "seen": 1798842200.650207,
     "ast_hash": "f2190d02fca87cb5d7cfa7d0e11d0f47",
     "semantic_hash": ""
   },
@@ -996,8 +996,8 @@
     "semantic_hash": ""
   },
   "src/endscreen.js": {
-    "mtime": 1798817616.6759362,
-    "seen": 1798824127.900513,
+    "mtime": 1798822096.736117,
+    "seen": 1798842200.6501963,
     "ast_hash": "6cf79e819adfc71e6fd3246181dd5b90",
     "semantic_hash": ""
   },
@@ -1032,8 +1032,8 @@
     "semantic_hash": ""
   },
   "tools/testbed/server.mjs": {
-    "mtime": 1798817616.6799364,
-    "seen": 1798824127.900646,
+    "mtime": 1798822096.748117,
+    "seen": 1798842200.650454,
     "ast_hash": "4dfd9d700b3f128aba14b94d523d0baa",
     "semantic_hash": ""
   },
@@ -1044,8 +1044,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/banc-essai.yml": {
-    "mtime": 1798817877.3111107,
-    "seen": 1798824127.9003901,
+    "mtime": 1798822096.688117,
+    "seen": 1798842200.650028,
     "ast_hash": "fd25ae4b06fe0fb8b7e4d1418a4a45b4",
     "semantic_hash": ""
   },
@@ -1056,14 +1056,14 @@
     "semantic_hash": ""
   },
   "tools/testbed/android.mjs": {
-    "mtime": 1798822001.8827512,
-    "seen": 1798824127.9006429,
+    "mtime": 1798822096.744117,
+    "seen": 1798842200.6504486,
     "ast_hash": "e7e764e841f2ae2a712323431c043070",
     "semantic_hash": ""
   },
   ".github/workflows/linux.yml": {
-    "mtime": 1798824143.0325494,
-    "seen": 1798839630.716047,
+    "mtime": 1798839340.9685833,
+    "seen": 1798842200.650042,
     "ast_hash": "81b7f59f390c75b5a6c6e3f54cef5609",
     "semantic_hash": ""
   },
@@ -1146,8 +1146,8 @@
     "semantic_hash": ""
   },
   "tests/e2e/ordinateur.mjs": {
-    "mtime": 1798824143.041157,
-    "seen": 1798839630.7162092,
+    "mtime": 1798839340.9925833,
+    "seen": 1798842200.650375,
     "ast_hash": "627c6b78ffae9eb67d37b781e10addb9",
     "semantic_hash": ""
   },
@@ -1230,32 +1230,32 @@
     "semantic_hash": ""
   },
   "src/trends.js": {
-    "mtime": 1798817616.6759362,
-    "seen": 1798824127.900576,
+    "mtime": 1798822096.744117,
+    "seen": 1798842200.650338,
     "ast_hash": "526f81e83f148a95aa57517f73da02f4",
     "semantic_hash": ""
   },
   "tests/features.test.js": {
-    "mtime": 1798822812.0747995,
-    "seen": 1798824127.900611,
-    "ast_hash": "5b296e6365f6cb7410dcdfe22085d433",
+    "mtime": 1798839728.6959908,
+    "seen": 1798842200.6503859,
+    "ast_hash": "dba60d2344ec66bc2a185413137e145b",
     "semantic_hash": ""
   },
   "src/profiles.js": {
-    "mtime": 1798822812.0707994,
-    "seen": 1798824127.900545,
-    "ast_hash": "f505e2efe3caa59173ef9c8e67189509",
+    "mtime": 1798842025.2601423,
+    "seen": 1798842200.650243,
+    "ast_hash": "48c2a20f2f82b7003a4b26b1456e359b",
     "semantic_hash": ""
   },
   "src/profilesui.js": {
-    "mtime": 1798822812.0707994,
-    "seen": 1798824127.9005458,
-    "ast_hash": "c7c13992d224a89620293022f4fc891d",
+    "mtime": 1798842025.2607422,
+    "seen": 1798842200.6502442,
+    "ast_hash": "dfb231d5c6b49f91e3e5ffb94962a419",
     "semantic_hash": ""
   },
   "src/introdb.js": {
-    "mtime": 1798817832.477296,
-    "seen": 1798824127.9005234,
+    "mtime": 1798822096.740117,
+    "seen": 1798842200.6502109,
     "ast_hash": "f90323012d58effbd217ae32b27d1bfd",
     "semantic_hash": ""
   },
@@ -1398,8 +1398,8 @@
     "semantic_hash": ""
   },
   "src/tvtab.js": {
-    "mtime": 1798817616.6759362,
-    "seen": 1798824127.90058,
+    "mtime": 1798822096.744117,
+    "seen": 1798842200.6503437,
     "ast_hash": "9cd5d0cd91fe40beff4e6beff978e4e7",
     "semantic_hash": ""
   },
@@ -1446,9 +1446,9 @@
     "semantic_hash": ""
   },
   "src/notes.js": {
-    "mtime": 1798824143.041157,
-    "seen": 1798839630.7161577,
-    "ast_hash": "0b7bc320df9a003d2f8a236ad12fa843",
+    "mtime": 1798842187.3930678,
+    "seen": 1798842200.650232,
+    "ast_hash": "bc2d5ca448325b1dc4dc4c32e06f63e9",
     "semantic_hash": ""
   },
   "src/dlsize.js": {
@@ -1482,8 +1482,8 @@
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/PairPlugin.java": {
-    "mtime": 1798817616.6479363,
-    "seen": 1798824127.9004447,
+    "mtime": 1798822096.692117,
+    "seen": 1798842200.6500995,
     "ast_hash": "b7fe5407ef272394117bcd0ae9c44f86",
     "semantic_hash": ""
   },
@@ -1542,8 +1542,8 @@
     "semantic_hash": ""
   },
   "src/studios.js": {
-    "mtime": 1798824098.7891543,
-    "seen": 1798824127.9005663,
+    "mtime": 1798839340.9925833,
+    "seen": 1798842200.6503212,
     "ast_hash": "6608702e12a08cdfc052c3c27e3cd08a",
     "semantic_hash": ""
   },
@@ -1554,273 +1554,573 @@
     "semantic_hash": ""
   },
   "src/fiches.js": {
-    "mtime": 1798817616.6759362,
-    "seen": 1798824127.900516,
+    "mtime": 1798822096.736117,
+    "seen": 1798842200.6502,
     "ast_hash": "a0862b8688ec9bdc1168b080abd88289",
     "semantic_hash": ""
   },
   "tests/cache.test.js": {
-    "mtime": 1798817616.6759362,
-    "seen": 1798824127.90059,
+    "mtime": 1798822096.744117,
+    "seen": 1798842200.6503546,
     "ast_hash": "076cf9fe4955d70bb859aad5114b7e11",
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/MiniPlayer.java": {
-    "mtime": 1798817616.6479363,
-    "seen": 1798824127.900442,
+    "mtime": 1798822096.692117,
+    "seen": 1798842200.6500955,
     "ast_hash": "cc2caaba87c2964c62ff8dc468aa19a2",
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/TvMode.java": {
-    "mtime": 1798817616.6519363,
-    "seen": 1798824127.900449,
+    "mtime": 1798822096.692117,
+    "seen": 1798842200.6501074,
     "ast_hash": "9b22d4462b02cf274519c797b4415253",
     "semantic_hash": ""
   },
   "src/mini.js": {
-    "mtime": 1798817616.6759362,
-    "seen": 1798824127.9005332,
+    "mtime": 1798822096.740117,
+    "seen": 1798842200.6502252,
     "ast_hash": "8ee47a0643dd13b40ae431f8f5401b56",
     "semantic_hash": ""
   },
   "tests/chaines.test.js": {
-    "mtime": 1798817616.6799364,
-    "seen": 1798824127.900592,
+    "mtime": 1798822096.744117,
+    "seen": 1798842200.6503582,
     "ast_hash": "e8040a15278bbf0bd1ffdfd76c332763",
     "semantic_hash": ""
   },
   "public/studios.json": {
-    "mtime": 1798824098.7891543,
-    "seen": 1798824127.9004867,
+    "mtime": 1798839340.9885833,
+    "seen": 1798842200.6501546,
     "ast_hash": "c0a9b6c9894c2978530d7cdc86030296",
     "semantic_hash": ""
   },
   "src/brands.js": {
-    "mtime": 1798824098.7891543,
-    "seen": 1798824127.9004982,
+    "mtime": 1798839340.9885833,
+    "seen": 1798842200.6501758,
     "ast_hash": "9cdb15cd6debefe696c97aab2afb48e6",
     "semantic_hash": ""
   },
   "tests/studios.test.js": {
-    "mtime": 1798824098.7931545,
-    "seen": 1798824127.9006157,
+    "mtime": 1798839340.9925833,
+    "seen": 1798842200.6503932,
     "ast_hash": "ac45ab131e86458b733de184157cf214",
     "semantic_hash": ""
   },
   "tools/studios/build.mjs": {
-    "mtime": 1798824098.7931545,
-    "seen": 1798824127.9006412,
+    "mtime": 1798839340.9925833,
+    "seen": 1798842200.650447,
     "ast_hash": "b725e8a1fd266498603dd867b947b64d",
     "semantic_hash": ""
   },
   "public/studios/amazon.png": {
-    "mtime": 1798824098.7891543,
-    "seen": 1798824127.9007277,
+    "mtime": 1798839340.9885833,
+    "seen": 1798842200.6506357,
     "ast_hash": "387db481ca0cf616a80192de6af38420",
     "semantic_hash": ""
   },
   "public/studios/canal.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.9007301,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.6506386,
     "ast_hash": "bb2010ee78197857fe8571a5c68bbb2c",
     "semantic_hash": ""
   },
   "public/studios/columbia.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.9007313,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.6506398,
     "ast_hash": "dd4aaf16037e604926c01ebde5398f88",
     "semantic_hash": ""
   },
   "public/studios/dc.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.9007328,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.6506414,
     "ast_hash": "7b7ade729cf29be727e3e0926cbc4e5e",
     "semantic_hash": ""
   },
   "public/studios/disney.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.900734,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.6506426,
     "ast_hash": "f82653f594f40bb72c1c7f15068c9e99",
     "semantic_hash": ""
   },
   "public/studios/dreamworks.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.900735,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.6506443,
     "ast_hash": "340e7a1412eb03bd1ff304e137d0daff",
     "semantic_hash": ""
   },
   "public/studios/fox.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.900736,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.6506457,
     "ast_hash": "dfc73baf1c09aeb0c7439d6e0c594aa7",
     "semantic_hash": ""
   },
   "public/studios/ghibli.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.900737,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.6506467,
     "ast_hash": "96c7af9e2a17595b5f6a111e9415be33",
     "semantic_hash": ""
   },
   "public/studios/hbo.png": {
-    "mtime": 1798824098.7891543,
-    "seen": 1798824127.9007382,
+    "mtime": 1798839340.9885833,
+    "seen": 1798842200.650648,
     "ast_hash": "6e9d0c8e76a3870a32197597d4772cb3",
     "semantic_hash": ""
   },
   "public/studios/illumination.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.9007394,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.6506495,
     "ast_hash": "a5be8cb9201fd3880dfecad2f0c051dd",
     "semantic_hash": ""
   },
   "public/studios/lionsgate.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.9007404,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.650651,
     "ast_hash": "ee04578e78aca5b32c32b164e83d7adc",
     "semantic_hash": ""
   },
   "public/studios/lucasfilm.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.9007416,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.6506524,
     "ast_hash": "f63cb2dac2cef015b4532420bfcaa62e",
     "semantic_hash": ""
   },
   "public/studios/marvel.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.9007428,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.6506543,
     "ast_hash": "f87642091cc5e5f92a08bbd89a9a2445",
     "semantic_hash": ""
   },
   "public/studios/netflix.png": {
-    "mtime": 1798824098.7891543,
-    "seen": 1798824127.900744,
+    "mtime": 1798839340.9885833,
+    "seen": 1798842200.6506557,
     "ast_hash": "e3d5d8c95a505abfdbcdf84978fd11a3",
     "semantic_hash": ""
   },
   "public/studios/paramount.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.900745,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.650657,
     "ast_hash": "d5e0027868d7d559d212665a9f1e2132",
     "semantic_hash": ""
   },
   "public/studios/pathe.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.9007459,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.6506584,
     "ast_hash": "aabf5df5bcd4737d2e2428f3316f1f7b",
     "semantic_hash": ""
   },
   "public/studios/pixar.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.900747,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.6506598,
     "ast_hash": "9e14990807431e9de63fa9c8b9124c23",
     "semantic_hash": ""
   },
   "public/studios/toei.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.900749,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.650663,
     "ast_hash": "a33074154e5de67fc21c32a93cf02a1e",
     "semantic_hash": ""
   },
   "public/studios/toho.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.9007504,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.6506643,
     "ast_hash": "0f5a3ce3d413f12849e6412366ebaebc",
     "semantic_hash": ""
   },
   "public/studios/universal.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.9007514,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.650666,
     "ast_hash": "2bc7e97d5ca8776b5bfed1506c3f2b64",
     "semantic_hash": ""
   },
   "public/studios/warner.png": {
-    "mtime": 1798817616.6751895,
-    "seen": 1798824127.9007523,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.6506674,
     "ast_hash": "3c473523a8f0b133e6ef13144bf1a657",
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/FrameSource.java": {
-    "mtime": 1798822001.8667512,
-    "seen": 1798824127.9004347,
+    "mtime": 1798822096.688117,
+    "seen": 1798842200.650084,
     "ast_hash": "83a067b1490a2082341447ce0756ddbd",
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/Frames.java": {
-    "mtime": 1798822001.8667512,
-    "seen": 1798824127.900436,
+    "mtime": 1798822096.688117,
+    "seen": 1798842200.6500862,
     "ast_hash": "495c0242f843099ba5f7fc61928b52aa",
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/FrameGrabber.java": {
-    "mtime": 1798822001.8667512,
-    "seen": 1798824127.9004323,
+    "mtime": 1798822096.688117,
+    "seen": 1798842200.6500814,
     "ast_hash": "d001b851b2d45d2b016da970a0d47725",
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/Ahead.java": {
-    "mtime": 1798818721.996456,
-    "seen": 1798824127.9004254,
+    "mtime": 1798822096.688117,
+    "seen": 1798842200.6500723,
     "ast_hash": "a27cdcd2663c6b3e71755961b1f8db91",
     "semantic_hash": ""
   },
   "src/ahead.js": {
-    "mtime": 1798817832.4829183,
-    "seen": 1798824127.9004917,
+    "mtime": 1798822096.7330532,
+    "seen": 1798842200.6501625,
     "ast_hash": "d07688cf3d44ccd8abc751ef8e47e260",
     "semantic_hash": ""
   },
   "tests/ahead.test.js": {
-    "mtime": 1798817832.484312,
-    "seen": 1798824127.900587,
+    "mtime": 1798822096.744117,
+    "seen": 1798842200.650351,
     "ast_hash": "8a8212963b62075fa9684e9743fa79a8",
     "semantic_hash": ""
   },
   "src/sha256.js": {
-    "mtime": 1798822812.0707994,
-    "seen": 1798824127.900557,
+    "mtime": 1798822536.5121431,
+    "seen": 1798842200.6502626,
     "ast_hash": "93f6d55523615d1ad61daaf4f92c22d8",
     "semantic_hash": ""
   },
   "src/studios-stamp.js": {
-    "mtime": 1798824098.7891543,
-    "seen": 1798824127.900565,
+    "mtime": 1798839340.9885833,
+    "seen": 1798842200.6503189,
     "ast_hash": "cc5359451d08f8ae202ca5bc3bcd8d7d",
     "semantic_hash": ""
   },
   "public/studios/apple.png": {
-    "mtime": 1798824098.7891543,
-    "seen": 1798824127.9007292,
+    "mtime": 1798839340.9885833,
+    "seen": 1798842200.6506374,
     "ast_hash": "4da0274f8f3180732bcf4fc6612f80b2",
     "semantic_hash": ""
   },
   "public/studios/studiocanal.png": {
-    "mtime": 1798824098.7891543,
-    "seen": 1798824127.900748,
+    "mtime": 1798839340.9885833,
+    "seen": 1798842200.6506617,
     "ast_hash": "d37a8098787ebebb4bdee7f29a287bc5",
     "semantic_hash": ""
   },
   ".github/workflows/lecteur-integre.yml": {
-    "mtime": 1798824143.0325494,
-    "seen": 1798839630.716045,
+    "mtime": 1798839340.9685833,
+    "seen": 1798842200.6500392,
     "ast_hash": "074b69dc532faa87890eb02c97ed631d",
     "semantic_hash": ""
   },
   "desktop/keys.js": {
-    "mtime": 1798824143.0325494,
-    "seen": 1798839630.7161012,
+    "mtime": 1798839340.9685833,
+    "seen": 1798842200.650132,
     "ast_hash": "4ecdde326ac257019c5a834ec257a3c8",
     "semantic_hash": ""
   },
   "tests/e2e/integre.mjs": {
-    "mtime": 1798839528.2721722,
-    "seen": 1798839630.716207,
+    "mtime": 1798840305.266722,
+    "seen": 1798842200.6503713,
     "ast_hash": "5b641f61900b9bbeebc54e685fd7032c",
     "semantic_hash": ""
   },
   "tests/touches.test.js": {
-    "mtime": 1798824143.041157,
-    "seen": 1798839630.7162213,
+    "mtime": 1798839340.9925833,
+    "seen": 1798842200.6503985,
     "ast_hash": "b2d78ca10edd964bc93a77c899a7885e",
+    "semantic_hash": ""
+  },
+  "src/avatars.js": {
+    "mtime": 1798842174.4789956,
+    "seen": 1798842200.6501703,
+    "ast_hash": "8a0d9e36d2d6dccdfe4715d31ada061e",
+    "semantic_hash": ""
+  },
+  "tools/avatars/avhead.js": {
+    "mtime": 1798842168.4360754,
+    "seen": 1798842200.6504118,
+    "ast_hash": "f93f84ad3806a993b6510c1e7d42641a",
+    "semantic_hash": ""
+  },
+  "tools/avatars/choix.json": {
+    "mtime": 1798842168.4349587,
+    "seen": 1798842200.650414,
+    "ast_hash": "aa43ab39d42fd5d1d9cbdae406264d72",
+    "semantic_hash": ""
+  },
+  "tools/avatars/comp.py": {
+    "mtime": 1798842168.4358404,
+    "seen": 1798842200.6504157,
+    "ast_hash": "5b4e7339d45dffe021055216974d6817",
+    "semantic_hash": ""
+  },
+  "tools/avatars/cut.py": {
+    "mtime": 1798842168.4355986,
+    "seen": 1798842200.6504169,
+    "ast_hash": "783091c6fbe3c83a6463837d332c26e1",
+    "semantic_hash": ""
+  },
+  "tools/avatars/gen.py": {
+    "mtime": 1798842168.4358807,
+    "seen": 1798842200.6504183,
+    "ast_hash": "871b9dfa1f36de77cb120c2e8a0f854f",
+    "semantic_hash": ""
+  },
+  "tools/avatars/grid.py": {
+    "mtime": 1798842168.4360352,
+    "seen": 1798842200.6504197,
+    "ast_hash": "e8e03c54f7c15c91219f992fbc3d5692",
+    "semantic_hash": ""
+  },
+  "tools/avatars/tmdb.py": {
+    "mtime": 1798842168.4354815,
+    "seen": 1798842200.650421,
+    "ast_hash": "c08c1fafbfcec522cc2d06dbb3549248",
+    "semantic_hash": ""
+  },
+  "tools/avatars/tune.py": {
+    "mtime": 1798842168.4359083,
+    "seen": 1798842200.6504228,
+    "ast_hash": "54e211eb54b68689203ee49119173f47",
+    "semantic_hash": ""
+  },
+  "tools/avatars/README.md": {
+    "mtime": 1798842168.4360971,
+    "seen": 1798842200.6504908,
+    "ast_hash": "858e31b8981e348177c75b1d15259183",
+    "semantic_hash": ""
+  },
+  "public/av/arya.webp": {
+    "mtime": 1798842173.2985268,
+    "seen": 1798842200.6505675,
+    "ast_hash": "d8585c275ae6ce07126c1668ee7d570a",
+    "semantic_hash": ""
+  },
+  "public/av/batman.webp": {
+    "mtime": 1798842172.2707887,
+    "seen": 1798842200.650569,
+    "ast_hash": "2f38122121c84f1c4e0f63ca2e000bf0",
+    "semantic_hash": ""
+  },
+  "public/av/berlin.webp": {
+    "mtime": 1798842174.0000594,
+    "seen": 1798842200.6505709,
+    "ast_hash": "250ce2203f5b2b9ebec4154f6297bb5f",
+    "semantic_hash": ""
+  },
+  "public/av/blackwidow.webp": {
+    "mtime": 1798842172.1238666,
+    "seen": 1798842200.6505718,
+    "ast_hash": "46e05ed9afad7635a1e84dd8b4ad7978",
+    "semantic_hash": ""
+  },
+  "public/av/daeho.webp": {
+    "mtime": 1798842174.3911936,
+    "seen": 1798842200.650573,
+    "ast_hash": "b54ea0f15813c28342c6a9cc3e44d8cf",
+    "semantic_hash": ""
+  },
+  "public/av/daenerys.webp": {
+    "mtime": 1798842173.1715825,
+    "seen": 1798842200.6505747,
+    "ast_hash": "ad28ba56cff3027613e5f05dd02c234e",
+    "semantic_hash": ""
+  },
+  "public/av/denver.webp": {
+    "mtime": 1798842174.0547888,
+    "seen": 1798842200.650576,
+    "ast_hash": "3ea1ef62e9f3949ffdc36bbe8d76fe05",
+    "semantic_hash": ""
+  },
+  "public/av/eleven.webp": {
+    "mtime": 1798842173.4535615,
+    "seen": 1798842200.650577,
+    "ast_hash": "74c205c4083f21a9e4b0383787ef917e",
+    "semantic_hash": ""
+  },
+  "public/av/gihun.webp": {
+    "mtime": 1798842174.140129,
+    "seen": 1798842200.6505785,
+    "ast_hash": "53e9cbd756544bbd4965ca3c93d1caf9",
+    "semantic_hash": ""
+  },
+  "public/av/harley.webp": {
+    "mtime": 1798842172.418103,
+    "seen": 1798842200.65058,
+    "ast_hash": "ccffa59a607bdf410b0d6c006495c79f",
+    "semantic_hash": ""
+  },
+  "public/av/harry.webp": {
+    "mtime": 1798842172.6687844,
+    "seen": 1798842200.650581,
+    "ast_hash": "716e3f3ec558a496f288652eba5ba831",
+    "semantic_hash": ""
+  },
+  "public/av/hermione.webp": {
+    "mtime": 1798842172.7659776,
+    "seen": 1798842200.6505823,
+    "ast_hash": "a4bbc068f455317f4a6dbaabf27a4613",
+    "semantic_hash": ""
+  },
+  "public/av/hopper.webp": {
+    "mtime": 1798842173.7737577,
+    "seen": 1798842200.6505835,
+    "ast_hash": "8ddb75868b6f03a8e46e3a0acc3f876b",
+    "semantic_hash": ""
+  },
+  "public/av/hyunju.webp": {
+    "mtime": 1798842174.225009,
+    "seen": 1798842200.6505852,
+    "ast_hash": "bfd69bc26fc3a4da7b77442feadca10c",
+    "semantic_hash": ""
+  },
+  "public/av/ironman.webp": {
+    "mtime": 1798842171.8848245,
+    "seen": 1798842200.6505864,
+    "ast_hash": "e2a6c92d907f1ad59ec2b68397a396e5",
+    "semantic_hash": ""
+  },
+  "public/av/joker.webp": {
+    "mtime": 1798842172.3294868,
+    "seen": 1798842200.6505876,
+    "ast_hash": "c7a7ecdf3d30f47bbeb6e278343dfc68",
+    "semantic_hash": ""
+  },
+  "public/av/jon.webp": {
+    "mtime": 1798842173.113968,
+    "seen": 1798842200.6505888,
+    "ast_hash": "496b2c1fd1795e1979ef8cfcdad7d23d",
+    "semantic_hash": ""
+  },
+  "public/av/junhee.webp": {
+    "mtime": 1798842174.307461,
+    "seen": 1798842200.65059,
+    "ast_hash": "4dc8243dbb0d1ca30b131f17310d06d4",
+    "semantic_hash": ""
+  },
+  "public/av/loki.webp": {
+    "mtime": 1798842172.2123265,
+    "seen": 1798842200.650591,
+    "ast_hash": "24cfbd600a94d260e6d009d8a1637800",
+    "semantic_hash": ""
+  },
+  "public/av/luke.webp": {
+    "mtime": 1798842171.7356274,
+    "seen": 1798842200.6505923,
+    "ast_hash": "d9144face4830c5341456db99edd5020",
+    "semantic_hash": ""
+  },
+  "public/av/mandalorien.webp": {
+    "mtime": 1798842171.6767552,
+    "seen": 1798842200.6505935,
+    "ast_hash": "d1d182841f969e2113b7d8a2ae2b892d",
+    "semantic_hash": ""
+  },
+  "public/av/max.webp": {
+    "mtime": 1798842173.6845517,
+    "seen": 1798842200.6505945,
+    "ast_hash": "7e4bd3cffa101b75c00bf74c5833b987",
+    "semantic_hash": ""
+  },
+  "public/av/mike.webp": {
+    "mtime": 1798842173.5175705,
+    "seen": 1798842200.650596,
+    "ast_hash": "b5107875370863bd37cc759666cfce58",
+    "semantic_hash": ""
+  },
+  "public/av/myunggi.webp": {
+    "mtime": 1798842174.4785807,
+    "seen": 1798842200.650597,
+    "ast_hash": "23b0d16cab4e6c1e3328af053967d112",
+    "semantic_hash": ""
+  },
+  "public/av/nairobi.webp": {
+    "mtime": 1798842173.9432006,
+    "seen": 1798842200.6505988,
+    "ast_hash": "b66e6dc9fc32acf25de5405e1cfb733d",
+    "semantic_hash": ""
+  },
+  "public/av/obiwan.webp": {
+    "mtime": 1798842171.7906349,
+    "seen": 1798842200.6505997,
+    "ast_hash": "3c58094ac85ad44eac60c9ae6c8de9d0",
+    "semantic_hash": ""
+  },
+  "public/av/professeur.webp": {
+    "mtime": 1798842173.8303103,
+    "seen": 1798842200.6506011,
+    "ast_hash": "8a5a15beed8c4751b76b8b604196e0aa",
+    "semantic_hash": ""
+  },
+  "public/av/rogue.webp": {
+    "mtime": 1798842172.9685524,
+    "seen": 1798842200.6506026,
+    "ast_hash": "bece502198e0e12e99cef00d43994cde",
+    "semantic_hash": ""
+  },
+  "public/av/sansa.webp": {
+    "mtime": 1798842173.3679452,
+    "seen": 1798842200.6506104,
+    "ast_hash": "c7e365a957b097083b67975a59349b85",
+    "semantic_hash": ""
+  },
+  "public/av/sirius.webp": {
+    "mtime": 1798842172.8704057,
+    "seen": 1798842200.6506116,
+    "ast_hash": "2e8b264edd9d31e68c4638da664f7c86",
+    "semantic_hash": ""
+  },
+  "public/av/spiderman.webp": {
+    "mtime": 1798842171.9430745,
+    "seen": 1798842200.6506133,
+    "ast_hash": "3639413f91780e36ee26e8e15c7b41df",
+    "semantic_hash": ""
+  },
+  "public/av/steve.webp": {
+    "mtime": 1798842173.5995996,
+    "seen": 1798842200.6506145,
+    "ast_hash": "c2002917ba0a4a7b2e236883ad96eb04",
+    "semantic_hash": ""
+  },
+  "public/av/superman.webp": {
+    "mtime": 1798842172.5471141,
+    "seen": 1798842200.6506157,
+    "ast_hash": "44aba590c472215103324807c33a3d0e",
+    "semantic_hash": ""
+  },
+  "public/av/tokyo.webp": {
+    "mtime": 1798842173.8871608,
+    "seen": 1798842200.6506171,
+    "ast_hash": "bf49172f61daf5979f8ea1e5226c5583",
+    "semantic_hash": ""
+  },
+  "public/av/tyrion.webp": {
+    "mtime": 1798842173.2408185,
+    "seen": 1798842200.650618,
+    "ast_hash": "0406653af209329c0a35a6e7e0318ef2",
+    "semantic_hash": ""
+  },
+  "public/av/vador.webp": {
+    "mtime": 1798842171.5033145,
+    "seen": 1798842200.650619,
+    "ast_hash": "016f02529e05c906c67290eb44d8a90b",
+    "semantic_hash": ""
+  },
+  "public/av/voldemort.webp": {
+    "mtime": 1798842173.0534112,
+    "seen": 1798842200.6506202,
+    "ast_hash": "2b0119b5754b3db2f0ab94f6660af1d6",
+    "semantic_hash": ""
+  },
+  "public/av/wolverine.webp": {
+    "mtime": 1798842172.03468,
+    "seen": 1798842200.6506214,
+    "ast_hash": "072f28fad9c3a32a695ac6203d52c641",
+    "semantic_hash": ""
+  },
+  "public/av/wonderwoman.webp": {
+    "mtime": 1798842172.4865003,
+    "seen": 1798842200.6506224,
+    "ast_hash": "d06b2706cf7f3e613a0a321a63c4c40b",
+    "semantic_hash": ""
+  },
+  "public/av/yoda.webp": {
+    "mtime": 1798842171.592028,
+    "seen": 1798842200.6506236,
+    "ast_hash": "902ffc815ea1c773a466f4deafaacb7f",
     "semantic_hash": ""
   },
   "desktop/package-lock.json": {

@@ -325,7 +325,7 @@ export const goBack = () => {
   const sn = $('.modal.seasons'); if (sn) return sn._close();
   const ds = $('.modal.dl-series'); if (ds) return ds._close();
   const wn = $('.modal.whatsnew'); if (wn) return wn._close();
-  const po = $('.modal.pickopt'); if (po) return po._close();
+  const pl = document.querySelectorAll('.modal.pickopt'), po = pl[pl.length - 1]; if (po) return po._close();
   const wh = $('.modal.who'); if (wh) return wh._back();
   const cp = $('.modal.catpick'); if (cp) return cp._close();
   const en = $('.modal.endnext'); if (en) return en._close();

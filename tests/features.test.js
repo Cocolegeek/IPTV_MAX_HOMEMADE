@@ -106,6 +106,11 @@ describe('profils', () => {
     expect(profiles().length).toBe(1); expect(read('prog').movie1.t).toBe(5); expect(localStorage.getItem('data:' + lea.id)).toBeNull();
     dropProfile(); expect(profiles().length).toBe(1);
   });
+  it('l’image d’un profil se choisit, se garde quand on le renomme et se retire', () => {
+    const lea = addProfile('Léa', 4, 'tokyo'), get = () => profiles().filter((p) => p.id === lea.id)[0];
+    renameProfile(lea, 'Léna'); expect(get().a).toBe('tokyo');
+    renameProfile(get(), 'Léna', 1, ''); expect([get().a, get().c]).toEqual(['', 1]);
+  });
   it('modifier ou supprimer un profil fermé ne touche pas au profil ouvert ; les couleurs restent', () => {
     localStorage.setItem('prog', JSON.stringify({ movie1: { t: 5 } }));
     const lea = addProfile('Léa'), tom = addProfile('Tom');
