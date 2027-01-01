@@ -3,6 +3,8 @@
 // La clé de stockage est une empreinte SHA-256 de l'identifiant et du mot de passe : le Worker ne reçoit ni l'adresse du serveur IPTV, ni l'identifiant, ni le mot de passe.
 import { kv, watchSet, settings } from './store.js';
 import { log } from './log.js';
+import { currentProfile } from './profiles.js';
+import { sha256 } from './sha256.js';
 
 // Adresse du Worker : variable de build VITE_SYNC_URL, sinon celle du proxy dont on remplace le nom (« flux-proxy » → « flux-sync »).
 const base = () => {
@@ -15,7 +17,8 @@ const base = () => {
 // Disponible seulement si une adresse est connue ; actif sauf si l'utilisateur l'a coupé dans les Réglages.
 export const syncAvailable = () => !!base();
 const enabled = () => settings.get().sync !== false;
-export const profileName = () => String(kv.get('profile', '') || '').trim();
+// Même prénom affiché + même abonnement = mêmes données, que le profil soit celui d'origine ou un profil ajouté. « Moi » (jamais renommé) = sans nom.
+export const profileName = () => { const n = currentProfile().name.normalize('NFC').trim().toLowerCase(); return n === 'moi' ? '' : n; };
 
 const KINDS = ['prog', 'likes', 'teams']; // reprises, favoris, équipes favorites
 const KEEP = 200;                       // titres gardés par liste
@@ -53,17 +56,16 @@ const newest = (m) => {
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-let id = '', applying = false, timer = 0, busy = false, dirty = false, lastRun = 0, onRemote = () => {};
+let id = '', account = null, applying = false, timer = 0, busy = false, dirty = false, lastRun = 0, onRemote = () => {};
 export const onRemoteChange = (f) => { onRemote = f; };
 
-async function digest(acct) {
-  if (!enabled() || !acct || acct.demo || !acct.server || !globalThis.crypto || !crypto.subtle) return '';
+function digest(acct) {
+  if (!enabled() || !acct || acct.demo || !acct.server) return '';
   // Le nom de profil (facultatif) sépare les personnes qui partagent un même compte IPTV ; sans nom, l'empreinte est celle d'avant.
-  const prof = profileName().toLowerCase();
+  const prof = profileName();
   // Identifiant + mot de passe seulement (pas l'adresse du serveur) : le même compte saisi sous une autre forme (http/https, port, miroir) retrouve ses données.
   const raw = acct.user + '|' + acct.pass + (prof ? '|' + prof : '');
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  return sha256(raw);
 }
 
 // Retraits locaux : une entrée qui disparaît d'une liste devient un « retrait » daté, pour que la fusion ne la ramène pas.
@@ -88,7 +90,10 @@ function schedule(ms) {
 
 async function run() {
   timer = 0;
-  if (busy || !id || !base()) return;
+  if (!id || !base()) return;
+  if (busy) return schedule(2000);
+  id = digest(account); // le profil a pu être renommé depuis le dernier envoi
+  if (!id) return;
   busy = true;
   const me = id; // changement de profil ou de compte entre-temps : rien ne doit être écrit chez l'autre
   try {
@@ -96,7 +101,7 @@ async function run() {
     const r = await fetch(url, { cache: 'no-store' });
     if (!r.ok) throw new Error('lecture ' + r.status);
     const remote = await r.json();
-    if (id !== me) return;
+    if (id !== me || digest(account) !== me) return;
     const now = Date.now();
     const localDead = kv.get('syncDead', {});
     const dead = {}; KINDS.forEach((k) => { dead[k] = mergeDead(localDead[k], remote.dead && remote.dead[k], now); });
@@ -108,7 +113,7 @@ async function run() {
     });
     kv.set('syncDead', dead);
     const mineEps = kv.get('eps', {}), eps = newest(mergeEps(remote.eps, mineEps));
-    if (!same(eps, mineEps)) kv.set('eps', eps);
+    if (!same(eps, mineEps)) { changed = true; kv.set('eps', eps); }
     const out = { v: 1, prog: merged.prog, likes: merged.likes, teams: merged.teams, eps, dead };
     if (!same({ prog: remote.prog || {}, likes: remote.likes || {}, teams: remote.teams || {}, eps: remote.eps || {}, dead: remote.dead || {} }, { prog: out.prog, likes: out.likes, teams: out.teams, eps: out.eps, dead: out.dead })) {
       const w = await fetch(url, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(out), keepalive: JSON.stringify(out).length < 60000 });
@@ -124,7 +129,8 @@ export function syncStop() { clearTimeout(timer); timer = 0; id = ''; }
 // À appeler au démarrage et à chaque changement de compte.
 export async function syncStart(acct) {
   clearTimeout(timer); timer = 0;
-  try { id = await digest(acct); } catch (e) { id = ''; log('synchronisation', e); }
+  account = acct;
+  try { id = digest(acct); } catch (e) { id = ''; log('synchronisation', e); }
   if (!id || !base()) return;
   schedule(3000);
 }
@@ -135,4 +141,6 @@ if (typeof document !== 'undefined') {
     if (document.hidden) { if (dirty) { clearTimeout(timer); run(); } }
     else if (Date.now() - lastRun > 60000) schedule(500);
   });
+  // Sur ordinateur, passer d'une fenêtre à l'autre ne masque pas la page : le retour dans l'application compte aussi.
+  window.addEventListener('focus', () => { if (id && !timer && Date.now() - lastRun > 60000) schedule(500); });
 }

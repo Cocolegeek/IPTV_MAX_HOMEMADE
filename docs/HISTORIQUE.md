@@ -679,3 +679,9 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - Navigation : `nav.js`, colonne formulaire et colonne clavier séparées en haut / bas ; gauche au bord du clavier = champ en cours. Les boutons ne bougent pas entre les deux modes.
 - Adresse : aucun code n'ajoute de « s » à http (test dans `core.test.js`) ; sans préfixe, http. Après un échec, le champ garde le texte tapé. Le repli https vers http (83f271c) reste.
 - Essais : vrai `PairPlugin.java` compilé avec de fausses classes Android, télé et téléphone dans Chromium, faux serveur Xtream (43 points). Émulateur : `tests/e2e/android-connexion.mjs`.
+
+## 1er janv. 2027 : synchronisation réparée sur ordinateur
+- Deux causes, reproduites dans Electron 45.6 avec le code du Worker : la page `flux://` n'est pas un contexte sécurisé, donc `crypto.subtle` n'existe pas et aucune clé n'était calculée (sans rien écrire au journal) ; et `openNetwork` retirait `access-control-allow-methods`, ce qui bloquait le PUT (lecture possible, envoi refusé).
+- Correctifs : `src/sha256.js` (empreinte en JS, identique à celle du navigateur, testée) et l'en-tête ajouté dans `desktop/main.js`.
+- Clé : identifiant + mot de passe + prénom affiché du profil (`currentProfile().name`, sans majuscules), pour le profil d'origine comme pour un profil ajouté. « Moi » = sans nom, clé d'avant. Renommer le profil change donc sa clé au prochain envoi ; les données locales suivent et fusionnent.
+- Le retour du focus sur la fenêtre relance la synchronisation (au plus une fois par minute) ; l'avancement des épisodes reçu rafraîchit l'écran.
