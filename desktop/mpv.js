@@ -56,7 +56,7 @@ function args(o, pipe) {
     '--title=${force-media-title} - Potimarron TV',
     '--audio-fallback-to-null=yes', // ordinateur sans sortie audio : la vidéo se lit quand même et se termine normalement
   ];
-  if (ui) list.push('--script=' + o.ui, '--script-opts=potimarron-live=' + (o.live ? 'yes' : 'no') + ',potimarron-autonext=' + (o.autoNext ? 'yes' : 'no') + ',potimarron-skipil=' + (Number(o.skipIl) > 0 ? Math.round(Number(o.skipIl)) : 0) + ',potimarron-skipis=' + (Number(o.skipIs) >= 0 ? Math.round(Number(o.skipIs)) : -1) + ',potimarron-skipcr=' + (Number(o.skipCr) > 0 ? Math.round(Number(o.skipCr)) : 0) + ',potimarron-marks=' + String(o.marks || '').replace(/[^0-9.:|-]/g, ''));
+  if (ui) list.push('--script=' + o.ui, '--script-opts=potimarron-inside=' + (o.wid ? 'yes' : 'no') + ',potimarron-live=' + (o.live ? 'yes' : 'no') + ',potimarron-autonext=' + (o.autoNext ? 'yes' : 'no') + ',potimarron-skipil=' + (Number(o.skipIl) > 0 ? Math.round(Number(o.skipIl)) : 0) + ',potimarron-skipis=' + (Number(o.skipIs) >= 0 ? Math.round(Number(o.skipIs)) : -1) + ',potimarron-skipcr=' + (Number(o.skipCr) > 0 ? Math.round(Number(o.skipCr)) : 0) + ',potimarron-marks=' + String(o.marks || '').replace(/[^0-9.:|-]/g, ''));
   else list.push('--osd-playing-msg=${force-media-title}');
   list.push(...subtitleStyle(o));
   list.push(...languages(o));

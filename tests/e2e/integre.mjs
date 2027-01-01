@@ -50,6 +50,7 @@ try {
   const size = async (w, h) => { await main(({ BrowserWindow }, [a, b]) => { const x = BrowserWindow.getAllWindows()[0]; x.unmaximize(); x.setBounds({ x: 60, y: 40, width: a, height: b }); }, [w, h]); await sleep(1500); };
 
   await size(900, 560);
+  await main(({ BrowserWindow }) => { globalThis.touches = []; BrowserWindow.getAllWindows()[0].webContents.on('before-input-event', (e, i) => globalThis.touches.push(i.type + ' ' + i.key)); });
   await play();
   const mid = await at(0.5, 0.4), out = await at(1.04, 0.5);
   let [c, o] = look('1-fenetre', [mid, out]);
@@ -64,6 +65,7 @@ try {
   click(...await at(0.5, 0.35)); await sleep(1500); look('4-clic', [mid]);
   key('Escape'); let r = await result();
   note('Échap : la lecture se ferme, position rendue', r && !r.err && r.position > 325 && r.position < 420, JSON.stringify(r).slice(0, 90));
+  console.log('touches reçues :', (await main(() => globalThis.touches)).join(', '));
   await sleep(1200); [c] = look('5-retour', [await at(0.5, 0.4)]);
   note('la page est revenue', !red(c) && await page.evaluate(() => getComputedStyle(document.body).visibility === 'visible' && document.hasFocus()), c);
   note('une seule fenêtre', (await ratio()).all === 1);
