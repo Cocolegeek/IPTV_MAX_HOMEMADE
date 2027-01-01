@@ -71,7 +71,10 @@ try {
   note('une seule fenêtre', (await ratio()).all === 1);
   // Deuxième lecture, fermée après un clic.
   await play(); [c] = look('6-deuxieme', [await at(0.5, 0.4)]); note('deuxième lecture', red(c), c);
-  key('Escape'); r = await result(); note('fermée', r && !r.err);
+  // Flèche maintenue 2 s : l'avance accélère, et s'arrête avec la touche.
+  if (win32) ps(`Add-Type -Name K -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k,byte s,uint f,int e);'; for($i=0;$i -lt 60;$i++){ [W.K]::keybd_event(0x27,0x4D,1,0); Start-Sleep -m 33 }; [W.K]::keybd_event(0x27,0x4D,3,0)`);
+  else { execFileSync('xdotool', ['keydown', 'Right']); await sleep(2000); execFileSync('xdotool', ['keyup', 'Right']); }
+  await sleep(2000); key('Escape'); r = await result(); note('flèche maintenue 2 s, puis fermée', r && !r.err && r.position > 340 && r.position < 720, r && r.position);
 } catch (e) { note('essai', false, e.stack); }
 clearTimeout(stuck);
 await Promise.race([app.close().catch(() => {}), sleep(5000)]);

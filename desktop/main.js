@@ -117,16 +117,14 @@ function createWindow() {
     if (input.type === 'keyDown' && input.alt && input.key === 'ArrowLeft') { goBack(); e.preventDefault(); }
     if (input.type === 'keyDown' && input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
   });
-  // Lecteur dans la fenêtre : les touches que la page reçoit vont au lecteur (mpv répète lui-même une touche maintenue).
-  const held = new Map();
+  // Lecteur dans la fenêtre : les touches que la page reçoit vont au lecteur, une par une (répétition du système comprise pour celles qui se maintiennent).
+  // Ne pas compter sur `keyUp` : Windows ne l'envoie pas quand l'appui a été retenu ici.
   win.webContents.on('before-input-event', (e, input) => {
     if (!inside || e.defaultPrevented || input.key === 'F11') return;
     e.preventDefault();
-    if (input.type === 'keyUp') { const k = held.get(input.code); held.delete(input.code); if (k) mpv.tell('keyup', k); return; }
-    const k = input.isAutoRepeat ? '' : mpvKey(input);
-    if (k) { held.set(input.code, k); mpv.tell('keydown', k); }
+    const k = input.type === 'keyDown' ? mpvKey(input) : '';
+    if (k && (!input.isAutoRepeat || /(LEFT|RIGHT|UP|DOWN|PGDWN|^[zxZX])$/.test(k))) mpv.tell('keypress', k);
   });
-  win.on('blur', () => { if (held.size) { held.clear(); mpv.tell('keyup'); } });
   ['enter-full-screen', 'leave-full-screen'].forEach((n) => win.on(n, () => { if (inside) mpv.tell('set_property', 'fullscreen', win.isFullScreen()); }));
   // Fermée pendant un film : le lecteur s'arrête d'abord et rend sa position ; la page l'enregistre, puis la fenêtre se ferme pour de bon.
   win.on('close', (e) => {
