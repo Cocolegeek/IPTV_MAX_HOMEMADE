@@ -1,8 +1,8 @@
 // « Qui regarde ? » : choisir, ajouter et modifier un profil. À l'ouverture dès qu'il y a deux profils, et depuis Réglages › Compte › Profils.
-import { profiles, currentProfile, isMain, nameError, addProfile, renameProfile, useProfile, dropProfile, tintOf, freeTint } from './profiles.js';
+import { profiles, currentProfile, canDrop, nameError, addProfile, renameProfile, useProfile, dropProfile, tintOf, freeTint } from './profiles.js';
 import { AVATARS, avatarUrl, avatarTint, avatarLoad, avatarKeep, logoLoad } from './avatars.js';
 import { markUrl } from './pumpkin.js';
-import { syncStart, syncStop } from './sync.js';
+import { syncStart, syncStop, syncList, syncActive } from './sync.js';
 import { focus, current } from './nav.js';
 import { isTv } from './native.js';
 import { S } from './state.js';
@@ -43,6 +43,7 @@ const changed = (p) => { keep(); mePaint(); if (p.id === currentProfile().id) sy
 const remove = (p) => { syncStop(); dropProfile(p); asked.set(); location.reload(); };
 // Choisi une fois par ouverture : ni la page rechargée ni le retour dans l'application ne redemandent.
 const asked = { get: () => { try { return sessionStorage.getItem('who'); } catch { return '1'; } }, set: () => { try { sessionStorage.setItem('who', '1'); } catch { /* sans stockage de session */ } } };
+export const askWho = () => { try { sessionStorage.removeItem('who'); } catch { /* sans stockage de session */ } };
 export const mustChoose = () => profiles().length > 1 && !asked.get();
 
 // `done` : au démarrage, lance l'application avec le profil choisi. Sans lui (Réglages), un autre profil recharge la page.
@@ -59,13 +60,13 @@ function whoScreen(done, from) {
   const enter = (p, b) => {
     if (going) return;
     if (!done && p.id === opened && currentProfile().id === opened) return close();
-    going = true; asked.set();
+    going = true; asked.set(); v.classList.add('going');
     const go = () => { if (done) { useProfile(p); v.remove(); done(); } else { syncStop(); useProfile(p); location.reload(); } };
     if (!b || document.documentElement.classList.contains('low')) return go();
     // Le portrait choisi vient au centre et grandit, le reste s'efface, puis l'application s'ouvre.
     light(tintOf(p));
     const f = b.querySelector('.who-f'), k = f.getBoundingClientRect();
-    b.classList.add('go'); v.classList.add('going');
+    b.classList.add('go');
     f.style.transform = `translate(${Math.round(innerWidth / 2 - k.left - k.width / 2)}px,${Math.round(innerHeight / 2 - k.top - k.height / 2)}px) scale(1.45)`;
     setTimeout(() => v.classList.add('gone'), 420);
     setTimeout(go, 640);
@@ -87,7 +88,7 @@ function whoScreen(done, from) {
         if (!done && p.id === currentProfile().id) return remove(p);
         dropProfile(p); redraw();
       }) : enter(p, b));
-      b._tint = tintOf(p);
+      b._tint = tintOf(p); b._id = p.id;
       if (p.a && !avatarUrl(p.a)) avatarLoad(p.a).then((u) => { if (u) { const f = b.querySelector('.who-f'); f.style.cssText = look(tintOf(p), p.a); const i = f.querySelector('img'); if (i) i.remove(); keep(); } });
       list.appendChild(b);
       if (p.id === (id || currentProfile().id)) at = b;
@@ -110,8 +111,23 @@ function whoScreen(done, from) {
   const first = draw();
   app.appendChild(v);
   focus(first, false);
+  // Profils ajoutés, modifiés ou supprimés sur un autre appareil : la liste suit, sans gêner un choix ou une fiche en cours.
+  v._fresh = () => {
+    if (going || document.querySelector('.modal.pickopt')) return;
+    const c = current(), at = [...list.children].indexOf(c), id = c && c._id;
+    list.classList.add('still');
+    const d = draw(id);
+    if (at >= 0) focus([...list.children].filter((x) => id && x._id === id)[0] || (c.classList.contains('who-p') && !id ? list.lastChild : d), false);
+  };
+  return v;
 }
-export const whoView = (done) => { app.innerHTML = ''; whoScreen(done); };
+export const whoView = (done) => { app.innerHTML = ''; const v = whoScreen(done); syncList(S.acct, () => v.isConnected && !v.classList.contains('going')); };
+// Liste reçue d'un autre appareil. `gone` : le profil ouvert n'existe plus (ou l'abonnement a changé), on repart sur « Qui regarde ? ».
+export function profilesFresh(gone) {
+  if (gone) { syncStop(); const a = S.acct; return syncList(a, () => true).then(() => { askWho(); location.reload(); }); }
+  const w = $('.modal.who', app); if (w) w._fresh();
+  keep(); mePaint();
+}
 export const profilesView = (from) => whoScreen(null, from && from.nodeType ? from : current());
 
 // Nouveau profil (`p` vide) ou modification : couleur, prénom, suppression.
@@ -119,7 +135,7 @@ function editDlg(p, from, ok, drop, pic0, tint0) {
   let tint = p ? tintOf(p) : tint0, pic = p ? p.a || '' : pic0, name = p ? p.name : '';
   const field = isTv ? '<button data-f class="fld act"><span class="ft"></span></button>'
     : `<input data-f class="cp-q" maxlength="30" placeholder="Prénom" aria-label="Prénom" autocapitalize="words" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="done" value="${esc(name)}">`;
-  const m = h(`<div class="modal pickopt pop whoed${isTv ? ' tvl' : ''}" role="dialog" aria-label="${p ? 'Modifier le profil' : 'Nouveau profil'}"><div class="cp-in"><button data-f class="btn d-close" aria-label="Fermer">✕</button><div class="lc-form"><button data-f class="who-pick" aria-label="Choisir une image"><i class="who-f"></i><em>${PEN}</em></button>${field}<p class="meta cf-t" role="alert"></p><div class="cf-b"><button data-f class="btn cf-ok">${p ? 'Enregistrer' : 'Ajouter'}</button></div>${p && !isMain(p) ? '<button data-f class="btn ed-del">Supprimer</button>' : ''}</div>${isTv ? '<div class="lc-kb"></div>' : ''}</div></div>`);
+  const m = h(`<div class="modal pickopt pop whoed${isTv ? ' tvl' : ''}" role="dialog" aria-label="${p ? 'Modifier le profil' : 'Nouveau profil'}"><div class="cp-in"><button data-f class="btn d-close" aria-label="Fermer">✕</button><div class="lc-form"><button data-f class="who-pick" aria-label="Choisir une image"><i class="who-f"></i><em>${PEN}</em></button>${field}<p class="meta cf-t" role="alert"></p><div class="cf-b"><button data-f class="btn cf-ok">${p ? 'Enregistrer' : 'Ajouter'}</button></div>${p && canDrop() ? '<button data-f class="btn ed-del">Supprimer</button>' : ''}</div>${isTv ? '<div class="lc-kb"></div>' : ''}</div></div>`);
   const face = $('.who-f', m), input = $('input', m), fld = $('.fld', m), save = $('.cf-ok', m);
   const paint = () => {
     face.style.cssText = look(tint, pic); face.innerHTML = mark(pic);
@@ -141,7 +157,7 @@ function editDlg(p, from, ok, drop, pic0, tint0) {
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); submit(); } });
   } else tvKeys(m, fld, save, () => name, set);
   const del = $('.ed-del', m);
-  if (del) del.onclick = () => confirmPop(`Supprimer « ${p.name} » ?`, 'Sa reprise et ses favoris seront effacés de cet appareil.', 'Supprimer', () => { m.remove(); drop(); });
+  if (del) del.onclick = () => confirmPop(`Supprimer « ${p.name} » ?`, syncActive(S.acct) ? 'Sa reprise et ses favoris seront effacés sur tous tes appareils.' : 'Sa reprise et ses favoris seront effacés de cet appareil.', 'Supprimer', () => { m.remove(); drop(); });
   paint();
   app.appendChild(m);
   outsideClose(m);

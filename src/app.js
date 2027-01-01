@@ -19,7 +19,7 @@ import { downloadsPane } from './downloadsui.js';
 import { log } from './log.js';
 import { S } from './state.js';
 import { guideMenu } from './guide.js';
-import { syncStart, onRemoteChange } from './sync.js';
+import { syncStart, syncList, onProfiles, onRemoteChange } from './sync.js';
 import { prepareIndex, indexReady, searchView } from './searchui.js';
 import { settingsView, panel, renderUpdate, checkUpdate, watchDemo, demoUp } from './settingsui.js';
 import { touchUi, holdSeek } from './touchui.js';
@@ -34,7 +34,7 @@ import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { refreshDiscover } from './discover.js';
 import { studioRow, setMood, seedStudios, refreshStudios, studioItems, stuSel } from './studios.js';
 import { SORTS, sortOf } from './sorts.js';
-import { mustChoose, whoView, meMount } from './profilesui.js';
+import { mustChoose, askWho, whoView, meMount, profilesFresh } from './profilesui.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
 
 // Version web seulement : le site se garde en cache (retour instantané, démarrage hors ligne). Inactif dans les applications Android / Windows et en développement.
@@ -168,7 +168,12 @@ export function loginView(err, typed) {
       if (S.pasted && matches(S.pasted)) m3u.set(S.pasted);
       else if (m3u.get() && !matches(m3u.get())) m3u.set('');
       if (v._pair) v._pair('ok');
-      S.acct = a; account.set(a); boot(true);
+      S.acct = a; account.set(a);
+      // Profils déjà créés sur cet abonnement : ils arrivent avant l'ouverture (3 s au plus, sinon ils suivront).
+      let early = true; askWho();
+      await Promise.race([syncList(a, () => early), new Promise((ok) => setTimeout(ok, 3000))]);
+      early = false;
+      if (mustChoose()) whoView(() => boot(true)); else boot(true);
     } catch (e) { fail(e.message, a); }
   };
   // Entrée dans un champ = Se connecter (sur la télé, OK sert à ouvrir le clavier).
@@ -989,6 +994,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   setTimeout(() => { if (!document.hidden && S.cat && S.acct && !S.acct.demo && !offlineMode && !S.playing && !playerOpen() && Date.now() - catTry > 10 * 60e3) refreshCatalog(); }, 6000);
 });
+// Profils changés sur un autre appareil. Pendant une lecture, on attend : la prochaine synchronisation redemandera.
+onProfiles((gone) => { if (!gone || !(S.playing || playerOpen() || $('.modal.pickopt'))) profilesFresh(gone); });
 // Progression ou favoris reçus d'un autre appareil : les rangées de l'accueil se mettent à jour.
 onRemoteChange(() => { document.dispatchEvent(new Event('teams')); Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); }); });
 watchDesktopUpdate((d) => { const was = S.desk && S.desk.state; S.desk = d; renderUpdate(); if (d.state === 'ready' && was !== 'ready') toast('Mise à jour prête : redémarre pour l’installer'); });

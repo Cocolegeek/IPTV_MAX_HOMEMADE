@@ -3,7 +3,8 @@
 // La clé de stockage est une empreinte SHA-256 de l'identifiant et du mot de passe : le Worker ne reçoit ni l'adresse du serveur IPTV, ni l'identifiant, ni le mot de passe.
 import { kv, watchSet, settings } from './store.js';
 import { log } from './log.js';
-import { currentProfile } from './profiles.js';
+import { currentProfile, slotName, watchProfiles } from './profiles.js';
+import { syncProfiles } from './profsync.js';
 import { sha256 } from './sha256.js';
 
 // Adresse du Worker : variable de build VITE_SYNC_URL, sinon celle du proxy dont on remplace le nom (« flux-proxy » → « flux-sync »).
@@ -17,8 +18,9 @@ const base = () => {
 // Disponible seulement si une adresse est connue ; actif sauf si l'utilisateur l'a coupé dans les Réglages.
 export const syncAvailable = () => !!base();
 const enabled = () => settings.get().sync !== false;
+export const syncActive = (acct) => !!base() && usable(acct);
 // Même prénom affiché + même abonnement = mêmes données, que le profil soit celui d'origine ou un profil ajouté. « Moi » (jamais renommé) = sans nom.
-export const profileName = () => { const n = currentProfile().name.normalize('NFC').trim().toLowerCase(); return n === 'moi' ? '' : n; };
+export const profileName = () => slotName(currentProfile().name);
 
 const KINDS = ['prog', 'likes', 'teams']; // reprises, favoris, équipes favorites
 const KEEP = 200;                       // titres gardés par liste
@@ -56,13 +58,16 @@ const newest = (m) => {
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+let onList = () => {}, listAt = 0, listDirty = false;
+export const onProfiles = (f) => { onList = f; };
 let id = '', account = null, applying = false, timer = 0, busy = false, dirty = false, lastRun = 0, onRemote = () => {};
 export const onRemoteChange = (f) => { onRemote = f; };
 
-function digest(acct) {
-  if (!enabled() || !acct || acct.demo || !acct.server) return '';
+const usable = (acct) => !!(enabled() && acct && !acct.demo && acct.server);
+function digest(acct, name) {
+  if (!usable(acct)) return '';
   // Le nom de profil (facultatif) sépare les personnes qui partagent un même compte IPTV ; sans nom, l'empreinte est celle d'avant.
-  const prof = profileName();
+  const prof = name == null ? profileName() : slotName(name);
   // Identifiant + mot de passe seulement (pas l'adresse du serveur) : le même compte saisi sous une autre forme (http/https, port, miroir) retrouve ses données.
   const raw = acct.user + '|' + acct.pass + (prof ? '|' + prof : '');
   return sha256(raw);
@@ -88,10 +93,41 @@ function schedule(ms) {
   timer = setTimeout(run, ms);
 }
 
+// ----- liste des profils de l'abonnement -----
+const slot = (acct, name) => base() + '/v1/' + digest(acct, name);
+const read = async (url) => { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error('lecture ' + r.status); return r.json(); };
+const write = async (url, doc) => { const r = await fetch(url, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(doc) }); if (!r.ok) throw new Error('écriture ' + r.status); };
+// Prénom changé : ses reprises et favoris suivent, réunis avec ceux du nouveau prénom s'il en a déjà.
+async function move(acct, from, to) {
+  const a = await read(slot(acct, from)), b = await read(slot(acct, to)), dead = {}, out = { v: 1 };
+  if (!KINDS.some((k) => a[k]) && !a.eps) return;
+  KINDS.forEach((k) => { dead[k] = mergeDead(a.dead && a.dead[k], b.dead && b.dead[k], Date.now()); out[k] = newest(mergeMaps(a[k], b[k], dead[k])); });
+  await write(slot(acct, to), { ...out, eps: newest(mergeEps(a.eps, b.eps)), dead });
+  await write(slot(acct, from), {});
+}
+// `cold` (fonction) : vrai avant l'ouverture de l'application (connexion, « Qui regarde ? »). Renvoie vrai si l'application doit repartir sur un autre profil.
+let listing = null;
+export async function syncList(acct, cold = () => false) {
+  if (!base() || !usable(acct)) return false;
+  if (listing) await listing;
+  listing = (async () => {
+    listDirty = false;
+    try {
+      const r = await syncProfiles(acct, { base: base(), cold, live: () => usable(acct) && (cold() || acct === account), move: (a, b) => move(acct, a, b), wipe: (n) => write(slot(acct, n), {}) });
+      listAt = Date.now();
+      if (r.changed || r.reload) onList(!!r.reload);
+      return !!r.reload;
+    } catch (e) { listDirty = true; log('profils', e); return false; }
+  })();
+  try { return await listing; } finally { listing = null; }
+}
+watchProfiles(() => { listDirty = true; if (id) schedule(1000); });
+
 async function run() {
   timer = 0;
   if (!id || !base()) return;
   if (busy) return schedule(2000);
+  if (listDirty || Date.now() - listAt > 60000) { if (await syncList(account)) return; if (!id || busy) return; }
   id = digest(account); // le profil a pu être renommé depuis le dernier envoi
   if (!id) return;
   busy = true;

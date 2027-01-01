@@ -1,0 +1,101 @@
+// Liste des profils partagée entre les appareils d'un même abonnement : prénom, image, couleur, ajouts et suppressions.
+// Rangée dans le même Worker que les reprises, sous une empreinte propre à l'abonnement (ni adresse, ni identifiant, ni mot de passe envoyés).
+// La fusion est écrite à part, sans réseau ni stockage : voir tests/profsync.test.js.
+import { kv } from './store.js';
+import { sha256 } from './sha256.js';
+import { log } from './log.js';
+import { OWN, MAIN, profiles, currentProfile, dropLocal, slotName, tintOf, newId } from './profiles.js';
+
+const DEAD_TTL = 180 * 24 * 3600 * 1000; // suppression retenue le temps que les autres appareils la voient
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const byOrder = (a, b) => (a.o || 0) - (b.o || 0) || (a.u < b.u ? -1 : 1);
+
+// `local`, `remote` : { list: { u: { n, c, a, at, o } }, dead: { u: date } }. Le changement le plus récent gagne ; une suppression l'emporte sur ce qui la précède.
+// Même prénom des deux côtés = même personne : l'identité déjà partagée est gardée. `same[u]` : identité abandonnée → identité gardée.
+export function mergeProfiles(local, remote, now) {
+  const dead = {}, list = {}, moved = {};
+  [local.dead, remote.dead].forEach((d) => Object.keys(d || {}).forEach((u) => { if (now - d[u] < DEAD_TTL && !(dead[u] > d[u])) dead[u] = d[u]; }));
+  const put = (u, x) => { if (!(dead[u] >= (x.at || 0)) && (!list[u] || (x.at || 0) > (list[u].at || 0))) list[u] = x; };
+  Object.keys(remote.list || {}).forEach((u) => put(u, remote.list[u]));
+  Object.keys(local.list || {}).forEach((u) => put(u, local.list[u]));
+  const seen = {}, shared = (u) => (remote.list && remote.list[u] ? 0 : 1);
+  Object.keys(list).sort((a, b) => shared(a) - shared(b) || (a < b ? -1 : 1)).forEach((u) => {
+    const k = slotName(list[u].n), first = seen[k];
+    if (!first) { seen[k] = u; return; }
+    if ((list[u].at || 0) > (list[first].at || 0)) list[first] = { ...list[u], o: list[first].o };
+    delete list[u]; moved[u] = first;
+    if (!shared(u)) dead[u] = now; // doublon déjà partagé : à oublier partout, sans toucher aux données du prénom
+  });
+  return { list, dead, moved };
+}
+
+// Le profil de départ jamais nommé ni utilisé n'est qu'une place vide : il n'est pas envoyé, et laisse sa place aux profils de l'abonnement.
+const blank = (l) => l.length === 1 && !slotName(l[0].name) && !l[0].a && !l[0].at && ['prog', 'likes', 'teams', 'eps'].every((k) => !Object.keys(kv.get(k, {}) || {}).length);
+const listKey = (a) => sha256('profils\n' + a.user + '\n' + a.pass);
+const call = async (url, body) => {
+  const r = await fetch(url, body ? { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+  if (!r.ok) throw new Error('profils ' + r.status);
+  return body ? null : r.json();
+};
+
+// Autre abonnement sur cet appareil : ses profils et leurs données sont mis de côté, ceux du nouvel abonnement reprennent leur place.
+function swap(from, to) {
+  const all = {}, keep = (k) => k === 'profiles' || k === 'profileId' || k === 'profDead' || k === 'profJobs' || k.indexOf('data:') === 0 || OWN.indexOf(k) >= 0;
+  Object.keys(localStorage).filter(keep).forEach((k) => { all[k] = localStorage.getItem(k); });
+  localStorage.setItem('compte:' + from, JSON.stringify(all)); // mémoire pleine : l'erreur arrête tout avant d'effacer
+  Object.keys(all).forEach((k) => localStorage.removeItem(k));
+  const back = kv.get('compte:' + to, {});
+  localStorage.removeItem('compte:' + to);
+  Object.keys(back).forEach((k) => localStorage.setItem(k, back[k]));
+}
+
+// `base` : adresse du Worker. `move(de, vers)` : déplace les données d'un prénom renommé ; `wipe(nom)` : efface celles d'un profil supprimé.
+// `cold()` : vrai tant que rien n'est ouvert, tout peut alors changer sur place. Sinon, si le profil ouvert ou l'abonnement change, `reload` demande de relancer.
+// Renvoie { changed, reload }.
+export async function syncProfiles(acct, { base, move, wipe, cold, live }) {
+  const key = listKey(acct), url = base + '/v1/' + key, remote = await call(url);
+  if (!live()) return {};
+  const was = kv.get('profAcct', ''), known = Object.keys(remote.list || {}).length > 0;
+  let swapped = false;
+  if (was && was !== key && (known || localStorage.getItem('compte:' + key))) {
+    if (!cold()) return { reload: true };
+    swap(was, key); swapped = true;
+  }
+  kv.set('profAcct', key);
+  // Renommages et suppressions faits ici : les données suivent, et sont retentées plus tard en cas d'échec.
+  const jobs = kv.get('profJobs', []);
+  for (const j of jobs) {
+    if (j.to != null) await move(j.from, j.to); else await wipe(j.from);
+    if (!live()) return {};
+    kv.set('profJobs', kv.get('profJobs', []).slice(1));
+  }
+  const mine = profiles(), empty = blank(mine);
+  if (empty && !known) return { changed: swapped, reload: swapped && !cold() };
+  const local = { list: {}, dead: kv.get('profDead', {}) }, idOf = {};
+  if (!empty) mine.forEach((p, i) => { const u = p.u || p.id + '-' + newId(); idOf[u] = p.id; local.list[u] = { n: p.name, c: tintOf(p), a: p.a || '', at: p.at || 1, o: p.o == null ? i : p.o }; });
+  const m = mergeProfiles(local, remote, Date.now());
+  Object.keys(m.moved).forEach((u) => { const to = m.moved[u]; if (idOf[u] && !idOf[to]) idOf[to] = idOf[u]; });
+  const open = currentProfile().id;
+  let next = Object.keys(m.list).map((u) => ({ u, ...m.list[u] })).sort(byOrder).map((x, i) => ({ id: idOf[x.u] || (empty && !i ? MAIN : 'p' + newId()), name: x.n, c: x.c, a: x.a || '', u: x.u, at: x.at, o: x.o }));
+  let reload = swapped && !cold();
+  if (!next.length) { // tout a été supprimé ailleurs : le profil ouvert reste
+    const p = mine.filter((x) => x.id === open)[0];
+    next = [{ ...p, u: newId(), at: Date.now() }];
+    m.list[next[0].u] = { n: p.name, c: tintOf(p), a: p.a || '', at: next[0].at, o: 0 };
+  }
+  const gone = mine.filter((p) => !next.some((x) => x.id === p.id));
+  if (!cold() && gone.some((p) => p.id === open)) reload = true;
+  const changed = !same(next.map((p) => [p.id, p.name, p.c, p.a]), mine.map((p) => [p.id, p.name, tintOf(p), p.a || '']));
+  if (!reload || swapped) {
+    const openName = next.filter((p) => p.id === open)[0];
+    kv.set('profiles', next.concat(gone));
+    gone.forEach((p) => dropLocal(p.id, next[0].id));
+    kv.set('profiles', next);
+    if (openName && openName.id !== MAIN) kv.set('profile', openName.name);
+    kv.set('profDead', m.dead);
+  }
+  const out = { v: 1, list: m.list, dead: m.dead };
+  if (!same([remote.list || {}, remote.dead || {}], [out.list, out.dead])) await call(url, out);
+  log('profils', Object.keys(m.list).length + ' sur cet abonnement');
+  return { changed, reload };
+}

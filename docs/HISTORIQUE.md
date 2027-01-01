@@ -722,3 +722,12 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - `avatarLoad` compose sur l'appareil (toile de 512 px) : découpe, lumière par canal, silhouette, fond en dégradé, puis JPEG gardé dans IndexedDB (`av<V>:<id>`). `avatarKeep` garde dans `avs` (stockage local) les seules images portées par un profil, pour un affichage immédiat et hors ligne. Quatre images à la fois, aucune requête ensuite.
 - `logoLoad` : logo en toile (sous-titres de film effacés, blanc forcé pour certains), gardé en `avl<V>:<visuel>` ; sans réseau, le nom de la licence.
 - L'image fixe la couleur de la lumière (`c`). Dernière rangée : le potimarron en six couleurs. Un profil sans image montre le potimarron sur sa couleur.
+
+## 1er janv. 2027 (23 h) : liste des profils synchronisée
+- Demande de Corentin : consulter, créer, modifier, supprimer un profil, le tout synchronisé selon le compte connecté. Avant : seules les reprises et les favoris d'un même prénom l'étaient.
+- `src/profsync.js` : la liste (prénom, image, couleur, ordre) est rangée dans le même Worker, sous sa propre empreinte d'abonnement. Aucun changement du Worker. Prénom et nom de l'image y sont en clair, jamais l'adresse ni les identifiants IPTV. Fusion pure `mergeProfiles` : changement le plus récent gagne, suppression datée gardée 180 jours, même prénom = même personne.
+- Identité partagée `u` par profil (`id` reste propre à l'appareil). Le profil d'origine se supprime comme les autres ; il en reste toujours un.
+- Renommer déplace les reprises et favoris vers le nouveau prénom ; supprimer les efface partout (`profJobs`, retenté si hors ligne).
+- Moments : à la connexion (3 s d'attente au plus, puis « Qui regarde ? » s'il y a plusieurs profils), sur « Qui regarde ? », à chaque changement, puis au plus une fois par minute avec la synchro habituelle. Profil ouvert supprimé ailleurs : l'appli repart sur « Qui regarde ? », jamais pendant une lecture.
+- Autre abonnement : s'il a ses profils, ceux de l'appareil sont mis de côté (`compte:<empreinte>`) et reviennent avec lui. Abonnement sans profils (identifiants renouvelés par le fournisseur) : ceux de l'appareil sont gardés.
+- Essayé : tests/profsync.test.js et trois navigateurs avec un faux Worker. Pas sur de vrais appareils.

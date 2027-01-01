@@ -25,7 +25,7 @@ describe('synchronisation entre deux appareils', () => {
   beforeEach(() => {
     vi.resetModules(); vi.useFakeTimers(); vi.stubGlobal('crypto', webcrypto); vi.stubEnv('VITE_SYNC_URL', 'https://sync.test');
     vi.stubGlobal('fetch', async (url, opt) => {
-      if (opt && opt.method === 'PUT') { remote.v = opt.body; return { ok: true, json: async () => ({}) }; }
+      if (opt && opt.method === 'PUT') { if (!/"list":/.test(opt.body)) remote.v = opt.body; return { ok: true, json: async () => ({}) }; } // la liste des profils a son propre emplacement (profsync.test.js)
       return { ok: true, json: async () => JSON.parse(remote.v || '{}') };
     });
     localStorage.clear();
@@ -78,7 +78,7 @@ describe('synchronisation entre deux appareils', () => {
   it('pendant une lecture, la position enregistrée toutes les 10 s n’est envoyée que toutes les 5 min, puis à la sortie', async () => {
     const a = await device();
     let puts = 0; const f = fetch;
-    vi.stubGlobal('fetch', (u, o) => { if (o && o.method === 'PUT') puts++; return f(u, o); });
+    vi.stubGlobal('fetch', (u, o) => { if (o && o.method === 'PUT' && !/"list":/.test(o.body)) puts++; return f(u, o); });
     const at = (t, during) => a.kv.set('prog', { movie9: { t, d: 5000, at: Date.now(), item: { id: 9 } } }, during);
     for (let t = 10; t <= 290; t += 10) { at(t, true); await vi.advanceTimersByTimeAsync(10000); }
     expect(puts).toBe(0);

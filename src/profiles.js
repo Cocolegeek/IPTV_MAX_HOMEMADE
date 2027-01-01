@@ -2,22 +2,30 @@
 // Les données du profil ouvert restent à leur place habituelle ; celles des autres attendent sous `data:<profil>`.
 import { kv } from './store.js';
 
-const OWN = ['prog', 'eps', 'likes', 'teams', 'liveRecent', 'liveQ', 'serVer', 'skips', 'syncDead', 'recentQ', 'discover', 'profile'];
-const MAIN = 'm'; // profil d'origine : toujours là, ne se supprime pas
+export const OWN = ['prog', 'eps', 'likes', 'teams', 'liveRecent', 'liveQ', 'serVer', 'skips', 'syncDead', 'recentQ', 'discover', 'profile'];
+export const MAIN = 'm'; // profil d'origine de cet appareil
+export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 const clean = (n) => String(n || '').trim().slice(0, 30);
 
 export const profiles = () => kv.get('profiles', null) || [{ id: MAIN, name: clean(kv.get('profile', '')) || 'Moi' }];
 export const currentProfile = () => { const l = profiles(), id = kv.get('profileId', MAIN); return l.filter((p) => p.id === id)[0] || l[0]; };
-export const isMain = (p) => p.id === MAIN;
+export const canDrop = () => profiles().length > 1; // il en reste toujours un
+// Prénom tel qu'il entre dans l'empreinte des données (voir sync.js) ; « Moi », jamais renommé, compte comme sans nom.
+export const slotName = (name) => { const n = String(name || '').normalize('NFC').trim().toLowerCase(); return n === 'moi' ? '' : n; };
+// Changement fait ici, à partager avec les autres appareils (profsync.js). `job` : données à déplacer ou à effacer côté synchronisation.
+let onEdit = () => {};
+export const watchProfiles = (f) => { onEdit = f; };
+const edited = (job) => { if (job) kv.set('profJobs', kv.get('profJobs', []).concat(job)); onEdit(); };
 // Nom refusé : phrase à afficher ; vide si le nom convient.
 export const nameError = (name, self) => (!clean(name) ? 'Écris un prénom.' : profiles().some((p) => p !== self && (!self || p.id !== self.id) && p.name.toLowerCase() === clean(name).toLowerCase()) ? 'Ce nom est déjà pris.' : '');
 
-// `a` : image choisie (avatars.js), vide = le potimarron.
+// `a` : image choisie (avatars.js), vide = le potimarron. `u` : identité partagée entre appareils, `at` : date du dernier changement, `o` : ordre.
 export function addProfile(name, tint, pic) {
-  const l = profiles(), p = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: clean(name), c: tint == null ? freeTint() : tint, a: pic || '' };
+  const l = profiles(), p = { id: 'p' + newId(), u: newId(), at: Date.now(), o: Date.now(), name: clean(name), c: tint == null ? freeTint() : tint, a: pic || '' };
   kv.set('profiles', l.concat(p));
   // Le nom sépare aussi les personnes dans la synchronisation : le même nom sur un autre appareil retrouve les mêmes données.
   kv.set('data:' + p.id, { profile: JSON.stringify(p.name) });
+  edited();
   return p;
 }
 // Couleur : numéro dans la palette (profilesui.js) ; les profils d'avant n'en ont pas, leur place dans la liste en tient lieu.
@@ -28,10 +36,11 @@ export const freeTint = () => { const l = profiles(), used = l.map(tintOf); for 
 export function renameProfile(p, name, tint, pic) {
   const n = clean(name), c = tint == null ? tintOf(p) : tint;
   // Couleurs figées d'abord : supprimer ou modifier un profil ne change jamais celle des autres.
-  kv.set('profiles', profiles().map((x) => (x.id === p.id ? { ...x, name: n, c, a: pic == null ? x.a || '' : pic } : { ...x, c: tintOf(x) })));
-  if (isMain(p) || n === p.name) return;
-  if (p.id === currentProfile().id) kv.set('profile', n);
+  kv.set('profiles', profiles().map((x) => (x.id === p.id ? { ...x, name: n, c, a: pic == null ? x.a || '' : pic, at: Date.now() } : { ...x, c: tintOf(x) })));
+  if (p.id === MAIN || n === p.name) { /* son nom est dans la liste */ }
+  else if (p.id === currentProfile().id) kv.set('profile', n);
   else kv.set('data:' + p.id, { ...kv.get('data:' + p.id, {}), profile: JSON.stringify(n) });
+  edited(slotName(n) !== slotName(p.name) && { from: p.name, to: n });
 }
 export function useProfile(p) {
   const cur = currentProfile();
@@ -44,10 +53,17 @@ export function useProfile(p) {
   localStorage.removeItem('data:' + p.id);
   kv.set('profileId', p.id);
 }
-// Supprime un profil (celui qui est ouvert par défaut, et on revient alors au profil d'origine).
+// Retire un profil et ses données de cet appareil ; s'il était ouvert, `to` (le premier autre par défaut) prend sa place.
+export function dropLocal(id, to) {
+  const l = profiles().map((x) => ({ ...x, c: tintOf(x) })), rest = l.filter((x) => x.id !== id);
+  if (id === currentProfile().id) useProfile(rest.filter((x) => x.id === to)[0] || rest[0] || { id: to });
+  kv.set('profiles', rest);
+  localStorage.removeItem('data:' + id);
+}
+// Supprime un profil, ouvert par défaut. Le dernier ne se supprime pas.
 export function dropProfile(p = currentProfile()) {
-  if (isMain(p)) return;
-  if (p.id === currentProfile().id) useProfile(profiles().filter(isMain)[0]);
-  kv.set('profiles', profiles().map((x) => ({ ...x, c: tintOf(x) })).filter((x) => x.id !== p.id));
-  localStorage.removeItem('data:' + p.id);
+  if (!canDrop()) return;
+  dropLocal(p.id);
+  if (p.u) kv.set('profDead', { ...kv.get('profDead', {}), [p.u]: Date.now() });
+  edited(p.u && { from: p.name });
 }
