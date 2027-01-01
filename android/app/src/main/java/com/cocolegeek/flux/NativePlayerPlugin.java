@@ -83,6 +83,19 @@ public class NativePlayerPlugin extends Plugin {
         p.notifyListeners("mini", out);
     }
 
+    /** Fiche affichée : début de la vidéo chargé d'avance (Ahead). Répond quand plus rien ne se charge. */
+    @PluginMethod
+    public void ahead(PluginCall call) {
+        String url = call.getString("url", "");
+        long position = (long) (call.getDouble("position", 0.0) * 1000);
+        getActivity().runOnUiThread(() -> Ahead.start(getContext().getApplicationContext(), url, position, call.getString("userAgent"), call::resolve));
+    }
+
+    @PluginMethod
+    public void aheadStop(PluginCall call) {
+        getActivity().runOnUiThread(() -> { Ahead.stop(); call.resolve(); });
+    }
+
     /** « Mode TV » du téléphone : retenu sur l'appareil, puis l'application redémarre dans l'autre interface. */
     @PluginMethod
     public void tvMode(PluginCall call) {

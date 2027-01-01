@@ -1,17 +1,17 @@
-# Graph Report - IPTV_MAX_HOMEMADE  (2026-12-31)
+# Graph Report - IPTV_MAX_HOMEMADE  (2027-01-01)
 
 ## Corpus Check
-- 197 files · ~332,082 words
+- 200 files · ~333,981 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 33 file(s) not represented in the graph (top: .xml 9, .woff2 9, (none) 5)
 
 ## Summary
-- 3469 nodes · 8999 edges · 155 communities (127 shown, 28 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 522 edges (avg confidence: 0.92)
+- 3522 nodes · 9319 edges · 161 communities (132 shown, 29 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 519 edges (avg confidence: 0.92)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `b91f0fc6`
+- Built from commit: `a9b6768a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -46,14 +46,13 @@
 - main.js
 - package.json
 - render.js
-- Potimarron TV : consignes pour Claude
+- UpdatePlugin.java
 - build
 - with
-- steps
 - settingsui.js
-- Icon
+- android.content.Context
 - playback.js
-- android
+- jobs
 - DownloadService
 - Potimarron : rendu 3D, animation et logos
 - app.js
@@ -65,35 +64,35 @@
 - models.py
 - updates
 - with
-- windows
+- .refresh
 - lecteur
 - $
 - steps
-- store.js
-- studios.js
+- src/sync.js
+- touchui.js
 - pumpkin/package.json
 - tv_preview.sh
 - groupLive
 - fetch
 - .claude/CLAUDE.md
 - telechargement-test.yml
-- channels.js
+- livetv.js
 - env
 - VlcPlayer
 - desktop/downloads.js
 - steps
 - reprise.mjs
 - screens.js
-- library.js
+- rows.js
 - downloads.test.js
-- downloadsPane
+- channels.js
 - e2e/README.md
 - Lot « Direct, séries, réglages » (3 déc.)
 - notes-neutres.yml
 - mac-lecture.cjs
 - worker-sync/sync.js
-- fiches.js
-- android.content.Context
+- heroui.js
+- MainActivity.java
 - film_test.sh
 - android
 - ordinateur.mjs
@@ -101,9 +100,9 @@
 - server.mjs
 - sportdata.js
 - PairPlugin
+- publish
 - jobs
-- jobs
-- src/downloads.js
+- downloadsui.js
 - ajout
 - on
 - tests-supports.yml
@@ -114,7 +113,7 @@
 - linux
 - with
 - athletes.js
-- linkMatch
+- log
 - with
 - epg.js
 - mac
@@ -131,30 +130,30 @@
 - with
 - android-connexion.mjs
 - logos/build.mjs
-- downloadsui.js
+- play
 - MiniPlayer.java
-- gradlew script
+- bande-annonce.yml
 - sport.test.js
-- .buildUi
-- Remote
+- PlayerActivity
+- sportRows
 - build_brand.py
 - studios/build.mjs
 - profilesui.js
 - FrameSource
 - release_notes.py
-- heroui.js
+- with
 - bg4k/README.md
 - Device
 - Pick
-- enrich
+- steps
 - telechargement-banc.yml
 - native.js
-- sportepg/build.mjs
+- pumpkin.js
 - bande-annonce.mjs
 - sorts.js
 - features.test.js
 - tags.js
-- cache.js
+- Potimarron : rendu 3D, animation et logos
 - introdb.js
 - mini.js
 - matchinfo.js
@@ -163,70 +162,76 @@
 - État du projet (au 23 décembre 2026)
 - core.test.js
 - vitest
+- include
+- steps
+- on
+- scripts
+- icons.js
+- android
 
 ## God Nodes (most connected - your core abstractions)
-1. `PlayerActivity` - 174 edges
+1. `PlayerActivity` - 177 edges
 2. `$` - 123 edges
 3. `h()` - 97 edges
 4. `focus()` - 77 edges
-5. `open()` - 74 edges
+5. `open()` - 75 edges
 6. `esc()` - 68 edges
 7. `norm()` - 52 edges
 8. `sportRows()` - 48 edges
 9. `current()` - 47 edges
-10. `playOnDevice()` - 44 edges
+10. `playOnDevice()` - 45 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Lot « Direct, séries, réglages » (3 déc.)` --references--> `swBuild()`  [INFERRED]
-  docs/HISTORIQUE.md → vite.config.js
-- `14 déc. 2026 (soir) : aperçu des chaînes` --references--> `liveNow()`  [INFERRED]
-  docs/HISTORIQUE.md → src/livetv.js
+- `30 déc. (16 h) : choix de la qualité au téléchargement` --references--> `askVersion()`  [INFERRED]
+  docs/HISTORIQUE.md → src/detailui.js
 - `28 déc. 2026 (matin) : remplissage continu, « Passer l'intro » retiré` --references--> `intro_due()`  [INFERRED]
   docs/HISTORIQUE.md → desktop/mpv-ui/potimarron.lua
-- `29 décembre : préchargement (programmes, matchs, vignettes)` --references--> `getImage()`  [INFERRED]
-  docs/HISTORIQUE.md → src/rows.js
+- `29 décembre (19 h) : aiguillage match → chaîne` --references--> `tvProgs()`  [INFERRED]
+  docs/HISTORIQUE.md → src/tvguide.js
+- `30 déc. (16 h 50) : onglet TV en trois pages, carte à la une animée` --references--> `bindSwipe()`  [INFERRED]
+  docs/HISTORIQUE.md → src/heroui.js
 - `29 décembre (minuit) : tuiles de match neutres, face à face` --references--> `tileHtml()`  [INFERRED]
   docs/HISTORIQUE.md → src/tvpage.js
 
 ## Import Cycles
-- 2-file cycle: `src/app.js -> src/detailui.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/downloadsui.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/tvtab.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/settingsui.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/playback.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/discover.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/heroui.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/livetv.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/profilesui.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/rows.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/studios.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/ui.js -> src/app.js`
+- 2-file cycle: `src/playback.js -> src/playerpanels.js -> src/playback.js`
+- 2-file cycle: `src/playback.js -> src/preview.js -> src/playback.js`
+- 2-file cycle: `src/playback.js -> src/touchui.js -> src/playback.js`
 - 2-file cycle: `src/detailui.js -> src/heroui.js -> src/detailui.js`
 - 2-file cycle: `src/detailui.js -> src/rows.js -> src/detailui.js`
+- 2-file cycle: `src/app.js -> src/detailui.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/playback.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/downloadsui.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/profilesui.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/heroui.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/rows.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/tvtab.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/settingsui.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/discover.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/livetv.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/studios.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/ui.js -> src/app.js`
 - 2-file cycle: `src/heroui.js -> src/rows.js -> src/heroui.js`
 - 2-file cycle: `src/livetv.js -> src/playback.js -> src/livetv.js`
 - 2-file cycle: `src/livetv.js -> src/rows.js -> src/livetv.js`
-- 2-file cycle: `src/playback.js -> src/preview.js -> src/playback.js`
-- 2-file cycle: `src/playback.js -> src/playerpanels.js -> src/playback.js`
-- 2-file cycle: `src/playback.js -> src/touchui.js -> src/playback.js`
 
-## Communities (155 total, 28 thin omitted)
+## Communities (161 total, 29 thin omitted)
 
 ### Community 0 - "potimarron.lua"
 Cohesion: 0.05
 Nodes (135): a2(), activity(), add_volume(), av_apply(), av_options(), behind(), behind_s(), best_sub() (+127 more)
 
 ### Community 1 - "teams.js"
-Cohesion: 0.22
-Nodes (17): SPORTS, athletes(), favSports(), isAthlete(), isFav(), isTeam(), LEAGUES, leagueTeams() (+9 more)
+Cohesion: 0.18
+Nodes (18): idbSet(), save(), SPORTS, athletes(), isAthlete(), isFav(), isTeam(), LEAGUES (+10 more)
 
 ### Community 5 - "api.js"
-Cohesion: 0.12
-Nodes (29): 30 déc. (matin) : « Serveur injoignable » et téléchargements, base(), bgQ, bgRun(), call(), connect(), decEpg(), defaultProxy() (+21 more)
+Cohesion: 0.11
+Nodes (33): 29 décembre (suite) : gros matchs, épisodes, démarrage, base(), bgQ, bgRun(), call(), decEpg(), defaultProxy(), DEMO_M3U (+25 more)
 
 ### Community 6 - "tmdb.js"
 Cohesion: 0.08
-Nodes (34): AFTER_DET, bestTrailer(), cache, cap1(), collMem, DEF, detailMem, flush() (+26 more)
+Nodes (52): kept(), AFTER_DET, bound(), cache, cap1(), collection(), collMem, DEF (+44 more)
 
 ### Community 7 - "download.mjs"
 Cohesion: 0.17
@@ -242,11 +247,11 @@ Nodes (40): Performance et cache (3 déc.), ALIAS, aliases(), AUDIO_TAGS, BARE_R
 
 ### Community 10 - "detailui.js"
 Cohesion: 0.08
-Nodes (52): 22 déc. (suite) : la suite après la lecture, app, askVersion(), backToCard(), byRating(), chooseSeason(), chooseSheet(), episodesOf() (+44 more)
+Nodes (54): 22 déc. (suite) : la suite après la lecture, Où on en est, keepPrune(), actorView(), askVersion(), backToCard(), byRating(), chooseSeason() (+46 more)
 
 ### Community 11 - "banner"
 Cohesion: 0.18
-Nodes (10): alpha_bbox(), app_mark(), banner(), canvas(), free_icon(), Hero, over(), shadow_layer() (+2 more)
+Nodes (11): alpha_bbox(), app_mark(), banner(), canvas(), free_icon(), Hero, over(), shadow_layer() (+3 more)
 
 ### Community 12 - "pages.yml"
 Cohesion: 0.06
@@ -258,27 +263,27 @@ Nodes (14): runs-on, steps, jobs, check, name, on, pull_request, push (+6 more)
 
 ### Community 14 - "testbed/android.mjs"
 Cohesion: 0.25
-Nodes (34): adb(), alive(), attach(), connect(), consoleLines, diag(), endShots(), episodesShots() (+26 more)
+Nodes (35): adb(), aheadShots(), alive(), attach(), connect(), consoleLines, diag(), endShots() (+27 more)
 
 ### Community 15 - "rows.js"
 Cohesion: 0.43
 Nodes (6): finish(), load(), { nativeImage, net }, sources, still(), vivid()
 
 ### Community 16 - "tvpage.js"
-Cohesion: 0.10
-Nodes (54): pushRecent(), slimLive(), seen, isBig(), isLive(), isSoon(), langOf(), loadKept (+46 more)
+Cohesion: 0.12
+Nodes (39): isLive(), isSoon(), langOf(), nickName(), US, chanName(), clock(), crest() (+31 more)
 
 ### Community 17 - "rows.js"
-Cohesion: 0.09
-Nodes (62): 29-30 décembre (nuit) : onglet TV refait, quatre vues, 30 déc. 2026 : onglet TV adapté à chaque support, buildCatalogPane(), catSel, picked(), eventInfo(), hm(), loadArt() (+54 more)
+Cohesion: 0.15
+Nodes (39): 14 déc. 2026 (soir) : aperçu des chaînes, 29-30 décembre (nuit) : onglet TV refait, quatre vues, 30 déc. 2026 : onglet TV adapté à chaque support, eventInfo(), hm(), bindSwipe(), loadArt(), tint() (+31 more)
 
 ### Community 18 - "nav.js"
-Cohesion: 0.11
-Nodes (36): 29 déc. 2026 (nuit) : audit de toute l'app en mode TV, Tennis, ahead(), centerX(), closestX(), endGlide(), gapTo(), gcRef(), glide() (+28 more)
+Cohesion: 0.12
+Nodes (37): 29 déc. 2026 (nuit) : audit de toute l'app en mode TV, Tennis, ahead(), centerX(), closestX(), endGlide(), focus(), gapTo(), gcRef() (+29 more)
 
 ### Community 19 - "e2e/android.mjs"
-Cohesion: 0.11
-Nodes (20): adb(), bad, connect(), KEYS, waiting, click(), count(), report() (+12 more)
+Cohesion: 0.17
+Nodes (15): adb(), bad, connect(), KEYS, waiting, click(), count(), report() (+7 more)
 
 ### Community 20 - "steps"
 Cohesion: 0.10
@@ -297,7 +302,7 @@ Cohesion: 0.07
 Nodes (27): run, default, description, DEPUIS, GH_TOKEN, depuis, jobs, maj (+19 more)
 
 ### Community 24 - "mpv.js"
-Cohesion: 0.14
+Cohesion: 0.15
 Nodes (18): args(), connect(), crypto, fetchEpg(), fs, LANGS, languages(), linuxEnv() (+10 more)
 
 ### Community 25 - "desktop/package.json"
@@ -317,68 +322,68 @@ Cohesion: 0.12
 Nodes (20): { app, BrowserWindow, ipcMain, protocol, net, session, dialog, Menu, shell, Notification }, { autoUpdater }, checkNow(), createWindow(), downloadNow(), downloads(), logFile(), macCheck() (+12 more)
 
 ### Community 29 - "package.json"
-Cohesion: 0.06
-Nodes (34): dependencies, @capacitor/android@^7.6.11, @capacitor/app@^7.1.2, hls.js@1.5.17, mpegts.js@1.7.3, qrcode-generator@^2.0.4, devDependencies, @capacitor/cli@^7.6.11 (+26 more)
+Cohesion: 0.10
+Nodes (27): dependencies, @capacitor/android@^7.6.11, @capacitor/app@^7.1.2, @capacitor/core@^7.6.11, mpegts.js@1.7.3, qrcode-generator@^2.0.4, devDependencies, @capacitor/cli@^7.6.11 (+19 more)
 
 ### Community 30 - "render.js"
 Cohesion: 0.11
 Nodes (13): { chromium }, fs, http, MIME, path, [prefix, part = 'all', yawsArg = '0', w = '900', h = '900', pitch = '0', n = '6'], srv, runall.sh script (+5 more)
 
-### Community 31 - "Potimarron TV : consignes pour Claude"
-Cohesion: 0.29
-Nodes (6): graphify, Potimarron TV : consignes pour Claude, Règles, Structure, Vérifier, Économiser les jetons
+### Community 31 - "UpdatePlugin.java"
+Cohesion: 0.12
+Nodes (7): UpdatePlugin, graphify, Potimarron TV : consignes pour Claude, Règles, Structure, Vérifier, Économiser les jetons
 
 ### Community 32 - "build"
 Cohesion: 0.07
 Nodes (30): artifactName, build, appId, appImage, dmg, extraResources, files, linux (+22 more)
 
 ### Community 33 - "with"
-Cohesion: 0.15
-Nodes (13): with, cache, cache-dependency-path, distribution, fetch-depth, fetch-tags, if-no-files-found, java-version (+5 more)
-
-### Community 34 - "steps"
-Cohesion: 0.23
-Nodes (13): steps, steps, continue-on-error, id, if, name, run, shell (+5 more)
+Cohesion: 0.10
+Nodes (26): steps, steps, continue-on-error, id, if, name, run, shell (+18 more)
 
 ### Community 35 - "settingsui.js"
 Cohesion: 0.07
-Nodes (50): 27 déc. 2026 : Réglages épurés et aperçu des sous-titres, applyText(), idbSet(), clear(), clear(), logText(), actionRow(), ago() (+42 more)
+Nodes (47): applyText(), logText(), isNative, isPhone, NOTES, fillNotes(), abList(), aboutView() (+39 more)
 
-### Community 36 - "Icon"
+### Community 36 - "android.content.Context"
 Cohesion: 0.08
-Nodes (5): Bar, Icon, View.OnLayoutChangeListener, android.view.ViewOutlineProvider, Slider
+Nodes (5): Bar, Icon, Slider, TvMode, Remote
 
 ### Community 37 - "playback.js"
-Cohesion: 0.09
-Nodes (78): 27 déc. 2026 : améliorations issues de l'audit par personas, $, current(), fmt(), usable(), canReplay(), liveRange(), lv (+70 more)
+Cohesion: 0.16
+Nodes (34): 27 déc. 2026 : améliorations issues de l'audit par personas, streamUrl(), zap(), pushRecent(), miniBack(), channelDigit(), channelTitle(), chosen() (+26 more)
 
-### Community 38 - "android"
-Cohesion: 0.33
-Nodes (6): env, needs, runs-on, APP_BUILD, APP_VERSION, android
+### Community 38 - "jobs"
+Cohesion: 0.11
+Nodes (18): env, needs, runs-on, APP_BUILD, APP_VERSION, MPV_SHA256, MPV_URL, jobs (+10 more)
 
 ### Community 39 - "DownloadService"
-Cohesion: 0.18
+Cohesion: 0.15
 Nodes (3): DownloadService, Job, Listener
 
 ### Community 40 - "Potimarron : rendu 3D, animation et logos"
-Cohesion: 0.18
+Cohesion: 0.16
 Nodes (12): { app, shell }, buildOf(), download(), fetchUpdate(), find(), fs, getJson(), https (+4 more)
 
 ### Community 41 - "app.js"
-Cohesion: 0.08
-Nodes (50): 30 déc. 2026 : moins d'appels au serveur du fournisseur, 30 déc. (20 h 30) : connexion sur TV, 30 déc. : barre latérale sur téléphone en paysage, applyMenu(), boot(), catAt(), catSig(), ckey() (+42 more)
+Cohesion: 0.07
+Nodes (74): 30 déc. (20 h 30) : connexion sur TV, applyMenu(), boot(), buildCatalogPane(), catAt(), catSig(), ckey(), demoAsked (+66 more)
 
 ### Community 42 - "netdiag.js"
 Cohesion: 0.33
 Nodes (4): diagnose(), dns, net, tcp()
+
+### Community 43 - "Frames"
+Cohesion: 0.11
+Nodes (3): Frames, Listener, Frames.Listener
 
 ### Community 44 - "env"
 Cohesion: 0.17
 Nodes (12): GH_TOKEN, KEYSTORE_B64, KEYSTORE_PASSWORD, LABEL, VERSION, VERSION_LABEL, VITE_BUILD, VITE_PROXY_URL (+4 more)
 
 ### Community 45 - "État du projet (au 5 décembre 2026)"
-Cohesion: 0.05
-Nodes (38): 10 déc. 2026 : synchronisation réactivée, 14 déc. 2026 (soir) : aperçu des chaînes, 22 déc. : démo réelle, audit navigation, ouverture épurée, 22 déc. (suite) : tests par support, irritants, aperçu au doigt, 24 déc. 2026 : ménage du dépôt (rien de visible), 24 déc. 2026 : pages Télécharger et installation Mac refaites, 27 déc. 2026 : APK Android allégé (bibliothèques natives compressées), 27 déc. 2026 (soir) : avance maintenue, Échap, fin d'épisode (+30 more)
+Cohesion: 0.06
+Nodes (33): 10 déc. 2026 : synchronisation réactivée, 22 déc. : démo réelle, audit navigation, ouverture épurée, 22 déc. (suite) : tests par support, irritants, aperçu au doigt, 24 déc. 2026 : ménage du dépôt (rien de visible), 24 déc. 2026 : pages Télécharger et installation Mac refaites, 27 déc. 2026 : APK Android allégé (bibliothèques natives compressées), 27 déc. 2026 : Réglages épurés et aperçu des sous-titres, 27 déc. 2026 (soir) : avance maintenue, Échap, fin d'épisode (+25 more)
 
 ### Community 48 - "updates"
 Cohesion: 0.25
@@ -388,29 +393,25 @@ Nodes (7): interval, updates, directory, open-pull-requests-limit, package-ecosy
 Cohesion: 0.04
 Nodes (48): concurrency, cancel-in-progress, group, SEUL, arch, profile, support, target (+40 more)
 
-### Community 50 - "windows"
-Cohesion: 0.33
-Nodes (6): MPV_SHA256, MPV_URL, windows, env, needs, runs-on
-
 ### Community 51 - "lecteur"
 Cohesion: 0.11
 Nodes (18): GH_TOKEN, jobs, lecteur, runs-on, steps, strategy, timeout-minutes, os (+10 more)
 
 ### Community 52 - "$"
-Cohesion: 0.16
-Nodes (37): catBar(), pickCat(), pickSort(), tvLogin(), closeDetail(), sameCard(), takeOver(), topOf() (+29 more)
+Cohesion: 0.15
+Nodes (38): catBar(), clearCat(), pickCat(), pickSort(), setCat(), sameCard(), $, esc() (+30 more)
 
 ### Community 53 - "steps"
 Cohesion: 0.09
 Nodes (21): env, runs-on, steps, CF_ACCOUNT, CF_TOKEN, jobs, deploy, name (+13 more)
 
-### Community 54 - "store.js"
-Cohesion: 0.08
-Nodes (32): EYE, ICONS, TI, lines, log(), mask(), save(), account (+24 more)
+### Community 54 - "src/sync.js"
+Cohesion: 0.21
+Nodes (17): base(), digest(), enabled(), KINDS, mergeDead(), mergeEps(), mergeMaps(), newest() (+9 more)
 
-### Community 55 - "studios.js"
-Cohesion: 0.14
-Nodes (25): clearCat(), setCat(), swapStudio(), BRANDS, PLATFORMS, STUDIOS, titlesReady(), preImage() (+17 more)
+### Community 55 - "touchui.js"
+Cohesion: 0.24
+Nodes (25): fmt(), canReplay(), liveRange(), lv, lvLag(), lvWall(), lvWindow(), nowSec() (+17 more)
 
 ### Community 56 - "pumpkin/package.json"
 Cohesion: 0.40
@@ -421,8 +422,8 @@ Cohesion: 0.90
 Nodes (4): key(), pistes(), tv_preview.sh script, shot()
 
 ### Community 58 - "groupLive"
-Cohesion: 0.12
-Nodes (21): VlcPlayerActivity, 23 déc. 2026 : bascule des lecteurs Android, catalogue nettoyé, group(), loadCatalog(), loadM3u(), parseM3u(), fillLogos(), index() (+13 more)
+Cohesion: 0.14
+Nodes (12): VlcPlayerActivity, 23 déc. 2026 : bascule des lecteurs Android, catalogue nettoyé, baseName(), cleanName(), groupLive(), groupSeries(), isSeparator(), liveParse() (+4 more)
 
 ### Community 59 - "fetch"
 Cohesion: 0.67
@@ -432,9 +433,9 @@ Nodes (3): CORS, fetch(), text()
 Cohesion: 0.10
 Nodes (19): concurrency, env, runs-on, steps, timeout-minutes, IPTV_PASS, IPTV_URL, IPTV_USER (+11 more)
 
-### Community 68 - "channels.js"
-Cohesion: 0.08
-Nodes (54): brandRows(), BRANDS, capLive(), casing(), ccMem, ccOf(), chBase(), chName() (+46 more)
+### Community 68 - "livetv.js"
+Cohesion: 0.11
+Nodes (34): 30 déc. 2026 : moins d'appels au serveur du fournisseur, catSel, preloadWarm(), chName(), cleanCat(), isSportCh(), current(), homeRowInit() (+26 more)
 
 ### Community 69 - "env"
 Cohesion: 0.15
@@ -453,51 +454,47 @@ Cohesion: 0.14
 Nodes (12): acct, cases, data, { _electron }, exe, film, FILMS, frame (+4 more)
 
 ### Community 74 - "screens.js"
-Cohesion: 0.24
-Nodes (16): Nom et design (3 déc.), cnSprites, calm(), closeAudio(), holdHome(), leaver(), logoMark(), mount() (+8 more)
+Cohesion: 0.33
+Nodes (12): calm(), closeAudio(), holdHome(), leaver(), mount(), node(), prepareAudio(), progressUI() (+4 more)
 
-### Community 75 - "library.js"
-Cohesion: 0.18
-Nodes (21): 28 déc. 2026 : avancement des épisodes, panes, discoverRows(), found(), lastSeen(), ref(), refreshDiscover(), epPct() (+13 more)
+### Community 75 - "rows.js"
+Cohesion: 0.09
+Nodes (48): 28 déc. 2026 : avancement des épisodes, app, panes, sortSel, discoverRows(), found(), lastSeen(), ref() (+40 more)
 
 ### Community 76 - "downloads.test.js"
 Cohesion: 0.22
 Nodes (10): api(), calls, cats(), epg(), live, now(), server, sport (+2 more)
 
-### Community 77 - "downloadsPane"
-Cohesion: 0.22
-Nodes (22): dlBadge(), all(), amount(), onDownloads(), posterUrls(), size(), about(), busy() (+14 more)
+### Community 77 - "channels.js"
+Cohesion: 0.16
+Nodes (22): brandRows(), BRANDS, capLive(), casing(), ccMem, ccOf(), chBase(), CLASSIC (+14 more)
 
 ### Community 79 - "Lot « Direct, séries, réglages » (3 déc.)"
-Cohesion: 0.14
-Nodes (37): Lot « Direct, séries, réglages » (3 déc.), Où on en est, actorView(), byAdded(), creditLookup(), matchCredits(), top(), age() (+29 more)
+Cohesion: 0.13
+Nodes (38): 30 déc. (15 h 50) : notes de version dans l'app, Lot « Direct, séries, réglages » (3 déc.), byAdded(), creditLookup(), top(), bindHeroSwipe(), featureHero(), heroDots() (+30 more)
 
 ### Community 80 - "notes-neutres.yml"
 Cohesion: 0.13
 Nodes (14): runs-on, steps, GH_TOKEN, jobs, clean, name, on, push (+6 more)
 
 ### Community 81 - "mac-lecture.cjs"
-Cohesion: 0.14
-Nodes (13): data, details(), { execFileSync }, file, fin(), fs, http, journal (+5 more)
+Cohesion: 0.13
+Nodes (14): mpvBin(), data, details(), { execFileSync }, file, fin(), fs, http (+6 more)
 
 ### Community 82 - "worker-sync/sync.js"
 Cohesion: 0.67
 Nodes (3): CORS, fetch(), reply()
 
-### Community 83 - "fiches.js"
-Cohesion: 0.30
-Nodes (14): ask(), FRESH, full(), info(), infoQuiet(), keyOf(), mem, old() (+6 more)
-
-### Community 84 - "android.content.Context"
-Cohesion: 0.13
-Nodes (3): MainActivity, BridgeWebChromeClient, TvMode
+### Community 83 - "heroui.js"
+Cohesion: 0.14
+Nodes (27): Lecteur (Android / TV / Windows), fStore(), keepClear(), keepGet(), keepSet(), openF(), ask(), FRESH (+19 more)
 
 ### Community 86 - "android"
 Cohesion: 0.17
 Nodes (12): name, runs-on, strategy, timeout-minutes, arch, profile, support, target (+4 more)
 
 ### Community 87 - "ordinateur.mjs"
-Cohesion: 0.30
+Cohesion: 0.27
 Nodes (15): appli, appuiLong(), attendre(), capture(), fermer(), fin(), finEpisode(), image (+7 more)
 
 ### Community 88 - "steps"
@@ -509,20 +506,20 @@ Cohesion: 0.26
 Nodes (12): api(), build(), cat(), CHANNELS, ff(), MOVIES, now(), send() (+4 more)
 
 ### Community 90 - "sportdata.js"
-Cohesion: 0.06
-Nodes (43): 29 décembre (20 h 40) : grands rendez-vous français, aged(), ALIAS, CC_RANK, channelIndex(), COMPS, CP, ctx() (+35 more)
+Cohesion: 0.08
+Nodes (45): 29 décembre (20 h 40) : grands rendez-vous français, ALIAS, athleteShows(), bare(), CC_RANK, COMPS, covers(), CP (+37 more)
 
-### Community 92 - "jobs"
-Cohesion: 0.20
-Nodes (10): jobs, publish, version, build, label, if, needs, runs-on (+2 more)
+### Community 92 - "publish"
+Cohesion: 0.29
+Nodes (7): publish, permissions, contents, if, needs, permissions, runs-on
 
 ### Community 93 - "jobs"
 Cohesion: 0.22
 Nodes (9): jobs, web, windows, name, runs-on, timeout-minutes, name, runs-on (+1 more)
 
-### Community 94 - "src/downloads.js"
-Cohesion: 0.15
-Nodes (26): again(), amend(), busy(), canDownload, freeSpace(), fresh(), get(), hasWifiChoice (+18 more)
+### Community 94 - "downloadsui.js"
+Cohesion: 0.06
+Nodes (86): 30 déc. 2026 : téléchargements hors connexion (Android téléphone et tablette), 30 déc. (après-midi) : Mo reçus sur le total, dlBadge(), downloadsOnly(), estimate(), fileSize(), keep(), known() (+78 more)
 
 ### Community 95 - "ajout"
 Cohesion: 0.18
@@ -533,8 +530,8 @@ Cohesion: 0.18
 Nodes (11): on, push, schedule, workflow_dispatch, workflow_run, branches, paths, cron (+3 more)
 
 ### Community 97 - "tests-supports.yml"
-Cohesion: 0.11
-Nodes (14): concurrency, cancel-in-progress, group, name, on, push, workflow_dispatch, permissions (+6 more)
+Cohesion: 0.17
+Nodes (11): concurrency, cancel-in-progress, group, name, on, push, workflow_dispatch, permissions (+3 more)
 
 ### Community 98 - "jobs"
 Cohesion: 0.18
@@ -561,16 +558,16 @@ Cohesion: 0.25
 Nodes (8): with, cache, cache-dependency-path, if-no-files-found, name, node-version, path, ref
 
 ### Community 104 - "athletes.js"
-Cohesion: 0.31
-Nodes (10): cap(), findAthletes(), get(), kindOf(), memo, params(), parseAthletes(), rank() (+2 more)
+Cohesion: 0.24
+Nodes (15): cap(), findAthletes(), get(), kindOf(), memo, params(), parseAthletes(), rank() (+7 more)
 
-### Community 105 - "linkMatch"
-Cohesion: 0.30
-Nodes (12): athleteShows(), bare(), covers(), full(), has(), kinds(), linkMatch(), named() (+4 more)
+### Community 105 - "log"
+Cohesion: 0.12
+Nodes (9): hls.js@1.5.17, hls.js, proxied, lines, log(), mask(), save(), createPlayer() (+1 more)
 
 ### Community 106 - "with"
-Cohesion: 0.08
-Nodes (24): X, env, if, name, run, uses, with, working-directory (+16 more)
+Cohesion: 0.12
+Nodes (16): with, api-level, arch, cache, cache-dependency-path, disable-animations, distribution, emulator-options (+8 more)
 
 ### Community 107 - "epg.js"
 Cohesion: 0.31
@@ -589,84 +586,92 @@ Cohesion: 0.33
 Nodes (3): alpha_points(), hull(), min_circle()
 
 ### Community 111 - "release.yml"
-Cohesion: 0.17
-Nodes (11): concurrency, group, name, on, push, workflow_dispatch, permissions, contents (+3 more)
+Cohesion: 0.18
+Nodes (8): concurrency, group, name, on, push, workflow_dispatch, branches, paths
 
 ### Community 112 - "mac"
 Cohesion: 0.40
 Nodes (5): mac, continue-on-error, name, runs-on, timeout-minutes
 
 ### Community 114 - "with"
-Cohesion: 0.06
-Nodes (34): jobs, preview, name, on, push, workflow_dispatch, permissions, contents (+26 more)
+Cohesion: 0.11
+Nodes (18): jobs, preview, name, on, push, workflow_dispatch, permissions, contents (+10 more)
 
 ### Community 117 - "com.getcapacitor.PluginCall"
-Cohesion: 0.10
-Nodes (4): DownloadPlugin, HomeRowPlugin, NativePlayerPlugin, UpdatePlugin
+Cohesion: 0.12
+Nodes (4): DownloadPlugin, HomeRowPlugin, NativePlayerPlugin, Écrans de démarrage, installation, mise à jour (3 déc.)
 
 ### Community 118 - "downloads.test.js"
-Cohesion: 0.20
-Nodes (10): estimate(), fileSize(), keep(), known(), secsOf(), sumSizes(), downloading(), headSize() (+2 more)
+Cohesion: 0.10
+Nodes (10): create, FILM, { chromium }, server, SIZES0, bad, { _electron }, exe (+2 more)
 
 ### Community 119 - "with"
-Cohesion: 0.05
-Nodes (45): name, runs-on, steps, strategy, timeout-minutes, CHANNEL, arch, profile (+37 more)
+Cohesion: 0.12
+Nodes (16): with, api-level, arch, cache, cache-dependency-path, disable-animations, distribution, emulator-options (+8 more)
 
 ### Community 120 - "android-connexion.mjs"
 Cohesion: 0.21
 Nodes (12): adb(), body, connect(), ev(), fails, key(), sh(), shot() (+4 more)
 
 ### Community 121 - "logos/build.mjs"
-Cohesion: 0.25
-Nodes (7): best, ch, from, list, ORDER, out, rank()
+Cohesion: 0.19
+Nodes (10): fillLogos(), index(), liveKey(), best, ch, from, list, ORDER (+2 more)
 
-### Community 123 - "downloadsui.js"
-Cohesion: 0.15
-Nodes (27): 30 déc. 2026 : téléchargements hors connexion (Android téléphone et tablette), downloadsOnly(), brief(), complete(), cssUrls(), cut(), demo(), dlButton() (+19 more)
+### Community 123 - "play"
+Cohesion: 0.17
+Nodes (19): usable(), closePlayer(), play(), saveProgress(), introSeeked(), onTime(), skipIntro(), updateIntro() (+11 more)
 
-### Community 125 - "gradlew script"
+### Community 124 - "MiniPlayer.java"
+Cohesion: 0.06
+Nodes (4): Ahead, Player.Listener, MiniPlayer, ViewOutlineProvider
+
+### Community 125 - "bande-annonce.yml"
 Cohesion: 0.14
-Nodes (11): concurrency, cancel-in-progress, group, name, on, push, workflow_dispatch, permissions (+3 more)
+Nodes (13): concurrency, cancel-in-progress, group, jobs, linux, web, runs-on, timeout-minutes (+5 more)
 
 ### Community 126 - "sport.test.js"
-Cohesion: 0.14
-Nodes (16): 29 décembre (19 h) : aiguillage match → chaîne, clockOf(), compOf(), parseEvents(), parseRuns(), NAMES, sundayNight(), tvProgs() (+8 more)
+Cohesion: 0.10
+Nodes (21): bigEvent(), EVENTS, plain(), clockOf(), compOf(), isBig(), parseEvents(), parseRuns() (+13 more)
 
-### Community 127 - ".buildUi"
-Cohesion: 0.04
-Nodes (4): PlayerActivity, GestureDetector.SimpleOnGestureListener, ScaleGestureDetector.SimpleOnScaleGestureListener, Frames.Listener
+### Community 127 - "PlayerActivity"
+Cohesion: 0.08
+Nodes (3): PlayerActivity, View.OnLayoutChangeListener, 28 déc. 2026 : vignettes des épisodes dans les lecteurs
+
+### Community 128 - "sportRows"
+Cohesion: 0.19
+Nodes (19): idbGet(), aged(), feed(), jobsOf(), loadKept, loadRuns(), matches(), peekMatches() (+11 more)
 
 ### Community 129 - "build_brand.py"
-Cohesion: 0.17
-Nodes (14): android(), circle_mask(), mono_layer(), path(), radial(), rounded_mask(), save_png(), tile() (+6 more)
+Cohesion: 0.20
+Nodes (12): android(), circle_mask(), path(), radial(), rounded_mask(), save_png(), tile(), tile_with_pumpkin() (+4 more)
 
 ### Community 130 - "studios/build.mjs"
 Cohesion: 0.36
 Nodes (8): brand(), get(), jobs, logo(), out, pos, root, wait()
 
 ### Community 131 - "profilesui.js"
-Cohesion: 0.30
-Nodes (18): addProfile(), clean(), currentProfile(), dropProfile(), isMain(), nameError(), OWN, profiles() (+10 more)
+Cohesion: 0.15
+Nodes (29): addProfile(), clean(), currentProfile(), dropProfile(), isMain(), nameError(), OWN, profiles() (+21 more)
 
-### Community 134 - "heroui.js"
-Cohesion: 0.26
-Nodes (16): Lecteur (Android / TV / Windows), bindHeroSwipe(), bindSwipe(), featureHero(), fullInfo(), heroDots(), heroEl(), heroEl0() (+8 more)
+### Community 134 - "with"
+Cohesion: 0.12
+Nodes (16): with, api-level, arch, cache, cache-dependency-path, disable-animations, distribution, emulator-options (+8 more)
 
-### Community 138 - "enrich"
-Cohesion: 0.34
-Nodes (15): bound(), collection(), details(), enrich(), free(), img(), keepLast(), lastSeasonYear() (+7 more)
+### Community 138 - "steps"
+Cohesion: 0.31
+Nodes (10): steps, CHANNEL, steps, env, if, name, run, uses (+2 more)
 
 ### Community 139 - "telechargement-banc.yml"
 Cohesion: 0.15
 Nodes (12): jobs, telechargement, name, on, push, workflow_dispatch, permissions, contents (+4 more)
 
 ### Community 140 - "native.js"
-Cohesion: 0.11
-Nodes (18): 27 déc. 2026 : film absent de « Poursuivre la lecture » (signalé par Aurèle, Windows), 30 déc. (17 h) : bandes-annonces dans l'appli, Reprise instantanée Android (4 déc.), Écrans de démarrage, installation, mise à jour (3 déc.), @capacitor/core@^7.6.11, @capacitor/core, canForceTv, hasMini (+10 more)
+Cohesion: 0.16
+Nodes (17): 27 déc. 2026 : film absent de « Poursuivre la lecture » (signalé par Aurèle, Windows), ahead(), room(), spare(), stop(), aheadLoad(), aheadStop(), canForceTv (+9 more)
 
-### Community 141 - "sportepg/build.mjs"
-Cohesion: 0.23
-Nodes (8): bigEvent(), EVENTS, plain(), extract(), short(), SOURCE, text(), time()
+### Community 141 - "pumpkin.js"
+Cohesion: 0.24
+Nodes (6): canPair, logo(), pairStart(), cnSprites, loading, markUrl
 
 ### Community 142 - "bande-annonce.mjs"
 Cohesion: 0.20
@@ -677,20 +682,20 @@ Cohesion: 0.31
 Nodes (7): added(), sortItems(), sortOf(), SORTS, yearNum(), ids(), L
 
 ### Community 144 - "features.test.js"
-Cohesion: 0.36
-Nodes (9): login(), checkAccount(), kv, day(), infoLine(), keepInfo(), readInfo(), trouble() (+1 more)
+Cohesion: 0.52
+Nodes (6): login(), day(), infoLine(), keepInfo(), readInfo(), trouble()
 
 ### Community 145 - "tags.js"
 Cohesion: 0.22
 Nodes (9): GROUP, HEAD, langOf(), SEP, SEPE, STRONG_ANY, TAG, TAIL (+1 more)
 
-### Community 146 - "cache.js"
-Cohesion: 0.42
-Nodes (7): fStore(), keepClear(), keepGet(), keepPrune(), keepSet(), kept(), openF()
+### Community 146 - "Potimarron : rendu 3D, animation et logos"
+Cohesion: 0.25
+Nodes (6): 29 déc. 2026 (soir) : espace Sport plus clair, mono_layer(), part(), Ce que fabrique `build_brand.py`, Potimarron : rendu 3D, animation et logos, Refaire les images après un changement (couleur, forme, éclairage dans `scene.html`)
 
 ### Community 147 - "introdb.js"
-Cohesion: 0.39
-Nodes (8): first(), keyOf(), loadMarks(), marksOf(), mem, pack(), parse(), sec()
+Cohesion: 0.31
+Nodes (10): ask(), first(), keyOf(), loadMarks(), marksOf(), mem, pack(), parse() (+2 more)
 
 ### Community 148 - "mini.js"
 Cohesion: 0.33
@@ -701,8 +706,8 @@ Cohesion: 0.32
 Nodes (7): matchInfo(), mem, num(), parseInfo(), RES, STATS, ESPN
 
 ### Community 150 - "scanGuide"
-Cohesion: 0.32
-Nodes (8): flatten(), guideState(), index(), scanGuide(), sig(), useful(), wait(), tvData()
+Cohesion: 0.17
+Nodes (14): channelIndex(), ctx(), flatten(), guideState(), index(), linkable(), scanGuide(), sig() (+6 more)
 
 ### Community 151 - "demovod.js"
 Cohesion: 0.48
@@ -713,30 +718,50 @@ Cohesion: 0.33
 Nodes (5): Backlog (à faire plus tard, proprement), Outils installés pour économiser des jetons, Règles et pièges à retenir, À faire / idées, État du projet (au 23 décembre 2026)
 
 ### Community 153 - "core.test.js"
-Cohesion: 0.70
-Nodes (3): parseAccount(), replayUrl(), serverStamp()
+Cohesion: 0.43
+Nodes (5): 30 déc. (matin) : « Serveur injoignable » et téléchargements, connect(), parseAccount(), replayUrl(), serverStamp()
 
-### Community 154 - "vitest"
-Cohesion: 0.15
-Nodes (5): vitest, fromOld(), ready, film, found
+### Community 155 - "include"
+Cohesion: 0.25
+Nodes (8): strategy, arch, profile, support, target, include, fail-fast, matrix
+
+### Community 156 - "steps"
+Cohesion: 0.25
+Nodes (8): X, env, if, name, run, uses, working-directory, steps
+
+### Community 157 - "on"
+Cohesion: 0.40
+Nodes (5): on, push, workflow_dispatch, branches, paths
+
+### Community 158 - "scripts"
+Cohesion: 0.40
+Nodes (5): scripts, build, dev, preview, test
+
+### Community 159 - "icons.js"
+Cohesion: 0.40
+Nodes (3): EYE, ICONS, TI
+
+### Community 160 - "android"
+Cohesion: 0.50
+Nodes (4): name, runs-on, timeout-minutes, android
 
 ## Knowledge Gaps
-- **28 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **29 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `État du projet (au 5 décembre 2026)` connect `État du projet (au 5 décembre 2026)` to `potimarron.lua`, `.dp`, `api.js`, `quality.js`, `detailui.js`, `testbed/android.mjs`, `tvpage.js`, `rows.js`, `nav.js`, `main.js`, `settingsui.js`, `playback.js`, `app.js`, `$`, `studios.js`, `groupLive`, `channels.js`, `screens.js`, `library.js`, `Lot « Direct, séries, réglages » (3 déc.)`, `sportdata.js`, `linkMatch`, `com.getcapacitor.PluginCall`, `downloadsui.js`, `sport.test.js`, `.buildUi`, `heroui.js`, `enrich`, `native.js`, `cache.js`?**
-  _High betweenness centrality (0.237) - this node is a cross-community bridge._
+- **Why does `État du projet (au 5 décembre 2026)` connect `État du projet (au 5 décembre 2026)` to `potimarron.lua`, `.dp`, `api.js`, `tmdb.js`, `quality.js`, `detailui.js`, `testbed/android.mjs`, `tvpage.js`, `rows.js`, `nav.js`, `mpv.js`, `main.js`, `.buildPanel`, `settingsui.js`, `playback.js`, `app.js`, `Frames`, `.refresh`, `$`, `groupLive`, `livetv.js`, `screens.js`, `rows.js`, `channels.js`, `Lot « Direct, séries, réglages » (3 déc.)`, `heroui.js`, `sportdata.js`, `downloadsui.js`, `athletes.js`, `com.getcapacitor.PluginCall`, `MiniPlayer.java`, `PlayerActivity`, `sportRows`, `native.js`, `Potimarron : rendu 3D, animation et logos`, `core.test.js`?**
+  _High betweenness centrality (0.277) - this node is a cross-community bridge._
 - **Are the 8 inferred relationships involving `PlayerActivity` (e.g. with `23 déc. 2026 : bascule des lecteurs Android, catalogue nettoyé` and `27 déc. 2026 : film absent de « Poursuivre la lecture » (signalé par Aurèle, Windows)`) actually correct?**
   _`PlayerActivity` has 8 INFERRED edges - model-reasoned connections that need verification._
 - **Should `potimarron.lua` be split into smaller, more focused modules?**
   _Cohesion score 0.05126646403242148 - nodes in this community are weakly interconnected._
-- **Why does `PlayerActivity` connect `.buildUi` to `PlayerActivity.java`, `.dp`, `Icon`, `Frames`, `État du projet (au 5 décembre 2026)`, `FrameGrabber.java`, `groupLive`, `VlcPlayer`, `Lot « Direct, séries, réglages » (3 déc.)`, `android.content.Context`, `Player.Listener`, `PairPlugin.java`, `MiniPlayer.java`, `heroui.js`, `Pick`, `native.js`?**
-  _High betweenness centrality (0.149) - this node is a cross-community bridge._
+- **Why does `PlayerActivity` connect `PlayerActivity` to `PlayerActivity.java`, `.dp`, `detailui.js`, `.buildPanel`, `android.content.Context`, `Frames`, `État du projet (au 5 décembre 2026)`, `.refresh`, `groupLive`, `VlcPlayer`, `Lot « Direct, séries, réglages » (3 déc.)`, `heroui.js`, `MainActivity.java`, `Player.Listener`, `PairPlugin.java`, `MiniPlayer.java`, `Pick`, `native.js`?**
+  _High betweenness centrality (0.157) - this node is a cross-community bridge._
 - **Are the 143 inferred relationships involving `Lot « Direct, séries, réglages » (3 déc.)` (e.g. with `.immersive()` and `NativePlayerPlugin`) actually correct?**
   _`Lot « Direct, séries, réglages » (3 déc.)` has 143 INFERRED edges - model-reasoned connections that need verification._
 - **Should `DownloadService.java` be split into smaller, more focused modules?**
-  _Cohesion score 0.09666666666666666 - nodes in this community are weakly interconnected._
-- **Why does `Lot « Direct, séries, réglages » (3 déc.)` connect `Lot « Direct, séries, réglages » (3 déc.)` to `potimarron.lua`, `.dp`, `api.js`, `tmdb.js`, `detailui.js`, `tvpage.js`, `rows.js`, `nav.js`, `e2e/android.mjs`, `settingsui.js`, `playback.js`, `app.js`, `État du projet (au 5 décembre 2026)`, `$`, `groupLive`, `channels.js`, `screens.js`, `library.js`, `android.content.Context`, `sportdata.js`, `com.getcapacitor.PluginCall`, `.buildUi`, `heroui.js`, `enrich`, `native.js`?**
-  _High betweenness centrality (0.120) - this node is a cross-community bridge._
+  _Cohesion score 0.125 - nodes in this community are weakly interconnected._
+- **Why does `Lot « Direct, séries, réglages » (3 déc.)` connect `Lot « Direct, séries, réglages » (3 déc.)` to `potimarron.lua`, `.dp`, `api.js`, `tmdb.js`, `detailui.js`, `rows.js`, `nav.js`, `.buildPanel`, `settingsui.js`, `playback.js`, `app.js`, `Frames`, `État du projet (au 5 décembre 2026)`, `.refresh`, `$`, `touchui.js`, `groupLive`, `livetv.js`, `screens.js`, `rows.js`, `channels.js`, `heroui.js`, `MainActivity.java`, `sportdata.js`, `com.getcapacitor.PluginCall`, `downloads.test.js`, `play`, `PlayerActivity`, `native.js`?**
+  _High betweenness centrality (0.115) - this node is a cross-community bridge._

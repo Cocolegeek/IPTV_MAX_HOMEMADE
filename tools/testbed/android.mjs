@@ -351,6 +351,43 @@ async function previewShots() {
   await home();
   sheet('APERCU', /^apercu-.*\.png$/, 800, 450, '2x4', 4);
 }
+// Début chargé depuis la fiche (« [debut] ») : du clic sur Lecture à la première image, sans et avec attente sur la fiche, depuis le début puis en reprise.
+async function aheadShots() {
+  const film = (name) => `[...document.querySelectorAll('.card')].find((c) => c._item && c._item.name === '${name}')`;
+  const lines = (...tags) => adb('logcat', '-d', '-v', 'epoch', '-s', ...tags.map((t) => t + ':I')).toString().split('\n').filter((l) => / I Flux/.test(l));
+  const calls = () => readFileSync('shots/serveur.log', 'utf8').split('\n').filter((l) => /film long/.test(l));
+  const once = async (name, stay, label) => {
+    await ev("document.querySelectorAll('.modal').forEach((m) => m._close && m._close())"); await sleep(800);
+    await waitFor(`!!(${film(name)})`);
+    adb('logcat', '-c'); const before = calls().length;
+    await ev(`(${film(name)}).click()`); await waitFor("!!document.querySelector('.modal.detail .btn.primary')");
+    await sleep(stay); const ready = calls().length, button = await ev("document.querySelector('.modal.detail .btn.primary').textContent");
+    const t0 = await ev("(() => { const t = Date.now(); document.querySelector('.modal.detail .btn.primary').click(); return t; })()");
+    let first = null;
+    for (let i = 0; i < 40 && !first; i++) { await sleep(500); first = lines('FluxStart')[0]; }
+    console.log(`debut : ${label} [${button}] : première image ${first ? Math.round(parseFloat(first) * 1000 - t0) + ' ms après le clic' : 'JAMAIS'} ; demandes au serveur ${ready - before} sur la fiche, ${calls().length - ready} ensuite`);
+    for (const l of lines('FluxAhead', 'FluxStart')) console.log('  ' + l.trim().slice(0, 160));
+    await sleep(2000); shot('shots/a.png'); await sleep(20000); shot('shots/b.png'); // au-delà des 15 s chargées d'avance : la suite arrive bien du serveur
+    console.log('  image après 22 s : ' + (alive('shots/a.png', 'shots/b.png').ok ? 'bouge' : 'FIGÉE'));
+    for (const l of calls().slice(before)) console.log('  ' + l);
+  };
+  try {
+    await setup('exo');
+    await ev("document.querySelector('.tab[data-tab=\"movies\"]').click()");
+    for (const [name, stay, label] of [['Banc film long', 100, 'clic immédiat'], ['Banc MP4 standard', 100, 'MP4, clic immédiat'], ['Banc MP4 standard', 9000, 'MP4, fiche affichée 9 s']]) { await once(name, stay, label); await home(); }
+    // Reprise loin dans le film, puis film neuf : la position enregistrée est posée à la main.
+    await once('Banc film long', 100, 'reprise, clic immédiat'); await home();
+    await once('Banc film long', 12000, 'reprise, fiche affichée 12 s'); await home();
+    await ev("localStorage.removeItem('prog'); location.reload()"); await sleep(4000); await waitFor("!!document.querySelector('.tab')", 60000);
+    await ev("document.querySelector('.tab[data-tab=\"movies\"]').click()");
+    await once('Banc film long', 12000, 'début, fiche affichée 12 s'); await home();
+    // Fiche refermée pendant le chargement : il s'arrête.
+    await ev("document.querySelectorAll('.modal').forEach((m) => m._close && m._close())"); await sleep(800); adb('logcat', '-c');
+    await ev(`(${film('Banc MKV deux langues')}).click()`); await sleep(1700); await ev("document.querySelectorAll('.modal').forEach((m) => m._close && m._close())"); await sleep(2500);
+    console.log('debut : fiche refermée aussitôt'); for (const l of lines('FluxAhead')) console.log('  ' + l.trim().slice(0, 160));
+  } catch (e) { console.log('debut : ' + e.message.slice(0, 200)); diag('debut'); }
+}
+if (process.env.SEUL === 'debut') { await aheadShots(); ws.close(); server.kill(); await new Promise((ok) => process.stdout.write('\n', ok)); await sleep(1500); process.exit(0); }
 if (process.env.SEUL === 'apercu') { await previewShots(); ws.close(); server.kill(); await new Promise((ok) => process.stdout.write('\n', ok)); await sleep(1500); process.exit(0); }
 if (process.env.SEUL === 'direct') { // essai court : « [direct] » dans le message du commit
   await liveShots('exo');

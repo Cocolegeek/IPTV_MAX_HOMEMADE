@@ -1,4 +1,5 @@
 // Fiche d’un film ou d’une série, acteurs, saisons, titres proches.
+import { ahead } from './ahead.js';
 import { dlButton, seasonButton, downloadMany, launch, fileUrl } from './downloadsui.js';
 import { fileSize, sumSizes, sizeLabel } from './dlsize.js';
 import { yearSpan, details, collection, person, byDate, cleanTitle, nice, episodeStills, episodePlots } from './tmdb.js';
@@ -473,9 +474,11 @@ export async function open(it, card) {
   };
   if (it.type === 'movie') {
     const pr = progOf(it);
+    const soon = () => ahead(m, [it], 0, pr && pr.t);
     focus(mainBtn(pr && pr.t > 30 ? 'Reprendre à ' + fmt(pr.t) : 'Lecture', () => { leaveFor(m); play(it, [it], 0, pr && pr.t); }), false, onTouch());
+    soon();
     // Plusieurs versions du film : celle qui va démarrer est écrite, et se change ici (le lecteur retient le même choix).
-    setVerUi = verField(m, it.vars, () => chosen(it).id, (id) => { rememberQ(it, id); if (db) db._draw(); }); // le téléchargement suit la version choisie
+    setVerUi = verField(m, it.vars, () => chosen(it).id, (id) => { rememberQ(it, id); if (db) db._draw(); soon(); }); // le téléchargement suit la version choisie
   } else {
     let want = false; // Lecture touchée avant l'arrivée des épisodes : l'épisode part dès que la liste est là
     const wait0 = warm ? null : mainBtn('Lecture', () => { want = true; const b = $('.btn.primary', act); if (b) { b.classList.add('wait'); const l = $('span', b); if (l) l.textContent = 'Chargement…'; } });
@@ -584,10 +587,12 @@ export async function open(it, card) {
       if (list && at < 0) at = list.findIndex((x) => String(x.num) === String(pr.ep.num)); // repris depuis une autre version
       if (at >= 0) {
         mainBtn(`${pr.t > 30 ? 'Reprendre' : 'Continuer'} · S${pr.ep.season} É${pr.ep.num}`, () => { const q = queueOf(pr.ep.season); leaveFor(m); play(q[at], q, at, pr.t > 30 ? pr.t : 0); });
+        ahead(m, queueOf(pr.ep.season), at, pr.t > 30 ? pr.t : 0);
       } else if (seasons.length && info.seasons[seasons[0]].length) {
         // Rien de regardé : le bouton dit précisément ce qui va démarrer.
         const s0 = seasons[0];
         mainBtn(`Lecture · S${s0} É${info.seasons[s0][0].num}`, () => { const q = queueOf(s0); leaveFor(m); play(q[0], q, 0); });
+        ahead(m, queueOf(s0), 0, 0);
       } else { const b = $('.btn.primary', act); if (b) b.remove(); }
       const startS = keepS && info.seasons[keepS] ? keepS : at >= 0 ? pr.ep.season : seasons[0];
       const side = document.documentElement.classList.contains('side');

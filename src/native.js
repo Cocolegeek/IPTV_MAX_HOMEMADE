@@ -31,6 +31,10 @@ export const setTvMode = (on) => player.tvMode({ on }).catch(() => {});
 export const hasMini = isTv && Capacitor.getPlatform() === 'android' && !desktop;
 export const miniPlay = (o) => player.mini({ ...o, userAgent }).catch(() => {});
 export const miniStop = () => player.miniStop().catch(() => {});
+// Début d'une vidéo chargé d'avance (Android) : voir src/ahead.js.
+export const hasAhead = !desktop && Capacitor.getPlatform() === 'android';
+export const aheadLoad = (o) => player.ahead({ ...o, userAgent }).catch(() => {});
+export const aheadStop = () => player.aheadStop().catch(() => {});
 export const onMini = (cb) => { if (hasMini) player.addListener('mini', cb); };
 
 // Bande-annonce : l'image remplit l'écran d'elle-même. Téléphone et tablette : paysage ; ordinateur : plein écran ; TV : télécommande traduite pour YouTube.

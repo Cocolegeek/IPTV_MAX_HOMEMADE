@@ -23,8 +23,13 @@ const parse = (j) => {
 };
 const mem = new Map();
 export const marksOf = (it) => { const k = keyOf(it); return k ? (mem.get(k) || (kv.get('marks', {})[k] || {}).m || it.marks || null) : null; }; // `it.marks` : gardés avec un téléchargement
-export async function loadMarks(it) {
-  const k = keyOf(it); if (!k) return null;
+const running = new Map(); // demande en cours : la lecture attend celle de la fiche au lieu de la refaire
+export function loadMarks(it) {
+  const k = keyOf(it); if (!k) return Promise.resolve(null);
+  if (!running.has(k)) running.set(k, ask(it, k).finally(() => running.delete(k)));
+  return running.get(k);
+}
+async function ask(it, k) {
   const all = kv.get('marks', {}), c = all[k];
   if (c && Date.now() - c.at < (c.m ? TTL : TTL_NONE)) { if (c.m) mem.set(k, c.m); return c.m || null; }
   let m = null, ok = false;
@@ -35,7 +40,7 @@ export async function loadMarks(it) {
     else if (r.status === 404) ok = true;
   } catch { /* hors ligne : on réessaiera */ }
   if (!ok) return c && c.m || null;
-  all[k] = { at: Date.now(), m };
+  const now = kv.get('marks', {}); Object.assign(all, now); all[k] = { at: Date.now(), m };
   const ks = Object.keys(all); if (ks.length > MAX) ks.sort((a, b) => all[a].at - all[b].at).slice(0, ks.length - MAX).forEach((x) => delete all[x]);
   kv.set('marks', all); if (m) mem.set(k, m);
   return m;

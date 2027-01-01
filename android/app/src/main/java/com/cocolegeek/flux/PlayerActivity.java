@@ -56,6 +56,7 @@ import androidx.media3.common.Timeline;
 import androidx.media3.common.text.Cue;
 import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
@@ -90,6 +91,7 @@ public class PlayerActivity extends AppCompatActivity {
     private VLCVideoLayout vlcVideo; // image VLC (null avec ExoPlayer)
     private VlcPlayer vlc; // le même objet que player quand le moteur est VLC
     private int vlcResize = AspectRatioFrameLayout.RESIZE_MODE_FIT;
+    private long startedAt; // ouverture du lecteur, pour le journal FluxStart
     private boolean everReady; // la lecture a démarré au moins une fois
     private SubtitleView subs;
     private boolean live;
@@ -2840,10 +2842,26 @@ public class PlayerActivity extends AppCompatActivity {
 
     /** Le même lecteur pour le plein écran et pour la vignette de la page Chaînes (MiniPlayer) : l'un reprend l'autre sans recharger. */
     static ExoPlayer createExo(Context app, boolean live, String agent, int buffer) {
+        return createExo(app, live, http(agent), buffer);
+    }
+
+    static DefaultHttpDataSource.Factory http(String agent) {
         // Délais plus larges que les 8 s par défaut : les serveurs IPTV répondent parfois lentement, surtout au changement de chaîne.
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(15000).setReadTimeoutMs(15000);
         if (agent != null) http.setUserAgent(agent);
+        return http;
+    }
+
+    static DefaultMediaSourceFactory sources(Context app, DataSource.Factory source, int tries) {
+        return new DefaultMediaSourceFactory(app, new DefaultExtractorsFactory()
+                // Flux MPEG-TS des fournisseurs IPTV : démarrage et reprise plus tolérants.
+                .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS))
+                .setDataSourceFactory(source)
+                .setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy(tries));
+    }
+
+    private static ExoPlayer createExo(Context app, boolean live, DataSource.Factory source, int buffer) {
         // Décodeur FFmpeg en secours pour les sons que l'appareil ne sait pas lire (AC3, E-AC3, DTS…).
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(app) {
             @Override
@@ -2862,12 +2880,8 @@ public class PlayerActivity extends AppCompatActivity {
                 .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(buffer, live ? 180000 : buffer * 2, 2500, 5000)
                         .setTargetBufferBytes(live ? 48 * 1024 * 1024 : C.LENGTH_UNSET)
                         .setBackBuffer(live ? 60000 : 20000, true).build()) // films : 20 s déjà vues gardées en mémoire, un petit retour en arrière est instantané
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(app, new DefaultExtractorsFactory()
-                        // Flux MPEG-TS des fournisseurs IPTV : démarrage et reprise plus tolérants.
-                        .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS))
-                        .setDataSourceFactory(http)
-                        // Segments HLS : 6 essais (au lieu de 3) avant d'abandonner, pour traverser un petit trou du serveur.
-                        .setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy(6)))
+                // Segments HLS : 6 essais (au lieu de 3) avant d'abandonner, pour traverser un petit trou du serveur.
+                .setMediaSourceFactory(sources(app, source, 6))
                 .setSeekBackIncrementMs(10000)
                 .setSeekForwardIncrementMs(10000)
                 .build();
@@ -2876,6 +2890,8 @@ public class PlayerActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        startedAt = android.os.SystemClock.uptimeMillis();
+        Ahead.stop(); // la connexion revient au lecteur
         String agent = getIntent().getStringExtra("userAgent");
         int buffer = Math.max(10, getIntent().getIntExtra("buffer", 30));
         // Lancé en secours de l'autre moteur : une erreur s'affiche au lieu de repartir dans l'autre sens.
@@ -2901,7 +2917,7 @@ public class PlayerActivity extends AppCompatActivity {
             player = vlc;
             vlc.setSubtitleDelay(subDelayUs);
         } else {
-            player = mini != null ? mini : createExo(getApplicationContext(), live, agent, buffer * 1000);
+            player = mini != null ? mini : createExo(getApplicationContext(), live, live ? http(agent) : Ahead.reading(getApplicationContext(), urls, http(agent)), buffer * 1000);
         }
         int maxQuality = getIntent().getIntExtra("maxQuality", 0);
         if (maxQuality > 0) {
@@ -2956,6 +2972,7 @@ public class PlayerActivity extends AppCompatActivity {
         player.addListener(events = new Player.Listener() {
             @Override
             public void onPlayerError(PlaybackException error) {
+                Ahead.forget();
                 // Pause ou retard plus longs que la fenêtre du direct : on reprend au direct.
                 if (live && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                     player.seekToDefaultPosition();
@@ -3017,6 +3034,7 @@ public class PlayerActivity extends AppCompatActivity {
 
             @Override
             public void onRenderedFirstFrame() {
+                if (startedAt > 0) { android.util.Log.i("FluxStart", "première image en " + (android.os.SystemClock.uptimeMillis() - startedAt) + " ms"); startedAt = 0; }
                 if (liveScrub) {
                     handler.removeCallbacks(liveFree);
                     liveBusy = false;

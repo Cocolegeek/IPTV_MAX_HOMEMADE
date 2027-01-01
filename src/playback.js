@@ -23,7 +23,7 @@ import { app, panes, showTab, clearCat, picked, leaveDownloads } from './app.js'
 import { trouble, busyLine } from './subscription.js';
 import { confirmPop } from './ui.js';
 import * as dls from './downloads.js';
-const dlLocal = (x) => { if (x.type === 'live') return ''; const f = dls.localUrl(x.type === 'ep' ? x : src(x)); return f; };
+export const dlLocal = (x) => { if (x.type === 'live') return ''; const f = dls.localUrl(x.type === 'ep' ? x : src(x)); return f; };
 import { log } from './log.js';
 import { stopPreview } from './preview.js';
 import { releaseMini, miniBack, miniWanted } from './mini.js';
@@ -119,6 +119,8 @@ export const rememberQ = (it, variantId) => { const m = liveQ(); m[qk(it)] = var
 const LIVE_CAP = 1080;
 export const chosen = (x) => ((x.type === 'live' || x.type === 'movie') && x.vars ? pickVariant(x, S.st.maxQuality || LIVE_CAP, liveQ()[qk(x)]) : null);
 export const src = (x) => { const v = chosen(x); return v ? { ...x, id: v.id, arch: v.arch, ext: v.ext || x.ext } : x; };
+// Adresse d'un film ou d'un épisode : la même pour la lecture et pour le chargement d'avance (src/ahead.js), sinon il ne servirait pas.
+export const vodUrl = (x) => api.streamUrl(S.acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), S.st);
 function showLoading(title) {
   if (!S.ldg) S.ldg = h('<div class="ldg"><i></i><b></b></div>');
   $('b', S.ldg).textContent = title || '';
@@ -174,7 +176,7 @@ async function playOnDevice(q, i, resume) {
   }
   try {
     const opts = {
-      urls: list.map((x) => dlLocal(x) || api.streamUrl(S.acct, x.type === 'ep' ? { ...x, type: 'series' } : src(x), auto ? { ...S.st, liveFormat: 'm3u8' } : S.st)),
+      urls: list.map((x) => dlLocal(x) || (isLive ? api.streamUrl(S.acct, src(x), auto ? { ...S.st, liveFormat: 'm3u8' } : S.st) : vodUrl(x))),
       alts: list.map((x) => (x.type === 'live' && auto ? api.streamUrl(S.acct, src(x), { ...S.st, liveFormat: 'ts' }) : '')),
       // Qualités d'une chaîne (HD, Full HD, 4K…) : le lecteur permet de passer de l'une à l'autre.
       variants: list.map((x) => ((x.type === 'live' || x.type === 'movie') && x.vars && !dlLocal(x) ? JSON.stringify({ cur: Math.max(0, x.vars.findIndex((v) => v.id === src(x).id)), kind: x.type, list: x.vars.map((v) => ({ l: v.label, u: api.streamUrl(S.acct, { type: x.type, id: v.id, ext: v.ext || x.ext }, auto ? { ...S.st, liveFormat: 'm3u8' } : S.st), a: x.type === 'live' && auto ? api.streamUrl(S.acct, { type: 'live', id: v.id }, { ...S.st, liveFormat: 'ts' }) : '' })) }) : '')),
