@@ -6,7 +6,9 @@ html{overflow-x:hidden}
 .lp main{width:100%;max-width:none;margin:0}
 
 .bar{position:fixed;z-index:5;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:.9rem 1.25rem;padding-top:calc(.9rem + env(safe-area-inset-top,0px));transition:background .3s}
-.scrolled .bar{background:linear-gradient(var(--bg) 75%,rgba(8,9,13,0))}
+.scrolled .bar{background:var(--bg)}
+.scrolled .bar::after{content:"";position:absolute;top:100%;left:0;right:0;height:1.5rem;background:linear-gradient(var(--bg),rgba(8,9,13,0));pointer-events:none}
+.go,.vs{display:none}
 .brand{display:flex;align-items:center}
 .brand img{width:2.5rem;height:2.5rem;margin-right:.7rem}
 .brand .wm{font-size:1.05rem}
@@ -70,6 +72,7 @@ html{overflow-x:hidden}
 
 /* ---------- télécharger ---------- */
 .land{padding:0 1.25rem;scroll-margin-top:5rem}
+#telecharger{padding-top:1rem}
 .land h2{text-align:center}
 .tiles{display:flex;flex-wrap:wrap;justify-content:center;list-style:none;margin:0 -.5rem}
 .tile{display:flex;flex-direction:column;width:100%;max-width:24rem;margin:0 .5rem 1rem;padding:1rem 1rem 1.25rem;border-radius:1.4rem;background:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,.018));box-shadow:inset 0 0 0 1px var(--line)}
@@ -159,4 +162,60 @@ td{font-size:.8125rem;line-height:1.3}
   .dots i{display:block}
   .shade{width:40%;background:linear-gradient(90deg,var(--bg) 0,rgba(8,9,13,.85) 55%,rgba(8,9,13,0))}
   .pin:not([data-ch="0"]) .shade{opacity:1}
+}
+
+/* ---------- téléphone : un seul écran, pas de long défilement ---------- */
+.story .marks{display:none}
+.story:not(.scrolled) .bar{background:linear-gradient(var(--bg) 30%,rgba(8,9,13,0))}
+.story .land{scroll-margin-top:6rem}
+.story .pin{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.story .pill{opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+.story.past .pill,.no3d .pill{opacity:1;visibility:visible}
+.story .go{position:absolute;z-index:4;left:1.25rem;right:1.25rem;bottom:calc(.9rem + env(safe-area-inset-bottom,0px));display:flex;align-items:center;justify-content:center;height:3.25rem;max-width:24rem;margin:0 auto;border-radius:2rem;background:var(--red);font-size:1.0625rem;font-weight:700}
+.story .go:active{transform:scale(.98)}
+.no3d .go{display:none}
+.story .cap .cta{display:none}
+.story .cap{bottom:calc(6.4rem + env(safe-area-inset-bottom,0px));transform:translateX(1.5rem)}
+.story .cap.on{transform:none}
+.story .cap h1{margin:0 auto;font-size:1.75rem}
+.story .cap h2{font-size:1.75rem}
+.story .cap p{margin-top:.25rem;font-size:.9375rem}
+.story .dots{bottom:calc(4.6rem + env(safe-area-inset-bottom,0px));left:1.25rem;right:1.25rem}
+.story .dots button{flex:1;min-width:0;max-width:3.5rem;height:1.5rem;padding:0 .15rem}
+.story .dots span{display:none}
+.story .dots i{position:relative;display:block;overflow:hidden;width:100%;height:3px;border-radius:3px;background:rgba(255,255,255,.22)}
+.story .dots .done i{background:rgba(255,255,255,.75)}
+.story .dots i::after{content:"";position:absolute;top:0;bottom:0;left:0;width:0;background:#fff}
+.story .dots .on:not(.play) i{background:#fff}
+.story .dots .play i::after{width:100%;transition:width var(--ms) linear}
+.story .dots .play i{background:rgba(255,255,255,.22)}
+.story .shade{display:none}
+@media (max-height:600px) and (min-aspect-ratio:3/2){
+  .story .cap,.story .cap.accroche{left:4vw;right:auto;bottom:auto;width:30vw;text-align:left}
+  .story .cap{transform:translate(1.5rem,-50%)}
+  .story .cap.on{transform:translateY(-50%)}
+  .story .go{left:4vw;right:auto;width:30vw;height:2.75rem;bottom:1.5rem}
+  .story .dots{left:38vw;bottom:.4rem}
+}
+
+/* Sur téléphone : les trois téléchargements tiennent sur un écran, image à gauche, boutons à droite. */
+@media (max-width:699px){
+  .tile{flex-direction:row;align-items:center;max-width:32rem;padding:.75rem;margin-bottom:.75rem}
+  .tile .shot{flex:none;width:42%;margin-right:.75rem}
+  .tile .acts{flex:1;margin:0}
+  .tile{flex-wrap:wrap}
+  .tile .then{width:100%}
+
+  /* Comparatif : Potimarron face à un seul lecteur à la fois, choisi au-dessus. */
+  .vs{display:flex;justify-content:center;margin:0 -.25rem 1rem}
+  .vs button{flex:1;display:flex;align-items:center;justify-content:center;height:3.25rem;margin:0 .25rem;border:0;border-radius:.9rem;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--line);color:inherit;font:700 .8125rem/1 "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer;opacity:.5;transition:opacity .2s,box-shadow .2s}
+  .vs button[aria-pressed=true]{opacity:1;box-shadow:inset 0 0 0 2px #fff;background:rgba(255,255,255,.1)}
+  .vs img{width:2.1rem;height:2.1rem;border-radius:.5rem;object-fit:contain}
+  .tbl tr>*:nth-child(n+3){display:none}
+  .tbl[data-vs="3"] tr>*:nth-child(3),.tbl[data-vs="4"] tr>*:nth-child(4),.tbl[data-vs="5"] tr>*:nth-child(5),.tbl[data-vs="6"] tr>*:nth-child(6){display:table-cell}
+  .tbl th:first-child{width:46%;font-size:.875rem;line-height:1.3;padding:.75rem .5rem .75rem .25rem;white-space:normal}
+  .tbl th small{font-size:.6875rem}
+  .tbl td{font-size:.875rem;padding:.75rem .25rem}
+  .dsg td,.dsg .me,.dsg td:not(.me){font-size:.875rem}
+  .tbl .y,.tbl .n{width:1.25rem;height:1.25rem}
 }

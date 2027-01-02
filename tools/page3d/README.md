@@ -11,3 +11,4 @@
 
 `site/` est copié sur le site par `pages.yml` après la construction : rien de lourd ne part dans les applications. Voir la page en local : `mkdir -p /tmp/site && cp -r public/. site/. /tmp/site && python3 -m http.server 4190 -d /tmp/site`.
 Après les captures principales, `node nav.cjs tv pc phone` photographie la sélection qui avance (effet vidéo).
+`node prof.cjs tv pc phone` photographie la gestion des profils (avec portraits).

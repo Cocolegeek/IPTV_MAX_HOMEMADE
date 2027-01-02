@@ -765,3 +765,10 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - « Gérer les foyers » (version suivante) : nom facultatif pour n'importe quel foyer (`foyerName`, sinon ses prénoms) ; suppression de celui de l'appareil seulement, s'il en reste un autre (`foyerDrop`) : sa liste est remplacée par `gone`, ses reprises sont effacées, ses autres appareils redemandent leur foyer à la synchronisation suivante (`onFoyerGone`, `foyerAsk`), jamais pendant une lecture. Une version d'avant les foyers encore dans celui d'origine le recrée avec ses profils locaux.
 - Un foyer sans profil n'est pas montré. Toute personne qui a les codes voit les prénoms des foyers et peut en rejoindre un.
 - Vu en Chromium (télé aux flèches, ordinateur, téléphone) avec le vrai code du Worker et un stockage simulé ; pas sur appareils réels.
+
+## 2 janv. 2027 : page Télécharger sur téléphone, gestion des profils
+- Demande de Corentin : meilleur responsive et animation sur téléphone, montrer la gestion des profils, retirer les mots inutiles (Télé, Téléphone), revoir le comparatif sur téléphone ; le long défilement convertit mal, plutôt un défilement horizontal, automatique si on ne touche à rien.
+- Sous 900 px de large ou 600 px de haut : un seul écran, sept écrans à balayer (toucher à gauche ou à droite aussi), avance seule, attend 9 s après un geste, s'arrête doigt posé ; « Télécharger » toujours en bas ; les trois téléchargements en lignes compactes. Ordinateur : défilement gardé.
+- Comparatif sous 700 px : Potimarron face à un seul lecteur, choisi par son logo.
+- Chapitre profils : Qui regarde ?, Gérer les profils, modification, choix de l'image (`tools/page3d/captures/prof.cjs`), avec les portraits des licences.
+- Vérifié dans Chromium avec de vrais évènements tactiles (385×760, 360×640, 844×390, 820×1180, 1440×900) ; aucun appareil réel.
