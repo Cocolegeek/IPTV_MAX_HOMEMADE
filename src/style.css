@@ -2571,7 +2571,7 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
 .avp .d-close{position:static;-webkit-flex:0 0 auto;flex:0 0 auto}
 .avp-h h1{white-space:nowrap}
 .whoed .btn.focus{-webkit-transform:none;transform:none}
-.avp-tv .avp-in{padding-top:1.6rem}.avp-tv .avp-h{padding-bottom:.6rem}
+.avp-tv .avp-in{padding-top:1.6rem}.avp-tv .avp-h{padding-bottom:1.1rem}
 .avp-tv .row-scroll{padding-top:.7rem;padding-bottom:.9rem}
 .avp-tv .av .who-f{width:9.6rem;height:9.6rem}.avp-tv .av{margin-right:1.4rem}
 @media (max-height:480px){.whoed:not(.tvl) .who-pick em{width:1.6rem;height:1.6rem}.whoed:not(.tvl) .who-pick svg{width:.85rem;height:.85rem}.whoed:not(.tvl) .cf-b{margin-bottom:.5rem}
@@ -2610,3 +2610,16 @@ html.touch:not(.low) .card .clogo::before{content:'';position:absolute;top:0;rig
 .mv-p .ric{position:relative;top:auto;left:auto;display:block;-webkit-flex:0 0 auto;flex:0 0 auto;width:2.5rem;height:2.5rem;margin:0 1rem 0 0;-webkit-transform:none;transform:none}
 .opt.mv-p{padding-left:1rem;padding-top:.6rem;padding-bottom:.6rem;-webkit-justify-content:flex-start;justify-content:flex-start}
 .mv-p .ric .who-f{width:100%;height:100%;margin:0;border-radius:.6rem;font-size:1rem;box-shadow:none}
+/* Changer l'ordre des profils : le portrait pris se soulève, les autres s'écartent. Deux rangées ou plus : portraits un peu plus petits, pour que le titre garde de l'air. */
+@media (max-height:760px) and (min-width:641px){.who.m2:not(.foyers) .who-p{width:7rem;margin-bottom:1.1rem}.who.m2:not(.foyers) .who-l .who-f{width:7rem;height:7rem;border-radius:1.6rem;font-size:2.8rem}.who.m2:not(.foyers) .who-p>span{margin-top:.65rem}.who.m2:not(.foyers) h1{margin-bottom:1.6rem;font-size:2rem}.who.m2:not(.foyers) .who-m{margin-top:.4rem}}
+.who.edit .who-p{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.who.moving .who-f em{display:none}
+.who.moving .who-f{color:#fff}
+.who.moving .who-p:not(.grab)>.who-f{opacity:.5}
+.who.moving .who-p:not(.grab)>span{opacity:.55}
+.who-p.grab{position:relative;z-index:3}
+.who.moving .grab .who-f,.touch .who.moving .grab .who-f{-webkit-transform:scale(1.14);transform:scale(1.14);box-shadow:0 0 0 .2rem #fff,0 1.8rem 3.4rem rgba(0,0,0,.6)}
+.who.held .who-p:not(.grab){pointer-events:none}
+.who.held .grab{cursor:-webkit-grabbing;cursor:grabbing}
+.whoed .ed-mv{display:block;width:100%;margin-top:.7rem}
+@media (max-height:480px){.whoed:not(.tvl) .ed-mv{margin-top:.3rem}}

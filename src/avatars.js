@@ -3,6 +3,8 @@
 // Fait avec `tools/avatars` (voir son README).
 import { kv } from './store.js';
 import { idbGet, idbSet } from './cache.js';
+import { GENERIC } from './generic.js';
+export { GENERIC };
 
 // Par licence : nom, logo (visuel, hauteur affichée en rem, tout en blanc, zones à effacer : sous-titre du film, en parts du logo), couleur du fond, couleur du profil. Par personnage : identifiant, nom, visuel, carré à garder (gauche, côté en parts de la largeur ; haut en part de la hauteur), lumière (rouge, vert, bleu).
 export const AVATARS = [
@@ -182,14 +184,17 @@ const TMDB = 'https://image.tmdb.org/t/p';
 const V = 3;
 const SIZE = 512; // net sur un écran 4K
 const find = (id) => { for (const g of AVATARS) for (const x of g.list) if (x.id === id) return x; return null; };
+// Images génériques : livrées toutes faites avec l'application.
+const own = (id) => { for (const g of GENERIC) for (const x of g.list) if (x.id === id) return x; return null; };
 // Image déjà prête, sans attendre (celles des profils) ; vide sinon.
 const ready = {};
 const kept = () => { const o = kv.get('avs', null); return o && o.v === V ? o.l : {}; };
-export const avatarUrl = (id) => (id && find(id) && (ready[id] || kept()[id])) || '';
-export const avatarTint = (id) => { const x = find(id); return x ? x.c : null; };
+export const avatarUrl = (id) => (id && own(id) ? `./avg/${id}.webp` : id && find(id) && (ready[id] || kept()[id])) || '';
+export const avatarTint = (id) => { const x = own(id) || find(id); return x ? x.c : null; };
 
 const pending = {};
 export function avatarLoad(id) {
+  if (own(id)) return Promise.resolve(avatarUrl(id));
   const x = find(id);
   if (!x) return Promise.resolve('');
   return pending[id] || (pending[id] = make(x).then((u) => { delete pending[id]; ready[id] = u; return u; }, () => { delete pending[id]; return ''; }));
@@ -246,6 +251,6 @@ export async function logoLoad(g) {
 let turn = Promise.resolve();
 export const avatarKeep = (ids) => (turn = turn.then(async () => {
   const l = {};
-  for (const id of ids) if (id && !l[id]) { const u = avatarUrl(id) || await avatarLoad(id); if (u) l[id] = u; }
+  for (const id of ids) if (id && !l[id] && !own(id)) { const u = avatarUrl(id) || await avatarLoad(id); if (u) l[id] = u; }
   kv.set('avs', { v: V, l });
 }).catch(() => {}));

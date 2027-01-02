@@ -13,3 +13,8 @@ Depuis un dossier de travail vide, hors du dépôt : `pip install pillow numpy o
 Le bord du détourage reprend les couleurs du personnage et non celles de l'ancien décor : même recette dans `comp()` (Python) et `make()` (`avhead.js`), à changer ensemble.
 
 Augmenter `V` dans `avhead.js` dès qu'une image déjà publiée change, sinon les appareils gardent l'ancienne. Logos et noms : `gen.py`.
+
+## Images génériques
+`generic.py` compose les animaux et les planètes, livrés dans `public/avg` et listés dans `src/generic.js`, rangés avant les franchises.
+- Animaux : photos Unsplash (licence Unsplash : usage, modification et redistribution libres, sans attribution obligatoire), identifiants dans `generic.py`.
+- Planètes : photos de la NASA, domaine public, prises sur Wikimedia Commons : `The_Earth_seen_from_Apollo_17.jpg`, `Mars_Valles_Marineris.jpeg`, `Jupiter_and_its_shrunken_Great_Red_Spot.jpg`, `Saturn_during_Equinox.jpg`.

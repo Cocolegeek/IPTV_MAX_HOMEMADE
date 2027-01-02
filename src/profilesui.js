@@ -1,6 +1,6 @@
 // « Qui regarde ? » : choisir, ajouter et modifier un profil. À l'ouverture dès qu'il y a deux profils, et depuis Réglages › Compte › Profils.
-import { profiles, currentProfile, canDrop, nameError, addProfile, renameProfile, useProfile, dropProfile, tintOf, freeTint } from './profiles.js';
-import { AVATARS, avatarUrl, avatarTint, avatarLoad, avatarKeep, logoLoad } from './avatars.js';
+import { profiles, currentProfile, canDrop, nameError, addProfile, renameProfile, useProfile, dropProfile, moveProfile, tintOf, freeTint } from './profiles.js';
+import { AVATARS, GENERIC, avatarUrl, avatarTint, avatarLoad, avatarKeep, logoLoad } from './avatars.js';
 import { markUrl } from './pumpkin.js';
 import { syncStart, syncStop, syncList, syncActive } from './sync.js';
 import { focus, current } from './nav.js';
@@ -76,6 +76,113 @@ function whoScreen(done, from, fresh) {
     if (!from || !from.isConnected) return;
     focus(from, false);
   };
+  // Changer l'ordre : le portrait pris suit les flèches, la souris ou le doigt ; OK (ou relâcher) le pose, Retour le remet à sa place.
+  let moving = null, quiet = 0;
+  const low = document.documentElement.classList.contains('low');
+  const slots = () => [...list.children].filter((x) => x._id);
+  const place = (i) => {
+    const { b } = moving, l = slots(), n = l.indexOf(b);
+    if (i < 0 || i >= l.length || i === n) return;
+    const was = l.map((x) => x.getBoundingClientRect());
+    list.insertBefore(b, i > n ? l[i].nextSibling : l[i]);
+    if (low) return;
+    const go = l.map((x, k) => {
+      if (x === b && moving.held) return null;
+      x.style.transition = 'none'; x.style.transform = '';
+      const z = x.getBoundingClientRect(), dx = was[k].left - z.left, dy = was[k].top - z.top;
+      if (dx || dy) x.style.transform = `translate(${dx}px,${dy}px)`;
+      return x;
+    }).filter(Boolean);
+    list.getBoundingClientRect();
+    go.forEach((x) => { x.style.transition = 'transform .24s cubic-bezier(.2,.8,.2,1)'; x.style.transform = ''; });
+  };
+  const arrows = (e) => {
+    const d = { 37: 'left', 39: 'right', 38: 'up', 40: 'down' }[e.keyCode];
+    if (!d && e.keyCode !== 9) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!moving || moving.held || !d || (e.repeat && Date.now() - moving.t < 160)) return;
+    moving.t = Date.now();
+    const l = slots(), n = l.indexOf(moving.b), me = l[n];
+    if (d === 'left' || d === 'right') place(n + (d === 'left' ? -1 : 1));
+    else { // ligne voisine, à la place la plus proche
+      const s = d === 'up' ? -1 : 1, far = l.filter((x) => (x.offsetTop - me.offsetTop) * s > 4);
+      const top = far.length && Math[s < 0 ? 'max' : 'min'](...far.map((x) => x.offsetTop));
+      const to = far.filter((x) => x.offsetTop === top).sort((a, z) => Math.abs(a.offsetLeft - me.offsetLeft) - Math.abs(z.offsetLeft - me.offsetLeft))[0];
+      if (to) place(l.indexOf(to));
+    }
+    focus(moving.b);
+  };
+  const grab = (b) => {
+    moving = { b, t: 0 };
+    v.classList.add('moving'); b.classList.add('grab');
+    b.setAttribute('aria-label', 'Déplacer ' + b.textContent);
+    $('h1', v).textContent = 'Changer l’ordre';
+    addEventListener('keydown', arrows, true);
+    focus(b, false);
+  };
+  const settle = (keepIt) => {
+    const { b } = moving, l = slots(), after = l[l.indexOf(b) + 1];
+    moving = null;
+    removeEventListener('keydown', arrows, true);
+    v.classList.remove('moving', 'held');
+    if (keepIt) moveProfile(b._id, after ? after._id : null);
+    focus(draw(b._id), false);
+  };
+  // Glisser un portrait : à la souris tout de suite, au doigt après un appui long (un geste rapide fait défiler la page).
+  const dragOn = (b) => {
+    let p = null, hold = 0;
+    const start = () => {
+      const r = b.getBoundingClientRect();
+      if (moving && moving.b !== b) return;
+      if (!moving) grab(b);
+      moving.held = true; v.classList.add('held');
+      p.gx = p.x - r.left; p.gy = p.y - r.top;
+      b.style.transition = 'none';
+      if (navigator.vibrate && p.touch) navigator.vibrate(12);
+    };
+    const follow = () => {
+      if (p.y < 60) v.scrollTop -= 10; else if (p.y > innerHeight - 60) v.scrollTop += 10;
+      const put = () => { b.style.transform = ''; const r = b.getBoundingClientRect(); b.style.transform = `translate(${p.x - p.gx - r.left}px,${p.y - p.gy - r.top}px)`; return r; };
+      const r = put(), x = p.x - p.gx - r.left + b.offsetLeft, y = p.y - p.gy - r.top + b.offsetTop, l = slots();
+      const far = (s) => Math.hypot(s.offsetLeft - x, s.offsetTop - y), to = l.reduce((a, s) => (far(s) < far(a) ? s : a), b);
+      if (to !== b) { place(l.indexOf(to)); put(); }
+    };
+    const move = (x, y) => { p.x = x; p.y = y; if (moving && moving.held) follow(); };
+    const end = () => {
+      clearTimeout(hold);
+      const on = moving && moving.held && moving.b === b;
+      p = null;
+      if (!on) return false;
+      quiet = Date.now() + 400;
+      b.style.transition = 'transform .18s ease-out'; b.style.transform = '';
+      setTimeout(() => { if (moving && moving.b === b) settle(true); }, low ? 0 : 180);
+      return true;
+    };
+    b.addEventListener('mousedown', (e) => {
+      if (!edit || e.button || p || Date.now() < quiet) return;
+      const x0 = e.clientX, y0 = e.clientY;
+      p = { x: x0, y: y0 };
+      const mm = (ev) => { if (!p) return; if (!(moving && moving.held)) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 7) return; start(); } if (moving && moving.held) move(ev.clientX, ev.clientY); };
+      const mu = () => { removeEventListener('mousemove', mm); removeEventListener('mouseup', mu); end(); };
+      addEventListener('mousemove', mm); addEventListener('mouseup', mu);
+    });
+    b.addEventListener('touchstart', (e) => {
+      if (!edit || e.touches.length > 1 || Date.now() < quiet) return;
+      const t = e.touches[0];
+      p = { x: t.clientX, y: t.clientY, touch: true };
+      p.x0 = p.x; p.y0 = p.y;
+      hold = setTimeout(() => { if (p && edit) start(); }, moving ? 0 : 260);
+    }, { passive: true });
+    b.addEventListener('touchmove', (e) => {
+      if (!p) return;
+      const t = e.touches[0];
+      if (moving && moving.held) { e.preventDefault(); move(t.clientX, t.clientY); } else if (Math.hypot(t.clientX - p.x0, t.clientY - p.y0) > 9) { clearTimeout(hold); p = null; }
+    }, { passive: false });
+    b.addEventListener('touchend', (e) => { if (end()) e.preventDefault(); });
+    b.addEventListener('touchcancel', end);
+  };
+  list.addEventListener('contextmenu', (e) => { if (edit) e.preventDefault(); });
+  list.addEventListener('dragstart', (e) => e.preventDefault());
   const draw = (id) => {
     $('h1', v).textContent = edit ? 'Gérer les profils' : 'Qui regarde ?';
     manage.textContent = edit ? 'Terminé' : 'Gérer les profils';
@@ -84,10 +191,11 @@ function whoScreen(done, from, fresh) {
     let at = null;
     profiles().forEach((p) => {
       const b = h(`<button data-f class="who-p" aria-label="${edit ? 'Modifier ' : ''}${esc(p.name)}"><i class="who-f" style="${look(tintOf(p), p.a)}">${mark(p.a)}<em>${PEN}</em></i><span>${esc(p.name)}</span></button>`);
-      b.onclick = () => (edit ? editDlg(p, b, redraw, () => {
+      b.onclick = () => (Date.now() < quiet ? 0 : moving ? (place(slots().indexOf(b)), settle(true)) : edit ? editDlg(p, b, redraw, () => {
         if (!done && p.id === currentProfile().id) return remove(p);
         dropProfile(p); redraw();
-      }) : enter(p, b));
+      }, 0, 0, false, () => grab(slots().filter((x) => x._id === p.id)[0])) : enter(p, b));
+      dragOn(b);
       b._tint = tintOf(p); b._id = p.id;
       if (p.a && !avatarUrl(p.a)) avatarLoad(p.a).then((u) => { if (u) { const f = b.querySelector('.who-f'); f.style.cssText = look(tintOf(p), p.a); const i = f.querySelector('img'); if (i) i.remove(); keep(); } });
       list.appendChild(b);
@@ -95,8 +203,9 @@ function whoScreen(done, from, fresh) {
     });
     const add = h(`<button data-f class="who-p"><i class="who-f add">${PLUS}</i><span>Ajouter</span></button>`);
     // Nouveau : l'image d'abord (Passer = potimarron), puis le prénom, et on entre.
-    add.onclick = () => pickAvatar(null, freeTint(), add, (a, c) => editDlg(null, add, (p) => { redraw(p); if (!edit) enter(p, list.querySelector('.who-p.focus')); }, null, a, c));
+    add.onclick = () => !moving && pickAvatar(null, freeTint(), add, (a, c) => editDlg(null, add, (p) => { redraw(p); if (!edit) enter(p, list.querySelector('.who-p.focus')); }, null, a, c));
     list.appendChild(add);
+    v.classList.toggle('m2', list.children.length > 5);
     return at || list.firstChild;
   };
   // Après un changement : mêmes places, sans rejouer l'apparition.
@@ -106,15 +215,15 @@ function whoScreen(done, from, fresh) {
     if (!done && p) changed(p); else keep();
   };
   const setEdit = (on) => { edit = on; list.classList.add('still'); draw(); };
-  manage.onclick = () => { setEdit(!edit); focus(edit ? list.firstChild : manage, false); };
-  v._back = () => { if (going) return; if (edit) { setEdit(false); focus(manage, false); return; } if (done) return 'exit'; close(); };
+  manage.onclick = () => { if (moving) return settle(true); setEdit(!edit); focus(edit ? list.firstChild : manage, false); };
+  v._back = () => { if (going) return; if (moving) { if (!moving.held) settle(false); return; } if (edit) { setEdit(false); focus(manage, false); return; } if (done) return 'exit'; close(); };
   const first = draw();
   app.appendChild(v);
   focus(first, false);
   if (fresh) { const p = currentProfile(); editDlg(p, first, () => { redraw(currentProfile()); enter(currentProfile(), list.querySelector('.who-p.focus')); }, null, '', 0, true); }
   // Profils ajoutés, modifiés ou supprimés sur un autre appareil : la liste suit, sans gêner un choix ou une fiche en cours.
   v._fresh = () => {
-    if (going || document.querySelector('.modal.pickopt')) return;
+    if (going || moving || document.querySelector('.modal.pickopt')) return;
     const c = current(), at = [...list.children].indexOf(c), id = c && c._id;
     list.classList.add('still');
     const d = draw(id);
@@ -132,11 +241,11 @@ export function profilesFresh(gone) {
 export const profilesView = (from) => whoScreen(null, from && from.nodeType ? from : current());
 
 // Nouveau profil (`p` vide) ou modification : couleur, prénom, suppression.
-function editDlg(p, from, ok, drop, pic0, tint0, fresh) {
+function editDlg(p, from, ok, drop, pic0, tint0, fresh, move) {
   let tint = p ? tintOf(p) : tint0, pic = p ? p.a || '' : pic0, name = p && !fresh ? p.name : ''; // `fresh` : premier profil d'un foyer neuf, sans prénom encore
   const field = isTv ? '<button data-f class="fld act"><span class="ft"></span></button>'
     : `<input data-f class="cp-q" maxlength="30" placeholder="Prénom" aria-label="Prénom" autocapitalize="words" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="done" value="${esc(name)}">`;
-  const m = h(`<div class="modal pickopt pop whoed${isTv ? ' tvl' : ''}" role="dialog" aria-label="${p ? 'Modifier le profil' : 'Nouveau profil'}"><div class="cp-in"><button data-f class="btn d-close" aria-label="Fermer">✕</button><div class="lc-form"><button data-f class="who-pick" aria-label="Choisir une image"><i class="who-f"></i><em>${PEN}</em></button>${field}<p class="meta cf-t" role="alert"></p><div class="cf-b"><button data-f class="btn cf-ok">${p ? 'Enregistrer' : 'Ajouter'}</button></div>${p && canDrop() ? '<button data-f class="btn ed-del">Supprimer</button>' : ''}</div>${isTv ? '<div class="lc-kb"></div>' : ''}</div></div>`);
+  const m = h(`<div class="modal pickopt pop whoed${isTv ? ' tvl' : ''}" role="dialog" aria-label="${p ? 'Modifier le profil' : 'Nouveau profil'}"><div class="cp-in"><button data-f class="btn d-close" aria-label="Fermer">✕</button><div class="lc-form"><button data-f class="who-pick" aria-label="Choisir une image"><i class="who-f"></i><em>${PEN}</em></button>${field}<p class="meta cf-t" role="alert"></p><div class="cf-b"><button data-f class="btn cf-ok">${p ? 'Enregistrer' : 'Ajouter'}</button></div>${move && canDrop() ? '<button data-f class="btn ed-mv">Changer l’ordre</button>' : ''}${p && canDrop() ? '<button data-f class="btn ed-del">Supprimer</button>' : ''}</div>${isTv ? '<div class="lc-kb"></div>' : ''}</div></div>`);
   const face = $('.who-f', m), input = $('input', m), fld = $('.fld', m), save = $('.cf-ok', m);
   const paint = () => {
     face.style.cssText = look(tint, pic); face.innerHTML = mark(pic);
@@ -157,6 +266,8 @@ function editDlg(p, from, ok, drop, pic0, tint0, fresh) {
     input.addEventListener('input', () => set(input.value));
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); submit(); } });
   } else tvKeys(m, fld, save, () => name, set);
+  const mv = $('.ed-mv', m);
+  if (mv) mv.onclick = () => { m.remove(); move(); };
   const del = $('.ed-del', m);
   if (del) del.onclick = () => confirmPop(`Supprimer « ${p.name} » ?`, syncActive(S.acct) ? 'Sa reprise et ses favoris seront effacés sur tous tes appareils.' : 'Sa reprise et ses favoris seront effacés de cet appareil.', 'Supprimer', () => { m.remove(); drop(); });
   paint();
@@ -169,7 +280,7 @@ function editDlg(p, from, ok, drop, pic0, tint0, fresh) {
   if (input && (write || !touch)) input.select();
 }
 
-// Choix de l'image : plein écran. `now` : image portée, '' = potimarron, null = nouveau profil (bouton Passer). Une rangée par licence, puis le potimarron, image de départ, en six couleurs.
+// Choix de l'image : plein écran. `now` : image portée, '' = potimarron, null = nouveau profil (bouton Passer). D'abord le potimarron, image de départ, en six couleurs, et les images génériques, puis une rangée par licence.
 function pickAvatar(now, tint, from, ok) {
   const m = h(`<div class="modal pickopt avp${isTv ? " avp-tv" : ""} scroll-y"><div class="avp-in"><div class="avp-h"><h1>Choisir une image</h1>${now == null ? '<button data-f class="btn avp-skip">Passer</button>' : ''}<button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="rows"></div></div></div>`);
   const rows = $('.rows', m), wait = [], later = new Map();
@@ -187,6 +298,9 @@ function pickAvatar(now, tint, from, ok) {
     if (on) at = b;
     return b.firstChild;
   };
+  const first = row('Potimarron');
+  TINTS.forEach((t, i) => cell(first, now === '' && i === tint, 'Potimarron ' + (i + 1), glass(i), MARK, () => done('', i)));
+  GENERIC.forEach((g) => { const line = row(g.name); g.list.forEach((x) => cell(line, x.id === now, x.name, `background-image:url(${avatarUrl(x.id)})`, '', () => done(x.id, x.c))); });
   AVATARS.forEach((g) => {
     const line = row(g.name), t = line.parentNode.firstChild;
     t.className = 'av-t'; t.setAttribute('aria-label', g.name); t.textContent = '';
@@ -199,8 +313,6 @@ function pickAvatar(now, tint, from, ok) {
       if (u) show(f, u); else { f.classList.add('sk'); mine.push(() => avatarLoad(x.id).then((v) => { if (v) show(f, v); else gone(f.parentNode); })); }
     });
   });
-  const last = row('Potimarron');
-  TINTS.forEach((t, i) => cell(last, now === '' && i === tint, 'Potimarron ' + (i + 1), glass(i), MARK, () => done('', i)));
   // Chaque rangée se charge en approchant de l'écran, quatre images à la fois ; rien de plus une fois la fenêtre fermée.
   let busy = 0;
   const next = () => { const t = busy < 4 && m.isConnected && wait.shift(); if (t) { busy++; t().then(() => { busy--; next(); }); } };

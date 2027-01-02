@@ -791,3 +791,9 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - Abonnement qui a déjà ses profils : les titres de « Moi » sont mis de côté (`loose`), puis « Ajouter à … ? » une fois par profil ouvert (`looseNo`), jusqu'à ce que l'un les prenne. Abonnement sans profil : prénom demandé une fois (`nameless`, `nameAsked`).
 - Un « Moi » déjà partagé par une version antérieure (il a un `u`) continue comme avant : à nommer ou à supprimer à la main.
 - `moveProg` : position, épisode et avancement (`eps`) écrits dans `data:<profil>` et dans son emplacement en ligne, puis retrait ici. Un retrait ancien chez l'autre ne l'emporte pas. L'avancement des épisodes reste aussi chez celui qui donne (la fusion de `eps` ne sait pas retirer). Les favoris ne bougent pas.
+
+## 2 janv. 2027 : ordre des profils et images génériques (retours de Théo, télé Samsung)
+- `whoScreen` (`profilesui.js`) : mode déplacement (`grab`, `place`, `settle`). Télécommande et clavier : fiche du profil, « Changer l'ordre », flèches, OK pose, Retour annule. Souris : glisser. Doigt : appui long puis glisser, ou « Changer l'ordre » puis toucher la place voulue.
+- `moveProfile` : seul le profil déplacé change de rang (`o` entre ses deux voisins) et de date, pour ne pas écraser une modification faite ailleurs ; rangs absents ou égaux : tous renumérotés.
+- Choix d'image : Potimarron, Animaux, Planètes, puis les franchises. Images finies livrées (640 Ko, hors ligne), faites par `tools/avatars/generic.py` (photos Unsplash et NASA). Un appareil pas encore à jour montre le potimarron. Écartés : léopard (endormi), koala, chouette, lama, gorille, chat noir et blanc (pattes coupées).
+- 960 x 540 : au-delà de 5 cases, portraits de 7 rem ; titre à 53 px du bord avec 8 profils.

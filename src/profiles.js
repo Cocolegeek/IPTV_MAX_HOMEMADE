@@ -69,3 +69,15 @@ export function dropProfile(p = currentProfile()) {
   if (p.u) kv.set('profDead', { ...kv.get('profDead', {}), [p.u]: Date.now() });
   edited(p.u && { from: p.name });
 }
+// Change l'ordre : le profil passe devant `before` (vide : à la fin). Seul son propre rang change, pour ne pas écraser ce qu'un autre appareil vient de modifier ailleurs.
+export function moveProfile(id, before) {
+  const l = profiles().map((x) => ({ ...x, c: tintOf(x) })), p = l.filter((x) => x.id === id)[0], rest = l.filter((x) => x !== p);
+  const k = rest.findIndex((x) => x.id === before), i = k < 0 ? rest.length : k, now = Date.now();
+  if (!p || l.indexOf(p) === i) return false;
+  const next = rest.slice(0, i).concat(p, rest.slice(i)), prev = rest[i - 1], after = rest[i];
+  if (rest.every((x, n) => x.o != null && (!n || x.o > rest[n - 1].o))) { p.o = !after ? Math.max(now, prev.o + 1) : prev ? (prev.o + after.o) / 2 : after.o - 1; p.at = now; }
+  else next.forEach((x, n) => { x.o = n; x.at = now; });
+  kv.set('profiles', next);
+  edited();
+  return true;
+}

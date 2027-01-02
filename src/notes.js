@@ -4,6 +4,8 @@
 export const NOTES = [
   { v: '3.88', d: '2027-01-02', items: [
     'Poursuivre la lecture : dans le menu d\'un titre, déplace-le vers un autre profil, il y reprend au même endroit.',
+    'Gérer les profils : change l\'ordre des profils.',
+    'Images de profil : des animaux et des planètes, en tête du choix.',
   ] },
   { v: '3.85', d: '2027-01-02', items: [
     'Téléphone : profil, téléchargements et réglages restent en haut de l\'écran pendant le défilement.',
