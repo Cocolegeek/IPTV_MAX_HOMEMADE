@@ -746,6 +746,7 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - Replis : sans WebGL ou sans JavaScript, image fixe et titre ; textures limitées à 9 en mémoire. Vérifié dans Chromium (1440×900, 820×1180, 390×844, 360×640, 844×390) ; ni Safari, ni Firefox, ni appareil réel.
 - Appli : sur grand écran moyen (TV 960 px), l'heure du match à la une chevauchait les écussons (`src/style.css`).
 
+
 ## 2 janv. 2027 : un appareil déjà ouvert se met à jour tout seul
 - `syncTick` (`src/sync.js`) : application visible, le serveur est relu toutes les 30 s (2 min après une heure sans qu'on y touche ; essais espacés jusqu'à 10 min s'il ne répond pas). Rien pendant une lecture qui a déjà un envoi prévu, hors ligne ou en arrière-plan.
 - Quotas gratuits de Cloudflare KV : 100 000 lectures et 1 000 écritures par jour. Une relecture n'écrit rien : environ 160 lectures par heure et par appareil ouvert, 70 au plus au repos. `same` ne tient plus compte de l'ordre des clés (sinon deux appareils se renverraient la même chose sans fin) et `justSent` évite de renvoyer ce que le stockage, lent à se propager, ne montre pas encore.
@@ -770,3 +771,10 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - Version 3.82 : créer un foyer déplace les profils choisis au lieu de les copier (doublons signalés par Corentin). Ordre : données écrites puis relues dans le nouveau foyer, sa liste, puis retrait de l'ancien, et seulement ensuite effacement de ses données ; une coupure en route remet tout comme avant. Ancien foyer vidé de tous : fermé (`gone`). Aucun profil choisi : foyer vide, premier prénom demandé à l'ouverture (`foyerNew`). Essais : coupure à chaque envoi, appareil resté dans l'ancien foyer, doublon laissé par la 3.79.
 - Un foyer sans profil n'est pas montré. Toute personne qui a les codes voit les prénoms des foyers et peut en rejoindre un.
 - Vu en Chromium (télé aux flèches, ordinateur, téléphone) avec le vrai code du Worker et un stockage simulé ; pas sur appareils réels.
+
+## 2 janv. 2027 : page Télécharger sur téléphone, gestion des profils
+- Demande de Corentin : meilleur responsive et animation sur téléphone, montrer la gestion des profils, retirer les mots inutiles (Télé, Téléphone), revoir le comparatif sur téléphone ; le long défilement convertit mal, plutôt un défilement horizontal, automatique si on ne touche à rien.
+- Sous 900 px de large ou 600 px de haut : un seul écran, sept écrans à balayer (toucher à gauche ou à droite aussi), avance seule, attend 9 s après un geste, s'arrête doigt posé ; « Télécharger » toujours en bas ; les trois téléchargements en lignes compactes. Ordinateur : défilement gardé.
+- Comparatif sous 700 px : Potimarron face à un seul lecteur, choisi par son logo.
+- Chapitre profils : Qui regarde ?, Gérer les profils, modification, choix de l'image (`tools/page3d/captures/prof.cjs`), avec les portraits des licences.
+- Vérifié dans Chromium avec de vrais évènements tactiles (385×760, 360×640, 844×390, 820×1180, 1440×900) ; aucun appareil réel.

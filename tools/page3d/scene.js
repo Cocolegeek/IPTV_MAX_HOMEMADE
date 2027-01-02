@@ -292,15 +292,19 @@ export function createScene(canvas, { still, reduced } = {}) {
     }
     cam.target.lerp(goal.target, k); cam.dist += (goal.dist - cam.dist) * k;
     mx += (px - mx) * Math.min(1, k * 1.2); my += (py - my) * Math.min(1, k * 1.2);
-    const yaw = mx * 0.13, pitch = 0.075 + my * 0.05 + (still ? 0.03 : 0), dist = cam.dist * (1 + (1 - intro) ** 2 * 0.25);
+    const yaw = mx * 0.13 + turnIn + (idle ? Math.sin(clock * 0.55) * 0.14 : 0), pitch = 0.075 + my * 0.05 + (still ? 0.03 : 0), dist = cam.dist * (1 + (1 - intro) ** 2 * 0.25);
     camera.position.set(cam.target.x + Math.sin(yaw) * dist * Math.cos(pitch), cam.target.y + Math.sin(pitch) * dist, cam.target.z + Math.cos(yaw) * dist * Math.cos(pitch));
     camera.lookAt(cam.target);
   }
+  // Sans souris, la scène se balance doucement ; à chaque chapitre elle arrive de côté et se pose.
+  const idle = !reduced && !still && !!window.matchMedia && window.matchMedia('(hover: none)').matches;
+  let turnIn = 0, clock = 0, held = null;
   function frame(now) {
     raf = 0;
     if (!visible || document.hidden) return;
     const real = (now - (last || now)) / 1000, dt = Math.min(0.05, real); last = now;
     intro = Math.min(1, intro + dt / 1.5);
+    clock += Math.min(0.1, real); turnIn = held === null ? turnIn * Math.exp(-Math.min(0.1, real) * 3.2) : held;
     apply(reduced || still ? 1 : 1 - Math.exp(-dt * 3.4));
     let moving = false;
     for (const name in dev) {
@@ -334,6 +338,8 @@ export function createScene(canvas, { still, reduced } = {}) {
     screens(set, cut) { return Promise.all(Object.entries(set).map(([k, v]) => show(k, v, cut))); },
     preload(names) { names.forEach((n) => texture(n).catch(() => {})); },
     pointer(x, y) { px = x; py = y; },
+    drag(x) { held = x === null || reduced || still ? null : -x * 0.7; kick(); },
+    swing(dir) { if (!reduced && !still) { turnIn = 0.42 * dir; kick(); } },
     visible(v) { visible = v; last = 0; if (v) kick(); },
     // Image fixe d'un appareil seul (tuiles de téléchargement, repli sans WebGL).
     solo(name) {
