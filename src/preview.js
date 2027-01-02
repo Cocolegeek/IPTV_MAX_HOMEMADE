@@ -7,6 +7,7 @@ import { createPlayer } from './player.js';
 import { S } from './state.js';
 import { src, playerOpen } from './playback.js';
 import { setPic, getImage } from './rows.js';
+import { getLogo } from './logoink.js';
 import { ckey } from './app.js';
 import { downloading } from './downloads.js';
 
@@ -35,7 +36,7 @@ export function applySnap(c, it) {
   c._snap = true; art._prog = true;
   art.classList.add('prog');
   setPic(art, s.u);
-  if (it.icon && !art.querySelector('.clogo')) { const l = document.createElement('div'); l.className = 'clogo'; art.appendChild(l); getImage(it.icon, (lu) => { l.style.backgroundImage = `url("${lu.replace(/"/g, '%22')}")`; }, () => l.remove()); }
+  if (it.icon && !art.querySelector('.clogo')) { const l = document.createElement('div'); l.className = 'clogo'; art.appendChild(l); getLogo(it.icon, (lu) => { l.style.backgroundImage = `url("${lu.replace(/"/g, '%22')}")`; }, () => l.remove()); }
   let a = art.querySelector('.snap-age');
   if (!a) { a = document.createElement('div'); a.className = 'snap-age'; art.appendChild(a); }
   a.textContent = ago(s.at);

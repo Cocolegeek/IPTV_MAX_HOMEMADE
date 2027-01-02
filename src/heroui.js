@@ -7,6 +7,7 @@ import { cleanCat } from './channels.js';
 import { S } from './state.js';
 import { ckey } from './app.js';
 import { titleOf2, imgOk, getImage, setPic } from './rows.js';
+import { getLogo } from './logoink.js';
 import { liveNow } from './livetv.js';
 import { src, playerOpen } from './playback.js';
 import { top, byAdded, open } from './detailui.js';
@@ -46,7 +47,7 @@ export function loadArt(art, it) {
   art._ldDone = done;
   if (!(it.type === 'live' && !it.icon)) setTimeout(() => { if (!over && art.isConnected) art.classList.add('ld'); }, 300);
   const fallback = async () => { try { const e = await enrich(it); if (e && e.poster) { it.tmdbPoster = e.poster; getImage(e.poster, (src) => setPic(art, src), done); } else done(); } catch { done(); } };
-  if (src) getImage(src, (u) => { if (!art._prog) setPic(art, u); }, fallback); else fallback();
+  if (src) (it.type === 'live' && src === it.icon ? getLogo : getImage)(src, (u) => { if (!art._prog) setPic(art, u); }, fallback); else fallback();
 }
 export const hash = (s) => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return Math.abs(x); };
 // Informations d'un titre : TMDB d'abord, complétées par la fiche du serveur (visuel large, synopsis, note) quand il manque quelque chose.

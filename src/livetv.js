@@ -11,6 +11,7 @@ import { S } from './state.js';
 import { src, go } from './playback.js';
 import { panes, catSel } from './app.js';
 import { fresh, seen, getImage, setPic } from './rows.js';
+import { getLogo } from './logoink.js';
 import { snapsReady, applySnap } from './preview.js';
 import { publishHome } from './homerow.js';
 
@@ -193,6 +194,6 @@ export async function liveNow(c, it) {
     const art = c._art; art._prog = true;
     art.classList.add(p.backdrop ? 'prog' : 'poster');
     setPic(art, u);
-    if (it.icon && !art.querySelector('.clogo')) { const l = document.createElement('div'); l.className = 'clogo'; art.appendChild(l); getImage(it.icon, (lu) => { l.style.backgroundImage = `url("${lu.replace(/"/g, '%22')}")`; }, () => l.remove()); }
+    if (it.icon && !art.querySelector('.clogo')) { const l = document.createElement('div'); l.className = 'clogo'; art.appendChild(l); getLogo(it.icon, (lu) => { l.style.backgroundImage = `url("${lu.replace(/"/g, '%22')}")`; }, () => l.remove()); }
   });
 }

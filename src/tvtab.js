@@ -13,6 +13,7 @@ import { armMini, stopMini } from './mini.js';
 import { liveGroups, liveFlat, liveRecent, epgNow, epgDrop, epgAlts } from './livetv.js';
 import { brandRows, eventInfo, capLive, isHome, landOf } from './channels.js';
 import { byCat, fresh, seen, getImage, wireCards, titleOf2, likeButton, rowEl } from './rows.js';
+import { getLogo } from './logoink.js';
 import { tint, bindSwipe } from './heroui.js';
 import { likes, isLiked } from './library.js';
 import { programArt } from './tmdb.js';
@@ -37,7 +38,7 @@ function listOf(it) {
   if (l && !l.length) for (const id of epgAlts(it)) { const o = epg.peek(id); if (o && o.length) { l = o; break; } }
   return l;
 }
-const logo = (el, it) => { if (it.icon) getImage(it.icon, (u) => { el.style.backgroundImage = url(u); }, () => el.classList.add('none')); else el.classList.add('none'); };
+const logo = (el, it) => { if (it.icon) getLogo(it.icon, (u) => { el.style.backgroundImage = url(u); }, () => el.classList.add('none')); else el.classList.add('none'); };
 const lazy = (el, fn) => { if (!seen) return fn(); el._load = fn; seen.observe(el); };
 
 // ---------- ligne de chaîne ----------

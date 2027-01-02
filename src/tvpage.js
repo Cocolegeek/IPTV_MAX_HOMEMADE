@@ -9,6 +9,7 @@ import { epgNow, pushRecent } from './livetv.js';
 import { programArt } from './tmdb.js';
 import { hm } from './format.js';
 import { getImage } from './rows.js';
+import { getLogo } from './logoink.js';
 import { hash } from './heroui.js';
 import { open, rowHints } from './detailui.js';
 import { play, playerOpen } from './playback.js';
@@ -103,7 +104,7 @@ function infoHtml(v) {
     + (d ? line('Dernier face-à-face', esc(v.last.a), esc(v.last.b)).replace('</em>', `<small>${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}</small></em>`) : '');
   return rows || v.place ? `<div class="mi-in"${isTv ? ' data-f' : ''}>${rows}${v.place ? `<p>${esc(v.place)}</p>` : ''}</div>` : '';
 }
-function logo(el, it) { if (!el) return; if (!it.icon) { el.classList.add('none'); return; } getImage(it.icon, (u) => { el.style.backgroundImage = url(u); }, () => el.classList.add('none')); }
+function logo(el, it) { if (!el) return; if (!it.icon) { el.classList.add('none'); return; } getLogo(it.icon, (u) => { el.style.backgroundImage = url(u); }, () => el.classList.add('none')); }
 
 // ---------- équipes favorites ----------
 const heartOf = (m, x) => (isTeam(m.sport, x) ? `<b class="fv">${HEART}</b>` : '');
