@@ -1,6 +1,7 @@
 name: Banc d'essai des lecteurs
 # L'APK lit de vraies vidéos de test (faux serveur Xtream, tools/testbed) sur émulateurs téléphone et TV : quel moteur s'ouvre, la bascule
 # automatique VLC / ExoPlayer, l'image qui bouge. Aucun compte réel, rien n'est publié.
+# (Relance du 2 janvier 2027 : phone : émulateur muet pendant l'essai du début d'avance, cause à confirmer.)
 on:
   workflow_dispatch:
   push:

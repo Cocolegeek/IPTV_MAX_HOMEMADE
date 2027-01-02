@@ -1,5 +1,6 @@
 name: Bande-annonce (essai)
 # Lit une vraie bande-annonce YouTube dans l'appli : Chromium (TV) et logiciel de bureau sous Linux. Ne publie rien.
+# (Relance du 2 janvier 2027 : phone : lecteur YouTube muet, cause à confirmer.)
 on:
   workflow_dispatch:
   push:
