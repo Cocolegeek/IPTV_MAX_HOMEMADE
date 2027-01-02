@@ -14,6 +14,8 @@ on:
   schedule:
     - cron: '47 * * * *'
   workflow_dispatch:
+    inputs:
+      essai: { description: "Numéro d'essai", default: '1' }
 permissions:
   contents: read
 concurrency:
@@ -89,7 +91,8 @@ jobs:
       # Installation à part, bornée et relancée : un dépôt Ubuntu muet a déjà mangé les 8 minutes de l'essai (3.83).
       - name: Outils d'essai (écran virtuel, ffmpeg)
         timeout-minutes: 15
-        run: bash .github/scripts/outils.sh xvfb ffmpeg
+        # Le code est celui de la version à compléter, qui peut être plus ancienne que ce script.
+        run: git fetch -q --depth 1 origin "$GITHUB_SHA" && git checkout -q "$GITHUB_SHA" -- .github/scripts/outils.sh && bash .github/scripts/outils.sh xvfb ffmpeg
       # L'AppImage est lancée telle quelle et lit une vidéo jusqu'au bout (écran virtuel, ni carte graphique ni son) ; sinon rien n'est publié.
       - name: Essai d'ouverture et de lecture
         timeout-minutes: 8
@@ -140,6 +143,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
         run: gh release upload "$TAG" out/* --clobber --repo "$GITHUB_REPOSITORY"
+  relance:
+    # Comme sur Mac : publication ratée, ou essai d'un push réussi alors que la dernière version n'a pas ses fichiers Linux. Nouvel essai tout seul, 4 au plus ;
+    # ensuite le passage programmé prend le relais.
+    needs: [version, linux, ajout]
+    if: ${{ always() && needs.version.outputs.manque == 'true' && fromJSON(inputs.essai || '1') < 4 && ((github.event_name == 'push' && needs.linux.result == 'success') || (github.event_name != 'push' && (needs.linux.result != 'success' || needs.ajout.result != 'success'))) }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ESSAI: ${{ inputs.essai || '1' }}
+        run: gh workflow run linux.yml --repo "$GITHUB_REPOSITORY" --ref main -f essai=$((ESSAI + 1))
   maj:
     # Essai de la mise à jour intégrée : une application 1.0.0 trouve, télécharge et installe la dernière version publiée.
     needs: [version, linux, ajout]
