@@ -1,6 +1,10 @@
 <!-- Journal détaillé de toutes les sessions (≈150 Ko). Ne pas le lire en entier : chercher avec `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`. Le résumé à jour est MEMORY.md. -->
 # État du projet (au 5 décembre 2026)
 
+- **Images de profil, épaules et personnages principaux (2 janv., 2 h 30, demande utilisateur : « Breaking Bad n'a pas d'épaules, c'est pas le seul », « les personnages principaux, pas des randoms »)** :
+  - *Photos changées* (épaules coupées) : Heisenberg, Gi-hun, Jacob, Thor, Hulk, Peeta, Joey, Chandler, Ross. Quand la photo elle-même s'arrête à l'épaule, la coupe tombe sur le bord de la case (`dx`, `z` dans `tune.py`).
+  - *Ajoutés* : Krilin, Leia, Han Solo, Ron, Dumbledore, Hank, Sae-byeok, Sang-woo, Il-nam, L'Agent, Hughie, Gomez, Fétide, Dustin, Simon, Kate, Viserys, Aemond. *Retirés* (retour au potimarron) : Sirius, Kim, Ajax, Eugene, Hyun-ju, Jun-hee, Dae-ho, Myung-gi, Carina, Benedict. Écartés faute de photo propre : Skyler, Davy Jones.
+  - *Total* : 23 franchises, 124 portraits, 4 à 7 par rangée. `V = 3`.
 - **Images de profil refaites (2 janv., demandes utilisateur : « audite bien les erreurs de détourage », « taille des visages homogène », « One Piece, Naruto, DBZ », liste Marvel, affiche de Newt)** :
   - *Cadrage* : taille tirée de la distance yeux-bouche (`marks.py`, YuNet), la même partout ; casques et dessins réglés à la main (`A` dans `tune.py`). Marvel : Tony Stark, Iron Man casqué, Captain America, Thor, Hulk, Peter Parker ; Grogu remplace Yoda. Un profil qui portait une image retirée (Spider-Man, Wolverine, Black Widow, Loki, Yoda) revient au potimarron.
   - *Bords* : détourage en 1024 depuis le visuel d'origine ; le contour reprend les couleurs du personnage (`comp()` et `make()`, même recette), plus de liseré de l'ancien décor.

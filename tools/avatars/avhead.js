@@ -10,7 +10,7 @@ export const AVATARS = [
 ].map((g) => ({ name: g.name, logo: g.logo, list: g.list.map(([id, name, src, x, y, s, r, v, b]) => ({ id, name, src, x, y, s, light: [r, v, b], bg: g.bg, c: g.tint })) }));
 const TMDB = 'https://image.tmdb.org/t/p';
 // À augmenter dès qu'un cadrage, une lumière, un fond ou un détourage change : les images déjà composées sont refaites.
-const V = 2;
+const V = 3;
 const SIZE = 512; // net sur un écran 4K
 const find = (id) => { for (const g of AVATARS) for (const x of g.list) if (x.id === id) return x; return null; };
 // Image déjà prête, sans attendre (celles des profils) ; vide sinon.
