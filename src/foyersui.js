@@ -1,5 +1,5 @@
 // Foyers : choisi une fois à la connexion, puis dans Réglages › Compte › Foyer. Même scène que « Qui regarde ? » (classes `who-*`).
-import { profiles, currentProfile, tintOf } from './profiles.js';
+import { profiles, tintOf } from './profiles.js';
 import { foyers, foyerPick, foyerFresh, foyerJoin, foyerCreate, foyerName, foyerDrop } from './foyers.js';
 import { look, mark, askWho, tvKeys, TINTS, PEN } from './profilesui.js';
 import { avatarUrl, avatarLoad } from './avatars.js';
@@ -97,6 +97,7 @@ function scene(found, done, from) {
     else b.onclick = () => { if (f.here) return close(); enter(b, login ? async () => foyerPick(S.acct, f.id) : () => foyerJoin(S.acct, f.id)); };
     return b;
   };
+  const label = () => { ok.textContent = chosen.length ? 'Créer le foyer' : 'Créer un foyer vide'; };
   const draw = (keep, was) => {
     const c = was || current(), at = keep ? [...list.children].indexOf(c) : -1, last = at >= 0 && at === list.children.length - 1;
     v.classList.toggle('pick', step === 'who');
@@ -111,13 +112,13 @@ function scene(found, done, from) {
       list.appendChild(add);
       return last ? add : list.children[Math.max(0, at)] || list.firstChild;
     }
-    title.textContent = 'Qui en fait partie ?';
-    ok.style.display = ''; ok.textContent = 'Créer le foyer';
+    title.textContent = 'Qui change de foyer ?';
+    ok.style.display = ''; ok.disabled = false; label();
     local().forEach((p) => {
       const b = h(`<button data-f class="who-p" role="checkbox"><span>${esc(p.name)}</span></button>`), f = face(p);
       f.appendChild(h(`<em class="foy-ok">${CHECK}</em>`));
       b.insertBefore(f, b.firstChild);
-      const mark1 = () => { const on = chosen.indexOf(p.id) >= 0; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); ok.disabled = !chosen.length; };
+      const mark1 = () => { const on = chosen.indexOf(p.id) >= 0; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); label(); };
       b.onclick = () => { chosen = chosen.indexOf(p.id) >= 0 ? chosen.filter((x) => x !== p.id) : chosen.concat(p.id); mark1(); };
       b._tint = p.c; mark1();
       list.appendChild(b);
@@ -126,11 +127,11 @@ function scene(found, done, from) {
   };
   const show = (s) => { step = s; list.classList.remove('still'); focus(draw(), false); };
   const setEdit = (on) => { edit = on; list.classList.add('still'); draw(); };
-  const toWho = () => { chosen = [currentProfile().id]; show('who'); };
+  const toWho = () => { chosen = []; show('who'); };
   ok.onclick = () => {
     if (busy) return;
     if (step === 'foyers') { setEdit(!edit); focus(edit ? list.firstChild : ok, false); return; }
-    if (!chosen.length) return; ok.textContent = 'Création…'; enter(null, () => foyerCreate(S.acct, chosen)).then(() => { if (!busy) ok.textContent = 'Créer le foyer'; });
+    ok.textContent = 'Création…'; enter(null, () => foyerCreate(S.acct, chosen)).then(() => { if (!busy) label(); });
   };
   v._back = () => { if (busy) return; if (edit) { setEdit(false); focus(ok, false); return; } if (step === 'who') { show('foyers'); focus(list.lastChild, false); return; } if (login) return 'exit'; close(); };
   const first = draw();

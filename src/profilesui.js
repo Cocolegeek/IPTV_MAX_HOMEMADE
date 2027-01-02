@@ -47,7 +47,7 @@ export const askWho = () => { try { sessionStorage.removeItem('who'); } catch { 
 export const mustChoose = () => profiles().length > 1 && !asked.get();
 
 // `done` : au démarrage, lance l'application avec le profil choisi. Sans lui (Réglages), un autre profil recharge la page.
-function whoScreen(done, from) {
+function whoScreen(done, from, fresh) {
   const opened = currentProfile().id;
   let edit = false;
   const v = h(`<div class="modal who scroll-y"><div class="who-g">${TINTS.map((t) => `<i style="background-image:radial-gradient(closest-side,rgba(${t},.5),rgba(${t},.16) 55%,rgba(${t},0))"></i>`).join('')}</div><div class="who-in"><h1></h1><div class="who-l"></div><button data-f class="btn who-m"></button></div></div>`);
@@ -111,6 +111,7 @@ function whoScreen(done, from) {
   const first = draw();
   app.appendChild(v);
   focus(first, false);
+  if (fresh) { const p = currentProfile(); editDlg(p, first, () => { redraw(currentProfile()); enter(currentProfile(), list.querySelector('.who-p.focus')); }, null, '', 0, true); }
   // Profils ajoutés, modifiés ou supprimés sur un autre appareil : la liste suit, sans gêner un choix ou une fiche en cours.
   v._fresh = () => {
     if (going || document.querySelector('.modal.pickopt')) return;
@@ -121,7 +122,7 @@ function whoScreen(done, from) {
   };
   return v;
 }
-export const whoView = (done) => { app.innerHTML = ''; const v = whoScreen(done); syncList(S.acct, () => v.isConnected && !v.classList.contains('going')); };
+export const whoView = (done, fresh) => { app.innerHTML = ''; const v = whoScreen(done, null, fresh); syncList(S.acct, () => v.isConnected && !v.classList.contains('going')); };
 // Liste reçue d'un autre appareil. `gone` : le profil ouvert n'existe plus (ou l'abonnement a changé), on repart sur « Qui regarde ? ».
 export function profilesFresh(gone) {
   if (gone) { syncStop(); const a = S.acct; return syncList(a, () => true).then(() => { askWho(); location.reload(); }); }
@@ -131,8 +132,8 @@ export function profilesFresh(gone) {
 export const profilesView = (from) => whoScreen(null, from && from.nodeType ? from : current());
 
 // Nouveau profil (`p` vide) ou modification : couleur, prénom, suppression.
-function editDlg(p, from, ok, drop, pic0, tint0) {
-  let tint = p ? tintOf(p) : tint0, pic = p ? p.a || '' : pic0, name = p ? p.name : '';
+function editDlg(p, from, ok, drop, pic0, tint0, fresh) {
+  let tint = p ? tintOf(p) : tint0, pic = p ? p.a || '' : pic0, name = p && !fresh ? p.name : ''; // `fresh` : premier profil d'un foyer neuf, sans prénom encore
   const field = isTv ? '<button data-f class="fld act"><span class="ft"></span></button>'
     : `<input data-f class="cp-q" maxlength="30" placeholder="Prénom" aria-label="Prénom" autocapitalize="words" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="done" value="${esc(name)}">`;
   const m = h(`<div class="modal pickopt pop whoed${isTv ? ' tvl' : ''}" role="dialog" aria-label="${p ? 'Modifier le profil' : 'Nouveau profil'}"><div class="cp-in"><button data-f class="btn d-close" aria-label="Fermer">✕</button><div class="lc-form"><button data-f class="who-pick" aria-label="Choisir une image"><i class="who-f"></i><em>${PEN}</em></button>${field}<p class="meta cf-t" role="alert"></p><div class="cf-b"><button data-f class="btn cf-ok">${p ? 'Enregistrer' : 'Ajouter'}</button></div>${p && canDrop() ? '<button data-f class="btn ed-del">Supprimer</button>' : ''}</div>${isTv ? '<div class="lc-kb"></div>' : ''}</div></div>`);
@@ -163,8 +164,9 @@ function editDlg(p, from, ok, drop, pic0, tint0) {
   outsideClose(m);
   // Nouveau : on écrit tout de suite. Modification : pas de clavier ouvert d'office au doigt.
   const touch = document.documentElement.classList.contains('touch');
-  focus(isTv ? (p ? fld : $('.key', m)) : p && touch ? save : input, false);
-  if (input && !(p && touch)) input.select();
+  const write = !p || fresh;
+  focus(isTv ? (write ? $('.key', m) : fld) : !write && touch ? save : input, false);
+  if (input && (write || !touch)) input.select();
 }
 
 // Choix de l'image : plein écran. `now` : image portée, '' = potimarron, null = nouveau profil (bouton Passer). Une rangée par licence, puis le potimarron, image de départ, en six couleurs.
