@@ -533,11 +533,14 @@ function shell() {
   app.querySelector('.ph-mark').onclick = () => { dropDetails(); goHome(); };
   // La barre du haut devient opaque dès qu'on défile (sans coût : une classe, au plus une fois par image).
   const main = app.querySelector('#main'), bar = app.querySelector('.topbar'), phbar = app.querySelector('.phbar'), amb = app.querySelector('.amb');
-  let ticking = false;
+  // Téléphone : les boutons du haut montent avec la page et s'accrochent à 14 px du bord (à côté de la caméra : la barre d'état est masquée), 5 px sans encoche.
+  let ticking = false, climb = 9;
+  const measure = () => { const top = parseFloat(getComputedStyle(phbar).paddingTop) || 0; climb = Math.max(9, Math.round(top - 14)); };
+  measure(); main.addEventListener('touchstart', measure, { passive: true }); // au toucher : la marge de l'encoche peut arriver après l'ouverture, ou changer avec l'orientation
   main.addEventListener('scroll', () => {
     if (ticking || document.documentElement.classList.contains('side')) return; // menu latéral : ni barre du haut ni voile à ajuster
     ticking = true;
-    requestAnimationFrame(() => { ticking = false; bar.classList.toggle('solid', main.scrollTop > 40); phbar.classList.toggle('solid', main.scrollTop > 30); phbar.style.transform = `translateY(-${Math.max(0, Math.min(9, main.scrollTop))}px)`; amb.style.opacity = Math.max(0, 1 - main.scrollTop / 420); });
+    requestAnimationFrame(() => { ticking = false; bar.classList.toggle('solid', main.scrollTop > 40); phbar.classList.toggle('solid', main.scrollTop >= climb); phbar.style.transform = `translateY(-${Math.max(0, Math.min(climb, main.scrollTop))}px)`; amb.style.opacity = Math.max(0, 1 - main.scrollTop / 420); });
   }, { passive: true });
 }
 // Le logo ramène à l'accueil depuis n'importe où (fiche, lecteur, liste de catégories).
