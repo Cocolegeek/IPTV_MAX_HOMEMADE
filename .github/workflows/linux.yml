@@ -12,7 +12,7 @@ on:
     branches: [main]
     paths: ['.github/workflows/linux.yml', 'tests/e2e/ordinateur.mjs', 'desktop/**']
   schedule:
-    - cron: '47 */6 * * *'
+    - cron: '47 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -86,11 +86,15 @@ jobs:
       - run: npx electron-builder --linux --publish never -c.extraMetadata.version="${TAG#v}"
         working-directory: desktop
       - run: ls -la desktop/dist; cat desktop/dist/latest-linux.yml
+      # Installation à part, bornée et relancée : un dépôt Ubuntu muet a déjà mangé les 8 minutes de l'essai (3.83).
+      - name: Outils d'essai (écran virtuel, ffmpeg)
+        timeout-minutes: 10
+        run: |
+          for i in 1 2 3; do timeout 180 sudo sh -c 'apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=2 update -qq && apt-get install -y -qq xvfb ffmpeg > /dev/null' && exit 0; echo "essai $i raté"; sleep 5; done; exit 1
       # L'AppImage est lancée telle quelle et lit une vidéo jusqu'au bout (écran virtuel, ni carte graphique ni son) ; sinon rien n'est publié.
       - name: Essai d'ouverture et de lecture
         timeout-minutes: 8
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb ffmpeg > /dev/null
           xvfb-run -a -s "-screen 0 1280x720x24" node tests/e2e/ordinateur.mjs lecture desktop/dist/PotimarronTV-linux.AppImage
       - name: Essai du téléchargement hors connexion
         continue-on-error: true
