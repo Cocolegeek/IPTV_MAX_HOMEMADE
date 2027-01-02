@@ -3,9 +3,9 @@
 Résumé court, à lire en premier. Le journal détaillé de toutes les sessions est dans `docs/HISTORIQUE.md` (≈150 Ko : ne pas le lire en entier ; `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`). Le graphe du code est dans `graphify-out/` (voir CLAUDE.md). À la fin d'un lot de travail : ajouter le détail dans `docs/HISTORIQUE.md` et ne mettre ici que le résumé.
 
 ## Où on en est
+- 2 janv. (16 h 30) : menu d'un titre de « Poursuivre la lecture » : « Déplacer vers un autre profil » (`src/moveprog.js`, `moveMenu` dans `rows.js`). « Moi » (`unnamed`) n'est plus jamais partagé ni synchronisé tant qu'il n'a pas de prénom ; ses titres sont proposés au profil ouvert (`src/loose.js`, `looseui.js`). Vu en Chromium seulement.
 - 2 janv. : foyers séparés sur un même abonnement (`src/foyers.js`, `foyerkey.js`, `foyersui.js`) : choisi une fois à la connexion, puis Réglages, Compte, Foyer ; le foyer d'origine garde ses empreintes, créer un foyer y déplace les profils choisis (aucun : foyer vide). Vu en Chromium seulement.
 - 2 janv. : page Télécharger sur téléphone : un seul écran à balayer, auto sans geste, comparatif face à un lecteur au choix, gestion des profils montrée. Avis de Corentin attendu.
-- 2 janv. : foyers séparés sur un même abonnement (`src/foyers.js`, `foyerkey.js`, `foyersui.js`) : choisi une fois à la connexion, puis Réglages, Compte, Foyer ; le foyer d'origine garde ses empreintes, créer un foyer copie les profils choisis. Vu en Chromium seulement.
 - 2 janv. (11 h 30) : téléphone, portrait, téléchargements et roue restent accrochés en haut pendant le défilement (`.phbar`, `app.js`).
 - 2 janv. (11 h) : téléphone, le portrait de l'en-tête ne cache plus le tri ni « Guide » ; un bouton ajouté dans `.phbar` doit agrandir les marges (voir `docs/HISTORIQUE.md`).
 - 2 janv. (2 h 30) : portraits aux épaules coupées remplacés, rôles principaux ajoutés (Krilin, Leia, Han…), seconds rôles retirés : 124 portraits. Détail : `docs/HISTORIQUE.md`.

@@ -784,3 +784,10 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - Comparatif sous 700 px : Potimarron face à un seul lecteur, choisi par son logo.
 - Chapitre profils : Qui regarde ?, Gérer les profils, modification, choix de l'image (`tools/page3d/captures/prof.cjs`), avec les portraits des licences.
 - Vérifié dans Chromium avec de vrais évènements tactiles (385×760, 360×640, 844×390, 820×1180, 1440×900) ; aucun appareil réel.
+
+## 2 janv. 2027 : lecture déplacée vers un autre profil, et fin du profil « Moi » partagé
+- Mélange signalé par Théo : avant les profils, tous les appareils d'un même abonnement sans prénom partageaient le même emplacement ; le premier à nommer « Moi » emportait les lectures de tous.
+- `unnamed(p)` (profiles.js) : prénom « Moi » et pas d'identité partagée (`u`). Ce profil n'a pas d'empreinte (`digest` vide), n'entre pas dans la liste, et le nommer ne va rien chercher dans l'ancien emplacement commun. La liste des profils reste relue (`on` dans sync.js remplace `id` comme témoin de marche).
+- Abonnement qui a déjà ses profils : les titres de « Moi » sont mis de côté (`loose`), puis « Ajouter à … ? » une fois par profil ouvert (`looseNo`), jusqu'à ce que l'un les prenne. Abonnement sans profil : prénom demandé une fois (`nameless`, `nameAsked`).
+- Un « Moi » déjà partagé par une version antérieure (il a un `u`) continue comme avant : à nommer ou à supprimer à la main.
+- `moveProg` : position, épisode et avancement (`eps`) écrits dans `data:<profil>` et dans son emplacement en ligne, puis retrait ici. Un retrait ancien chez l'autre ne l'emporte pas. L'avancement des épisodes reste aussi chez celui qui donne (la fusion de `eps` ne sait pas retirer). Les favoris ne bougent pas.

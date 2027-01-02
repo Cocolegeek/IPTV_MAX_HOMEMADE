@@ -38,6 +38,8 @@ import { SORTS, sortOf } from './sorts.js';
 import { foyersAsk, foyerListed, foyersLeft, foyerAsks, foyerLost, foyerNew } from './foyers.js';
 import { foyerLogin } from './foyersui.js';
 import { foyerId } from './foyerkey.js';
+import { looseAsk } from './looseui.js';
+import { profiles, currentProfile, unnamed } from './profiles.js';
 import { mustChoose, askWho, whoView, meMount, profilesFresh } from './profilesui.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
 
@@ -403,13 +405,17 @@ const quickIntro = () => new URLSearchParams(location.search).has('nointro') || 
 // jouées par le compositeur, continuent ensuite sans lui. Pas d'attente si l'onglet est en arrière-plan (pas d'image à afficher).
 const firstFrame = () => Promise.race([new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0))), new Promise((ok) => setTimeout(ok, 150))]);
 
+// Seul profil de l'appareil, jamais nommé : son prénom est demandé une fois (sans prénom, rien n'est synchronisé).
+const nameless = () => syncActive(S.acct) && profiles().length === 1 && unnamed(currentProfile());
+const enter = (fresh) => looseAsk().then(() => boot(fresh));
 // Foyer connu : ses profils arrivent avant l'ouverture (3 s au plus, sinon ils suivront), puis « Qui regarde ? » s'il le faut.
 async function settle(fresh) {
   let early = true; askWho();
   await Promise.race([syncList(S.acct, () => early), new Promise((ok) => setTimeout(ok, 3000))]);
   early = false;
-  const first = foyerNew();
-  if (first || mustChoose()) whoView(() => boot(fresh), first); else boot(fresh);
+  const first = foyerNew() || (nameless() && !kv.get('nameAsked', 0));
+  if (first) kv.set('nameAsked', 1);
+  if (first || mustChoose()) whoView(() => enter(fresh), first); else enter(fresh);
 }
 // Le foyer de cet appareil a été supprimé : on en choisit un autre avant d'ouvrir. Sans réseau, l'application s'ouvre et redemandera.
 async function foyerAgain() {
@@ -1009,7 +1015,7 @@ if (installedBuild && !kv.get('seenBuild', 0)) { kv.set('seenBuild', installedBu
 
 // ---------- démarrage ----------
 const demoAsked = new URLSearchParams(location.search).has('demo');
-if (S.acct && !demoAsked && foyerAsks() && syncActive(S.acct)) foyerAgain(); else if (S.acct && !demoAsked && foyerNew()) whoView(() => boot(), true); else if (S.acct && !demoAsked && mustChoose()) whoView(() => boot()); else if (S.acct) boot(); else loginView();
+if (S.acct && !demoAsked && foyerAsks() && syncActive(S.acct)) foyerAgain(); else if (S.acct && !demoAsked && foyerNew()) whoView(() => enter(), true); else if (S.acct && !demoAsked && nameless() && !kv.get('nameAsked', 0)) settle(); else if (S.acct && !demoAsked && mustChoose()) whoView(() => enter()); else if (S.acct && !demoAsked) enter(); else if (S.acct) boot(); else loginView();
 if (demoAsked) { S.acct = { demo: true, m3u: new URLSearchParams(location.search).get('demo') === 'iptv' ? api.DEMO_M3U : '' }; boot(); }
 setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 15 * 60000);

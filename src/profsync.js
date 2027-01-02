@@ -4,7 +4,7 @@
 import { kv } from './store.js';
 import { listKey } from './foyerkey.js';
 import { log } from './log.js';
-import { OWN, MAIN, profiles, currentProfile, dropLocal, slotName, tintOf, newId } from './profiles.js';
+import { OWN, MAIN, profiles, currentProfile, dropLocal, slotName, tintOf, newId, unnamed } from './profiles.js';
 
 const DEAD_TTL = 180 * 24 * 3600 * 1000; // suppression retenue le temps que les autres appareils la voient
 // Égalité sans tenir compte de l'ordre des clés : deux appareils qui rangent la même liste autrement se renverraient sinon la même chose sans fin.
@@ -36,8 +36,19 @@ export function mergeProfiles(local, remote, now) {
   return { list, dead, moved };
 }
 
-// Le profil de départ jamais nommé ni utilisé n'est qu'une place vide : il n'est pas envoyé, et laisse sa place aux profils de l'abonnement.
-const blank = (l) => l.length === 1 && !slotName(l[0].name) && !l[0].a && !l[0].at && ['prog', 'likes', 'teams', 'eps'].every((k) => !Object.keys(kv.get(k, {}) || {}).length);
+// Reprises et favoris d'un profil sans nom (« Moi »). Quand l'abonnement a déjà ses profils, il n'en devient pas un de plus et ne se mélange à personne :
+// ses titres sont mis de côté (`loose`) et proposés au profil choisi ensuite (looseui.js).
+const LOOSE = ['prog', 'likes', 'teams', 'eps'], has = (m) => Object.keys(m || {}).length > 0;
+const isOpen = (p) => p.id === currentProfile().id;
+const stuff = (p) => { const d = isOpen(p) ? null : kv.get('data:' + p.id, {}); return LOOSE.reduce((o, k) => { try { o[k] = (d ? JSON.parse(d[k] || '{}') : kv.get(k, {})) || {}; } catch { o[k] = {}; } return o; }, {}); };
+const used = (p) => { const d = stuff(p); return LOOSE.some((k) => has(d[k])); };
+function setAside(p) {
+  const d = stuff(p), was = kv.get('loose', {});
+  const text = JSON.stringify(LOOSE.reduce((o, k) => { o[k] = { ...was[k], ...d[k] }; return o; }, {}));
+  localStorage.setItem('loose', text); // mémoire pleine : l'erreur arrête tout avant d'effacer
+  localStorage.removeItem('looseNo');
+  if (isOpen(p)) LOOSE.concat('syncDead').forEach((k) => localStorage.removeItem(k)); else localStorage.removeItem('data:' + p.id);
+}
 const call = async (url, body) => {
   const r = await fetch(url, body ? { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
   if (!r.ok) throw new Error('profils ' + r.status);
@@ -45,7 +56,7 @@ const call = async (url, body) => {
 };
 
 // Autre abonnement sur cet appareil : ses profils et leurs données sont mis de côté, ceux du nouvel abonnement reprennent leur place.
-const mineKeys = () => Object.keys(localStorage).filter((k) => k === 'profiles' || k === 'profileId' || k === 'profDead' || k === 'profJobs' || k.indexOf('data:') === 0 || OWN.indexOf(k) >= 0);
+const mineKeys = () => Object.keys(localStorage).filter((k) => k === 'profiles' || k === 'profileId' || k === 'profDead' || k === 'profJobs' || k === 'loose' || k === 'looseNo' || k.indexOf('data:') === 0 || OWN.indexOf(k) >= 0);
 export const shelve = (from) => localStorage.setItem('compte:' + from, JSON.stringify(mineKeys().reduce((o, k) => { o[k] = localStorage.getItem(k); return o; }, {})));
 export const clearLocal = () => mineKeys().forEach((k) => localStorage.removeItem(k));
 function swap(from, to) {
@@ -78,19 +89,23 @@ export async function syncProfiles(acct, { base, move, wipe, cold, live }) {
     if (!live()) return {};
     kv.set('profJobs', kv.get('profJobs', []).slice(1));
   }
-  const mine = profiles(), empty = blank(mine);
+  const mine = profiles(), stray = mine.filter(unnamed), empty = stray.length === mine.length;
   if (empty && !known) return { changed: swapped, reload: swapped && !cold() };
+  const full = stray.filter(used);
+  if (full.some(isOpen) && !cold()) return { reload: true };
+  full.forEach(setAside);
   const local = { list: {}, dead: kv.get('profDead', {}) }, idOf = {};
-  if (!empty) mine.forEach((p, i) => { const u = p.u || p.id + '-' + newId(); idOf[u] = p.id; local.list[u] = { n: p.name, c: tintOf(p), a: p.a || '', at: p.at || 1, o: p.o == null ? i : p.o }; });
+  mine.forEach((p, i) => { if (unnamed(p)) return; const u = p.u || p.id + '-' + newId(); idOf[u] = p.id; local.list[u] = { n: p.name, c: tintOf(p), a: p.a || '', at: p.at || 1, o: p.o == null ? i : p.o }; });
   const m = mergeProfiles(local, remote, Date.now());
   Object.keys(m.moved).forEach((u) => { const to = m.moved[u]; if (idOf[u] && !idOf[to]) idOf[to] = idOf[u]; });
   const open = currentProfile().id;
-  let next = Object.keys(m.list).map((u) => ({ u, ...m.list[u] })).sort(byOrder).map((x, i) => ({ id: idOf[x.u] || (empty && !i ? MAIN : 'p' + newId()), name: x.n, c: x.c, a: x.a || '', u: x.u, at: x.at, o: x.o }));
+  let next = Object.keys(m.list).map((u) => ({ u, ...m.list[u] })).sort(byOrder).map((x, i) => ({ id: idOf[x.u] || (empty && !i && !cold() ? MAIN : 'p' + newId()), name: x.n, c: x.c, a: x.a || '', u: x.u, at: x.at, o: x.o }));
   let reload = swapped && !cold();
   if (!next.length) { // tout a été supprimé ailleurs : le profil ouvert reste
     const p = mine.filter((x) => x.id === open)[0];
-    next = [{ ...p, u: newId(), at: Date.now() }];
-    m.list[next[0].u] = { n: p.name, c: tintOf(p), a: p.a || '', at: next[0].at, o: 0 };
+    next = [{ ...p }];
+    if (!unnamed(p)) next[0] = { ...p, u: newId(), at: Date.now() };
+    if (next[0].u) m.list[next[0].u] = { n: p.name, c: tintOf(p), a: p.a || '', at: next[0].at, o: 0 };
   }
   const gone = mine.filter((p) => !next.some((x) => x.id === p.id));
   if (!cold() && gone.some((p) => p.id === open)) reload = true;

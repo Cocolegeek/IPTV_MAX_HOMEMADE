@@ -75,11 +75,44 @@ describe('profils entre deux appareils', () => {
     tel.dropProfile(); expect(tel.names()).toEqual(['Léa']);
     tv = await open('tv'); expect(tv.names()).toEqual(['Léa']); expect(tv.currentProfile().name).toBe('Léa');
   });
-  it('un profil « Moi » déjà utilisé est gardé, un appareil neuf ne l’ajoute pas', async () => {
-    let tv = await open('tv'); await tv.settle(); expect(Object.keys(cloud).filter((k) => /list/.test(cloud[k]))).toEqual([]);
-    tv.kv.set('prog', { movie1: { t: 5, at: Date.now() } }); await tv.settle();
-    tv = await open('tv'); let tel = await open('tel'); tel.addProfile('Léa'); await tel.settle();
-    tv = await open('tv'); expect(tv.names()).toEqual(['Moi', 'Léa']); expect(tv.kv.get('prog', {}).movie1.t).toBe(5);
+  it('« Moi » ne devient jamais un profil partagé ; une fois nommé, il garde ses titres', async () => {
+    let tv = await open('tv'); tv.kv.set('prog', { movie1: { t: 5, at: Date.now() } }); await tv.settle(); expect(cloud).toEqual({});
+    tv = await open('tv'); expect(tv.names()).toEqual(['Moi']); tv.renameProfile(tv.currentProfile(), 'Corentin'); await tv.settle();
+    const tel = await open('tel'); expect(tel.names()).toEqual(['Corentin']); expect(tel.kv.get('prog', {}).movie1.t).toBe(5);
+  });
+  it('« Moi » utilisé sur un abonnement qui a ses profils : pas de profil en plus, ses titres sont proposés, rien ne se mélange', async () => {
+    let tel = await open('tel'); tel.renameProfile(tel.currentProfile(), 'Théo'); tel.addProfile('Léa'); await tel.settle();
+    online = false; let tv = await open('tv'); tv.kv.set('prog', { movie1: { t: 5, at: Date.now() } }); online = true;
+    tv = await open('tv', acct, false); await vi.advanceTimersByTimeAsync(40000); expect(tv.calls).toContain(true); expect(tv.names()).toEqual(['Moi']); expect(tv.kv.get('prog', {}).movie1.t).toBe(5);
+    await tv.s.syncList(acct, () => true); tv = await open('tv'); expect(tv.names()).toEqual(['Théo', 'Léa']); expect(tv.kv.get('prog', {})).toEqual({});
+    const l = await import('../src/loose.js'); expect(l.looseCount()).toBe(1); tv.s.syncStop(); tv.useProfile(tv.get('Léa')); l.looseTake(); expect(l.looseCount()).toBe(0);
+    await tv.s.syncStart(acct); await tv.settle(); tel = await open('tel'); expect(tel.names()).toEqual(['Théo', 'Léa']); expect(tel.kv.get('prog', {})).toEqual({});
+    tel.s.syncStop(); tel.useProfile(tel.get('Léa')); await tel.s.syncStart(acct); await tel.settle(); expect(tel.kv.get('prog', {}).movie1.t).toBe(5);
+  });
+  it('« Moi » déjà partagé par une ancienne version : gardé avec ses titres, et il se supprime', async () => {
+    let tv = await open('tv'); tv.addProfile('Léa'); const id = tv.profiles()[0].id;
+    tv.kv.set('profiles', tv.profiles().map((p) => (p.id === id ? { ...p, u: 'vieux', at: 5 } : p))); tv.kv.set('prog', { movie1: { t: 5, at: Date.now() } }); await tv.settle();
+    let tel = await open('tel'); expect(tel.names().sort()).toEqual(['Léa', 'Moi']); tel.useProfile(tel.get('Léa')); tel.dropProfile(tel.get('Moi')); await tel.settle();
+    tv = await open('tv'); expect(tv.names()).toEqual(['Léa']);
+  });
+  it('lecture déplacée : épisode et position arrivent chez l’autre, sur tous ses appareils, et ne reviennent pas', async () => {
+    const it1 = { type: 'series', id: 9, name: 'Série' }, k = 'series9', rec = { t: 300, d: 1500, at: 0, item: it1, ep: { season: 1, num: 13 } };
+    let tv = await open('tv'); tv.renameProfile(tv.currentProfile(), 'Théo'); tv.addProfile('Clarisse'); rec.at = Date.now();
+    tv.kv.set('prog', { [k]: rec, movie1: { t: 5, at: Date.now() } }); tv.kv.set('eps', { [k]: { at: rec.at, e: { '1:12': 100, '1:13': 20 }, t: { '1:13': 300 } } }); await tv.settle();
+    // Clarisse a déjà une lecture à elle, et avait retiré cette série.
+    let tel = await open('tel'); tel.s.syncStop(); tel.useProfile(tel.get('Clarisse')); await tel.s.syncStart(acct);
+    tel.kv.set('prog', { [k]: rec, movie2: { t: 7, at: Date.now() } }); await tel.settle(); tel.kv.set('prog', { movie2: tel.kv.get('prog', {}).movie2 }); await tel.settle();
+    tv = await open('tv'); const { moveProg } = await import('../src/moveprog.js');
+    expect(await moveProg(acct, it1, tv.get('Clarisse'))).toBe(true); const p = tv.kv.get('prog', {}); delete p[k]; tv.kv.set('prog', p); await tv.settle();
+    tel = await open('tel'); const got = tel.kv.get('prog', {}); expect(Object.keys(got).sort()).toEqual(['movie2', k]); expect([got[k].t, got[k].ep.num]).toEqual([300, 13]); expect(tel.kv.get('eps', {})[k].e['1:12']).toBe(100);
+    tv = await open('tv'); expect(Object.keys(tv.kv.get('prog', {}))).toEqual(['movie1']);
+    tv.s.syncStop(); tv.useProfile(tv.get('Clarisse')); await tv.s.syncStart(acct); await tv.settle(); expect(Object.keys(tv.kv.get('prog', {})).sort()).toEqual(['movie2', k]);
+  });
+  it('lecture déplacée sans réseau : elle part quand l’autre profil est ouvert', async () => {
+    let tv = await open('tv'); tv.renameProfile(tv.currentProfile(), 'Théo'); tv.addProfile('Clarisse'); tv.kv.set('prog', { movie1: { t: 5, at: Date.now(), item: { type: 'movie', id: 1 } } }); await tv.settle();
+    online = false; const { moveProg } = await import('../src/moveprog.js'); expect(await moveProg(acct, { type: 'movie', id: 1 }, tv.get('Clarisse'))).toBe(true); tv.kv.set('prog', {}); online = true;
+    tv = await open('tv'); tv.s.syncStop(); tv.useProfile(tv.get('Clarisse')); await tv.s.syncStart(acct); await tv.settle(); expect(tv.kv.get('prog', {}).movie1.t).toBe(5);
+    const tel = await open('tel'); tel.s.syncStop(); tel.useProfile(tel.get('Clarisse')); await tel.s.syncStart(acct); await tel.settle(); expect(tel.kv.get('prog', {}).movie1.t).toBe(5);
   });
   it('autre abonnement : ses profils à lui, et les premiers reviennent avec leurs données', async () => {
     let ami = await open('ami', other); ami.renameProfile(ami.currentProfile(), 'Paul'); await ami.settle();

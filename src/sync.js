@@ -3,7 +3,7 @@
 // La clé de stockage est une empreinte SHA-256 de l'identifiant et du mot de passe : le Worker ne reçoit ni l'adresse du serveur IPTV, ni l'identifiant, ni le mot de passe.
 import { kv, watchSet, settings } from './store.js';
 import { log } from './log.js';
-import { currentProfile, slotName, watchProfiles } from './profiles.js';
+import { currentProfile, slotName, watchProfiles, unnamed } from './profiles.js';
 import { syncProfiles, same, justSent, sent } from './profsync.js';
 import { sha256 } from './sha256.js';
 import { foyerId } from './foyerkey.js';
@@ -62,7 +62,7 @@ let onGone = () => {};
 export const onFoyerGone = (f) => { onGone = f; };
 let onList = () => {}, listAt = 0, listDirty = false;
 export const onProfiles = (f) => { onList = f; };
-let id = '', account = null, applying = false, timer = 0, busy = false, dirty = false, lastRun = 0, fails = 0, onRemote = () => {};
+let on = false, id = '', account = null, applying = false, timer = 0, busy = false, dirty = false, lastRun = 0, fails = 0, onRemote = () => {};
 // Même ligne que la précédente (relecture sans nouveauté, réseau toujours absent) : le journal, limité à 60 lignes, ne se remplit pas.
 const told = {};
 const note = (where, what, always) => { const t = String((what && what.message) || what); if (always || told[where] !== t) log(where, what); told[where] = t; };
@@ -70,7 +70,7 @@ export const onRemoteChange = (f) => { onRemote = f; };
 
 const usable = (acct) => !!(enabled() && acct && !acct.demo && acct.server);
 function digest(acct, name, foyer) {
-  if (!usable(acct)) return '';
+  if (!usable(acct) || (name == null && unnamed(currentProfile()))) return '';
   // Le nom de profil (facultatif) sépare les personnes qui partagent un même compte IPTV ; sans nom, l'empreinte est celle d'avant.
   const prof = name == null ? profileName() : slotName(name);
   // Identifiant + mot de passe seulement (pas l'adresse du serveur) : le même compte saisi sous une autre forme (http/https, port, miroir) retrouve ses données.
@@ -94,7 +94,7 @@ watchSet((k, before, after, during) => {
 });
 
 function schedule(ms) {
-  if (!id || !base()) return;
+  if (!on) return;
   dirty = true;
   clearTimeout(timer);
   timer = setTimeout(run, ms);
@@ -133,15 +133,15 @@ export async function syncList(acct, cold = () => false) {
   })();
   try { return await listing; } finally { listing = null; }
 }
-watchProfiles(() => { listDirty = true; if (id) schedule(1000); });
+watchProfiles(() => { listDirty = true; schedule(1000); });
 
 async function run() {
   timer = 0;
-  if (!id || !base()) return;
+  if (!on) return;
   if (busy) return schedule(2000);
-  if (listDirty || Date.now() - listAt > 60000) { if (await syncList(account)) return; if (!id || busy) return; }
+  if (listDirty || Date.now() - listAt > 60000) { if (await syncList(account)) return; if (!on || busy) return; }
   id = digest(account); // le profil a pu être renommé depuis le dernier envoi
-  if (!id) return;
+  if (!id) { dirty = false; lastRun = Date.now(); return; } // profil sans nom : seule la liste est lue
   busy = true;
   const me = id; // changement de profil ou de compte entre-temps : rien ne doit être écrit chez l'autre
   try {
@@ -179,18 +179,18 @@ async function run() {
 // Tout envoyer maintenant, avant de changer de foyer. Faux si quelque chose n'est pas parti.
 export async function syncFlush() {
   for (let i = 0; i < 40 && (busy || listing); i++) await new Promise((ok) => setTimeout(ok, 250));
-  if (!id || busy || listing) return false;
+  if (!on || busy || listing) return false;
   clearTimeout(timer); listDirty = true; fails = 0; lastRun = 0;
   await run();
   return !fails && !listDirty && lastRun > 0 && !kv.get('profJobs', []).length;
 }
-export function syncStop() { clearTimeout(timer); timer = 0; id = ''; }
+export function syncStop() { clearTimeout(timer); timer = 0; id = ''; on = false; }
 // À appeler au démarrage et à chaque changement de compte.
 export async function syncStart(acct) {
   clearTimeout(timer); timer = 0;
   account = acct;
   try { id = digest(acct); } catch (e) { id = ''; log('synchronisation', e); }
-  if (!id || !base()) return;
+  on = !!base() && usable(acct);
   schedule(3000);
 }
 // Application ouverte : elle relit le serveur toute seule. L'offre gratuite de Cloudflare permet 100 000 lectures et 1 000 écritures par jour pour tous :
@@ -198,7 +198,7 @@ export async function syncStart(acct) {
 const POLL = 30000, SLOW = 120000, IDLE = 3600000;
 let looked = 0, touched = Date.now();
 export function syncTick() {
-  if (!id || timer || busy || listing || document.hidden || navigator.onLine === false) return;
+  if (!on || timer || busy || listing || document.hidden || navigator.onLine === false) return;
   const now = Date.now(), wait = fails ? Math.min(600000, POLL * Math.pow(2, fails)) : now - touched > IDLE ? SLOW : POLL;
   if (now - Math.max(looked, lastRun) < wait - 1000) return;
   looked = now; run();
@@ -208,10 +208,10 @@ if (typeof document !== 'undefined') {
   setInterval(syncTick, 10000);
   ['keydown', 'pointerdown', 'pointermove', 'wheel'].forEach((e) => addEventListener(e, () => { touched = Date.now(); }, { capture: true, passive: true }));
   document.addEventListener('visibilitychange', () => {
-    if (!id) return;
+    if (!on) return;
     if (document.hidden) { if (dirty) { clearTimeout(timer); run(); } }
     else if (Date.now() - lastRun > 60000) schedule(500);
   });
   // Sur ordinateur, passer d'une fenêtre à l'autre ne masque pas la page : le retour dans l'application compte aussi.
-  window.addEventListener('focus', () => { if (id && !timer && Date.now() - lastRun > 60000) schedule(500); });
+  window.addEventListener('focus', () => { if (on && !timer && Date.now() - lastRun > 60000) schedule(500); });
 }

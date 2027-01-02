@@ -12,6 +12,8 @@ export const currentProfile = () => { const l = profiles(), id = kv.get('profile
 export const canDrop = () => profiles().length > 1; // il en reste toujours un
 // Prénom tel qu'il entre dans l'empreinte des données (voir sync.js) ; « Moi », jamais renommé, compte comme sans nom.
 export const slotName = (name) => { const n = String(name || '').normalize('NFC').trim().toLowerCase(); return n === 'moi' ? '' : n; };
+// Profil « Moi » d'un appareil, jamais nommé ni partagé : ce n'est personne. Il reste sur l'appareil, sans synchronisation, jusqu'à ce qu'on le nomme.
+export const unnamed = (p) => !slotName(p.name) && !p.u;
 // Changement fait ici, à partager avec les autres appareils (profsync.js). `job` : données à déplacer ou à effacer côté synchronisation.
 let onEdit = () => {};
 export const watchProfiles = (f) => { onEdit = f; };
@@ -40,7 +42,7 @@ export function renameProfile(p, name, tint, pic) {
   if (p.id === MAIN || n === p.name) { /* son nom est dans la liste */ }
   else if (p.id === currentProfile().id) kv.set('profile', n);
   else kv.set('data:' + p.id, { ...kv.get('data:' + p.id, {}), profile: JSON.stringify(n) });
-  edited(slotName(n) !== slotName(p.name) && { from: p.name, to: n });
+  edited(!unnamed(p) && slotName(n) !== slotName(p.name) && { from: p.name, to: n });
 }
 export function useProfile(p) {
   const cur = currentProfile();

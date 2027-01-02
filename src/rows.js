@@ -18,6 +18,10 @@ import { discoverRows } from './discover.js';
 import { app, panes, catSel, sortSel, picked } from './app.js';
 import { stuSel, stuName, studioItems } from './studios.js';
 import { sortItems, sortOf } from './sorts.js';
+import { profiles, currentProfile, tintOf } from './profiles.js';
+import { look, mark } from './profilesui.js';
+import { avatarUrl, avatarLoad } from './avatars.js';
+import { moveProg } from './moveprog.js';
 
 // Un film en plusieurs versions apparaît dans la catégorie de chacune de ses versions (`cats`).
 const bcMem = new WeakMap(); // catalogue (liste) -> catégories : calculé une seule fois par catalogue (50 000 titres parcourus à chaque ouverture d'onglet sinon)
@@ -55,7 +59,7 @@ export const fresh = (it) => {
 // Avancement d'un épisode : trait rouge en bas de sa vignette (rien s'il n'a pas été commencé).
 export const epBar = (pct) => (pct > 0 ? `<i class="epb"><i style="width:${Math.max(3, Math.min(100, pct))}%"></i></i>` : '');
 // Retire un titre de « Poursuivre la lecture » : la position mémorisée est effacée, les rangées se mettent à jour, le focus reste à la même place.
-function removeProg(it, c, refocus) {
+function removeProg(it, c, refocus, said) {
   const p = prog(), k = progKey(it);
   if (!p[k]) return;
   const i = c && c.parentElement ? Array.prototype.indexOf.call(c.parentElement.children, c) : -1;
@@ -64,7 +68,7 @@ function removeProg(it, c, refocus) {
   keysOf(it).forEach((x) => delete p[x]);
   kv.set('prog', p);
   Object.keys(panes).forEach((n) => { const el = panes[n].el; if (el && el._pin) el._pin(); });
-  toast('Retiré de « Poursuivre la lecture »');
+  toast(said || 'Retiré de « Poursuivre la lecture »', said && 2600);
   if (!wasFocused || !pane) return;
   const row = pane.querySelector('.row.resume .row-scroll');
   const left = row ? row.children : null;
@@ -89,17 +93,41 @@ export function resumeMenu(c) {
   const m = h(`<div class="modal pickopt pop"><div class="cp-in"><div class="cp-head"><h2>${esc(titleOf2(it))}</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"></div></div></div>`);
   const list = $('.cp-list', m), last = c;
   m._close = () => { m.remove(); if (last.isConnected) focus(last); };
-  const add = (label, sub, fn) => { const b = h(`<button data-f class="opt"><span>${label}<small>${sub}</small></span></button>`); b.onclick = fn; list.appendChild(b); return b; };
+  const add = (label, sub, fn) => { const b = h(`<button data-f class="opt"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span></button>`); b.onclick = fn; list.appendChild(b); return b; };
   const recent = c._resume === 'recent';
   const first = recent
     ? add('Retirer de « Regardées récemment »', 'Cette chaîne seulement', () => { m.remove(); removeRecent(it, c, true); })
     : add('Retirer de « Poursuivre la lecture »', 'Efface la position de lecture', () => { m.remove(); removeProg(it, c, true); });
+  const others = profiles().filter((p) => p.id !== currentProfile().id);
+  if (!recent && others.length) add('Déplacer vers un autre profil', '', () => { m.remove(); moveMenu(c, others); });
   if (it.type === 'live') add('Programme de la chaîne', 'Le programme en cours et les suivants', () => { m.remove(); guideMenu(c); });
   if (recent) add('Tout effacer', 'Vide la rangée « Regardées récemment »', () => { m.remove(); removeRecent(it, c, true, true); });
   app.appendChild(m);
   $('.d-close', m).onclick = m._close;
   outsideClose(m);
   focus(first);
+}
+// Lecture donnée à un autre profil : on choisit lequel, c'est fait.
+function moveMenu(c, others) {
+  const it = c._item, m = h(`<div class="modal pickopt pop"><div class="cp-in"><div class="cp-head"><h2>Déplacer vers</h2><button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="cp-list scroll-y"></div></div></div>`), list = $('.cp-list', m);
+  let busy = false;
+  m._close = () => { if (busy) return; m.remove(); if (c.isConnected) focus(c); };
+  others.forEach((p) => {
+    const b = h(`<button data-f class="opt hasic mv-p"><i class="ric"><i class="who-f" style="${look(tintOf(p), p.a)}">${mark(p.a)}</i></i><span>${esc(p.name)}</span></button>`), f = $('.who-f', b);
+    if (p.a && !avatarUrl(p.a)) avatarLoad(p.a).then((u) => { if (!u) return; f.style.cssText = look(tintOf(p), p.a); const i = f.querySelector('img'); if (i) i.remove(); });
+    b.onclick = async () => {
+      if (busy) return;
+      busy = true;
+      const done = await moveProg(S.acct, it, p);
+      busy = false; m.remove();
+      if (done) removeProg(it, c, true, 'Déplacé vers ' + p.name); else { toast('Impossible, rien n’a changé'); if (c.isConnected) focus(c); }
+    };
+    list.appendChild(b);
+  });
+  app.appendChild(m);
+  $('.d-close', m).onclick = m._close;
+  outsideClose(m);
+  focus(list.firstChild);
 }
 // Rangées épinglées en tête d'un onglet : Poursuivre la lecture (absente pendant une recherche ou une catégorie).
 export function pinRows(t) {

@@ -35,6 +35,7 @@ describe('synchronisation entre deux appareils', () => {
   const acct = { server: 'http://srv', user: 'u', pass: 'p' };
   async function device() {
     const store = await import('../src/store.js'); const sync = await import('../src/sync.js');
+    if (!localStorage.getItem('profile')) localStorage.setItem('profile', '"Zoé"'); // un profil sans nom n'est pas synchronisé
     await sync.syncStart(acct); await vi.advanceTimersByTimeAsync(3500);
     return store;
   }
@@ -107,10 +108,11 @@ describe('application laissée ouverte', () => {
   async function start() {
     const { kv } = await import('../src/store.js'), sync = await import('../src/sync.js'), got = [];
     sync.onRemoteChange((k) => got.push(k));
+    localStorage.setItem('profile', '"Zoé"');
     await sync.syncStart(acct); await vi.advanceTimersByTimeAsync(5000);
     return { kv, got };
   }
-  const slotUrl = () => 'https://sync.test/v1/' + sha256('u|p');
+  const slotUrl = () => 'https://sync.test/v1/' + sha256('u|p|zoé');
   it('reçoit ce qu’un autre appareil envoie, sans qu’on y touche, et n’écrit rien tant que rien ne change', async () => {
     const { kv, got } = await start();
     await vi.advanceTimersByTimeAsync(120000);

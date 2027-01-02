@@ -1,7 +1,7 @@
 // Foyers d'un abonnement : les lire, en rejoindre un, en créer un, en supprimer un.
 import { kv } from './store.js';
 import { log } from './log.js';
-import { profiles, currentProfile, dropLocal, tintOf, newId } from './profiles.js';
+import { profiles, currentProfile, dropLocal, tintOf, newId, unnamed } from './profiles.js';
 import { foyerId, setFoyer, lastFoyer, foyerKnown, listKey, indexKey } from './foyerkey.js';
 import { shelve, clearLocal, mergeProfiles, same } from './profsync.js';
 import { syncActive, syncFlush, syncStop, syncStart, syncList, readSlot, writeSlot, slotKey } from './sync.js';
@@ -34,7 +34,7 @@ export async function foyerDrop(acct) {
   const id = foyerId(acct), key = listKey(acct);
   syncStop();
   try {
-    const names = people(await readSlot(key)).map((p) => p.name).concat(profiles().map((p) => p.name));
+    const names = people(await readSlot(key)).map((p) => p.name).concat(profiles().filter((p) => !unnamed(p)).map((p) => p.name));
     await writeSlot(key, { v: 1, gone: Date.now() });
     for (const s of new Set(names.map((n) => slotKey(acct, n)))) await writeSlot(s, {}).catch((e) => log('foyer', e));
   } catch (e) { log('foyer', e); syncStart(acct); return false; }
@@ -97,6 +97,7 @@ export async function foyerCreate(acct, ids) {
   let shown = false;
   try {
     for (const p of next) {
+      if (unnamed(mine[next.indexOf(p)])) continue; // rien de lui n'est en ligne
       const d = await readSlot(slotKey(acct, p.name));
       if (!Object.keys(d).length) continue;
       await writeSlot(slotKey(acct, p.name, id), d);
