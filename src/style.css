@@ -2572,3 +2572,27 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
 .avp-tv .av .who-f{width:9.6rem;height:9.6rem}.avp-tv .av{margin-right:1.4rem}
 @media (max-height:480px){.whoed:not(.tvl) .who-pick em{width:1.6rem;height:1.6rem}.whoed:not(.tvl) .who-pick svg{width:.85rem;height:.85rem}.whoed:not(.tvl) .cf-b{margin-bottom:.5rem}
   html.side.phone.has-dl .topbar .tab,html.side.phone.has-dl .topbar .tab.me{margin-bottom:0;padding-top:.42rem;padding-bottom:.42rem}}
+/* Foyers : portraits réunis dans une même tuile de verre */
+.foy{width:12rem;margin:0 1.2rem 1.8rem}
+.foy>.who-f{-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-align-content:center;align-content:center;width:12rem;height:12rem;padding:.7rem;border-radius:2.4rem;background:linear-gradient(150deg,rgba(255,255,255,.16),rgba(255,255,255,.05))}
+.foy>.who-f>.who-f{-webkit-flex:0 0 auto;flex:0 0 auto;width:4.75rem;height:4.75rem;margin:.22rem;border-radius:1.25rem;font-size:1.5rem;box-shadow:none;-webkit-transform:none!important;transform:none!important}
+.foy>.who-f.n1{padding:0}.foy>.who-f.n1>.who-f{width:100%;height:100%;margin:0;border:0;border-radius:2.35rem;font-size:4rem}
+.foy .more{background:rgba(255,255,255,.12);font-weight:700}
+.foy>.who-f.add{background:rgba(255,255,255,.05);border-style:dashed;border-color:rgba(255,255,255,.28)}
+.foy>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;line-height:1.3}
+.who-f>.foy-ok{display:-webkit-flex;display:flex;top:auto;left:auto;right:-.5rem;bottom:-.5rem;width:2.3rem;height:2.3rem;border-radius:50%;background:#fff;color:#0b0c11;font-size:1.35rem;box-shadow:0 .3rem .9rem rgba(0,0,0,.45);transition:opacity .18s,transform .18s}
+.foy-ok svg{stroke-width:2.6}
+.foyers .who-l{-webkit-align-items:flex-start;align-items:flex-start}
+.foy>span{position:relative;margin-top:1.45rem}
+.foyers .who-m{min-width:13rem;margin-left:0;margin-right:0}.foyers .who-m:disabled{opacity:.4}
+.foyers.pick .who-f{transition:transform .18s,box-shadow .18s,opacity .18s}
+.foyers.pick .who-p:not(.on)>.who-f{opacity:.42}.foyers.pick .who-p:not(.on)>span{opacity:.6}
+.foyers.pick .who-p:not(.on) .foy-ok{opacity:0;-webkit-transform:scale(.5);transform:scale(.5)}
+.foyers.pick .who-p.focus:not(.on)>.who-f{opacity:.75}
+.who.foyers.pick.going .who-p.on{opacity:1}
+.foyers.going .go .foy-ok{opacity:0}
+@media (max-width:640px){.foyers .who-l{max-width:22rem}.foy{width:9rem;margin:0 .8rem 1.5rem}.foy>.who-f{width:9rem;height:9rem;padding:.5rem;border-radius:2rem}.foy>.who-f>.who-f{width:3.6rem;height:3.6rem;margin:.15rem;border-radius:1rem;font-size:1.15rem}.foy>.who-f.n1>.who-f{border-radius:1.95rem;font-size:3rem}}
+@media (max-height:480px){.foy{width:7rem;margin-bottom:.8rem}.foy>.who-f{width:7rem;height:7rem;padding:.4rem;border-radius:1.5rem}.foy>.who-f>.who-f{width:2.75rem;height:2.75rem;margin:.12rem;border-radius:.8rem;font-size:.95rem}.foy>.who-f.n1>.who-f{border-radius:1.45rem;font-size:2.4rem}}
+.foyers.pick .who-p{transition:opacity .25s,width .4s cubic-bezier(.2,.8,.2,1),margin .4s cubic-bezier(.2,.8,.2,1)}
+.foyers.pick.going .who-p:not(.on){width:0;margin-left:0;margin-right:0;overflow:hidden}
+.low .foyers.pick .who-p{transition:none}

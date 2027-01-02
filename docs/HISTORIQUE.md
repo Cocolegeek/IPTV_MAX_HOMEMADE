@@ -754,3 +754,12 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - Écartées, photos pas assez nettes ou pas homogènes : Dune et Avatar (détourées puis retirées), The Walking Dead, The Last of Us, The Witcher, Matrix, Sherlock, Fallout, Prison Break, Vampire Diaries, Fast & Furious, Kaamelott, Sons of Anarchy, Euphoria, Cobra Kai, One Piece, La Planète des singes.
 - Grille : chaque rangée se charge en approchant de l'écran (`look` dans `pickAvatar`), au lieu de tout d'un coup.
 - `tools/avatars` : zones à effacer à bord doux (`e`), zones où seuls les cheveux sombres restent (`d`), `after.py` pour contrôler. Teint d'origine gardé pour les peaux foncées (`NOSKIN`).
+
+## 2 janv. 2027 : foyers séparés sur un même abonnement
+- Demande : les codes IPTV sont partagés avec d'autres maisons, leurs profils ne doivent pas se mélanger, sans alourdir la navigation.
+- `src/foyerkey.js` : foyer de l'appareil (`kv foyers`, par abonnement) et empreintes. Foyer d'origine = '' : mêmes empreintes qu'avant, rien n'est déplacé ; les versions plus anciennes restent dedans. Un autre foyer ajoute son identité à l'empreinte de la liste des profils et des données.
+- `src/foyers.js` : lire, rejoindre, créer. Créer copie les profils choisis avec leurs reprises ; le foyer quitté reste entier. Tout est envoyé avant (`syncFlush`), sans réseau rien ne change. Liste des foyers rangée à part (`indexKey`), remise à chaque ouverture si elle a été écrasée (`foyerListed`).
+- Identifiants changés par le fournisseur : chaque appareil garde son foyer (`lastFoyer`).
+- Écran (`src/foyersui.js`) : même scène que « Qui regarde ? », une tuile par foyer avec ses portraits, pas de nom à saisir. Montré une fois à la connexion si l'abonnement a déjà des profils, sinon Réglages, Compte, Foyer.
+- Un foyer ne se supprime pas ; vide, il n'est pas montré. Toute personne qui a les codes voit les prénoms des foyers et peut en rejoindre un.
+- Vu en Chromium (télé aux flèches, ordinateur, téléphone) avec le vrai code du Worker et un stockage simulé ; pas sur appareils réels.

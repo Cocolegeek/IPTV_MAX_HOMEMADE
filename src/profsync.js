@@ -2,7 +2,7 @@
 // Rangée dans le même Worker que les reprises, sous une empreinte propre à l'abonnement (ni adresse, ni identifiant, ni mot de passe envoyés).
 // La fusion est écrite à part, sans réseau ni stockage : voir tests/profsync.test.js.
 import { kv } from './store.js';
-import { sha256 } from './sha256.js';
+import { listKey } from './foyerkey.js';
 import { log } from './log.js';
 import { OWN, MAIN, profiles, currentProfile, dropLocal, slotName, tintOf, newId } from './profiles.js';
 
@@ -38,7 +38,6 @@ export function mergeProfiles(local, remote, now) {
 
 // Le profil de départ jamais nommé ni utilisé n'est qu'une place vide : il n'est pas envoyé, et laisse sa place aux profils de l'abonnement.
 const blank = (l) => l.length === 1 && !slotName(l[0].name) && !l[0].a && !l[0].at && ['prog', 'likes', 'teams', 'eps'].every((k) => !Object.keys(kv.get(k, {}) || {}).length);
-const listKey = (a) => sha256('profils\n' + a.user + '\n' + a.pass);
 const call = async (url, body) => {
   const r = await fetch(url, body ? { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
   if (!r.ok) throw new Error('profils ' + r.status);
@@ -46,11 +45,12 @@ const call = async (url, body) => {
 };
 
 // Autre abonnement sur cet appareil : ses profils et leurs données sont mis de côté, ceux du nouvel abonnement reprennent leur place.
+const mineKeys = () => Object.keys(localStorage).filter((k) => k === 'profiles' || k === 'profileId' || k === 'profDead' || k === 'profJobs' || k.indexOf('data:') === 0 || OWN.indexOf(k) >= 0);
+export const shelve = (from) => localStorage.setItem('compte:' + from, JSON.stringify(mineKeys().reduce((o, k) => { o[k] = localStorage.getItem(k); return o; }, {})));
+export const clearLocal = () => mineKeys().forEach((k) => localStorage.removeItem(k));
 function swap(from, to) {
-  const all = {}, keep = (k) => k === 'profiles' || k === 'profileId' || k === 'profDead' || k === 'profJobs' || k.indexOf('data:') === 0 || OWN.indexOf(k) >= 0;
-  Object.keys(localStorage).filter(keep).forEach((k) => { all[k] = localStorage.getItem(k); });
-  localStorage.setItem('compte:' + from, JSON.stringify(all)); // mémoire pleine : l'erreur arrête tout avant d'effacer
-  Object.keys(all).forEach((k) => localStorage.removeItem(k));
+  shelve(from); // mémoire pleine : l'erreur arrête tout avant d'effacer
+  clearLocal();
   const back = kv.get('compte:' + to, {});
   localStorage.removeItem('compte:' + to);
   Object.keys(back).forEach((k) => localStorage.setItem(k, back[k]));

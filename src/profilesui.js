@@ -10,12 +10,12 @@ import { $, h, esc } from './dom.js';
 import { app } from './app.js';
 import { outsideClose, confirmPop } from './ui.js';
 
-const TINTS = ['232,89,12', '28,126,214', '47,158,68', '174,62,201', '194,37,92', '12,133,153'];
+export const TINTS = ['232,89,12', '28,126,214', '47,158,68', '174,62,201', '194,37,92', '12,133,153'];
 const glass = (c) => `background-image:linear-gradient(150deg,rgba(${TINTS[c]},.95),rgba(${TINTS[c]},.42))`;
 // Portrait : image choisie, sinon le potimarron sur la couleur du profil.
-const look = (c, pic) => (avatarUrl(pic) ? `background-image:url(${avatarUrl(pic)})` : glass(c));
+export const look = (c, pic) => (avatarUrl(pic) ? `background-image:url(${avatarUrl(pic)})` : glass(c));
 const MARK = `<img src="${markUrl}" alt="">`;
-const mark = (pic) => (avatarUrl(pic) ? '' : MARK);
+export const mark = (pic) => (avatarUrl(pic) ? '' : MARK);
 const keep = () => avatarKeep(profiles().map((p) => p.a));
 const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';

@@ -6,6 +6,7 @@ import { log } from './log.js';
 import { currentProfile, slotName, watchProfiles } from './profiles.js';
 import { syncProfiles, same, justSent, sent } from './profsync.js';
 import { sha256 } from './sha256.js';
+import { foyerId } from './foyerkey.js';
 
 // Adresse du Worker : variable de build VITE_SYNC_URL, sinon celle du proxy dont on remplace le nom (« flux-proxy » → « flux-sync »).
 const base = () => {
@@ -66,12 +67,14 @@ const note = (where, what, always) => { const t = String((what && what.message) 
 export const onRemoteChange = (f) => { onRemote = f; };
 
 const usable = (acct) => !!(enabled() && acct && !acct.demo && acct.server);
-function digest(acct, name) {
+function digest(acct, name, foyer) {
   if (!usable(acct)) return '';
   // Le nom de profil (facultatif) sépare les personnes qui partagent un même compte IPTV ; sans nom, l'empreinte est celle d'avant.
   const prof = name == null ? profileName() : slotName(name);
   // Identifiant + mot de passe seulement (pas l'adresse du serveur) : le même compte saisi sous une autre forme (http/https, port, miroir) retrouve ses données.
-  const raw = acct.user + '|' + acct.pass + (prof ? '|' + prof : '');
+  // Un autre foyer du même abonnement a ses propres données, même pour un prénom identique.
+  const f = foyer == null ? foyerId(acct) : foyer;
+  const raw = acct.user + '|' + acct.pass + (f ? '\nfoyer ' + f : '') + (prof ? '|' + prof : '');
   return sha256(raw);
 }
 
@@ -99,6 +102,10 @@ function schedule(ms) {
 const slot = (acct, name) => base() + '/v1/' + digest(acct, name);
 const read = async (url) => { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error('lecture ' + r.status); return r.json(); };
 const write = async (url, doc) => { const r = await fetch(url, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(doc) }); if (!r.ok) throw new Error('écriture ' + r.status); };
+// Accès directs pour les foyers (foyers.js).
+export const slotKey = (acct, name, foyer) => digest(acct, name, foyer);
+export const readSlot = (key) => read(base() + '/v1/' + key);
+export const writeSlot = (key, doc) => write(base() + '/v1/' + key, doc);
 // Prénom changé : ses reprises et favoris suivent, réunis avec ceux du nouveau prénom s'il en a déjà.
 async function move(acct, from, to) {
   const a = await read(slot(acct, from)), b = await read(slot(acct, to)), dead = {}, out = { v: 1 };
@@ -166,6 +173,14 @@ async function run() {
   } catch (e) { fails++; note('synchronisation', e); } finally { busy = false; }
 }
 
+// Tout envoyer maintenant, avant de changer de foyer. Faux si quelque chose n'est pas parti.
+export async function syncFlush() {
+  for (let i = 0; i < 40 && (busy || listing); i++) await new Promise((ok) => setTimeout(ok, 250));
+  if (!id || busy || listing) return false;
+  clearTimeout(timer); listDirty = true; fails = 0; lastRun = 0;
+  await run();
+  return !fails && !listDirty && lastRun > 0 && !kv.get('profJobs', []).length;
+}
 export function syncStop() { clearTimeout(timer); timer = 0; id = ''; }
 // À appeler au démarrage et à chaque changement de compte.
 export async function syncStart(acct) {

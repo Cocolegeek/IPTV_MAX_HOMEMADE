@@ -34,6 +34,8 @@ import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { refreshDiscover } from './discover.js';
 import { studioRow, setMood, seedStudios, refreshStudios, studioItems, stuSel } from './studios.js';
 import { SORTS, sortOf } from './sorts.js';
+import { foyersAsk, foyerListed } from './foyers.js';
+import { foyerLogin } from './foyersui.js';
 import { mustChoose, askWho, whoView, meMount, profilesFresh } from './profilesui.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
 
@@ -170,7 +172,12 @@ export function loginView(err, typed) {
       if (v._pair) v._pair('ok');
       S.acct = a; account.set(a);
       // Profils déjà créés sur cet abonnement : ils arrivent avant l'ouverture (3 s au plus, sinon ils suivront).
+      // Plusieurs foyers peuvent utiliser le même abonnement : le sien se choisit une fois, puis l'appareil s'en souvient.
       let early = true; askWho();
+      let asking = true;
+      const found = await Promise.race([foyersAsk(a, () => asking).catch(() => null), new Promise((ok) => setTimeout(ok, 5000))]);
+      asking = false;
+      if (found) await foyerLogin(found);
       await Promise.race([syncList(a, () => early), new Promise((ok) => setTimeout(ok, 3000))]);
       early = false;
       if (mustChoose()) whoView(() => boot(true)); else boot(true);
@@ -401,7 +408,7 @@ const firstFrame = () => Promise.race([new Promise((ok) => requestAnimationFrame
 // `fresh` : le compte vient d'être vérifié par l'écran de connexion.
 async function boot(fresh) {
   if (canDownload && !navigator.onLine && !S.acct.demo && dlAll().some((r) => r.state === 'done')) return offlineBoot();
-  syncStart(S.acct);
+  syncStart(S.acct); setTimeout(() => { if (S.acct) foyerListed(S.acct); }, 8000);
   S.pending = null; for (const k in panes) dropPane(k);
   if (!quickIntro() && S.st.introSound !== false) prepareAudio(); // contexte audio créé seulement si l'animation joue le son
   const cached = S.acct.demo ? null : await idbGet(ckey());
