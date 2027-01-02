@@ -2,6 +2,9 @@
 // Règle (Corentin, 30/12/2026) : seulement ce qui change l'usage, en phrases courtes ; jamais les corrections, retouches ou réglages de détail.
 // `v` : version où tout le bloc est disponible. Ajouter en tête, avec le numéro de la prochaine version ; compléter le bloc s'il est du même jour.
 export const NOTES = [
+  { v: '3.81', d: '2027-01-02', items: [
+    'Images de profil : One Piece, Naruto et Dragon Ball Z arrivent, Marvel change d\'équipe et tous les portraits sont refaits, plus nets.',
+  ] },
   { v: '3.80', d: '2027-01-02', items: [
     'Gérer les foyers : donne un nom à chaque foyer, et supprime le tien si tu n\'en as plus besoin.',
   ] },

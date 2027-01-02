@@ -1,6 +1,11 @@
 <!-- Journal détaillé de toutes les sessions (≈150 Ko). Ne pas le lire en entier : chercher avec `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`. Le résumé à jour est MEMORY.md. -->
 # État du projet (au 5 décembre 2026)
 
+- **Images de profil refaites (2 janv., demandes utilisateur : « audite bien les erreurs de détourage », « taille des visages homogène », « One Piece, Naruto, DBZ », liste Marvel, affiche de Newt)** :
+  - *Cadrage* : taille tirée de la distance yeux-bouche (`marks.py`, YuNet), la même partout ; casques et dessins réglés à la main (`A` dans `tune.py`). Marvel : Tony Stark, Iron Man casqué, Captain America, Thor, Hulk, Peter Parker ; Grogu remplace Yoda. Un profil qui portait une image retirée (Spider-Man, Wolverine, Black Widow, Loki, Yoda) revient au potimarron.
+  - *Bords* : détourage en 1024 depuis le visuel d'origine ; le contour reprend les couleurs du personnage (`comp()` et `make()`, même recette), plus de liseré de l'ancien décor.
+  - *Dessins* : `isnet-anime`. Affiches de groupe abandonnées (voisins impossibles à séparer) : vignettes d'épisodes et de films de TMDB, un seul personnage, souvent 1080p ou 4K.
+  - *Total* : 23 franchises, 116 portraits. Silhouettes : 0,8 Mo. `V = 2` : les appareils refont les images déjà gardées.
 - **Ordinateur : petits comportements copiés sur Netflix (1er janv., soir, demande utilisateur : « les petits détails comme F, l'état par défaut, copie Netflix »)** :
   - *Source* : aide officielle (help.netflix.com/en/node/24855) : Espace ou Entrée = lecture/pause, F = plein écran, Échap = en sortir, ←/→ = 10 s, ↑/↓ = volume, M = muet, S = passer l'intro. Le reste (départ sans plein écran, volume retenu) n'y est pas écrit : connaissance générale de Netflix.
   - *Déjà identique* : tout sauf S. *Changé* : S passe l'intro ou le résumé quand le bouton est proposé (rien sinon) ; les sous-titres passent de S à C ; F et M marchent aussi avec Verr. Maj ; volume et muet gardés d'une vidéo à l'autre et après fermeture (`son.json` dans les données de l'application, `loadSound()` dans `desktop/main.js`) ; volume limité à 100 (130 avant, alors que le curseur s'arrêtait à 100).
