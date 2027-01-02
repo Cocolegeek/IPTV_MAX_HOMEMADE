@@ -747,3 +747,10 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - Worker : `cacheTtl` 30 s (minimum permis, 60 s par défaut).
 - Écran : `pinQuiet` (`src/app.js`) garde la sélection, le défilement des rangées et la hauteur ; événement `synced` pour la fiche ouverte (cœur, « Reprendre », traits des épisodes).
 - Vu avec deux pages Chromium (télé, téléphone), le vrai code du Worker et un stockage simulé : 27 à 32 s, sélection immobile. Pas essayé sur appareils réels.
+
+## 2 janv. 2027 : douze franchises d'images de profil en plus
+- Demande de Corentin : d'autres franchises très connues, seulement si les images sont impeccables et homogènes ; Newt (Le Labyrinthe) et Steve (Stranger Things, déjà là) pour sa copine.
+- Ajoutées : Friends (6), House of the Dragon (4), Le Labyrinthe, Hunger Games, Twilight, Pirates des Caraïbes, Mercredi, The Boys, Vikings, Breaking Bad, Bridgerton, Sex Education (5 chacune). Soit 20 licences, 100 portraits.
+- Écartées, photos pas assez nettes ou pas homogènes : Dune et Avatar (détourées puis retirées), The Walking Dead, The Last of Us, The Witcher, Matrix, Sherlock, Fallout, Prison Break, Vampire Diaries, Fast & Furious, Kaamelott, Sons of Anarchy, Euphoria, Cobra Kai, One Piece, La Planète des singes.
+- Grille : chaque rangée se charge en approchant de l'écran (`look` dans `pickAvatar`), au lieu de tout d'un coup.
+- `tools/avatars` : zones à effacer à bord doux (`e`), zones où seuls les cheveux sombres restent (`d`), `after.py` pour contrôler. Teint d'origine gardé pour les peaux foncées (`NOSKIN`).

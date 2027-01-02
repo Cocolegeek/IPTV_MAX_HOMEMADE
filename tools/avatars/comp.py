@@ -1,14 +1,21 @@
 # Cadrage, lumière et fond ; lancé seul : planche sheet.png
 import sys,glob; from cut import *; from PIL import ImageDraw
-BG=dict(starwars=(38,70,140),marvel=(138,20,32),dc=(28,92,170),potter=(24,92,84),got=(70,92,120),strange=(150,26,60),papel=(150,20,26),squid=(232,70,128))
+BG=dict(starwars=(38,70,140),marvel=(138,20,32),dc=(28,92,170),potter=(24,92,84),got=(70,92,120),strange=(150,26,60),papel=(150,20,26),squid=(232,70,128),
+ friends=(112,76,176),maze=(58,104,72),pirates=(18,104,122),bb=(28,110,62),boys=(36,64,118),vikings=(58,92,126),hunger=(186,92,24),wednesday=(92,70,158),bridgerton=(92,136,196),sexed=(222,96,70),twilight=(88,34,64),dune=(190,118,56),hotd=(132,22,26),avatar=(14,110,126))
 # réglages à la main : z = taille du visage, dx/dy = décalage (parts de la case), k=licence
 from tune import T,Z,NOSKIN
 FHF=.47
 def lum(a): return a@np.array([.3,.59,.11])
+def soft(P): # zones à bord doux
+    M=Image.new('L',(2048,2048)); dd=ImageDraw.Draw(M); [dd.polygon([(x*2048,y*2048) for x,y in q],fill=255) for q in P]
+    return cv2.GaussianBlur(np.asarray(M.resize((512,512),Image.BOX)).astype('f4')/255,(5,5),0)
 def load(k,c):
     f=f'm/{k}_{c[0]}'; 
     if not os.path.exists(f+'.json'): return
     j=json.load(open(f+'.json')); im=np.asarray(Image.open(f+'.png').convert('RGB')).astype('f4')/255; M=Image.open(f+'_m.png'); dd=ImageDraw.Draw(M); [dd.polygon([(x*512,y*512) for x,y in q],fill=0) for q in T.get(c[0],{}).get('w',[])]; m=np.asarray(M).astype('f4')/255
+    t=T.get(c[0],{})
+    if 'e' in t: m=m*(1-soft(t['e']))
+    for q,lo,hi in t.get('d',[]): z=soft([q]); m=m*(1-z*np.clip((cv2.GaussianBlur(lum(im).astype('f4'),(3,3),0)-lo)/(hi-lo),0,1))
     n_,lb,st,_=cv2.connectedComponentsWithStats((m>.3).astype('u1')); q=lb[256,256]; m=m*cv2.dilate((lb==q).astype('u1'),np.ones((7,7))) if q else m
     p,b=src(k,c); fw=b[2]/b[3]*FH*img(p,'w1280').size[0]/img(p,'w1280').size[1]
     return dict(j=j,im=im,m=np.clip((m-.35)/.6,0,1),fw=fw)
