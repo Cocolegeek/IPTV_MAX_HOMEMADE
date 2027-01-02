@@ -1845,10 +1845,13 @@ public class PlayerActivity extends AppCompatActivity {
             });
         }
         final View head = seasonHead;
+        // Le titre de saison colle au haut du panneau : la marge du haut passe dans le titre.
+        if (head != null) panelList.setPadding(panelList.getPaddingLeft(), 0, panelList.getPaddingRight(), panelList.getPaddingBottom());
         if (pics || head != null) {
             panel.setOnScrollChangeListener((v, x, y, ox, oy) -> {
                 if (head != null) { // le titre de la saison reste en haut ; la ligne sélectionnée ne passe pas dessous
                     head.setTranslationY(y);
+                    head.getBackground().setAlpha(Math.min(255, y * 255 / Math.max(1, dp(16)))); // fond seulement quand la liste passe dessous
                     View f = panel.findFocus();
                     if (f != null && f != head && !panel.isInTouchMode() && panelRows.contains(f) && f.getTop() < y + head.getHeight())
                         panel.scrollTo(0, Math.max(0, f.getTop() - head.getHeight()));
@@ -1902,7 +1905,8 @@ public class PlayerActivity extends AppCompatActivity {
     /** Titre « ‹  Saison 2 », en haut de la liste des épisodes : ouvre la liste des saisons. */
     private View seasonHeader(String label) {
         FrameLayout bar = new FrameLayout(this);
-        bar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0xFF101018, 0xFF101018, 0xF0101018}));
+        bar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0xFF101018, 0xFF101018, 0xFF101018, 0x00101018}));
+        bar.getBackground().setAlpha(0);
         TextView h = text(22, Color.WHITE, true);
         h.setShadowLayer(0, 0, 0, 0);
         h.setText("‹   " + label);
@@ -1912,7 +1916,7 @@ public class PlayerActivity extends AppCompatActivity {
         h.setClickable(true);
         h.setOnClickListener(v -> showSeasons(true, null));
         bar.addView(h, new FrameLayout.LayoutParams(-2, -2));
-        bar.setPadding(0, dp(2), 0, dp(4));
+        bar.setPadding(0, dp(22), 0, dp(8));
         bar.setTranslationZ(dp(2));
         bar.setOutlineProvider(null);
         target.addView(bar, new LinearLayout.LayoutParams(-1, -2));
@@ -1928,7 +1932,8 @@ public class PlayerActivity extends AppCompatActivity {
         for (int i : at) sum += i < pcts.length ? Math.min(100, pcts[i]) : 0;
         for (int i : at) if (stills != null && i < stills.length && stills[i] != null && stills[i].startsWith("http")) { still = i; break; }
         int pct = sum == 0 ? 0 : Math.max(1, sum / at.size());
-        return thumbRow(still, season, pct, "Saison " + season, playing ? "En cours · " + count : count, "", action);
+        boolean shown = stills != null && still < stills.length && stills[still] != null && stills[still].startsWith("http");
+        return thumbRow(still, shown ? "" : season, pct, "Saison " + season, playing ? "En cours · " + count : count, "", action);
     }
 
     /** Charge les vignettes des lignes visibles et d'un écran de chaque côté : une longue série ne charge pas des centaines d'images d'un coup. */

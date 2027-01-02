@@ -1,7 +1,7 @@
 # Graph Report - IPTV_MAX_HOMEMADE  (2027-01-02)
 
 ## Corpus Check
-- 252 files · ~401,056 words
+- 252 files · ~401,145 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 34 file(s) not represented in the graph (top: .woff2 10, .xml 9, (none) 5)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `273368ef`
+- Built from commit: `4d216b73`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -241,35 +241,35 @@
 ## Surprising Connections (you probably didn't know these)
 - `28 déc. 2026 : repères exacts TheIntroDB` --references--> `PlayerActivity`  [INFERRED]
   docs/HISTORIQUE.md → android/app/src/main/java/com/cocolegeek/flux/PlayerActivity.java
-- `28 déc. 2026 (matin) : remplissage continu, « Passer l'intro » retiré` --references--> `intro_due()`  [INFERRED]
-  docs/HISTORIQUE.md → desktop/mpv-ui/potimarron.lua
 - `30 déc. (16 h 50) : onglet TV en trois pages, carte à la une animée` --references--> `bindSwipe()`  [INFERRED]
   docs/HISTORIQUE.md → src/heroui.js
-- `14 déc. 2026 (soir) : aperçu des chaînes` --references--> `liveNow()`  [INFERRED]
-  docs/HISTORIQUE.md → src/livetv.js
 - `2 janv. 2027 : liste des saisons dans le lecteur` --references--> `wholeSeries()`  [INFERRED]
   docs/HISTORIQUE.md → src/playback.js
+- `28 déc. 2026 (matin) : remplissage continu, « Passer l'intro » retiré` --references--> `intro_due()`  [INFERRED]
+  docs/HISTORIQUE.md → desktop/mpv-ui/potimarron.lua
+- `2 janv. 2027 : douze franchises d'images de profil en plus` --references--> `pickAvatar()`  [INFERRED]
+  docs/HISTORIQUE.md → src/profilesui.js
 
 ## Import Cycles
 - 2-file cycle: `src/app.js -> src/heroui.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/livetv.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/playback.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/tvtab.js -> src/app.js`
 - 2-file cycle: `src/app.js -> src/profilesui.js -> src/app.js`
 - 2-file cycle: `src/app.js -> src/detailui.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/foyersui.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/ui.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/playback.js -> src/app.js`
 - 2-file cycle: `src/app.js -> src/discover.js -> src/app.js`
 - 2-file cycle: `src/app.js -> src/downloadsui.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/foyersui.js -> src/app.js`
+- 2-file cycle: `src/app.js -> src/livetv.js -> src/app.js`
 - 2-file cycle: `src/app.js -> src/rows.js -> src/app.js`
 - 2-file cycle: `src/app.js -> src/settingsui.js -> src/app.js`
 - 2-file cycle: `src/app.js -> src/studios.js -> src/app.js`
-- 2-file cycle: `src/app.js -> src/ui.js -> src/app.js`
-- 2-file cycle: `src/heroui.js -> src/rows.js -> src/heroui.js`
+- 2-file cycle: `src/app.js -> src/tvtab.js -> src/app.js`
+- 2-file cycle: `src/preview.js -> src/rows.js -> src/preview.js`
 - 2-file cycle: `src/detailui.js -> src/heroui.js -> src/detailui.js`
 - 2-file cycle: `src/detailui.js -> src/playback.js -> src/detailui.js`
 - 2-file cycle: `src/detailui.js -> src/rows.js -> src/detailui.js`
-- 2-file cycle: `src/livetv.js -> src/playback.js -> src/livetv.js`
-- 2-file cycle: `src/livetv.js -> src/rows.js -> src/livetv.js`
+- 2-file cycle: `src/endscreen.js -> src/playback.js -> src/endscreen.js`
+- 2-file cycle: `src/heroui.js -> src/rows.js -> src/heroui.js`
 - 2-file cycle: `src/playback.js -> src/playerpanels.js -> src/playback.js`
 
 ## Communities (218 total, 36 thin omitted)
@@ -1009,16 +1009,16 @@ Nodes (3): EYE, ICONS, TI
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `État du projet (au 5 décembre 2026)` connect `État du projet (au 5 décembre 2026)` to `potimarron.lua`, `library.js`, `PlayerActivity.java`, `Lot « Direct, séries, réglages » (3 déc.)`, `api.js`, `quality.js`, `heroui.js`, `testbed/android.mjs`, `tvpage.js`, `playback.js`, `mpv.js`, `src/sync.js`, `main.js`, `settingsui.js`, `État du projet (au 5 décembre 2026)`, `native.js`, `.keepFrame`, `foyers.js`, `library.js`, `UpdatePlugin.java`, `screens.js`, `tvtab.js`, `linkMatch`, `sportdata.js`, `src/downloads.js`, `PlayerActivity`, `with`, `com.getcapacitor.PluginCall`, `channels.js`, `$`, `.dp`, `profsync.js`, `studios/build.mjs`, `scanGuide`, `Ahead.java`, `with`, `Frames`, `detailui.js`, `steps`, `include`, `core.test.js`, `app.js`, `groupLive`, `ahead.js`, `Potimarron : rendu 3D, animation et logos`, `login`, `logoink.test.js`?**
-  _High betweenness centrality (0.146) - this node is a cross-community bridge._
+  _High betweenness centrality (0.173) - this node is a cross-community bridge._
 - **Are the 8 inferred relationships involving `PlayerActivity` (e.g. with `23 déc. 2026 : bascule des lecteurs Android, catalogue nettoyé` and `27 déc. 2026 : film absent de « Poursuivre la lecture » (signalé par Aurèle, Windows)`) actually correct?**
   _`PlayerActivity` has 8 INFERRED edges - model-reasoned connections that need verification._
 - **Should `PlayerActivity.java` be split into smaller, more focused modules?**
   _Cohesion score 0.0423728813559322 - nodes in this community are weakly interconnected._
 - **Why does `PlayerActivity` connect `PlayerActivity` to `PlayerActivity.java`, `Lot « Direct, séries, réglages » (3 déc.)`, `native.js`, `.keepFrame`, `with`, `VlcPlayer`, `PairPlugin.java`, `channels.js`, `MiniPlayer.java`, `.dp`, `Ahead.java`, `Frames`, `État du projet (au 5 décembre 2026)`, `detailui.js`, `groupLive`, `Player.Listener`, `android.graphics.Bitmap`?**
-  _High betweenness centrality (0.084) - this node is a cross-community bridge._
+  _High betweenness centrality (0.075) - this node is a cross-community bridge._
 - **Are the 97 inferred relationships involving `État du projet (au 5 décembre 2026)` (e.g. with `.reading()` and `.fill()`) actually correct?**
   _`État du projet (au 5 décembre 2026)` has 97 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Lot « Direct, séries, réglages » (3 déc.)` be split into smaller, more focused modules?**
   _Cohesion score 0.14743589743589744 - nodes in this community are weakly interconnected._
 - **Why does `Lot « Direct, séries, réglages » (3 déc.)` connect `Lot « Direct, séries, réglages » (3 déc.)` to `potimarron.lua`, `PlayerActivity.java`, `api.js`, `tmdb.js`, `heroui.js`, `playback.js`, `nav.js`, `settingsui.js`, `État du projet (au 5 décembre 2026)`, `native.js`, `with`, `library.js`, `UpdatePlugin.java`, `screens.js`, `tvtab.js`, `linkMatch`, `sportdata.js`, `touchui.js`, `PlayerActivity`, `with`, `com.getcapacitor.PluginCall`, `channels.js`, `with`, `État du projet (au 5 décembre 2026)`, `detailui.js`, `steps`, `package.json`, `introdb.js`, `include`, `app.js`, `groupLive`?**
-  _High betweenness centrality (0.080) - this node is a cross-community bridge._
+  _High betweenness centrality (0.065) - this node is a cross-community bridge._

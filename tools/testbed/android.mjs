@@ -225,8 +225,11 @@ async function episodesShots() {
         key(21); await sleep(1500); key(19); await sleep(500); key(23); await sleep(2000);
       } else {
         const touch = async (re) => {
-          try { adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml'); } catch { /* écran animé */ }
-          const m = new RegExp(`text="${re}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`).exec(adb('shell', 'cat', '/sdcard/ui.xml').toString());
+          let xml = '';
+          for (let i = 0; i < 3 && !xml; i++) {
+            try { adb('shell', 'rm', '-f', '/sdcard/ui.xml'); adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml'); xml = adb('shell', 'cat', '/sdcard/ui.xml').toString(); } catch { await sleep(2000); } // écran animé
+          }
+          const m = new RegExp(`text="${re}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`).exec(xml);
           if (!m) { console.log('introuvable : ' + re); return; }
           adb('shell', 'input', 'tap', String((+m[1] + +m[3]) >> 1), String((+m[2] + +m[4]) >> 1));
           await sleep(2500);
