@@ -63,6 +63,7 @@ let told = ''; // dernière ligne écrite au journal : une relecture sans nouvea
 export async function syncProfiles(acct, { base, move, wipe, cold, live }) {
   const key = listKey(acct), url = base + '/v1/' + key, remote = await call(url);
   if (!live()) return {};
+  if (remote.gone) return { lost: true }; // foyer supprimé depuis un autre appareil : ne rien y renvoyer
   const was = kv.get('profAcct', ''), known = Object.keys(remote.list || {}).length > 0;
   let swapped = false;
   if (was && was !== key && (known || localStorage.getItem('compte:' + key))) {

@@ -58,6 +58,8 @@ const newest = (m) => {
   return e.reduce((o, [k, v]) => { o[k] = v; return o; }, {});
 };
 
+let onGone = () => {};
+export const onFoyerGone = (f) => { onGone = f; };
 let onList = () => {}, listAt = 0, listDirty = false;
 export const onProfiles = (f) => { onList = f; };
 let id = '', account = null, applying = false, timer = 0, busy = false, dirty = false, lastRun = 0, fails = 0, onRemote = () => {};
@@ -124,6 +126,7 @@ export async function syncList(acct, cold = () => false) {
     try {
       const r = await syncProfiles(acct, { base: base(), cold, live: () => usable(acct) && (cold() || acct === account), move: (a, b) => move(acct, a, b), wipe: (n) => write(slot(acct, n), {}) });
       listAt = Date.now();
+      if (r.lost) { onGone(); return true; }
       if (r.changed || r.reload) onList(!!r.reload);
       return !!r.reload;
     } catch (e) { listDirty = true; fails++; note('profils', e); return false; }

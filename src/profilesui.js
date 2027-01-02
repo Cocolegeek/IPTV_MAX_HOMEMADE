@@ -17,7 +17,7 @@ export const look = (c, pic) => (avatarUrl(pic) ? `background-image:url(${avatar
 const MARK = `<img src="${markUrl}" alt="">`;
 export const mark = (pic) => (avatarUrl(pic) ? '' : MARK);
 const keep = () => avatarKeep(profiles().map((p) => p.a));
-const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg>';
+export const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 // Compte ouvert, toujours visible : portrait et prénom dans le menu latéral (télé), portrait près des réglages ailleurs. Ouvre « Qui regarde ? ».
 export function meMount() {
@@ -212,7 +212,7 @@ function pickAvatar(now, tint, from, ok) {
 }
 
 // Télévision : clavier intégré (celui d'Android cacherait la fenêtre). Majuscule d'office au début de chaque mot.
-function tvKeys(m, fld, save, get, set) {
+export function tvKeys(m, fld, save, get, set) {
   const kb = $('.lc-kb', m), caps = [];
   let shift = false;
   const auto = () => { const t = get(); setShift(!t || /[ -]$/.test(t)); };

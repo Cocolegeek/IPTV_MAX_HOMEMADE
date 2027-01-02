@@ -7,15 +7,45 @@ import { shelve, clearLocal } from './profsync.js';
 import { syncActive, syncFlush, syncStop, syncStart, syncList, readSlot, writeSlot, slotKey } from './sync.js';
 
 const people = (doc) => Object.keys(doc.list || {}).map((u) => doc.list[u]).sort((a, b) => (a.o || 0) - (b.o || 0)).map((x) => ({ name: x.n, c: x.c || 0, a: x.a || '' }));
-// [{ id, here, people: [{ name, c, a }] }], celui de l'appareil en premier ; un foyer sans profil n'est pas montré.
+// Dans la liste de l'abonnement, le foyer d'origine (identité vide) est rangé sous ce nom ; il n'y figure que s'il a été nommé.
+const ORIGIN = 'origine', inList = (id) => id || ORIGIN;
+// [{ id, name, people: [{ name, c, a }] }] ; un foyer sans profil, ou supprimé, n'est pas donné.
+async function readAll(acct, more) {
+  const list = (await readSlot(indexKey(acct))).list || {};
+  const ids = ['', more].concat(Object.keys(list)).filter((x, i, l) => x != null && x !== ORIGIN && l.indexOf(x) === i);
+  return Promise.all(ids.map(async (id) => ({ id, name: (list[inList(id)] || {}).n || '', people: people(await readSlot(listKey(acct, id))) })));
+}
+// Pour les Réglages : celui de l'appareil en premier (`here`).
 export async function foyers(acct) {
-  const index = await readSlot(indexKey(acct)), here = foyerId(acct);
-  const ids = ['', here].concat(Object.keys(index.list || {})).filter((x, i, l) => l.indexOf(x) === i);
-  const all = await Promise.all(ids.map(async (id) => ({ id, here: id === here, people: people(await readSlot(listKey(acct, id))) })));
-  const mine = all.filter((f) => f.here)[0];
+  const here = foyerId(acct), all = (await readAll(acct, here)).map((f) => ({ ...f, here: f.id === here })), mine = all.filter((f) => f.here)[0];
   if (!mine.people.length) mine.people = profiles().map((p) => ({ name: p.name, c: tintOf(p), a: p.a || '' }));
   return all.filter((f) => f.people.length).sort((a, b) => b.here - a.here);
 }
+// Nom d'un foyer ; vide = ses prénoms.
+export async function foyerName(acct, id, name) {
+  try {
+    const d = await readSlot(indexKey(acct)), k = inList(id), list = d.list || {};
+    await writeSlot(indexKey(acct), { v: 1, list: { ...list, [k]: { at: Date.now(), ...list[k], n: String(name || '').trim().slice(0, 30) } } });
+    return true;
+  } catch (e) { log('foyer', e); return false; }
+}
+// Supprime le foyer de l'appareil, pour tous ses appareils : ils redemandent le leur (`foyerAsk`) à la synchronisation suivante.
+export async function foyerDrop(acct) {
+  const id = foyerId(acct), key = listKey(acct);
+  syncStop();
+  try {
+    const names = people(await readSlot(key)).map((p) => p.name).concat(profiles().map((p) => p.name));
+    await writeSlot(key, { v: 1, gone: Date.now() });
+    for (const s of new Set(names.map((n) => slotKey(acct, n)))) await writeSlot(s, {}).catch((e) => log('foyer', e));
+  } catch (e) { log('foyer', e); syncStart(acct); return false; }
+  clearLocal(); localStorage.removeItem('compte:' + key); localStorage.removeItem('profAcct');
+  foyerLost(id);
+  return true;
+}
+export const foyerLost = (id) => kv.set('foyerAsk', id);
+export const foyerAsks = () => kv.get('foyerAsk', null) != null;
+// Foyer supprimé : ceux qui restent (l'ancien peut encore être relu pendant une minute).
+export const foyersLeft = async (acct) => { const old = kv.get('foyerAsk', null); return (await readAll(acct)).filter((f) => f.people.length && f.id !== old); };
 // Le foyer de l'appareil figure dans la liste de l'abonnement ; remis s'il en a disparu (deux foyers créés au même moment).
 export async function foyerListed(acct) {
   const id = foyerId(acct);
@@ -28,17 +58,17 @@ export async function foyerListed(acct) {
 // Première connexion sur cet appareil : foyers entre lesquels choisir, ou rien à demander.
 export async function foyersAsk(acct, live = () => true) {
   if (!syncActive(acct) || foyerKnown(acct)) return null;
-  const index = await readSlot(indexKey(acct)), ids = [''].concat(Object.keys(index.list || {}));
-  const all = (await Promise.all(ids.map(async (id) => ({ id, people: people(await readSlot(listKey(acct, id))) })))).filter((f) => f.people.length);
+  const all = (await readAll(acct)).filter((f) => f.people.length);
   if (!live()) return null;
   if (all.length) return all;
-  setFoyer(acct, lastFoyer()); // identifiants changés par le fournisseur : chaque maison reste dans son foyer
+  const last = lastFoyer(); // identifiants changés par le fournisseur : chaque maison reste dans son foyer
+  if ((await readSlot(listKey(acct, last))).gone) await foyerFresh(acct); else if (live()) setFoyer(acct, last);
   return null;
 }
-export const foyerPick = (acct, id) => setFoyer(acct, id);
+export const foyerPick = (acct, id) => { setFoyer(acct, id); localStorage.removeItem('foyerAsk'); };
 export function foyerFresh(acct) {
   const was = kv.get('profAcct', '');
-  setFoyer(acct, newId());
+  foyerPick(acct, newId());
   if (was && was !== listKey(acct)) { try { shelve(was); } catch { /* mémoire pleine : ils restent sur leur abonnement */ } clearLocal(); }
   kv.set('profAcct', listKey(acct));
   return foyerListed(acct);

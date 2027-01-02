@@ -19,7 +19,7 @@ import { downloadsPane } from './downloadsui.js';
 import { log } from './log.js';
 import { S } from './state.js';
 import { guideMenu } from './guide.js';
-import { syncStart, syncList, onProfiles, onRemoteChange } from './sync.js';
+import { syncStart, syncStop, syncList, syncActive, onFoyerGone, onProfiles, onRemoteChange } from './sync.js';
 import { prepareIndex, indexReady, searchView } from './searchui.js';
 import { settingsView, panel, renderUpdate, checkUpdate, watchDemo, demoUp } from './settingsui.js';
 import { touchUi, holdSeek } from './touchui.js';
@@ -34,8 +34,9 @@ import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { refreshDiscover } from './discover.js';
 import { studioRow, setMood, seedStudios, refreshStudios, studioItems, stuSel } from './studios.js';
 import { SORTS, sortOf } from './sorts.js';
-import { foyersAsk, foyerListed } from './foyers.js';
+import { foyersAsk, foyerListed, foyersLeft, foyerAsks, foyerLost } from './foyers.js';
 import { foyerLogin } from './foyersui.js';
+import { foyerId } from './foyerkey.js';
 import { mustChoose, askWho, whoView, meMount, profilesFresh } from './profilesui.js';
 import { byCat, resumeMenu, pinRows, buildRows, later, rowEl, wireCards, seen, imgQ, imgBad, imgOk, getImage } from './rows.js';
 
@@ -171,16 +172,12 @@ export function loginView(err, typed) {
       else if (m3u.get() && !matches(m3u.get())) m3u.set('');
       if (v._pair) v._pair('ok');
       S.acct = a; account.set(a);
-      // Profils déjà créés sur cet abonnement : ils arrivent avant l'ouverture (3 s au plus, sinon ils suivront).
       // Plusieurs foyers peuvent utiliser le même abonnement : le sien se choisit une fois, puis l'appareil s'en souvient.
-      let early = true; askWho();
       let asking = true;
       const found = await Promise.race([foyersAsk(a, () => asking).catch(() => null), new Promise((ok) => setTimeout(ok, 5000))]);
       asking = false;
       if (found) await foyerLogin(found);
-      await Promise.race([syncList(a, () => early), new Promise((ok) => setTimeout(ok, 3000))]);
-      early = false;
-      if (mustChoose()) whoView(() => boot(true)); else boot(true);
+      await settle(true);
     } catch (e) { fail(e.message, a); }
   };
   // Entrée dans un champ = Se connecter (sur la télé, OK sert à ouvrir le clavier).
@@ -405,6 +402,19 @@ const quickIntro = () => new URLSearchParams(location.search).has('nointro') || 
 // jouées par le compositeur, continuent ensuite sans lui. Pas d'attente si l'onglet est en arrière-plan (pas d'image à afficher).
 const firstFrame = () => Promise.race([new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0))), new Promise((ok) => setTimeout(ok, 150))]);
 
+// Foyer connu : ses profils arrivent avant l'ouverture (3 s au plus, sinon ils suivront), puis « Qui regarde ? » s'il le faut.
+async function settle(fresh) {
+  let early = true; askWho();
+  await Promise.race([syncList(S.acct, () => early), new Promise((ok) => setTimeout(ok, 3000))]);
+  early = false;
+  if (mustChoose()) whoView(() => boot(fresh)); else boot(fresh);
+}
+// Le foyer de cet appareil a été supprimé : on en choisit un autre avant d'ouvrir. Sans réseau, l'application s'ouvre et redemandera.
+async function foyerAgain() {
+  const left = await Promise.race([foyersLeft(S.acct).catch(() => null), new Promise((ok) => setTimeout(() => ok(null), 6000))]);
+  if (!left) return boot();
+  await foyerLogin(left); settle();
+}
 // `fresh` : le compte vient d'être vérifié par l'écran de connexion.
 async function boot(fresh) {
   if (canDownload && !navigator.onLine && !S.acct.demo && dlAll().some((r) => r.state === 'done')) return offlineBoot();
@@ -990,7 +1000,7 @@ if (installedBuild && !kv.get('seenBuild', 0)) { kv.set('seenBuild', installedBu
 
 // ---------- démarrage ----------
 const demoAsked = new URLSearchParams(location.search).has('demo');
-if (S.acct && !demoAsked && mustChoose()) whoView(() => boot()); else if (S.acct) boot(); else loginView();
+if (S.acct && !demoAsked && foyerAsks() && syncActive(S.acct)) foyerAgain(); else if (S.acct && !demoAsked && mustChoose()) whoView(() => boot()); else if (S.acct) boot(); else loginView();
 if (demoAsked) { S.acct = { demo: true, m3u: new URLSearchParams(location.search).get('demo') === 'iptv' ? api.DEMO_M3U : '' }; boot(); }
 setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 15 * 60000);
@@ -1003,6 +1013,8 @@ document.addEventListener('visibilitychange', () => {
 });
 // Profils changés sur un autre appareil. Pendant une lecture, on attend : la prochaine synchronisation redemandera.
 onProfiles((gone) => { if (!gone || !(S.playing || playerOpen() || $('.modal.pickopt'))) profilesFresh(gone); });
+// Foyer supprimé depuis un autre appareil : l'application repart sur le choix du foyer, jamais pendant une lecture.
+onFoyerGone(() => { if (S.playing || playerOpen() || !S.acct || foyerAsks()) return; syncStop(); foyerLost(foyerId(S.acct)); location.reload(); });
 // Progression ou favoris reçus d'un autre appareil : les rangées de l'accueil se mettent à jour.
 // La page peut être sous les yeux de quelqu'un : la sélection, la place dans les rangées et la hauteur à l'écran sont gardées.
 function pinQuiet(el) {
