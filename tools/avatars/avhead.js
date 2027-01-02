@@ -10,7 +10,7 @@ export const AVATARS = [
 ].map((g) => ({ name: g.name, logo: g.logo, list: g.list.map(([id, name, src, x, y, s, r, v, b]) => ({ id, name, src, x, y, s, light: [r, v, b], bg: g.bg, c: g.tint })) }));
 const TMDB = 'https://image.tmdb.org/t/p';
 // À augmenter dès qu'un cadrage, une lumière, un fond ou un détourage change : les images déjà composées sont refaites.
-const V = 1;
+const V = 2;
 const SIZE = 512; // net sur un écran 4K
 const find = (id) => { for (const g of AVATARS) for (const x of g.list) if (x.id === id) return x; return null; };
 // Image déjà prête, sans attendre (celles des profils) ; vide sinon.
@@ -39,6 +39,14 @@ async function make(x) {
   const lut = x.light.map((e) => { const t = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) t[i] = 255 * Math.pow(i / 255, e); return t; });
   for (let i = 0; i < d.length; i += 4) { d[i] = lut[0][d[i]]; d[i + 1] = lut[1][d[i + 1]]; d[i + 2] = lut[2][d[i + 2]]; }
   g.putImageData(px, 0, 0);
+  // Bord net : le contour du détourage garde un reste de l'ancien décor. Dessous, on étale les couleurs du personnage lui-même (son coeur, réduit puis agrandi).
+  const layer = (n) => { const e = document.createElement('canvas'); e.width = e.height = n; return [e, e.getContext('2d')]; };
+  const cut = (src, n) => { const [e, t] = layer(SIZE); t.drawImage(src, 0, 0); t.globalCompositeOperation = 'destination-in'; while (n--) t.drawImage(shape, 0, 0, SIZE, SIZE); return e; };
+  const sharp = cut(c, 1), small = {};
+  for (let n = SIZE / 2, from = cut(c, 4); n >= 16; n /= 2) { const [e, t] = layer(n); t.drawImage(from, 0, 0, n, n); from = small[n] = e; }
+  g.clearRect(0, 0, SIZE, SIZE);
+  [16, 64].forEach((n) => { for (let i = 0; i < 4; i++) g.drawImage(small[n], 0, 0, SIZE, SIZE); });
+  g.drawImage(sharp, 0, 0);
   g.globalCompositeOperation = 'destination-in';
   g.drawImage(shape, 0, 0, SIZE, SIZE);
   g.globalCompositeOperation = 'destination-over';
@@ -47,7 +55,7 @@ async function make(x) {
   f.addColorStop(1, `rgb(${x.bg.map((v) => Math.round(v * 0.55))})`);
   g.fillStyle = f;
   g.fillRect(0, 0, SIZE, SIZE);
-  const u = c.toDataURL('image/jpeg', 0.88);
+  const u = c.toDataURL('image/jpeg', 0.92);
   idbSet(`av${V}:` + x.id, u);
   return u;
 }

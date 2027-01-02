@@ -4,6 +4,7 @@ Résumé court, à lire en premier. Le journal détaillé de toutes les sessions
 
 ## Où on en est
 - 2 janv. : foyers séparés sur un même abonnement (`src/foyers.js`, `foyerkey.js`, `foyersui.js`) : choisi une fois à la connexion, puis Réglages, Compte, Foyer ; le foyer d'origine garde ses empreintes, créer un foyer copie les profils choisis. Vu en Chromium seulement.
+- 2 janv. (1 h) : tous les portraits refaits (détourage deux fois plus fin, même taille de visage, bord sans liseré), One Piece, Naruto et Dragon Ball Z ajoutés, Marvel refait : 23 franchises, 116 portraits. Recette dans `tools/avatars/README.md`. Vu en Chromium seulement.
 - 2 janv. : 12 franchises d'images de profil en plus (20 au total, 100 portraits), grille chargée rangée par rangée. Détail et franchises écartées : `docs/HISTORIQUE.md`.
 - 2 janv. : un appareil déjà ouvert relit la synchro tout seul (`syncTick`, 30 s, 2 min au repos) sans écrire ni déplacer la sélection (`pinQuiet`) ; Worker à `cacheTtl` 30. Vu en Chromium avec deux appareils simulés seulement.
 - 1er janv. (23 h) : liste des profils synchronisée par abonnement (`src/profsync.js`, même Worker, autre empreinte) : ajout, prénom, image, suppression ; reprises déplacées ou effacées avec le profil ; autre abonnement = autres profils. Détail : `docs/HISTORIQUE.md`.
