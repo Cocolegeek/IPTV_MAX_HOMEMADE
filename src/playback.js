@@ -1,5 +1,7 @@
 // Lecture : ouverture du lecteur, file d’attente, progression, retour.
 import * as api from './api.js';
+import { info as ficheOf } from './fiches.js';
+import { episodesOf } from './detailui.js';
 import { settings, kv } from './store.js';
 import { enrich, cleanTitle, nice, episodeStills, episodePlots } from './tmdb.js';
 import { capLive } from './channels.js';
@@ -11,7 +13,7 @@ import { $, h } from './dom.js';
 import { TI } from './icons.js';
 import { lv } from './livetime.js';
 import { pushRecent, liveFlat, liveRecent, epgNow, epgPeek } from './livetv.js';
-import { markEp, epPct, epResume, prog, keysOf } from './library.js';
+import { markEp, epPct, epResume, prog, keysOf, verId } from './library.js';
 import { skGet, learnSkip } from './skip.js';
 import { loadMarks, pack } from './introdb.js';
 import { S } from './state.js';
@@ -141,13 +143,29 @@ onNativeProgress((p) => {
 // Direct : programme en cours d'une chaîne pour le lecteur, « début|fin|titre » (secondes), '' si inconnu.
 const progOf = (e) => (e && e.title && e.end > e.start ? Math.floor(e.start) + '|' + Math.floor(e.end) + '|' + e.title : '');
 onWantProgramme(async (i) => { const it = progList && progList[i]; return S.playing && it && it.type === 'live' ? progOf(await epgNow(it).catch(() => null)) : ''; });
+// Série : le lecteur reçoit toutes les saisons (menu « Saisons », et la suite s'enchaîne d'une saison à l'autre).
+// Hors connexion, ou fiche introuvable : la file reçue reste telle quelle.
+async function wholeSeries(q, i) {
+  const ep = q[i], par = ep.parent;
+  if (ep.type !== 'ep' || !par || !S.acct || navigator.onLine === false) return [q, i];
+  const info = await Promise.race([ficheOf('series', verId(par), par.added).catch(() => null), new Promise((ok) => setTimeout(ok, 1500))]);
+  if (!info || !info.seasons) return [q, i];
+  const all = Object.keys(info.seasons).reduce((a, s) => a.concat(episodesOf(par, info, s)), []);
+  const at = all.findIndex((x) => String(x.id) === String(ep.id));
+  if (at < 0) return [q, i];
+  const have = new Map(q.map((x) => [String(x.id), x]));
+  return [all.map((x) => have.get(String(x.id)) || x), at];
+}
 async function playOnDevice(q, i, resume) {
   stopPreview();
   if (S.playing) return;
   S.playing = true; releaseMini();
   showLoading(titleOf(q[i]));
-  // Fenêtre autour du titre choisi : une liste de chaînes complète serait trop lourde à transmettre.
-  const from = Math.max(0, i - 100), list = q.slice(from, i + 100);
+  [q, i] = await wholeSeries(q, i);
+  // Fenêtre autour du titre choisi : une liste complète (chaînes, très longue série) serait trop lourde à transmettre.
+  const half = q[i].type === 'ep' ? 250 : 100;
+  const from = Math.max(0, i - half), list = q.slice(from, i + half);
+  const plotMax = list.length > 200 ? 110 : 220;
   const auto = S.st.liveFormat === 'auto', isLive = q[i].type === 'live';
   // Langue d'origine (TMDB) : sert à choisir VO / VF et les sous-titres selon le réglage.
   const base = q[i].type === 'ep' ? q[i].parent : q[i];
@@ -167,12 +185,15 @@ async function playOnDevice(q, i, resume) {
   const stillsOf = list.map((x) => (x.type === 'ep' && x.img) || '');
   // Résumés manquants : TMDB / TVmaze, mêmes réponses que la fiche (gardées en mémoire, pas de demande de plus).
   if (!isLive && list.some((x) => x.type === 'ep' && x.parent && (!x.img || !x.plot))) {
-    const seasons = [...new Set(list.filter((x) => x.type === 'ep' && x.parent && (!x.img || !x.plot)).map((x) => x.season))].slice(0, 3);
-    await Promise.race([Promise.all(seasons.map(async (sn) => {
+    // La saison regardée d'abord, la seule que l'on attend ; les autres arrivent si elles sont prêtes.
+    const seasons = [...new Set([q[i]].concat(list).filter((x) => x.type === 'ep' && x.parent && (!x.img || !x.plot)).map((x) => x.season))].slice(0, 6);
+    const jobs = seasons.map(async (sn) => {
       const par = list.find((x) => x.type === 'ep' && x.season === sn).parent;
       const [st, pl] = await Promise.all([episodeStills(par, sn).catch(() => null), episodePlots(par, sn).catch(() => null)]);
       list.forEach((x, k) => { if (x.type !== 'ep' || x.season !== sn) return; if (st && !stillsOf[k] && st[x.num]) stillsOf[k] = st[x.num]; if (pl && !x.plot && pl[x.num]) x.plot = pl[x.num]; });
-    })), new Promise((ok) => setTimeout(ok, 1500))]);
+    });
+    const first = seasons[0] === q[i].season ? jobs[0] : null;
+    if (first) await Promise.race([first, new Promise((ok) => setTimeout(ok, 1500))]);
   }
   try {
     const opts = {
@@ -185,7 +206,7 @@ async function playOnDevice(q, i, resume) {
       stills: stillsOf,
       pcts: isLive ? '' : list.map((x) => (x.type === 'ep' ? epPct(x.parent, x.season, x.num) : 0)).join(','), // avancement (trait rouge des vignettes)
       resumes: isLive ? '' : list.map((x) => (x.type === 'ep' ? epResume(x.parent, x.season, x.num) : 0)).join(','), // secondes où reprendre un épisode touché dans la liste
-      plots: list.map((x) => (x.type === 'ep' && x.plot ? String(x.plot).slice(0, 220) : '')),
+      plots: list.map((x) => (x.type === 'ep' && x.plot ? String(x.plot).slice(0, plotMax) : '')),
       // Télévision : nom de la série en haut à droite, « S1 : E1 « titre » » dessous.
       heads: list.map((x) => (x.type === 'ep' && x.parent ? titleOf(x.parent) : '')),
       epis: list.map((x) => (x.type === 'ep' ? `S${x.season} : E${x.num}${x.ept ? ` « ${x.ept} »` : ''}` : '')),

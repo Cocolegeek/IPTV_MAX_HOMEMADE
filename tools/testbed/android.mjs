@@ -218,6 +218,23 @@ async function episodesShots() {
       if (zone) adb('shell', 'input', 'tap', String((+zone[1] + +zone[3]) >> 1), String((+zone[2] + +zone[4]) >> 1));
       await sleep(3500);
       shot('shots/episodes-2-panneau.png');
+      // Liste des saisons, saison 2, puis retour à la saison 1 pour la suite.
+      if (support === 'tv') {
+        key(21); await sleep(2000); shot('shots/episodes-2b-saisons.png');
+        key(20); await sleep(500); key(23); await sleep(2500); shot('shots/episodes-2c-saison2.png');
+        key(21); await sleep(1500); key(19); await sleep(500); key(23); await sleep(2000);
+      } else {
+        const touch = async (re) => {
+          try { adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml'); } catch { /* écran animé */ }
+          const m = new RegExp(`text="${re}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`).exec(adb('shell', 'cat', '/sdcard/ui.xml').toString());
+          if (!m) { console.log('introuvable : ' + re); return; }
+          adb('shell', 'input', 'tap', String((+m[1] + +m[3]) >> 1), String((+m[2] + +m[4]) >> 1));
+          await sleep(2500);
+        };
+        await touch('‹ +Saison 1'); shot('shots/episodes-2b-saisons.png');
+        await touch('Saison 2'); shot('shots/episodes-2c-saison2.png');
+        await touch('‹ +Saison 2'); await touch('Saison 1');
+      }
       for (let i = 0; i < 6; i++) { key(20); await sleep(300); }
       await sleep(2500);
       shot('shots/episodes-3-bas.png');
@@ -229,7 +246,7 @@ async function episodesShots() {
     }
   } catch (e) { console.log('panneau Épisodes : ' + e.message.slice(0, 120)); diag('épisodes'); }
   await home();
-  sheet('EPISODES', /^episodes-.*\.png$/, 960, 540, '1x4', 5);
+  sheet('EPISODES', /^episodes-.*\.png$/, 960, 540, '2x3', 5);
 }
 
 // Direct : bandeau, changement de chaîne, parcours complet des boutons à la télécommande (ou au doigt), liste des chaînes, retour au direct (DIRECT dans le journal).

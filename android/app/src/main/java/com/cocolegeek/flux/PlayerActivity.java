@@ -235,6 +235,10 @@ public class PlayerActivity extends AppCompatActivity {
     private volatile long subDelayUs;
     private long nextShownAt = -1;
     private boolean episodesView;
+    // Panneau « Épisodes » : saison affichée (null = celle de l'épisode en cours) et liste des saisons ouverte.
+    private String viewSeason;
+    private boolean seasonsView;
+    private View seasonHead;
     private boolean autoNextOn = true;
     private boolean ended = false; // vidéo allée au bout : l'application propose la suite
     private LinearLayout panelList;
@@ -1194,6 +1198,8 @@ public class PlayerActivity extends AppCompatActivity {
         panelList.removeAllViews();
         panelRows.clear();
         panelSel = null;
+        seasonHead = null;
+        panel.setOnScrollChangeListener((View.OnScrollChangeListener) null);
         target = panelList;
     }
 
@@ -1393,6 +1399,8 @@ public class PlayerActivity extends AppCompatActivity {
             header("Série");
             first = row("Épisodes  ›", false, () -> {
                 episodesView = true;
+                viewSeason = null;
+                seasonsView = false;
                 buildPanel();
                 panel.scrollTo(0, 0);
             });
@@ -1762,6 +1770,8 @@ public class PlayerActivity extends AppCompatActivity {
         notePanelFrom();
         showControls(false);
         episodesView = true;
+        viewSeason = null;
+        seasonsView = false;
         panelAv = false;
         panel.setVisibility(View.VISIBLE);
         buildPanel();
@@ -1779,32 +1789,44 @@ public class PlayerActivity extends AppCompatActivity {
             panel.setLayoutParams(lp);
             panel.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0x55101018, 0xE6101018, 0xF2101018}));
         }
-        header(live ? "Chaînes" : "Épisodes");
-        if (!live) row("‹  Retour aux réglages", false, () -> {
-            episodesView = false;
-            buildPanel();
-            panel.scrollTo(0, 0);
-        });
         int now = player.getCurrentMediaItemIndex();
+        java.util.LinkedHashMap<String, java.util.List<Integer>> seasons = live ? new java.util.LinkedHashMap<>() : seasons();
+        boolean many = seasons.size() > 1;
+        String playing = seasonAt(now);
+        if (viewSeason == null || !seasons.containsKey(viewSeason)) viewSeason = playing;
         View current = null;
-        for (int i = 0; i < player.getMediaItemCount(); i++) {
-            final int at = i;
-            Runnable go = () -> {
-                if (live) { // la nouvelle chaîne s'affiche avec son bandeau
-                    panelFrom = null;
+        if (many && seasonsView) {
+            bigTitle("Saisons");
+            for (java.util.Map.Entry<String, java.util.List<Integer>> e : seasons.entrySet()) {
+                View r = seasonRow(e.getKey(), e.getValue(), pics, e.getKey().equals(playing), () -> showSeasons(false, e.getKey()));
+                if (e.getKey().equals(viewSeason)) current = r;
+            }
+        } else {
+            if (many) seasonHead = seasonHeader("Saison " + viewSeason);
+            else header(live ? "Chaînes" : "Épisodes");
+            View first = null;
+            for (int i = 0; i < player.getMediaItemCount(); i++) {
+                if (many && !viewSeason.equals(seasonAt(i))) continue;
+                final int at = i;
+                Runnable go = () -> {
+                    if (live) { // la nouvelle chaîne s'affiche avec son bandeau
+                        panelFrom = null;
+                        closePanel();
+                        goChannel(base + at);
+                        showControls(true);
+                        return;
+                    }
                     closePanel();
-                    goChannel(base + at);
+                    // Épisode entamé : il reprend où il s'est arrêté ; celui en cours continue.
+                    if (at != player.getCurrentMediaItemIndex()) player.seekTo(at, at < resumes.length ? resumes[at] * 1000L : 0);
+                    player.play();
                     showControls(true);
-                    return;
-                }
-                closePanel();
-                // Épisode entamé : il reprend où il s'est arrêté ; celui en cours continue.
-                if (at != player.getCurrentMediaItemIndex()) player.seekTo(at, at < resumes.length ? resumes[at] * 1000L : 0);
-                player.play();
-                showControls(true);
-            };
-            View r = live ? channelRow(i, i == now, go) : pics ? episodeRow(i, i == now, go) : row(titleAt(i), i == now, go);
-            if (i == now) current = r;
+                };
+                View r = live ? channelRow(i, i == now, go) : pics ? episodeRow(i, i == now, go) : row(titleAt(i), i == now, go);
+                if (first == null) first = r;
+                if (i == now) current = r;
+            }
+            if (current == null) current = first; // autre saison que celle en cours : on part de son premier épisode
         }
         if (current != null) {
             current.requestFocus();
@@ -1822,10 +1844,91 @@ public class PlayerActivity extends AppCompatActivity {
                 }
             });
         }
-        if (pics) {
-            panel.setOnScrollChangeListener((v, x, y, ox, oy) -> nearStills());
-            panel.post(this::nearStills);
+        final View head = seasonHead;
+        if (pics || head != null) {
+            panel.setOnScrollChangeListener((v, x, y, ox, oy) -> {
+                if (head != null) { // le titre de la saison reste en haut ; la ligne sélectionnée ne passe pas dessous
+                    head.setTranslationY(y);
+                    View f = panel.findFocus();
+                    if (f != null && f != head && !panel.isInTouchMode() && panelRows.contains(f) && f.getTop() < y + head.getHeight())
+                        panel.scrollTo(0, Math.max(0, f.getTop() - head.getHeight()));
+                }
+                nearStills();
+            });
+            if (pics) panel.post(this::nearStills);
         }
+    }
+
+    /** Numéro de saison d'un épisode de la liste (« S2 : E4 … »), vide pour un autre titre. */
+    private String seasonAt(int i) {
+        String raw = epis != null && i >= 0 && i < epis.length && epis[i] != null ? epis[i] : "";
+        int cut = raw.indexOf(" : E");
+        return raw.startsWith("S") && cut > 1 ? raw.substring(1, cut) : "";
+    }
+
+    /** Saisons présentes dans la liste, dans l'ordre, avec les places de leurs épisodes. */
+    private java.util.LinkedHashMap<String, java.util.List<Integer>> seasons() {
+        java.util.LinkedHashMap<String, java.util.List<Integer>> out = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < player.getMediaItemCount(); i++) {
+            String s = seasonAt(i);
+            if (s.isEmpty()) continue;
+            if (!out.containsKey(s)) out.put(s, new ArrayList<>());
+            out.get(s).add(i);
+        }
+        return out;
+    }
+
+    /** Passe de la liste des épisodes à celle des saisons, ou l'inverse, dans un glissement en fondu. */
+    private void showSeasons(boolean list, String season) {
+        seasonsView = list;
+        if (season != null) viewSeason = season;
+        buildPanel();
+        panel.scrollTo(0, 0);
+        panelList.animate().cancel();
+        panelList.setAlpha(0f);
+        panelList.setTranslationX(dp(list ? -36 : 36));
+        panelList.animate().alpha(1f).translationX(0).setDuration(240).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+    }
+
+    /** Grand titre du panneau (« Saisons »), à la même place que celui d'une saison. */
+    private void bigTitle(String label) {
+        TextView h = text(22, Color.WHITE, true);
+        h.setShadowLayer(0, 0, 0, 0);
+        h.setText(label);
+        h.setPadding(dp(18), dp(10), dp(14), dp(12));
+        target.addView(h);
+    }
+
+    /** Titre « ‹  Saison 2 », en haut de la liste des épisodes : ouvre la liste des saisons. */
+    private View seasonHeader(String label) {
+        FrameLayout bar = new FrameLayout(this);
+        bar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0xFF101018, 0xFF101018, 0xF0101018}));
+        TextView h = text(22, Color.WHITE, true);
+        h.setShadowLayer(0, 0, 0, 0);
+        h.setText("‹   " + label);
+        h.setPadding(dp(18), dp(8), dp(18), dp(10));
+        h.setBackground(episodeVeil());
+        TvMode.focus(h);
+        h.setClickable(true);
+        h.setOnClickListener(v -> showSeasons(true, null));
+        bar.addView(h, new FrameLayout.LayoutParams(-2, -2));
+        bar.setPadding(0, dp(2), 0, dp(4));
+        bar.setTranslationZ(dp(2));
+        bar.setOutlineProvider(null);
+        target.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        panelRows.add(h);
+        return bar;
+    }
+
+    /** Ligne de saison : vignette d'un de ses épisodes, numéro, nombre d'épisodes et avancement. */
+    private View seasonRow(String season, java.util.List<Integer> at, boolean pics, boolean playing, Runnable action) {
+        String count = at.size() + (at.size() > 1 ? " épisodes" : " épisode");
+        if (!pics) return row("Saison " + season + "  ·  " + count, playing, action);
+        int still = at.get(0), sum = 0;
+        for (int i : at) sum += i < pcts.length ? Math.min(100, pcts[i]) : 0;
+        for (int i : at) if (stills != null && i < stills.length && stills[i] != null && stills[i].startsWith("http")) { still = i; break; }
+        int pct = sum == 0 ? 0 : Math.max(1, sum / at.size());
+        return thumbRow(still, season, pct, "Saison " + season, playing ? "En cours · " + count : count, "", action);
     }
 
     /** Charge les vignettes des lignes visibles et d'un écran de chaque côté : une longue série ne charge pas des centaines d'images d'un coup. */
@@ -1906,6 +2009,12 @@ public class PlayerActivity extends AppCompatActivity {
             t = m.group(3) != null && !m.group(3).isEmpty() ? m.group(3) : "Épisode " + m.group(2);
         }
         if (selected) sub = sub.isEmpty() ? "En cours" : "En cours · " + sub; // repère discret, le titre reste blanc
+        String plot = plots != null && i < plots.length ? plots[i] : "";
+        return thumbRow(i, m.matches() ? m.group(2) : String.valueOf(i + 1), i < pcts.length ? Math.min(100, pcts[i]) : 0, t, sub, plot, action);
+    }
+
+    /** Vignette à gauche (numéro, avancement), titre, sous-titre et résumé court : un épisode ou une saison. */
+    private View thumbRow(int i, String number, int pct, String t, String sub, String plot, Runnable action) {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
@@ -1929,10 +2038,9 @@ public class PlayerActivity extends AppCompatActivity {
         th.addView(shade, new FrameLayout.LayoutParams(-1, -1));
         TextView n = text(13, Color.WHITE, true);
         n.setShadowLayer(0, 0, 0, 0);
-        n.setText(m.matches() ? m.group(2) : String.valueOf(i + 1));
+        n.setText(number);
         FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
         np.leftMargin = dp(8);
-        int pct = i < pcts.length ? Math.min(100, pcts[i]) : 0;
         np.bottomMargin = dp(pct > 0 ? 6 : 4);
         th.addView(n, np);
         if (pct > 0) { // avancement : trait rouge au ras de la vignette
@@ -1965,7 +2073,6 @@ public class PlayerActivity extends AppCompatActivity {
             st.setPadding(0, dp(3), 0, 0);
             col.addView(st);
         }
-        String plot = plots != null && i < plots.length ? plots[i] : "";
         if (plot != null && !plot.trim().isEmpty()) { // résumé court, deux lignes
             TextView pt = text(12, 0x99FFFFFF, false);
             pt.setShadowLayer(0, 0, 0, 0);
@@ -3244,6 +3351,12 @@ public class PlayerActivity extends AppCompatActivity {
             return super.dispatchKeyEvent(event);
         }
         if (panel.getVisibility() == View.VISIBLE) {
+            // Épisodes : gauche ouvre la liste des saisons, droite en revient (sans refermer le panneau).
+            boolean left = code == KeyEvent.KEYCODE_DPAD_LEFT, right = code == KeyEvent.KEYCODE_DPAD_RIGHT;
+            if (episodesView && !live && !phone && (seasonsView ? right : left && seasonHead != null)) {
+                if (down && event.getRepeatCount() == 0) showSeasons(!seasonsView, null);
+                return true;
+            }
             boolean mk = code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_INFO || code == KeyEvent.KEYCODE_SETTINGS
                     || code == KeyEvent.KEYCODE_CAPTIONS || code == KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK;
             if (code == KeyEvent.KEYCODE_BACK) {

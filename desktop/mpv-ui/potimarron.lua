@@ -332,7 +332,8 @@ local function activity() S.last = now(); S.visible = true end
 -- ---------- menus ----------
 local function close_menu() S.menu = nil; if redraw then redraw() end end
 local function menu_back()
-  if S.menu and S.menu.parent then S.menu = S.menu.parent; if redraw then redraw() end else close_menu() end
+  if S.menu and S.menu.seasons then S.menu.items[S.menu.sel].fn()
+  elseif S.menu and S.menu.parent then S.menu = S.menu.parent; if redraw then redraw() end else close_menu() end
 end
 local function open_menu(title, items, parent, sel)
   S.menu = { title = title, items = items, parent = parent, sel = sel or 1, scroll = 0 }
@@ -484,19 +485,62 @@ local function sub_scale(d)
 end
 local function goto_index(i, resume) mp.commandv('script-message', 'flux-goto', tostring(i), resume and 'resume' or '') end
 local function ep_title(i) return S.titles[i + 1] or ('Épisode ' .. (i + 1)) end
+-- Série : panneau avec vignettes. Une saison à la fois ; au-delà d'une saison, son titre ouvre la liste des saisons.
+local function season_of(i) return (S.epis[i + 1] or ''):match('^S(%d+) : E') end
+local function seasons()
+  local order, map = {}, {}
+  for i = 0, S.count - 1 do
+    local sn = season_of(i)
+    if sn then
+      if not map[sn] then map[sn] = {}; order[#order + 1] = sn end
+      table.insert(map[sn], i)
+    end
+  end
+  return order, map
+end
+local show_eps, show_seasons
+local function set_eps(m, dir)
+  m.kind, m.scroll, m.dir, m.since = 'eps', 0, dir or 0, now()
+  S.menu = m
+  activity(); redraw()
+end
+function show_eps(season, dir)
+  local order, map = seasons()
+  local list = map[season]
+  if not list then return end
+  local items, sel = {}, 1
+  for _, i in ipairs(list) do
+    local en, rest = (S.epis[i + 1] or ''):match('^S%d+ : E(%d+)(.*)$')
+    local name = rest and rest:match('« (.+) »')
+    items[#items + 1] = { label = ep_title(i), idx = i, num = en, title = name or ('Épisode ' .. en), sub = (i == S.idx and 'En cours · ' or '') .. 'Saison ' .. season .. ' · Épisode ' .. en, plot = S.plots[i + 1] or '', pct = S.pcts[i + 1] or 0,
+      fn = function() close_menu(); if i ~= S.idx then goto_index(i, true) end end } -- un épisode entamé reprend où il s'est arrêté
+    if i == S.idx then sel = #items end
+  end
+  local many = #order > 1
+  set_eps({ title = many and 'Saison ' .. season or 'Épisodes', items = items, sel = sel, season = season, many = many }, dir)
+end
+function show_seasons(season)
+  local order, map = seasons()
+  local items, sel, playing = {}, 1, season_of(S.idx)
+  for _, sn in ipairs(order) do
+    local list, sum, pic = map[sn], 0, nil
+    for _, i in ipairs(list) do sum = sum + (S.pcts[i + 1] or 0); if not pic and S.pics[i + 1] then pic = i end end
+    local count = #list .. (#list > 1 and ' épisodes' or ' épisode')
+    items[#items + 1] = { label = 'Saison ' .. sn, idx = pic or list[1], num = sn, title = 'Saison ' .. sn, sub = (sn == playing and 'En cours · ' or '') .. count, plot = '',
+      pct = sum == 0 and 0 or math.max(1, math.floor(sum / #list)), fn = function() show_eps(sn, 1) end }
+    if sn == season then sel = #items end
+  end
+  set_eps({ title = 'Saisons', items = items, sel = sel, season = season, seasons = true }, -1)
+end
 local function open_episodes(parent)
+  if not o.live and season_of(S.idx) then show_eps(season_of(S.idx)); return end
   local items = {}
   for i = 0, S.count - 1 do
     local at = i
-    items[#items + 1] = { label = ep_title(i), check = i == S.idx, fn = function() close_menu(); if at ~= S.idx then goto_index(at, true) end end } -- un épisode entamé reprend où il s'est arrêté
+    items[#items + 1] = { label = ep_title(i), check = i == S.idx, fn = function() close_menu(); if at ~= S.idx then goto_index(at, true) end end }
   end
   open_menu(o.live and 'Chaînes' or 'Épisodes', items, parent, S.idx + 1)
   if o.live then S.menu.kind = 'chans' end
-  if not o.live and (S.epis[S.idx + 1] or '') ~= '' then
-    S.menu.kind = 'eps'
-    S.menu.pcts = {} -- figé à l'ouverture : la vignette en cours n'est pas refaite sans arrêt
-    for i = 1, S.count do S.menu.pcts[i] = S.pcts[i] or 0 end
-  end -- série : grand panneau avec vignettes
 end
 -- Chaîne en plusieurs qualités : on change seulement de flux, la chaîne reste la même (l'application recharge l'adresse).
 local function has_qualities() return o.live and S.vlabels and #S.vlabels > 1 end
@@ -1331,63 +1375,82 @@ local function draw_eps()
   region(x1, 0, x2, H, function() end, 'menu')
   local pad = 22 * s
   local hy = 46 * s
-  if over(x1 + pad - 6 * s, hy - 22 * s, x1 + pad + 38 * s, hy + 22 * s) then fill(circ(x1 + pad + 16 * s, hy, 21 * s), WHITE, 0.14) end
-  ICON.back(x1 + pad + 16 * s, hy, 24 * s, WHITE, 1)
-  region(x1 + pad - 6 * s, hy - 22 * s, x1 + pad + 38 * s, hy + 22 * s, menu_back, 'mback')
+  if not m.many then
+    if over(x1 + pad - 6 * s, hy - 22 * s, x1 + pad + 38 * s, hy + 22 * s) then fill(circ(x1 + pad + 16 * s, hy, 21 * s), WHITE, 0.14) end
+    ICON.back(x1 + pad + 16 * s, hy, 24 * s, WHITE, 1)
+    region(x1 + pad - 6 * s, hy - 22 * s, x1 + pad + 38 * s, hy + 22 * s, menu_back, 'mback')
+  end
+  -- Titre : « Saison 2 » ouvre la liste des saisons (clic, flèche gauche, ou haut puis OK).
+  if m.many then
+    local tx2 = x1 + pad + 50 * s + text_w(m.title, 23 * s) + 46 * s
+    if m.sel == 0 or over(x1 + pad - 6 * s, hy - 24 * s, tx2, hy + 24 * s) then veil(x1 + pad - 10 * s, hy - 25 * s, tx2, hy + 25 * s, 13 * s) end
+    ICON.back(x1 + pad + 16 * s, hy, 24 * s, WHITE, 1)
+    region(x1 + pad - 10 * s, hy - 25 * s, tx2, hy + 25 * s, function() show_seasons(m.season) end, 'mback')
+  end
   text(m.title, x1 + pad + 50 * s, hy, 23 * s, WHITE, 1, 4, true)
   local tw = math.floor(168 * s)
   local th = math.floor(tw * 9 / 16)
   local top, rowh = 84 * s, th + 20 * s
   local vis = math.max(1, math.min(#m.items, math.floor((H - top - 14 * s) / rowh)))
+  local low = math.max(1, m.sel) -- 0 = le titre est sélectionné
+  if not m.placed then m.placed = true; m.scroll = low - 1 - math.floor(vis / 3) end -- l'épisode en cours s'ouvre au tiers du panneau
   m.scroll = clamp(m.scroll or 0, 0, math.max(0, #m.items - vis))
-  if m.sel < m.scroll + 1 then m.scroll = m.sel - 1 elseif m.sel > m.scroll + vis then m.scroll = m.sel - vis end
+  if low < m.scroll + 1 then m.scroll = low - 1 elseif low > m.scroll + vis then m.scroll = low - vis end
   m.vis = vis
-  for r = 1, vis do
-    if over(x1, top + (r - 1) * rowh, x2, top + r * rowh) then m.sel = m.scroll + r end
+  -- la souris choisit quand elle bouge ; au clavier, une souris immobile ne reprend pas la main
+  if m.mx ~= S.mx or m.my ~= S.my then
+    for r = 1, vis do if over(x1, top + (r - 1) * rowh, x2, top + r * rowh) then m.sel = m.scroll + r end end
+    m.mx, m.my = S.mx, S.my
   end
-  -- Le voile glisse d'un épisode à l'autre.
-  local goal, t = m.sel - m.scroll - 1, now()
+  -- Passage épisodes / saisons : les lignes arrivent en glissant.
+  local t = now()
+  local p = clamp((t - (m.since or 0)) / 0.24, 0, 1)
+  local slide = math.floor((m.dir or 0) * 36 * s * (1 - p) ^ 3)
+  local fade = (m.dir or 0) == 0 and 1 or 1 - (1 - p) ^ 3
+  -- Le voile glisse d'une ligne à l'autre.
+  local goal = math.max(0, m.sel - m.scroll - 1)
   local gap = goal - (m.at or goal)
   local dt = clamp(t - (m.at_t or t), 0, 0.05)
   if math.abs(gap) > 3 or math.abs(gap) < 0.01 then m.at = goal else m.at = goal - gap * math.exp(-dt * 20) end
-  m.at_t, m.gliding = t, m.at ~= goal
+  m.at_t, m.gliding = t, m.at ~= goal or (p < 1 and (m.dir or 0) ~= 0)
   if m.gliding and anim and not anim._on then anim._on = true; anim:resume() end
-  local vy = top + m.at * rowh
-  veil(x1 + pad - 10 * s, vy + 1 * s, x2 - pad + 4 * s, vy + rowh - 1 * s, 13 * s)
+  if m.sel > 0 then
+    local vy = top + m.at * rowh
+    veil(x1 + pad - 10 * s + slide, vy + 1 * s, x2 - pad + 4 * s + slide, vy + rowh - 1 * s, 13 * s)
+  end
   for r = 1, vis do
     local i = m.scroll + r
     local it = m.items[i]
     local ry1 = top + (r - 1) * rowh
     local ry2 = ry1 + rowh
     local on = m.sel == i
-    local ix, iy = math.floor(x1 + pad), math.floor(ry1 + 10 * s)
-    local sn, en, name = (S.epis[i] or ''):match('^S(%d+) : E(%d+)(.*)$')
-    name = name and name:match('« (.+) »') or nil
-    local pct = m.pcts and m.pcts[i] or 0 -- avancement : trait rouge en bas de la vignette
+    local ix, iy = math.floor(x1 + pad) + slide, math.floor(ry1 + 10 * s)
+    local pct = it.pct -- avancement : trait rouge en bas de la vignette
+    local n1 = it.idx + 1
     -- Sans vignette (ou en attendant) : fond sombre et numéro.
-    -- Épisode sélectionné : vignette un peu plus grande et plus vive.
+    -- Ligne sélectionnée : vignette un peu plus grande et plus vive.
     local gx, gy = on and math.floor(4 * s) or 0, on and math.floor(2.25 * s) or 0
-    if not (on and still(i, ix - gx, iy - gy, tw + 2 * gx, th + 2 * gy, true, pct)) and not still(i, ix, iy, tw, th, false, pct) then
-      if on then fill(rrect(ix - gx, iy - gy, ix + tw + gx, iy + th + gy, th * 0.09), '1F212C', 1) end
-      fill(rrect(ix, iy, ix + tw, iy + th, th * 0.09), '1F212C', 1)
-      text(en or tostring(i), ix + tw / 2, iy + th / 2, 26 * s, WHITE, 0.35, 5, true)
+    if not (on and still(n1, ix - gx, iy - gy, tw + 2 * gx, th + 2 * gy, true, pct)) and not still(n1, ix, iy, tw, th, false, pct) then
+      if on then fill(rrect(ix - gx, iy - gy, ix + tw + gx, iy + th + gy, th * 0.09), '1F212C', fade) end
+      fill(rrect(ix, iy, ix + tw, iy + th, th * 0.09), '1F212C', fade)
+      text(it.num, ix + tw / 2, iy + th / 2, 26 * s, WHITE, 0.35 * fade, 5, true)
       if pct > 0 then
         local by, bh = iy + th + gy, math.max(3, math.floor(th * 0.04 + 0.5))
         local edge = rrect(ix - gx, iy - gy, ix + tw + gx, by, th * 0.09)
         local function part(a, b, color, op)
           E(string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H%s&\\1a&H%s&\\clip(%s)\\p1}%s', c3(color), a2(op), rect(a, by - bh, b, by), edge))
         end
-        part(ix - gx, ix + tw + gx, WHITE, 0.32)
-        part(ix - gx, ix - gx + (tw + 2 * gx) * math.max(3, pct) / 100, RED, 1)
+        part(ix - gx, ix + tw + gx, WHITE, 0.32 * fade)
+        part(ix - gx, ix - gx + (tw + 2 * gx) * math.max(3, pct) / 100, RED, fade)
       end
     end
     local lx, rx = ix + tw + 18 * s, x2 - pad - 6 * s
     local clip = { lx, ry1, rx, ry2 }
-    local plot = wrap(S.plots[i] or '', 14 * s, (rx - lx) * 1.08, 2)
+    local plot = wrap(it.plot, 14 * s, (rx - lx) * 1.08, 2)
     local y = (ry1 + ry2) / 2 - (42 + #plot * 18) * s / 2
-    text(name or (en and 'Épisode ' .. en) or it.label, lx, y, 18 * s, WHITE, on and 1 or 0.84, 7, true, clip)
-    if sn then text((it.check and 'En cours · ' or '') .. 'Saison ' .. sn .. ' · Épisode ' .. en, lx, y + 22 * s, 13.5 * s, on and 'E2E4EA' or 'B8BCC8', 1, 7, false, clip) end
-    for n, l in ipairs(plot) do text(l, lx, y + (26 + n * 18) * s, 14 * s, on and 'E2E4EA' or 'B8BCC8', on and 1 or 0.85, 7, false, clip) end
+    text(it.title, lx, y, 18 * s, WHITE, (on and 1 or 0.84) * fade, 7, true, clip)
+    text(it.sub, lx, y + 22 * s, 13.5 * s, on and 'E2E4EA' or 'B8BCC8', fade, 7, false, clip)
+    for n, l in ipairs(plot) do text(l, lx, y + (26 + n * 18) * s, 14 * s, on and 'E2E4EA' or 'B8BCC8', (on and 1 or 0.85) * fade, 7, false, clip) end
     region(x1, ry1, x2, ry2, it.fn, 'item')
   end
   if #m.items > vis then
@@ -1610,16 +1673,19 @@ local function k_left()
     menu_back()
     return
   end
+  if m and m.seasons then return end
+  if m and m.many then show_seasons(m.season); return end
   if m then menu_back() else hold_seek(-1) end
 end
 local function k_right()
   local m = S.menu
   if m and m.kind == 'langs' then return end
+  if m and m.seasons then menu_back(); return end
   if S.menu then local it = S.menu.items[S.menu.sel]; if it and it.arrow and it.fn then it.fn() end else hold_seek(1) end
 end
 local function k_up()
   if S.menu and S.menu.kind == 'langs' then langs_step(S.menu, -1)
-  elseif S.menu then S.menu.sel = clamp(S.menu.sel - 1, 1, #S.menu.items); redraw()
+  elseif S.menu then S.menu.sel = clamp(S.menu.sel - 1, S.menu.many and 0 or 1, #S.menu.items); redraw()
   elseif o.live then channel(-1) else add_volume(5) end
 end
 local function k_down()
@@ -1637,6 +1703,7 @@ local function k_enter()
     if row and row.it then langs_pick(m, row.c, row.i) end
     redraw(); return
   end
+  if m and m.many and m.sel == 0 then show_seasons(m.season); return end
   if S.menu then local it = S.menu.items[S.menu.sel]; if it and it.fn then it.fn(); redraw() end else toggle_pause() end
 end
 local function k_back()

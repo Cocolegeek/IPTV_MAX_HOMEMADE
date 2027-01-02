@@ -2,6 +2,10 @@
 // Règle (Corentin, 30/12/2026) : seulement ce qui change l'usage, en phrases courtes ; jamais les corrections, retouches ou réglages de détail.
 // `v` : version où tout le bloc est disponible. Ajouter en tête, avec le numéro de la prochaine version ; compléter le bloc s'il est du même jour.
 export const NOTES = [
+  { v: '3.90', d: '2027-01-02', items: [
+    'Séries : dans la liste des épisodes du lecteur, touche le nom de la saison (ou flèche gauche) pour passer à une autre saison.',
+    'Séries : à la fin d\'une saison, la suivante s\'enchaîne.',
+  ] },
   { v: '3.88', d: '2027-01-02', items: [
     'Poursuivre la lecture : dans le menu d\'un titre, déplace-le vers un autre profil, il y reprend au même endroit.',
     'Gérer les profils : change l\'ordre des profils.',

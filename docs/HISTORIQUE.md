@@ -797,3 +797,8 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - `moveProfile` : seul le profil déplacé change de rang (`o` entre ses deux voisins) et de date, pour ne pas écraser une modification faite ailleurs ; rangs absents ou égaux : tous renumérotés.
 - Choix d'image : Potimarron, Animaux, Planètes, puis les franchises. Images finies livrées (640 Ko, hors ligne), faites par `tools/avatars/generic.py` (photos Unsplash et NASA). Un appareil pas encore à jour montre le potimarron. Écartés : léopard (endormi), koala, chouette, lama, gorille, chat noir et blanc (pattes coupées).
 - 960 x 540 : au-delà de 5 cases, portraits de 7 rem ; titre à 53 px du bord avec 8 profils.
+
+## 2 janv. 2027 : liste des saisons dans le lecteur
+- Demande (photo télé) : la liste des épisodes proposait « Retour aux réglages » au lieu des saisons. Remplacé par le titre « ‹ Saison N » qui ouvre « Saisons » (vignette, nombre d'épisodes, avancement). Flèche gauche (TV, clavier) : saisons ; droite : retour aux épisodes ; Retour referme (PC : Échap sur « Saisons » revient aux épisodes).
+- `wholeSeries` : le lecteur natif reçoit toutes les saisons (fenêtre de 500 épisodes, résumés raccourcis au-delà de 200) ; hors connexion, file d'origine.
+- Lecteur web non modifié (abandonné).
