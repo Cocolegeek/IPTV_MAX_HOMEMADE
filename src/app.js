@@ -537,7 +537,7 @@ function shell() {
   main.addEventListener('scroll', () => {
     if (ticking || document.documentElement.classList.contains('side')) return; // menu latéral : ni barre du haut ni voile à ajuster
     ticking = true;
-    requestAnimationFrame(() => { ticking = false; bar.classList.toggle('solid', main.scrollTop > 40); phbar.classList.toggle('solid', main.scrollTop > 30); amb.style.opacity = Math.max(0, 1 - main.scrollTop / 420); });
+    requestAnimationFrame(() => { ticking = false; bar.classList.toggle('solid', main.scrollTop > 40); phbar.classList.toggle('solid', main.scrollTop > 30); phbar.style.transform = `translateY(-${Math.max(0, Math.min(9, main.scrollTop))}px)`; amb.style.opacity = Math.max(0, 1 - main.scrollTop / 420); });
   }, { passive: true });
 }
 // Le logo ramène à l'accueil depuis n'importe où (fiche, lecteur, liste de catégories).

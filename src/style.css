@@ -602,8 +602,10 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
 @media (max-width:640px){
   .amb{display:block;position:fixed;top:0;left:0;right:0;height:36vh;z-index:0;pointer-events:none;background:linear-gradient(var(--amb,#2a0e13) 0,rgba(11,12,17,0) 100%);opacity:1;transition:background .6s}
   #main{z-index:1}
-  .phbar{display:flex;position:fixed;top:0;left:0;right:0;z-index:6;align-items:center;height:calc(3.9rem + env(safe-area-inset-top,0px));padding:calc(.9rem + env(safe-area-inset-top,0px)) 4vw 0;-webkit-box-align:start;align-items:flex-start;transition:background .25s}
-  .phbar.solid{background:linear-gradient(rgba(11,12,17,.94) 35%,rgba(11,12,17,0))}
+  .phbar{display:flex;position:fixed;top:0;left:0;right:0;z-index:6;align-items:center;height:calc(3.9rem + env(safe-area-inset-top,0px));padding:calc(.9rem + env(safe-area-inset-top,0px)) 4vw 0;-webkit-box-align:start;align-items:flex-start}
+  /* Au défilement, les boutons montent avec la page puis restent accrochés en haut (app.js), sur un voile qui les détache des affiches. */
+  .phbar::before{content:'';position:absolute;z-index:-1;top:0;left:0;right:0;bottom:-1.4rem;background:linear-gradient(rgba(11,12,17,.94) 40%,rgba(11,12,17,.6) 72%,rgba(11,12,17,0));opacity:0;-webkit-transition:opacity .25s;transition:opacity .25s}
+  .phbar.solid::before{opacity:1}
   .ph-mark{display:none}
   .phbar .mark{width:1.9rem;height:1.9rem;margin:0;filter:none}
   .phbar{pointer-events:none;-webkit-box-pack:end;justify-content:flex-end}
@@ -1165,7 +1167,6 @@ html.touch .nextup.lift{bottom:7.6rem}
 html.touch .nextup button{height:2.4rem;line-height:2.4rem;font-size:.9rem}
 @media (max-width:640px){
   .row.recent .card.wide{width:43vw}
-  .phbar.solid .ph-set{opacity:0;pointer-events:none}
 }
 /* Téléphone couché : bannière et fiche tiennent dans l'écran. */
 @media (max-height:500px){
@@ -2563,7 +2564,6 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
   .topbar .tab.me{display:none}
   .ph-me{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;width:44px;height:44px;margin:0 .5rem 0 0;padding:0;border:0;background:none;pointer-events:auto}
   .ph-me .who-f{width:40px;height:40px;border-radius:.8rem}
-  .phbar.solid .ph-me{opacity:0;pointer-events:none}
   .offline .ph-me{display:none}
 }
 .btn.avp-skip{margin:0 .9rem 0 auto}

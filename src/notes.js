@@ -2,6 +2,9 @@
 // Règle (Corentin, 30/12/2026) : seulement ce qui change l'usage, en phrases courtes ; jamais les corrections, retouches ou réglages de détail.
 // `v` : version où tout le bloc est disponible. Ajouter en tête, avec le numéro de la prochaine version ; compléter le bloc s'il est du même jour.
 export const NOTES = [
+  { v: '3.85', d: '2027-01-02', items: [
+    'Téléphone : profil, téléchargements et réglages restent en haut de l\'écran pendant le défilement.',
+  ] },
   { v: '3.83', d: '2027-01-02', items: [
     'Images de profil : les personnages principaux d\'abord, avec Krilin, Leia, Han Solo, Ron, Dumbledore, Dustin, Aemond…',
   ] },
