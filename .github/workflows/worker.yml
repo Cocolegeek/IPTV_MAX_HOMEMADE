@@ -15,7 +15,7 @@ jobs:
         run: echo "Ajoute les secrets CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID pour déployer le proxy."
       - uses: actions/checkout@v4
         if: ${{ env.CF_TOKEN != '' }}
-      - uses: cloudflare/wrangler-action@v3
+      - uses: cloudflare/wrangler-action@v4
         if: ${{ env.CF_TOKEN != '' }}
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
