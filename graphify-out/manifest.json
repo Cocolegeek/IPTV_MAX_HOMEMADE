@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/NativePlayerPlugin.java": {
-    "mtime": 1798822096.692117,
-    "seen": 1798853135.2645645,
-    "ast_hash": "8b1a4622dea4d2e02a5ab71b7b0dd31b",
+    "mtime": 1798885448.9966316,
+    "seen": 1798885490.2642639,
+    "ast_hash": "45b9dca2f56d444a3173d66d500f0b72",
     "semantic_hash": ""
   },
   "android/app/src/main/java/com/cocolegeek/flux/PlayerActivity.java": {
@@ -180,9 +180,9 @@
     "semantic_hash": ""
   },
   "src/app.js": {
-    "mtime": 1798885382.3728013,
-    "seen": 1798885409.760865,
-    "ast_hash": "3842432d06681366b61ddc7851df2f36",
+    "mtime": 1798885448.9954581,
+    "seen": 1798885490.2643135,
+    "ast_hash": "4958f3c3df5bd47034447ef3d1769f23",
     "semantic_hash": ""
   },
   "src/cache.js": {
@@ -198,9 +198,9 @@
     "semantic_hash": ""
   },
   "src/native.js": {
-    "mtime": 1798822096.740117,
-    "seen": 1798853135.2646732,
-    "ast_hash": "1339a5c6be9f9dcff22d033d82721951",
+    "mtime": 1798885448.9963703,
+    "seen": 1798885490.264361,
+    "ast_hash": "3b39b512d3c3551a7244cd632c4bfbf6",
     "semantic_hash": ""
   },
   "src/nav.js": {
@@ -732,9 +732,9 @@
     "semantic_hash": ""
   },
   "docs/HISTORIQUE.md": {
-    "mtime": 1798885382.4569404,
-    "seen": 1798885409.7610672,
-    "ast_hash": "c43e6296cd07f6ba40a58230736d877a",
+    "mtime": 1798885448.998239,
+    "seen": 1798885490.2645142,
+    "ast_hash": "cd7b40d31882ade3339479ffffc6112d",
     "semantic_hash": ""
   },
   ".github/dependabot.yml": {
@@ -3549,6 +3549,18 @@
     "mtime": 1798853061.6951826,
     "seen": 1798853135.2650294,
     "ast_hash": "91bbea07fe3a70f29452c83683e761b8",
+    "semantic_hash": ""
+  },
+  "src/cutout.js": {
+    "mtime": 1798885448.9785066,
+    "seen": 1798885490.2643235,
+    "ast_hash": "ecff06d45c736ba8aa26a297f8b12bec",
+    "semantic_hash": ""
+  },
+  "tests/cutout.test.js": {
+    "mtime": 1798885448.9812446,
+    "seen": 1798885490.2644198,
+    "ast_hash": "53da407586e51418b73c67a58aaee1c8",
     "semantic_hash": ""
   },
   "desktop/package-lock.json": {

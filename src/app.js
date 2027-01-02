@@ -3,7 +3,8 @@ import { account, settings, kv, m3u } from './store.js';
 import { enrich } from './tmdb.js';
 import { groupLive, groupMovies, groupSeries, liveCat } from './quality.js';
 import { norm } from './search.js';
-import { isNative, isTv, isPhone, onNativeBack } from './native.js';
+import { isNative, isTv, isPhone, onNativeBack, screenCuts } from './native.js';
+import { climbFor } from './cutout.js';
 import { canPair, pairStart } from './pair.js';
 import { watchDesktopUpdate, installedBuild } from './update.js';
 import { NOTES } from './notes.js';
@@ -534,8 +535,12 @@ function shell() {
   // La barre du haut devient opaque dès qu'on défile (sans coût : une classe, au plus une fois par image).
   const main = app.querySelector('#main'), bar = app.querySelector('.topbar'), phbar = app.querySelector('.phbar'), amb = app.querySelector('.amb');
   // Téléphone : les boutons du haut montent avec la page et s'accrochent à 14 px du bord (à côté de la caméra : la barre d'état est masquée), 5 px sans encoche.
-  let ticking = false, climb = 9;
-  const measure = () => { const top = parseFloat(getComputedStyle(phbar).paddingTop) || 0; climb = Math.max(9, Math.round(top - 14)); };
+  let ticking = false, climb = 9, cuts = null;
+  const measure = () => {
+    const b = [...phbar.querySelectorAll('.ph-me,.ph-dl,.ph-set')].find((x) => x.offsetWidth);
+    climb = climbFor(parseFloat(getComputedStyle(phbar).paddingTop) || 0, b ? b.getBoundingClientRect().left : 0, cuts);
+  };
+  if (isPhone) screenCuts().then((c) => { cuts = c; measure(); });
   measure(); main.addEventListener('touchstart', measure, { passive: true }); // au toucher : la marge de l'encoche peut arriver après l'ouverture, ou changer avec l'orientation
   main.addEventListener('scroll', () => {
     if (ticking || document.documentElement.classList.contains('side')) return; // menu latéral : ni barre du haut ni voile à ajuster

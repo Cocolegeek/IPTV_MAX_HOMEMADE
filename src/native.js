@@ -22,6 +22,8 @@ const player = desktop || registerPlugin('NativePlayer');
 const userAgent = 'VLC/3.0.20 LibVLC/3.0.20';
 export const playNative = (options) => player.play({ ...options, userAgent });
 // Position envoyée pendant la lecture par le lecteur natif : { index, position, duration }.
+/** Découpes de l'écran (caméra, encoche) en px de la page ; null si l'appareil ne les donne pas. Android seulement. */
+export const screenCuts = () => (!desktop && Capacitor.getPlatform() === 'android' ? player.cutouts().then((r) => r.list, () => null) : Promise.resolve(null));
 export const onNativeProgress = (cb) => { if (desktop) { if (desktop.onProgress) desktop.onProgress(cb); } else if (Capacitor.isNativePlatform()) player.addListener('progress', cb); };
 // Direct sur Android : le lecteur demande le programme en cours d'une chaîne ({ index }), `cb` renvoie « début|fin|titre » ou ''. L'ordinateur le lit lui-même (desktop/mpv.js).
 export const onWantProgramme = (cb) => { if (!desktop && Capacitor.isNativePlatform()) player.addListener('wantProgramme', async (p) => { const value = await cb(p.index); if (value) player.programme({ index: p.index, value }).catch(() => {}); }); };

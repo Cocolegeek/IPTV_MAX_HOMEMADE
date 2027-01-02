@@ -41,6 +41,30 @@ public class NativePlayerPlugin extends Plugin {
         p.notifyListeners("wantProgramme", out);
     }
 
+    /** Découpes de l'écran (caméra, encoche), en pixels de la page : les boutons du haut passent à côté ou s'arrêtent dessous (src/cutout.js). */
+    @PluginMethod
+    public void cutouts(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            JSArray list = new JSArray();
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                android.view.WindowInsets in = getActivity().getWindow().getDecorView().getRootWindowInsets();
+                android.view.DisplayCutout cut = in == null ? null : in.getDisplayCutout();
+                float d = getContext().getResources().getDisplayMetrics().density;
+                if (cut != null) for (android.graphics.Rect r : cut.getBoundingRects()) {
+                    JSObject o = new JSObject();
+                    o.put("left", (double) (r.left / d));
+                    o.put("right", (double) (r.right / d));
+                    o.put("top", (double) (r.top / d));
+                    o.put("bottom", (double) (r.bottom / d));
+                    list.put(o);
+                }
+            }
+            JSObject out = new JSObject();
+            out.put("list", list);
+            call.resolve(out);
+        });
+    }
+
     @PluginMethod
     public void programme(PluginCall call) {
         PlayerActivity.setProgramme(call.getInt("index", -1), call.getString("value", ""));
