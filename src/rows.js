@@ -14,7 +14,7 @@ import { armPreview, stopPreview } from './preview.js';
 import { top, byAdded, byRating, rowHints, open } from './detailui.js';
 import { src, strip } from './playback.js';
 import { slimLive } from './livetv.js';
-import { discoverRows } from './discover.js';
+import { topRow, moreRow } from './discover.js';
 import { app, panes, catSel, sortSel, picked } from './app.js';
 import { stuSel, stuName, studioItems } from './studios.js';
 import { sortItems, sortOf } from './sorts.js';
@@ -22,6 +22,7 @@ import { profiles, currentProfile, tintOf } from './profiles.js';
 import { look, mark } from './profilesui.js';
 import { avatarUrl, avatarLoad } from './avatars.js';
 import { moveProg } from './moveprog.js';
+import { DIGITS } from './digits.js';
 
 // Un film en plusieurs versions apparaît dans la catégorie de chacune de ses versions (`cats`).
 const bcMem = new WeakMap(); // catalogue (liste) -> catégories : calculé une seule fois par catalogue (50 000 titres parcourus à chaque ouverture d'onglet sinon)
@@ -148,34 +149,41 @@ export function buildRows(t) {
     const found = catSel[t] && byCat(S.cat[t]).find(([k]) => k === catSel[t]);
     const items = sortItems(stuSel[t] ? studioItems(t) : !catSel[t] ? S.cat[t] : found ? found[1] : [], sortSel[t]);
     const title = [stuSel[t] && stuName(t), catSel[t]].filter(Boolean).join(' · ') || sortOf(sortSel[t]).label;
+    // Studio sans tri choisi : ses dix plus populaires d'abord (ses listes sont rangées ainsi), quand il reste de quoi faire une liste après.
+    if (stuSel[t] && !sortSel[t] && items.length >= 20) rows.push({ title: 'Top 10 ' + title, items: items.slice(0, 10), rank: true });
     for (let i = 0; i < items.length; i += 12) rows.push({ title: i ? '' : title, items: items.slice(i, i + 12), wide: t === 'live' });
     return rows;
   }
   const add = (title, items, wide, max) => items.length && rows.push({ title, items: items.slice(0, max || 40), wide });
   if (t === 'home') {
-    const d = discoverRows();
-    if (d.trend) rows.push(d.trend);
+    const first = topRow(t);
+    if (first) rows.push(first);
     add('Films récemment ajoutés', top(S.cat.movies, 40, byAdded));
     add('Séries récemment ajoutées', top(S.cat.series, 40, byAdded));
-    if (d.more) rows.push(d.more);
+    const more = moreRow();
+    if (more) rows.push(more);
     add('Mieux notés', top([...S.cat.movies, ...S.cat.series], 40, byRating));
     byCat(S.cat.movies).slice(0, 4).forEach(([k, v]) => add(k, v));
     byCat(S.cat.series).slice(0, 3).forEach(([k, v]) => add('Séries · ' + k, v));
     // Abonnement sans films ni séries (playlist de chaînes seulement) : l'accueil montre les chaînes, sinon il resterait vide.
     if (!rows.length) byCat(S.cat.live).slice(0, 8).forEach(([k, v]) => add(k, v, true));
   }
-  else byCat(S.cat[t]).forEach(([k, v]) => add(k, v));
+  else {
+    const first = topRow(t);
+    if (first) rows.push(first);
+    byCat(S.cat[t]).forEach(([k, v]) => add(k, v));
+  }
   return rows;
 }
 // Les affiches d'une rangée sont créées par petits lots (jamais 40 d'un coup) : pas de blocage à l'ouverture d'un onglet.
 const jobs = [];
 export const later = (fn) => { jobs.push(fn); if (!S.jobT) S.jobT = setTimeout(function run() { const j = jobs.shift(); if (j) j(); S.jobT = jobs.length ? setTimeout(run, 24) : 0; }, 24); };
 export function rowEl(r) {
-  const el = h(`<section class="row${r.id ? ' pinned ' + r.id : ''}${r.grid ? ' grid' : ''}"><h2>${esc(r.title)}</h2><div class="row-scroll"></div></section>`);
+  const el = h(`<section class="row${r.id ? ' pinned ' + r.id : ''}${r.grid ? ' grid' : ''}${r.rank ? ' top10' : ''}"><h2>${esc(r.title)}</h2><div class="row-scroll"></div></section>`);
   const sc = $('.row-scroll', el);
   if (!r.grid) rowHints(sc, el);
   let done = 0;
-  const add = () => { const f = document.createDocumentFragment(), to = Math.min(r.items.length, done + 12); for (; done < to; done++) f.appendChild(cardEl(r.items[done], r.wide, r.resume, r.label)); sc.appendChild(f); };
+  const add = () => { const f = document.createDocumentFragment(), to = Math.min(r.items.length, done + 12); for (; done < to; done++) { const c = cardEl(r.items[done], r.wide, r.resume, r.label); if (r.rank) rankCard(c, done + 1); f.appendChild(c); } sc.appendChild(f); };
   add();
   if (r.items.length <= 48 || r.grid) { for (let i = 12; i < r.items.length; i += 12) later(add); return el; }
   // Longue rangée de chaînes : la suite n'est créée qu'en approchant de sa fin (flèches ou défilement).
@@ -217,6 +225,22 @@ export function cardEl(it, wide, resume, label) {
   c.setAttribute('role', 'button'); c.setAttribute('aria-label', typeof label === 'function' ? titleOf2(it) : cap.textContent);
   whenVisible(c, () => loadArt(art, it));
   return c;
+}
+// Top 10 : le rang en grand chiffre de verre, à gauche de l'affiche qui le recouvre en partie.
+let rankId = 0;
+function rankCard(c, n) {
+  const id = 'rk' + ++rankId;
+  let w = 0, d = '';
+  String(n).split('').forEach((k) => { const [gw, path] = DIGITS[k]; d += `<path transform="translate(${w} 0)" d="${path}"/>`; w += gw - 2; });
+  w += 2;
+  const under = n === 1 ? 10 : 18; // part du chiffre cachée sous l'affiche, en % de la largeur de celle-ci
+  c.classList.add('rank');
+  const num = h(`<div class="num" aria-hidden="true"><svg viewBox="0 0 ${w} 150"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="150"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity=".03"/></linearGradient></defs><g fill="url(#${id})">${d}</g></svg></div>`);
+  num.style.width = w + '%';
+  num.style.right = (100 - under) + '%';
+  c.style.marginLeft = `calc(var(--w) * ${(w - under) / 100})`;
+  c.insertBefore(num, c.firstChild);
+  c.setAttribute('aria-label', n + ', ' + c.getAttribute('aria-label'));
 }
 // Un seul écouteur par conteneur (au lieu de deux par affiche).
 export function wireCards(el) {

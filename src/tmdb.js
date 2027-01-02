@@ -447,18 +447,26 @@ export function bestTrailer(list) {
   const ok = list.filter((v) => v.site === 'YouTube' && v.key && (v.type === 'Trailer' || v.type === 'Teaser'));
   return ok.length ? ok.reduce((a, b) => (rank(b) > rank(a) ? b : a)).key : '';
 }
-// Titres dont on parle cette semaine (TMDB), gardés un jour. Renvoie [{ kind, id, title, original }].
+// Les plus populaires de la semaine (TMDB), gardés un jour : tout mélangé, films, séries. Chaque entrée : { kind, id, title, original, year }.
+// Journaux et talk-shows écartés. Cinq pages par liste : de quoi en retrouver dix dans un petit catalogue.
 export async function trending() {
-  const old = kv.get('trend', null), key = tmdbKey.get();
-  if (old && Date.now() - old.at < 864e5) return old.list;
-  if (!key) return [];
+  const old = kv.get('trend', null), key = tmdbKey.get(), ok = old && old.all;
+  if (ok && Date.now() - old.at < 864e5) return old;
+  const none = { all: [], movie: [], tv: [] };
+  if (!key) return none;
+  const ask = async (type) => {
+    const pages = await Promise.all([1, 2, 3, 4, 5].map((p) => tmdbGet(`trending/${type}/week?page=${p}`, key, 'fr-FR')));
+    return [].concat(...pages.map((j) => j.results || []))
+      .map((x) => ({ kind: x.media_type || type, id: x.id, genres: x.genre_ids || [], title: x.title || x.name || '', original: x.original_title || x.original_name || '', year: String(x.release_date || x.first_air_date || '').slice(0, 4) }))
+      .filter((x) => (x.kind === 'movie' || x.kind === 'tv') && !x.genres.some((g) => g === 10763 || g === 10767))
+      .map(({ genres, ...x }) => x);
+  };
   try {
-    const pages = await Promise.all([1, 2, 3].map((p) => tmdbGet('trending/all/week?page=' + p, key, 'fr-FR')));
-    const list = [].concat(...pages.map((j) => j.results || [])).filter((x) => x.media_type === 'movie' || x.media_type === 'tv')
-      .map((x) => ({ kind: x.media_type, id: x.id, title: x.title || x.name || '', original: x.original_title || x.original_name || '', year: String(x.release_date || x.first_air_date || '').slice(0, 4) }));
-    if (list.length) kv.set('trend', { at: Date.now(), list });
-    return list;
-  } catch { return (old && old.list) || []; }
+    const [all, movie, tv] = await Promise.all(['all', 'movie', 'tv'].map(ask));
+    const got = { at: Date.now(), all, movie, tv };
+    if (all.length) kv.set('trend', got);
+    return got;
+  } catch { return ok ? old : none; }
 }
 export async function details(item) {
   const key = tmdbKey.get();

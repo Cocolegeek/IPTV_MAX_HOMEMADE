@@ -803,3 +803,10 @@ Serveur devenu lent puis injoignable dans la nuit (cause non prouvée ; 486 appe
 - Demande (photo télé) : la liste des épisodes proposait « Retour aux réglages » au lieu des saisons. Remplacé par le titre « ‹ Saison N » qui ouvre « Saisons » (vignette, nombre d'épisodes, avancement). Flèche gauche (TV, clavier) : saisons ; droite : retour aux épisodes ; Retour referme (PC : Échap sur « Saisons » revient aux épisodes).
 - `wholeSeries` : le lecteur natif reçoit toutes les saisons (fenêtre de 500 épisodes, résumés raccourcis au-delà de 200) ; hors connexion, file d'origine.
 - Lecteur web non modifié (abandonné).
+
+## 2 janv. 2027 : Top 10
+- Demande de Corentin (capture Netflix) : « encore plus clean, premium, effet waouh, avec transparence » ; bien gérer aussi les studios.
+- Source : `trending/{all,movie,tv}/week` de TMDB, 5 pages, une fois par jour, sans journaux ni talk-shows ; ni France ni Netflix. Une rangée n'existe que si dix titres sont au catalogue.
+- Calcul 12 s après l'ouverture ; les onglets non affichés sont refaits, rien ne bouge sous les yeux (à la toute première ouverture, l'accueil l'a au prochain passage).
+- Studio choisi : « Top 10 <studio> » (ordre de popularité des listes de studio) avant la liste complète, sans tri et dès 20 titres.
+- Chiffres : tracés fusionnés de Plus Jakarta Sans 800 (`src/digits.js`), car le texte de la police montre des traits parasites une fois détouré.
