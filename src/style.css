@@ -622,7 +622,9 @@ input.focus,input:focus{border-color:rgba(255,255,255,.85);background:rgba(255,2
   .settings,.search{padding-top:calc(4.8rem + env(safe-area-inset-top,0px))}
   .pane > .rows:first-child,#main > .pane > .rows:first-child{padding-top:calc(4.8rem + env(safe-area-inset-top,0px))}
   .catbar.solo{padding-top:calc(.9rem + env(safe-area-inset-top,0px))}
-  .catbar.solo,.hero .catbar.on-hero{padding-right:calc(4vw + 44px + .6rem)}
+  /* place des boutons ronds de .phbar : portrait et roue, plus les téléchargements quand il y en a */
+  .catbar.solo,.hero .catbar.on-hero{padding-right:calc(4vw + 88px + 1.1rem)}
+  .has-dl .catbar.solo:not(.lsbar),.has-dl .hero .catbar.on-hero{padding-right:calc(4vw + 132px + 1.6rem)}
   /* carte à la une : arrondie, portrait, texte centré en bas */
   .hero{height:calc(7.4rem + 122vw + env(safe-area-inset-top,0px));min-height:0;max-height:none}
   .hero-bgs,.hero-fade{top:calc(4.2rem + env(safe-area-inset-top,0px));left:4vw;right:4vw;bottom:0;border-radius:1.15rem}
@@ -2116,7 +2118,7 @@ html .mp .opt .mt-logo{width:4.4rem;height:2.4rem;margin-right:1rem;padding:0;bo
 .tvf-a.prog .tvp-l{display:block;top:.9rem;right:auto;bottom:auto;left:.9rem;width:3.6rem;height:2.2rem;padding:.3rem .4rem;box-sizing:border-box;border-radius:.5rem;background-color:rgba(11,12,17,.72);background-origin:content-box}
 .tvf-a.prog .tvp-l.none{display:none}
 .tvf-t{position:absolute;left:1rem;right:1rem;bottom:1rem;text-align:center}
-.tvf-t h1{margin:0 0 .3rem;font-size:1.55rem;font-weight:800;line-height:1.12;letter-spacing:-.02em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tvf-t h1{margin:0 0 .3rem;font-size:1.55rem;font-weight:800;line-height:1.25;letter-spacing:-.02em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tvf-t p{font-size:.84rem;color:#e6e8ee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tvf-t .cr-b{max-width:14rem;margin:.7rem auto 0}
 .tvf-b{display:flex;max-width:30rem;margin:.9rem auto 0}
@@ -2348,10 +2350,12 @@ html.touch .ep.focus .dl-line{color:#d5d8e4}html.touch .ep.focus .dl-line em{col
 @media (max-width:640px){.ds-body{display:block}.ds-poster{width:12rem;height:18rem;margin:.4rem auto 1.3rem}.ds-acts .btn{width:100%;margin-right:0}}
 /* Onglet TV au téléphone : barre à la même hauteur que « Catégories » (sous l'encoche), roue crantée libre à droite */
 @media (max-width:640px){
-  .tvh{padding-top:calc(.9rem + env(safe-area-inset-top,0px));padding-right:calc(4vw + 44px + .6rem)}
-  .tvh .gb-host,.tvh .gb-host{margin-right:0}
+  .tvh{padding-top:calc(.9rem + env(safe-area-inset-top,0px));padding-right:4vw}
+  .tvh .gb-host,.tvh .gb-host{margin-right:calc(88px + 1.1rem)}
+  .has-dl .tvh .gb-host{margin-right:calc(132px + 1.6rem)}
 }
-@media (max-width:360px){.tvh .gb-host{margin-right:0}}
+@media (max-width:380px){.has-dl .catbar .cat-pick{padding-left:.4rem;padding-right:.4rem;font-size:.86rem}}
+@media (max-width:345px){.has-dl .tvh .g{padding:0 .12rem;font-size:.68rem}}
 
 .tvf-d{position:absolute;left:0;right:0;bottom:.45rem;display:flex;justify-content:center}
 .tvf-d i{width:.4rem;height:.4rem;margin:0 .17rem;border-radius:.4rem;background:rgba(255,255,255,.35);-webkit-transition:width .25s,background .25s;transition:width .25s,background .25s}
@@ -2601,3 +2605,5 @@ html.has-update .tvset .opt[data-k=application] b::before{content:"";width:.6rem
 .whoed .foy-ed>.who-f.n1{padding:0}.whoed .foy-ed>.who-f.n1>.who-f{width:100%;height:100%;margin:0;border-radius:1.75rem;font-size:3rem}
 @media (max-height:480px){.foy-ed{margin-bottom:.5rem}.whoed .foy-ed>.who-f{width:4.6rem;height:4.6rem;padding:.25rem;border-radius:1.1rem}.whoed .foy-ed>.who-f>.who-f{width:1.85rem;height:1.85rem;margin:.08rem;border-radius:.5rem;font-size:.7rem}}
 .foyers .who-m{min-width:15rem}
+/* Logos de chaîne noirs sur pastille sombre : fin liseré clair autour du dessin (téléphone et tablette). */
+html.touch:not(.low) .card .clogo::before{content:'';position:absolute;top:0;right:0;bottom:0;left:0;background:center/78% no-repeat;background-image:inherit;-webkit-filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px rgba(255,255,255,.8));filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px rgba(255,255,255,.8))}
