@@ -1,7 +1,7 @@
 // Écrans de gestion des profils : « Qui regarde ? », Gérer les profils, choix de l'image, modification.
 const { open, sleep } = require('./capture.cjs');
 const OUT = '/tmp/cap/shots';
-const PROFILES = [{ id: 'm', name: 'Camille', c: 1, a: 'mandalorien' }, { id: 'pa', name: 'Alex', c: 0, a: 'spiderman' }, { id: 'pb', name: 'Lou', c: 2, a: 'hermione' }, { id: 'pc', name: 'Sacha', c: 3, a: 'batman' }];
+const PROFILES = [{ id: 'm', name: 'Camille', c: 1, a: 'mandalorien' }, { id: 'pa', name: 'Alex', c: 0, a: 'ironman' }, { id: 'pb', name: 'Lou', c: 2, a: 'hermione' }, { id: 'pc', name: 'Sacha', c: 3, a: 'batman' }];
 (async () => {
   for (const d of process.argv.slice(2)) {
     const { browser, page } = await open(d, PROFILES);
