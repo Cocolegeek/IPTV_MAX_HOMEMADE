@@ -34,7 +34,7 @@ import { liveGroups, liveFlat, liveRecent, epgNow } from './livetv.js';
 import { refreshDiscover } from './discover.js';
 import { studioRow, setMood, seedStudios, refreshStudios, studioItems, stuSel } from './studios.js';
 import { SORTS, sortOf } from './sorts.js';
-import { foyersAsk, foyerListed, foyersLeft, foyerAsks, foyerLost } from './foyers.js';
+import { foyersAsk, foyerListed, foyersLeft, foyerAsks, foyerLost, foyerNew } from './foyers.js';
 import { foyerLogin } from './foyersui.js';
 import { foyerId } from './foyerkey.js';
 import { mustChoose, askWho, whoView, meMount, profilesFresh } from './profilesui.js';
@@ -407,7 +407,8 @@ async function settle(fresh) {
   let early = true; askWho();
   await Promise.race([syncList(S.acct, () => early), new Promise((ok) => setTimeout(ok, 3000))]);
   early = false;
-  if (mustChoose()) whoView(() => boot(fresh)); else boot(fresh);
+  const first = foyerNew();
+  if (first || mustChoose()) whoView(() => boot(fresh), first); else boot(fresh);
 }
 // Le foyer de cet appareil a été supprimé : on en choisit un autre avant d'ouvrir. Sans réseau, l'application s'ouvre et redemandera.
 async function foyerAgain() {
@@ -1000,7 +1001,7 @@ if (installedBuild && !kv.get('seenBuild', 0)) { kv.set('seenBuild', installedBu
 
 // ---------- démarrage ----------
 const demoAsked = new URLSearchParams(location.search).has('demo');
-if (S.acct && !demoAsked && foyerAsks() && syncActive(S.acct)) foyerAgain(); else if (S.acct && !demoAsked && mustChoose()) whoView(() => boot()); else if (S.acct) boot(); else loginView();
+if (S.acct && !demoAsked && foyerAsks() && syncActive(S.acct)) foyerAgain(); else if (S.acct && !demoAsked && foyerNew()) whoView(() => boot(), true); else if (S.acct && !demoAsked && mustChoose()) whoView(() => boot()); else if (S.acct) boot(); else loginView();
 if (demoAsked) { S.acct = { demo: true, m3u: new URLSearchParams(location.search).get('demo') === 'iptv' ? api.DEMO_M3U : '' }; boot(); }
 setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 15 * 60000);

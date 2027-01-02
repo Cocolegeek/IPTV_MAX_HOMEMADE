@@ -3,6 +3,7 @@
 Résumé court, à lire en premier. Le journal détaillé de toutes les sessions est dans `docs/HISTORIQUE.md` (≈150 Ko : ne pas le lire en entier ; `grep -n "mot" docs/HISTORIQUE.md` ou `graphify query "…"`). Le graphe du code est dans `graphify-out/` (voir CLAUDE.md). À la fin d'un lot de travail : ajouter le détail dans `docs/HISTORIQUE.md` et ne mettre ici que le résumé.
 
 ## Où on en est
+- 2 janv. : foyers séparés sur un même abonnement (`src/foyers.js`, `foyerkey.js`, `foyersui.js`) : choisi une fois à la connexion, puis Réglages, Compte, Foyer ; le foyer d'origine garde ses empreintes, créer un foyer y déplace les profils choisis (aucun : foyer vide). Vu en Chromium seulement.
 - 2 janv. : page Télécharger sur téléphone : un seul écran à balayer, auto sans geste, comparatif face à un lecteur au choix, gestion des profils montrée. Avis de Corentin attendu.
 - 2 janv. : foyers séparés sur un même abonnement (`src/foyers.js`, `foyerkey.js`, `foyersui.js`) : choisi une fois à la connexion, puis Réglages, Compte, Foyer ; le foyer d'origine garde ses empreintes, créer un foyer copie les profils choisis. Vu en Chromium seulement.
 - 2 janv. (1 h) : tous les portraits refaits (détourage deux fois plus fin, même taille de visage, bord sans liseré), One Piece, Naruto et Dragon Ball Z ajoutés, Marvel refait : 23 franchises, 116 portraits. Recette dans `tools/avatars/README.md`. Vu en Chromium seulement.

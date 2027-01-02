@@ -123,27 +123,52 @@ describe('foyers séparés sur un même abonnement', () => {
     const tv = await open('tv'); tv.renameProfile(tv.currentProfile(), 'Corentin'); tv.addProfile('Léa'); vi.setSystemTime(Date.now() + 1000); tv.addProfile('Paul');
     tv.kv.set('prog', { movie1: { t: 5, at: Date.now() } }); await tv.settle(); return tv;
   }
+  const on0 = () => { on = null; localStorage.clear(); };
   const names = (l) => l.map((f) => f.people.map((p) => p.name).join(','));
 
-  it('nouveau foyer : profils choisis avec leurs reprises ; celui d’origine reste entier', async () => {
-    let tv = await house(); const before = JSON.stringify(cloud);
+  it('nouveau foyer : les profils choisis y déménagent avec leurs reprises, sans doublon ; l’ancien garde les autres', async () => {
+    let tv = await house(); let ami = await open('ami', acct, (f) => f.foyerPick(acct, '')); expect(ami.names().length).toBe(3); tv = await open('tv');
     expect(await tv.wait(tv.f.foyerCreate(acct, [tv.get('Corentin').id]))).toBe(true);
-    Object.keys(JSON.parse(before)).forEach((k) => expect(cloud[k]).toBe(JSON.parse(before)[k]));
     tv = await open('tv'); expect(tv.names()).toEqual(['Corentin']); expect(tv.kv.get('prog', {}).movie1.t).toBe(5);
+    expect(names(await tv.wait(tv.f.foyers(acct)))).toEqual(['Corentin', 'Léa,Paul']);
     tv.kv.set('likes', { movie9: { at: Date.now() } }); tv.addProfile('Zoé'); await tv.settle();
-    const old = await open('ami', acct, (f, l) => { expect(names(l).sort()).toEqual(['Corentin,Léa,Paul', 'Corentin,Zoé']); f.foyerPick(acct, ''); });
-    expect(old.names()).toEqual(['Corentin', 'Léa', 'Paul']); expect(old.kv.get('prog', {}).movie1.t).toBe(5); expect(old.kv.get('likes', {})).toEqual({});
-    old.dropProfile(old.get('Corentin')); await old.settle();
+    // Appareil resté dans l'ancien foyer, sur le profil parti : il passe à un autre, et ne le ramène pas.
+    ami = await open('ami'); expect(ami.names()).toEqual(['Léa', 'Paul']); expect(ami.currentProfile().name).toBe('Léa'); expect(ami.kv.get('prog', {})).toEqual({}); await ami.settle();
     tv = await open('tv'); expect(tv.names()).toEqual(['Corentin', 'Zoé']); expect(Object.keys(tv.kv.get('likes', {}))).toEqual(['movie9']);
+    expect(await tv.wait(tv.f.foyerJoin(acct, ''))).toBe(true); tv = await open('tv'); expect(tv.names()).toEqual(['Léa', 'Paul']);
+  });
+  it('foyer vide : personne ne part, son premier profil est demandé', async () => {
+    let tv = await house(); expect(await tv.wait(tv.f.foyerCreate(acct, []))).toBe(true); tv = await open('tv');
+    expect(tv.names()).toEqual(['Moi']); expect(tv.kv.get('prog', {})).toEqual({}); expect(tv.f.foyerNew()).toBe(true); expect(tv.f.foyerNew()).toBe(false);
+    tv.renameProfile(tv.currentProfile(), 'Ana'); await tv.settle(); expect(names(await tv.wait(tv.f.foyers(acct)))).toEqual(['Ana', 'Corentin,Léa,Paul']);
+    await tv.wait(tv.f.foyerJoin(acct, '')); tv = await open('tv'); expect(tv.names()).toEqual(['Corentin', 'Léa', 'Paul']); expect(tv.kv.get('prog', {}).movie1.t).toBe(5);
+  });
+  it('tout le monde déménage : l’ancien foyer se ferme, ses autres appareils choisissent le nouveau', async () => {
+    let tv = await house(); let tel = await open('tel', acct, (f) => f.foyerPick(acct, '')); tv = await open('tv');
+    expect(await tv.wait(tv.f.foyerCreate(acct, tv.profiles().map((p) => p.id)))).toBe(true); tv = await open('tv');
+    expect(names(await tv.wait(tv.f.foyers(acct)))).toEqual(['Corentin,Léa,Paul']); expect(tv.kv.get('prog', {}).movie1.t).toBe(5);
+    tel = await open('tel'); let lost = 0; tel.s.onFoyerGone(() => { lost++; }); await tel.s.syncList(acct, () => true); expect(lost).toBe(1);
+    tel.f.foyerLost(''); const l = await tel.wait(tel.f.foyersLeft(acct)); expect(names(l)).toEqual(['Corentin,Léa,Paul']); tel.f.foyerPick(acct, l[0].id);
+    tel = await open('tel'); expect(tel.names()).toEqual(['Corentin', 'Léa', 'Paul']); expect(tel.kv.get('prog', {}).movie1.t).toBe(5);
+  });
+  it('coupure à n’importe quel moment du déménagement : rien n’est perdu, aucun doublon visible', async () => {
+    for (let cut = 1; cut < 9; cut++) {
+      const tv = await house(), real = fetch; let n = 0, on = false;
+      vi.stubGlobal('fetch', async (u, o) => { if (on && o && o.method === 'PUT' && ++n === cut) throw new Error('coupé'); return real(u, o); });
+      const done = await tv.wait(Promise.resolve().then(() => { on = true; return tv.f.foyerCreate(acct, [tv.get('Corentin').id]); })); on = false;
+      const t2 = await open('tv'), l = names(await t2.wait(t2.f.foyers(acct))).sort();
+      expect(l).toEqual(done ? ['Corentin', 'Léa,Paul'] : ['Corentin,Léa,Paul']); expect(t2.kv.get('prog', {}).movie1.t).toBe(5);
+      cloud = {}; for (const k in shelf) delete shelf[k]; on0();
+    }
   });
   it('autre appareil de la maison : il rejoint, puis peut revenir', async () => {
     let tv = await house(); await tv.wait(tv.f.foyerCreate(acct, [tv.get('Léa').id]));
     tv = await open('tv'); expect(tv.names()).toEqual(['Léa']);
-    let tel = await open('tel', acct, (f) => f.foyerPick(acct, '')); expect(tel.names().length).toBe(3);
-    const l = await tel.wait(tel.f.foyers(acct)); expect(names(l)).toEqual(['Corentin,Léa,Paul', 'Léa']);
+    let tel = await open('tel', acct, (f) => f.foyerPick(acct, '')); expect(tel.names()).toEqual(['Corentin', 'Paul']);
+    const l = await tel.wait(tel.f.foyers(acct)); expect(names(l)).toEqual(['Corentin,Paul', 'Léa']);
     expect(await tel.wait(tel.f.foyerJoin(acct, l[1].id))).toBe(true); tel = await open('tel'); expect(tel.names()).toEqual(['Léa']); expect(tel.asked).toBe(null);
     expect(await tel.wait(tel.f.foyerJoin(acct, ''))).toBe(true); tel = await open('tel');
-    expect(tel.names()).toEqual(['Corentin', 'Léa', 'Paul']); expect(tel.kv.get('prog', {}).movie1.t).toBe(5);
+    expect(tel.names()).toEqual(['Corentin', 'Paul']); expect(tel.kv.get('prog', {}).movie1.t).toBe(5);
   });
   it('sans réseau : rien ne change', async () => {
     const tv = await house(); online = false; const was = JSON.stringify({ ...localStorage, log: '' });
@@ -168,7 +193,7 @@ describe('foyers séparés sur un même abonnement', () => {
     let tel = await open('tel', acct, (f, l) => { expect(l.map((x) => x.name).sort()).toEqual(['Chez Léa', 'Chez nous']); f.foyerPick(acct, mine); }); expect(tel.names()).toEqual(['Corentin', 'Zoé']);
     tv = await open('tv'); expect((await tv.wait(tv.f.foyers(acct))).map((x) => x.name)).toEqual(['Chez nous', 'Chez Léa']);
     expect(await tv.wait(tv.f.foyerDrop(acct))).toBe(true); expect(tv.names()).toEqual(['Moi']); expect(tv.f.foyerAsks()).toBe(true);
-    expect((await tv.wait(tv.f.foyersLeft(acct))).map((x) => x.name)).toEqual(['Chez Léa']); tv.f.foyerPick(acct, ''); tv = await open('tv'); expect(tv.names()).toEqual(['Corentin', 'Léa', 'Paul']); expect(tv.kv.get('prog', {}).movie1.t).toBe(5);
+    expect((await tv.wait(tv.f.foyersLeft(acct))).map((x) => x.name)).toEqual(['Chez Léa']); tv.f.foyerPick(acct, ''); tv = await open('tv'); expect(tv.names()).toEqual(['Léa', 'Paul']);
     tel = await open('tel'); let lost = 0; tel.s.onFoyerGone(() => { lost++; tel.s.syncStop(); }); const puts = JSON.stringify(cloud);
     await tel.s.syncStart(acct); await vi.advanceTimersByTimeAsync(200000); expect(lost).toBe(1); expect(JSON.stringify(cloud)).toBe(puts);
     tel.f.foyerLost(mine); await tel.f.foyerFresh(acct); tel = await open('tel'); expect(tel.names()).toEqual(['Moi']); expect(tel.f.foyerAsks()).toBe(false);
@@ -176,11 +201,20 @@ describe('foyers séparés sur un même abonnement', () => {
   it('suppression sans réseau : rien ne change', async () => {
     const tv = await house(); online = false; expect(await tv.wait(tv.f.foyerDrop(acct))).toBe(false); expect(tv.names()).toEqual(['Corentin', 'Léa', 'Paul']); expect(tv.f.foyerAsks()).toBe(false);
   });
+  it('doublon laissé par la 3.79 : supprimé de l’ancien foyer, le nouveau garde tout', async () => {
+    let tv = await house(); const before = { ...cloud };
+    await tv.wait(tv.f.foyerCreate(acct, [tv.get('Corentin').id])); const after = { ...cloud }; cloud = { ...after, ...before };
+    tv = await open('tv'); const mine = (await tv.wait(tv.f.foyers(acct)))[0].id;
+    expect(names(await tv.wait(tv.f.foyers(acct))).sort()).toEqual(['Corentin', 'Corentin,Léa,Paul']);
+    await tv.wait(tv.f.foyerJoin(acct, '')); tv = await open('tv'); tv.dropProfile(tv.get('Corentin')); await tv.settle();
+    expect(await tv.wait(tv.f.foyerJoin(acct, mine))).toBe(true); tv = await open('tv');
+    expect(tv.names()).toEqual(['Corentin']); expect(tv.kv.get('prog', {}).movie1.t).toBe(5); expect(names(await tv.wait(tv.f.foyers(acct))).sort()).toEqual(['Corentin', 'Léa,Paul']);
+  });
   it('mot de passe changé par le fournisseur : les foyers restent séparés', async () => {
     let tv = await house(); await tv.wait(tv.f.foyerCreate(acct, [tv.get('Corentin').id])); tv = await open('tv');
-    const ami = await open('ami', acct, (f) => f.foyerPick(acct, '')); expect(ami.names().length).toBe(3);
+    const ami = await open('ami', acct, (f) => f.foyerPick(acct, '')); expect(ami.names()).toEqual(['Léa', 'Paul']);
     const neuf = { ...acct, pass: 'neuf' };
     tv = await open('tv', neuf); expect(tv.names()).toEqual(['Corentin']); await tv.settle();
-    expect((await open('ami', neuf, (f, l) => l && f.foyerPick(neuf, ''))).names()).toEqual(['Corentin', 'Léa', 'Paul']);
+    expect((await open('ami', neuf, (f, l) => l && f.foyerPick(neuf, ''))).names()).toEqual(['Léa', 'Paul']);
   });
 });
