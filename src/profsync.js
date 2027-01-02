@@ -2,12 +2,19 @@
 // Rangée dans le même Worker que les reprises, sous une empreinte propre à l'abonnement (ni adresse, ni identifiant, ni mot de passe envoyés).
 // La fusion est écrite à part, sans réseau ni stockage : voir tests/profsync.test.js.
 import { kv } from './store.js';
-import { sha256 } from './sha256.js';
+import { listKey } from './foyerkey.js';
 import { log } from './log.js';
 import { OWN, MAIN, profiles, currentProfile, dropLocal, slotName, tintOf, newId } from './profiles.js';
 
 const DEAD_TTL = 180 * 24 * 3600 * 1000; // suppression retenue le temps que les autres appareils la voient
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Égalité sans tenir compte de l'ordre des clés : deux appareils qui rangent la même liste autrement se renverraient sinon la même chose sans fin.
+const sorted = (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, x) => { o[x] = v[x]; return o; }, {}) : v);
+const flat = (x) => JSON.stringify(x, sorted);
+export const same = (a, b) => flat(a) === flat(b);
+// Le stockage de Cloudflare peut relire une ancienne version pendant une minute environ : ce qui vient d'être envoyé ne l'est pas une deuxième fois.
+const SETTLE = 90000, last = {};
+export const justSent = (url, doc) => !!last[url] && Date.now() - last[url].at < SETTLE && last[url].doc === flat(doc);
+export const sent = (url, doc) => { last[url] = { at: Date.now(), doc: flat(doc) }; };
 const byOrder = (a, b) => (a.o || 0) - (b.o || 0) || (a.u < b.u ? -1 : 1);
 
 // `local`, `remote` : { list: { u: { n, c, a, at, o } }, dead: { u: date } }. Le changement le plus récent gagne ; une suppression l'emporte sur ce qui la précède.
@@ -31,7 +38,6 @@ export function mergeProfiles(local, remote, now) {
 
 // Le profil de départ jamais nommé ni utilisé n'est qu'une place vide : il n'est pas envoyé, et laisse sa place aux profils de l'abonnement.
 const blank = (l) => l.length === 1 && !slotName(l[0].name) && !l[0].a && !l[0].at && ['prog', 'likes', 'teams', 'eps'].every((k) => !Object.keys(kv.get(k, {}) || {}).length);
-const listKey = (a) => sha256('profils\n' + a.user + '\n' + a.pass);
 const call = async (url, body) => {
   const r = await fetch(url, body ? { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
   if (!r.ok) throw new Error('profils ' + r.status);
@@ -39,22 +45,25 @@ const call = async (url, body) => {
 };
 
 // Autre abonnement sur cet appareil : ses profils et leurs données sont mis de côté, ceux du nouvel abonnement reprennent leur place.
+const mineKeys = () => Object.keys(localStorage).filter((k) => k === 'profiles' || k === 'profileId' || k === 'profDead' || k === 'profJobs' || k.indexOf('data:') === 0 || OWN.indexOf(k) >= 0);
+export const shelve = (from) => localStorage.setItem('compte:' + from, JSON.stringify(mineKeys().reduce((o, k) => { o[k] = localStorage.getItem(k); return o; }, {})));
+export const clearLocal = () => mineKeys().forEach((k) => localStorage.removeItem(k));
 function swap(from, to) {
-  const all = {}, keep = (k) => k === 'profiles' || k === 'profileId' || k === 'profDead' || k === 'profJobs' || k.indexOf('data:') === 0 || OWN.indexOf(k) >= 0;
-  Object.keys(localStorage).filter(keep).forEach((k) => { all[k] = localStorage.getItem(k); });
-  localStorage.setItem('compte:' + from, JSON.stringify(all)); // mémoire pleine : l'erreur arrête tout avant d'effacer
-  Object.keys(all).forEach((k) => localStorage.removeItem(k));
+  shelve(from); // mémoire pleine : l'erreur arrête tout avant d'effacer
+  clearLocal();
   const back = kv.get('compte:' + to, {});
   localStorage.removeItem('compte:' + to);
   Object.keys(back).forEach((k) => localStorage.setItem(k, back[k]));
 }
 
+let told = ''; // dernière ligne écrite au journal : une relecture sans nouveauté n'y ajoute rien
 // `base` : adresse du Worker. `move(de, vers)` : déplace les données d'un prénom renommé ; `wipe(nom)` : efface celles d'un profil supprimé.
 // `cold()` : vrai tant que rien n'est ouvert, tout peut alors changer sur place. Sinon, si le profil ouvert ou l'abonnement change, `reload` demande de relancer.
 // Renvoie { changed, reload }.
 export async function syncProfiles(acct, { base, move, wipe, cold, live }) {
   const key = listKey(acct), url = base + '/v1/' + key, remote = await call(url);
   if (!live()) return {};
+  if (remote.gone) return { lost: true }; // foyer supprimé depuis un autre appareil : ne rien y renvoyer
   const was = kv.get('profAcct', ''), known = Object.keys(remote.list || {}).length > 0;
   let swapped = false;
   if (was && was !== key && (known || localStorage.getItem('compte:' + key))) {
@@ -95,7 +104,8 @@ export async function syncProfiles(acct, { base, move, wipe, cold, live }) {
     kv.set('profDead', m.dead);
   }
   const out = { v: 1, list: m.list, dead: m.dead };
-  if (!same([remote.list || {}, remote.dead || {}], [out.list, out.dead])) await call(url, out);
-  log('profils', Object.keys(m.list).length + ' sur cet abonnement');
+  if (!same([remote.list || {}, remote.dead || {}], [out.list, out.dead]) && !justSent(url, out)) { await call(url, out); sent(url, out); }
+  const line = Object.keys(m.list).length + ' sur cet abonnement';
+  if (line !== told) log('profils', told = line);
   return { changed, reload };
 }

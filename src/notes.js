@@ -2,6 +2,18 @@
 // Règle (Corentin, 30/12/2026) : seulement ce qui change l'usage, en phrases courtes ; jamais les corrections, retouches ou réglages de détail.
 // `v` : version où tout le bloc est disponible. Ajouter en tête, avec le numéro de la prochaine version ; compléter le bloc s'il est du même jour.
 export const NOTES = [
+  { v: '3.80', d: '2027-01-02', items: [
+    'Gérer les foyers : donne un nom à chaque foyer, et supprime le tien si tu n\'en as plus besoin.',
+  ] },
+  { v: '3.79', d: '2027-01-02', items: [
+    'Foyers : plusieurs maisons sur le même abonnement gardent chacune leurs profils, dans Réglages, Compte, Foyer.',
+  ] },
+  { v: '3.78', d: '2027-01-02', items: [
+    'Douze nouvelles séries d\'images de profil : Le Labyrinthe, Friends, Twilight, Hunger Games, Breaking Bad, Mercredi…',
+  ] },
+  { v: '3.77', d: '2027-01-02', items: [
+    'Reprises, favoris et équipes ajoutés sur un appareil apparaissent tout seuls sur les autres, même déjà ouverts.',
+  ] },
   { v: '3.75', d: '2027-01-01', items: [
     'Tes profils sont les mêmes sur tous tes appareils : ajout, prénom, image et suppression suivent ton abonnement.',
   ] },

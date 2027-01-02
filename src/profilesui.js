@@ -10,14 +10,14 @@ import { $, h, esc } from './dom.js';
 import { app } from './app.js';
 import { outsideClose, confirmPop } from './ui.js';
 
-const TINTS = ['232,89,12', '28,126,214', '47,158,68', '174,62,201', '194,37,92', '12,133,153'];
+export const TINTS = ['232,89,12', '28,126,214', '47,158,68', '174,62,201', '194,37,92', '12,133,153'];
 const glass = (c) => `background-image:linear-gradient(150deg,rgba(${TINTS[c]},.95),rgba(${TINTS[c]},.42))`;
 // Portrait : image choisie, sinon le potimarron sur la couleur du profil.
-const look = (c, pic) => (avatarUrl(pic) ? `background-image:url(${avatarUrl(pic)})` : glass(c));
+export const look = (c, pic) => (avatarUrl(pic) ? `background-image:url(${avatarUrl(pic)})` : glass(c));
 const MARK = `<img src="${markUrl}" alt="">`;
-const mark = (pic) => (avatarUrl(pic) ? '' : MARK);
+export const mark = (pic) => (avatarUrl(pic) ? '' : MARK);
 const keep = () => avatarKeep(profiles().map((p) => p.a));
-const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg>';
+export const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 // Compte ouvert, toujours visible : portrait et prénom dans le menu latéral (télé), portrait près des réglages ailleurs. Ouvre « Qui regarde ? ».
 export function meMount() {
@@ -170,13 +170,13 @@ function editDlg(p, from, ok, drop, pic0, tint0) {
 // Choix de l'image : plein écran. `now` : image portée, '' = potimarron, null = nouveau profil (bouton Passer). Une rangée par licence, puis le potimarron, image de départ, en six couleurs.
 function pickAvatar(now, tint, from, ok) {
   const m = h(`<div class="modal pickopt avp${isTv ? " avp-tv" : ""} scroll-y"><div class="avp-in"><div class="avp-h"><h1>Choisir une image</h1>${now == null ? '<button data-f class="btn avp-skip">Passer</button>' : ''}<button data-f class="btn d-close" aria-label="Fermer">✕</button></div><div class="rows"></div></div></div>`);
-  const rows = $('.rows', m), wait = [];
+  const rows = $('.rows', m), wait = [], later = new Map();
   let at = null;
   m._close = () => { m.remove(); if (from.isConnected) focus(from, false); };
   // La fenêtre se ferme d'abord : la suite (le prénom) s'ouvre par-dessus l'écran et garde la sélection.
   const done = (a, c) => { m._close(); ok(a, c); };
   // Image impossible à charger (hors ligne) : sa case disparaît, et sa rangée une fois vide.
-  const gone = (b) => { const r = b.closest('.row'), had = current() === b; b.remove(); if (!r.querySelector('.av')) r.remove(); if (had && m.isConnected) focus($('.av', m), false); };
+  const gone = (b) => { const r = b.closest('.row'), had = current() === b; b.remove(); if (!r.querySelector('.av')) { r.remove(); look(); } if (had && m.isConnected) focus($('.av', m), false); };
   const row = (name) => { const r = h(`<div class="row"><h2>${esc(name)}</h2><div class="row-scroll"></div></div>`); rows.appendChild(r); return $('.row-scroll', r); };
   const cell = (line, on, label, css, html, pick) => {
     const b = h(`<button data-f class="av${on ? ' on' : ''}" aria-label="${esc(label)}"><i class="who-f" style="${css}">${html}</i></button>`);
@@ -188,27 +188,31 @@ function pickAvatar(now, tint, from, ok) {
   AVATARS.forEach((g) => {
     const line = row(g.name), t = line.parentNode.firstChild;
     t.className = 'av-t'; t.setAttribute('aria-label', g.name); t.textContent = '';
-    logoLoad(g).then((u) => { if (u) t.innerHTML = `<img src="${u}" alt="" style="height:${g.logo[1]}rem">`; else t.textContent = g.name; });
+    const mine = [];
+    later.set(line.parentNode, () => { wait.push(...mine); for (let i = 0; i < 4; i++) next(); logoLoad(g).then((u) => { if (u) t.innerHTML = `<img src="${u}" alt="" style="height:${g.logo[1]}rem">`; else t.textContent = g.name; }); });
     g.list.forEach((x) => {
       const show = (f, u) => { f.style.backgroundImage = `url(${u})`; f.classList.remove('sk'); };
       const f = cell(line, x.id === now, x.name, '', '', () => avatarLoad(x.id).then((u) => { if (!u || !m.isConnected) return; done(x.id, avatarTint(x.id)); }));
       const u = avatarUrl(x.id);
-      if (u) show(f, u); else { f.classList.add('sk'); wait.push(() => avatarLoad(x.id).then((v) => { if (v) show(f, v); else gone(f.parentNode); })); }
+      if (u) show(f, u); else { f.classList.add('sk'); mine.push(() => avatarLoad(x.id).then((v) => { if (v) show(f, v); else gone(f.parentNode); })); }
     });
   });
   const last = row('Potimarron');
   TINTS.forEach((t, i) => cell(last, now === '' && i === tint, 'Potimarron ' + (i + 1), glass(i), MARK, () => done('', i)));
-  // Quatre à la fois, dans l'ordre de l'écran ; rien de plus une fois la fenêtre fermée.
-  const next = () => { const t = m.isConnected && wait.shift(); if (t) t().then(next); };
+  // Chaque rangée se charge en approchant de l'écran, quatre images à la fois ; rien de plus une fois la fenêtre fermée.
+  let busy = 0;
+  const next = () => { const t = busy < 4 && m.isConnected && wait.shift(); if (t) { busy++; t().then(() => { busy--; next(); }); } };
+  const look = () => later.forEach((go, r) => { const q = r.getBoundingClientRect(); if (!r.isConnected || (q.top < innerHeight * 1.6 && q.bottom > -innerHeight * 0.6)) { later.delete(r); if (r.isConnected) go(); } });
+  m.addEventListener('scroll', look, { passive: true });
   $('.d-close', m).onclick = m._close;
   if (now == null) $('.avp-skip', m).onclick = () => done('', tint);
   app.appendChild(m);
-  for (let i = 0; i < 4; i++) next();
   focus(at || $('.av', m), false);
+  look();
 }
 
 // Télévision : clavier intégré (celui d'Android cacherait la fenêtre). Majuscule d'office au début de chaque mot.
-function tvKeys(m, fld, save, get, set) {
+export function tvKeys(m, fld, save, get, set) {
   const kb = $('.lc-kb', m), caps = [];
   let shift = false;
   const auto = () => { const t = get(); setShift(!t || /[ -]$/.test(t)); };

@@ -4,8 +4,9 @@
 import { kv, watchSet, settings } from './store.js';
 import { log } from './log.js';
 import { currentProfile, slotName, watchProfiles } from './profiles.js';
-import { syncProfiles } from './profsync.js';
+import { syncProfiles, same, justSent, sent } from './profsync.js';
 import { sha256 } from './sha256.js';
+import { foyerId } from './foyerkey.js';
 
 // Adresse du Worker : variable de build VITE_SYNC_URL, sinon celle du proxy dont on remplace le nom (« flux-proxy » → « flux-sync »).
 const base = () => {
@@ -53,23 +54,29 @@ export function mergeEps(a, b) {
   return out;
 }
 const newest = (m) => {
-  const e = Object.entries(m || {}).sort((p, q) => (q[1].at || 0) - (p[1].at || 0)).slice(0, KEEP);
+  const e = Object.entries(m || {}).sort((p, q) => (q[1].at || 0) - (p[1].at || 0) || (p[0] < q[0] ? -1 : 1)).slice(0, KEEP);
   return e.reduce((o, [k, v]) => { o[k] = v; return o; }, {});
 };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+let onGone = () => {};
+export const onFoyerGone = (f) => { onGone = f; };
 let onList = () => {}, listAt = 0, listDirty = false;
 export const onProfiles = (f) => { onList = f; };
-let id = '', account = null, applying = false, timer = 0, busy = false, dirty = false, lastRun = 0, onRemote = () => {};
+let id = '', account = null, applying = false, timer = 0, busy = false, dirty = false, lastRun = 0, fails = 0, onRemote = () => {};
+// Même ligne que la précédente (relecture sans nouveauté, réseau toujours absent) : le journal, limité à 60 lignes, ne se remplit pas.
+const told = {};
+const note = (where, what, always) => { const t = String((what && what.message) || what); if (always || told[where] !== t) log(where, what); told[where] = t; };
 export const onRemoteChange = (f) => { onRemote = f; };
 
 const usable = (acct) => !!(enabled() && acct && !acct.demo && acct.server);
-function digest(acct, name) {
+function digest(acct, name, foyer) {
   if (!usable(acct)) return '';
   // Le nom de profil (facultatif) sépare les personnes qui partagent un même compte IPTV ; sans nom, l'empreinte est celle d'avant.
   const prof = name == null ? profileName() : slotName(name);
   // Identifiant + mot de passe seulement (pas l'adresse du serveur) : le même compte saisi sous une autre forme (http/https, port, miroir) retrouve ses données.
-  const raw = acct.user + '|' + acct.pass + (prof ? '|' + prof : '');
+  // Un autre foyer du même abonnement a ses propres données, même pour un prénom identique.
+  const f = foyer == null ? foyerId(acct) : foyer;
+  const raw = acct.user + '|' + acct.pass + (f ? '\nfoyer ' + f : '') + (prof ? '|' + prof : '');
   return sha256(raw);
 }
 
@@ -97,6 +104,10 @@ function schedule(ms) {
 const slot = (acct, name) => base() + '/v1/' + digest(acct, name);
 const read = async (url) => { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error('lecture ' + r.status); return r.json(); };
 const write = async (url, doc) => { const r = await fetch(url, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(doc) }); if (!r.ok) throw new Error('écriture ' + r.status); };
+// Accès directs pour les foyers (foyers.js).
+export const slotKey = (acct, name, foyer) => digest(acct, name, foyer);
+export const readSlot = (key) => read(base() + '/v1/' + key);
+export const writeSlot = (key, doc) => write(base() + '/v1/' + key, doc);
 // Prénom changé : ses reprises et favoris suivent, réunis avec ceux du nouveau prénom s'il en a déjà.
 async function move(acct, from, to) {
   const a = await read(slot(acct, from)), b = await read(slot(acct, to)), dead = {}, out = { v: 1 };
@@ -115,9 +126,10 @@ export async function syncList(acct, cold = () => false) {
     try {
       const r = await syncProfiles(acct, { base: base(), cold, live: () => usable(acct) && (cold() || acct === account), move: (a, b) => move(acct, a, b), wipe: (n) => write(slot(acct, n), {}) });
       listAt = Date.now();
+      if (r.lost) { onGone(); return true; }
       if (r.changed || r.reload) onList(!!r.reload);
       return !!r.reload;
-    } catch (e) { listDirty = true; log('profils', e); return false; }
+    } catch (e) { listDirty = true; fails++; note('profils', e); return false; }
   })();
   try { return await listing; } finally { listing = null; }
 }
@@ -141,26 +153,37 @@ async function run() {
     const now = Date.now();
     const localDead = kv.get('syncDead', {});
     const dead = {}; KINDS.forEach((k) => { dead[k] = mergeDead(localDead[k], remote.dead && remote.dead[k], now); });
-    const merged = {}; let changed = false;
+    const merged = {}, news = [];
     KINDS.forEach((k) => {
       const mine = kv.get(k, {});
       merged[k] = newest(mergeMaps(mine, remote[k], dead[k]));
-      if (!same(merged[k], mine)) { changed = true; applying = true; try { kv.set(k, merged[k]); } finally { applying = false; } }
+      if (!same(merged[k], mine)) { news.push(k); applying = true; try { kv.set(k, merged[k]); } finally { applying = false; } }
     });
     kv.set('syncDead', dead);
     const mineEps = kv.get('eps', {}), eps = newest(mergeEps(remote.eps, mineEps));
-    if (!same(eps, mineEps)) { changed = true; kv.set('eps', eps); }
+    if (!same(eps, mineEps)) { news.push('eps'); kv.set('eps', eps); }
     const out = { v: 1, prog: merged.prog, likes: merged.likes, teams: merged.teams, eps, dead };
-    if (!same({ prog: remote.prog || {}, likes: remote.likes || {}, teams: remote.teams || {}, eps: remote.eps || {}, dead: remote.dead || {} }, { prog: out.prog, likes: out.likes, teams: out.teams, eps: out.eps, dead: out.dead })) {
+    if (!same({ prog: remote.prog || {}, likes: remote.likes || {}, teams: remote.teams || {}, eps: remote.eps || {}, dead: remote.dead || {} }, { prog: out.prog, likes: out.likes, teams: out.teams, eps: out.eps, dead: out.dead }) && !justSent(url, out)) {
       const w = await fetch(url, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(out), keepalive: JSON.stringify(out).length < 60000 });
       if (!w.ok) throw new Error('écriture ' + w.status);
+      sent(url, out); news.push('');
     }
-    dirty = false; lastRun = Date.now();
-    log('synchronisation OK', 'clé ' + id.slice(0, 6) + ' · ' + Object.keys(merged.prog).length + ' en cours, ' + Object.keys(merged.likes).length + ' favoris');
-    if (changed) onRemote();
-  } catch (e) { log('synchronisation', e); } finally { busy = false; }
+    dirty = false; lastRun = Date.now(); fails = 0;
+    note('synchronisation OK', 'clé ' + id.slice(0, 6) + ' · ' + Object.keys(merged.prog).length + ' en cours, ' + Object.keys(merged.likes).length + ' favoris', news.length);
+    told.synchronisation = '';
+    const got = news.filter(Boolean);
+    if (got.length) onRemote(got);
+  } catch (e) { fails++; note('synchronisation', e); } finally { busy = false; }
 }
 
+// Tout envoyer maintenant, avant de changer de foyer. Faux si quelque chose n'est pas parti.
+export async function syncFlush() {
+  for (let i = 0; i < 40 && (busy || listing); i++) await new Promise((ok) => setTimeout(ok, 250));
+  if (!id || busy || listing) return false;
+  clearTimeout(timer); listDirty = true; fails = 0; lastRun = 0;
+  await run();
+  return !fails && !listDirty && lastRun > 0 && !kv.get('profJobs', []).length;
+}
 export function syncStop() { clearTimeout(timer); timer = 0; id = ''; }
 // À appeler au démarrage et à chaque changement de compte.
 export async function syncStart(acct) {
@@ -170,8 +193,20 @@ export async function syncStart(acct) {
   if (!id || !base()) return;
   schedule(3000);
 }
+// Application ouverte : elle relit le serveur toute seule. L'offre gratuite de Cloudflare permet 100 000 lectures et 1 000 écritures par jour pour tous :
+// relire n'écrit rien, et l'appareil laissé une heure sans qu'on y touche ralentit. Serveur injoignable : essais de plus en plus espacés.
+const POLL = 30000, SLOW = 120000, IDLE = 3600000;
+let looked = 0, touched = Date.now();
+export function syncTick() {
+  if (!id || timer || busy || listing || document.hidden || navigator.onLine === false) return;
+  const now = Date.now(), wait = fails ? Math.min(600000, POLL * Math.pow(2, fails)) : now - touched > IDLE ? SLOW : POLL;
+  if (now - Math.max(looked, lastRun) < wait - 1000) return;
+  looked = now; run();
+}
 // Retour au premier plan : on resynchronise si la dernière fois remonte à plus d'une minute ; en partant, on envoie ce qui reste.
 if (typeof document !== 'undefined') {
+  setInterval(syncTick, 10000);
+  ['keydown', 'pointerdown', 'pointermove', 'wheel'].forEach((e) => addEventListener(e, () => { touched = Date.now(); }, { capture: true, passive: true }));
   document.addEventListener('visibilitychange', () => {
     if (!id) return;
     if (document.hidden) { if (dirty) { clearTimeout(timer); run(); } }
